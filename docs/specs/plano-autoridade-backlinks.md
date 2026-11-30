@@ -756,6 +756,18 @@ de janeiro abrir.
   pesquisado dele é de agosto a outubro, e Aerovalet e Aeropark ficaram fora por estarem saindo do Hub.
 - **[Conteúdo 72](https://app.clickup.com/t/17tn9e9gfhh):** blogs de viagem e milhas, com a calculadora e o índice como motivo do link, e
   recuperação de menção sem link.
+  **Em 30/11/2026:** lista de 20 blogs e 5 reservas em
+  [dados/blogs-viagem-milhas-2026-11-30.csv](./dados/blogs-viagem-milhas-2026-11-30.csv), com
+  autoridade, tráfego orgânico, post que encaixa, contato e uma coluna de status por envio. As
+  mensagens (dado do índice, calculadora e pauta conjunta) estão no kit
+  [`docs/imprensa/2026-12-blogs-viagem-milhas.md`](../imprensa/2026-12-blogs-viagem-milhas.md).
+  Sete blogs têm o Authority Score do Semrush (de 27 a 73); os outros 13 têm o Domain Rank do Serpstat
+  (de 27 a 46), porque o Semrush só abre AS público para domínio grande. A busca de menção sem link
+  achou só duas (musicnonstop.uol.com.br e pacoteturismobrasil.com.br): quase tudo que cita a marca já
+  linka. No caminho, o `movepark.com.br/viracopos/` linkado pelo reipark.com.br caía em 404 e ganhou 301
+  para `/estacionamentos/aeroporto-viracopos`.
+  **Gate:** o envio é de uma pessoa da equipe, 5 por dia, até 12/12. Link no ar entra em
+  `dados/backlinks-controle.csv` com `custo_rs` 0.
 
 ### 5.5 Medição
 

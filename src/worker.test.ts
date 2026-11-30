@@ -142,6 +142,17 @@ describe("domínio antigo redireciona caminho a caminho, num salto só", () => {
     );
   });
 
+  // Regressão da Conteúdo 72: o reipark.com.br linka `movepark.com.br/viracopos/`, que caía em
+  // 404 no apex porque o atalho não estava no mapa do WordPress.
+  it.each(hosts)("%s: atalho /viracopos/ vai ao destino", async (host) => {
+    const res = await worker.fetch(req("/viracopos/", undefined, host), makeEnv({}));
+
+    expect(res.status).toBe(301);
+    expect(res.headers.get("Location")).toBe(
+      "https://movepark.co/estacionamentos/aeroporto-viracopos",
+    );
+  });
+
   it("caminho que nenhum mapa conhece mantém o caminho no apex", async () => {
     const res = await worker.fetch(req("/blog/", undefined, "movepark.com.br"), makeEnv({}));
 

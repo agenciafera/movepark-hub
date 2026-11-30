@@ -511,6 +511,8 @@ const WP_REDIRECTION_PLUGIN_REDIRECTS: Record<string, string> = {
   "/estacionamento/estacionamento-aeroporto-congonhas": "/estacionamentos/aeroporto-congonhas",
   // Atalhos de destino na raiz
   "/campinas": "/estacionamentos/aeroporto-viracopos",
+  // Sem par no plugin, mas linkado de fora (reipark.com.br, achado na Conteúdo 72) e caía em 404.
+  "/viracopos": "/estacionamentos/aeroporto-viracopos",
   "/guarulhos": "/estacionamentos/aeroporto-guarulhos",
   "/afonso-pena": "/estacionamentos/aeroporto-curitiba",
   "/estacionamento-aeroporto-viracopos": "/estacionamentos/aeroporto-viracopos",
