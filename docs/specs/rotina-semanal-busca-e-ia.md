@@ -133,18 +133,20 @@ aeroporto. A Movepark aparece quase só nela mesma.
 
 ## 3. A rotina semanal
 
-Tempo estimado: cerca de 12 horas por semana de conteúdo e 4 de dev. Os donos estão em branco de
-propósito: a falta de dono é o que fez o placar de IA parar em agosto.
+Tempo estimado: cerca de 12 horas por semana de conteúdo e 4 de dev. **Dono de toda a parte de
+gente: Diego (desde 30/11/2026).** A falta de dono é o que fez o placar de IA parar em agosto. As
+tarefas moram no ClickUp sob a [Conteúdo 119](https://app.clickup.com/t/17tn9ea61t4), uma subtarefa
+por linha da tabela; a recorrência semanal se liga na tela do ClickUp (o conector não liga).
 
 | Dia | O quê | Como | Dono | Pronto quando |
 |---|---|---|---|---|
-| **Segunda** (1h) | Medir | `bun run seo:posicao` e commitar a pasta; ler o run da `auditoria-site.yml` da madrugada; `select public.site_rebuild_health();`; print do painel do Semrush (projeto 17618451) | | Placar "X de 59" e cabeças anotados na seção 5 desta spec |
-| **Segunda** (30 min) | Escolher a semana | Pegar da seção 4 o próximo item da fila e as 2 pautas da semana | | Itens no ClickUp com data |
-| **Terça e quarta** | Publicar 2 peças | 1 post da pauta da Conteúdo 88 (ou da seção 4) pela skill `blogpost-seo-geo` **e** 1 atualização de uma página dona de cabeça (data, preço, FAQ, prova) | | As duas no ar, com `site_rebuild_health()` ok |
-| **Quarta** | 5 FAQs novas | Perguntas reais (Pessoas também perguntam, autocomplete, perguntas que chegam no atendimento e na Mia) nas praças da semana, escopo `destination` (ADR-002) | | Cada uma com página `/faq/<slug>` no ar |
-| **Quinta** | Autoridade | 1 ação de link conquistado (pauta para jornalista, parceiro, blog de viagem) **ou** 1 compra pela regra da seção 4 da spec de backlinks; conferir os links da planilha que vencem na semana | | Linha nova em `backlinks-controle.csv` |
-| **Quinta** | Fontes que a IA lê | 1 fonte de terceiro com o número da Movepark: perfil de parceiro no Google, site do parceiro, diretório, matéria, resposta no Reclame Aqui, vídeo | | URL anotada na seção 5 |
-| **Sexta** (1h) | Revisar | Comparar com a semana anterior, anotar o que subiu e caiu, decidir se algo da fila muda de lugar | | Uma linha na seção 5 |
+| **Segunda** (1h) | Medir | `bun run seo:posicao` e commitar a pasta; ler o run da `auditoria-site.yml` da madrugada; `select public.site_rebuild_health();`; print do painel do Semrush (projeto 17618451) | tarefa agendada `seo-medicao-segunda` | Placar "X de 59" e cabeças anotados na seção 5 desta spec |
+| **Segunda** (30 min) | Escolher a semana | Pegar da seção 4 o próximo item da fila e as 2 pautas da semana | Diego ([tarefa](https://app.clickup.com/t/17tn9ea61tc)) | Itens no ClickUp com data |
+| **Terça e quarta** | Publicar 2 peças | 1 post da pauta da Conteúdo 88 (ou da seção 4) pela skill `blogpost-seo-geo` **e** 1 atualização de uma página dona de cabeça (data, preço, FAQ, prova) | Diego ([tarefa](https://app.clickup.com/t/17tn9ea61td)) | As duas no ar, com `site_rebuild_health()` ok |
+| **Quarta** | 5 FAQs novas | Perguntas reais (Pessoas também perguntam, autocomplete, perguntas que chegam no atendimento e na Mia) nas praças da semana, escopo `destination` (ADR-002) | Diego ([tarefa](https://app.clickup.com/t/17tn9ea61te)) | Cada uma com página `/faq/<slug>` no ar |
+| **Quinta** | Autoridade | 1 ação de link conquistado (pauta para jornalista, parceiro, blog de viagem) **ou** 1 compra pela regra da seção 4 da spec de backlinks; conferir os links da planilha que vencem na semana | Diego ([tarefa](https://app.clickup.com/t/17tn9ea61tf)) | Linha nova em `backlinks-controle.csv` |
+| **Quinta** | Fontes que a IA lê | 1 fonte de terceiro com o número da Movepark: perfil de parceiro no Google, site do parceiro, diretório, matéria, resposta no Reclame Aqui, vídeo | Diego ([tarefa](https://app.clickup.com/t/17tn9ea61th)) | URL anotada na seção 5 |
+| **Sexta** (1h) | Revisar | Comparar com a semana anterior, anotar o que subiu e caiu, decidir se algo da fila muda de lugar | Diego ([tarefa](https://app.clickup.com/t/17tn9ea61tj)) | Uma linha na seção 5 |
 
 **O que roda sozinho (desde 27/11/2026).** Duas tarefas agendadas no app do Claude, na máquina do
 Diego (rodam com o app aberto; se ele estiver fechado na hora, rodam quando abrir):
@@ -155,12 +157,15 @@ Diego (rodam com o app aberto; se ele estiver fechado na hora, rodam quando abri
 | `placar-citacao-ia` | dias 13 e 28, 10h | as 12 consultas nos 6 motores, no Chrome logado; grava `dados/placar-ia/placar-<data>.csv` e tenta a planilha |
 
 As duas fazem **um push só** por execução (seção 4.2). O resto da rotina (peças, FAQs, link, fonte de
-terceiro) é trabalho de gente e precisa de dono no ClickUp.
+terceiro) é trabalho de gente, com o Diego como dono no ClickUp.
 
 **A cada 15 dias (dias 13 e 28): placar de citação em IA.** As 12 consultas da planilha, nos cinco
 motores (ChatGPT, Gemini, Perplexity, visão geral e Modo IA do Google), logado sempre nas mesmas
 contas, com print. Somar o Claude com busca como sexto motor a partir da próxima rodada, numa coluna
-nova (nunca sobrescrever). Precisa de dono com nome e de tarefa agendada nova.
+nova (nunca sobrescrever). Roda pela tarefa agendada `placar-citacao-ia`; a rodada de 28/11 mediu só 3
+motores (ChatGPT e Perplexity deslogados, o envio no Claude não disparou). Antes de 13/12 o Diego deixa
+os dois logados no Chrome ([tarefa](https://app.clickup.com/t/17tn9ea61tk)) e reconecta o Google Sheets
+com escrita para a planilha voltar a receber as linhas ([tarefa](https://app.clickup.com/t/17tn9ea61tm)).
 
 **Todo mês:** rodada de frescor (skill `frescor-de-preco`), repesquisa dos preços de lote mapeado
 com mais de 30 dias, revisão do Semrush e da planilha de links.
