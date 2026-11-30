@@ -2,6 +2,8 @@
 
 > **Atividade:** [Conteúdo 56](https://app.clickup.com/t/86akr8kra) · **Envio:** de 16 a 27/11/2026 · **Spec:** [`docs/specs/ataque-cnf-bepark.md`](../specs/ataque-cnf-bepark.md) (§4)
 >
+> **Estado em 30/11/2026: resolvida sem envio à imprensa.** A Movepark não tem assessoria de imprensa, então a nota não foi mandada a veículo nenhum. O conteúdo foi publicado no nosso blog, como a seção "Férias de dezembro e janeiro" da dona de preço de Confins, [`preco-do-estacionamento-no-aeroporto-de-confins`](https://movepark.co/blog/preco-do-estacionamento-no-aeroporto-de-confins/) (migration `20261210100000_conteudo_56_ferias_confins_no_post_de_preco.sql`). Post novo sobre o mesmo tema canibalizaria a dona. Os números da nota continuam certos: os lotes foram reconferidos em 27/11/2026 sem mudança e o BH Airport, em 30/11/2026 (E3 R$ 60,00, Econômico 7 diárias a partir de R$ 189,00 com reserva 72 h antes). O gancho do voo atrasado ficou fora porque a BePark voltou a vender só pelo sistema dela em 19/10/2026. O site da BePark não recebe a comparação, porque site de parceiro não cita concorrente. Se um dia houver quem envie, o texto da seção 2 e os canais da seção 5 seguem valendo, com a data trocada.
+>
 > **Estado em 09/10/2026:** o kit está pronto, com os números de 07/10. Faltam três coisas, todas de novembro: trocar os números pelos da rodada de novembro (seção 4), definir o porta-voz e a frase dele (seção 2.3) e enviar (seção 3). Quem envia é uma pessoa da equipe, com nome e telefone para retorno.
 
 ## 1. Por que esta pauta e o que a Conteúdo 55 ensinou

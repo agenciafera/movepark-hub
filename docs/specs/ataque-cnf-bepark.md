@@ -576,7 +576,7 @@ Disputar preço para todo mundo é decisão comercial com a BePark, e não é pr
 | [Conteúdo 54: bepark.com.br com selo, dados estruturados e os mesmos números](https://app.clickup.com/t/86akr8kmk) | 05/10 | 16/10 |
 | **Autoridade** | | |
 | [Conteúdo 55: imprensa de BH, feriado de 12/10](https://app.clickup.com/t/86akr8kr1) | 01/10 | 07/10 |
-| [Conteúdo 56: imprensa de BH, férias de fim de ano](https://app.clickup.com/t/86akr8kra) | 16/11 | 27/11 |
+| [Conteúdo 56: imprensa de BH, férias de fim de ano](https://app.clickup.com/t/86akr8kra) | 16/11 | 27/11; sem assessoria de imprensa, a nota virou seção da dona de preço de Confins em 30/11 (migration `20261210100000`) |
 | [Conteúdo 57: vídeo curto no YouTube](https://app.clickup.com/t/86akr8krn) | 19/10 | 30/10; vídeo, legenda e roteiro prontos em 05/11, esperando o envio ao YouTube (§2.3.8) |
 | **Medição** | | |
 | [Conteúdo 58: revisão de 30 dias](https://app.clickup.com/t/86akr8kt4) | 28/10 | 30/10; feita em 04/11 (§5.1) |
