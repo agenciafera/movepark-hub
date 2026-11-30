@@ -220,6 +220,7 @@ Uma linha por semana, sem apagar as anteriores. Números da segunda-feira.
 | Semana | Top 10 (de 59) | CGH | VCP | GRU | CNF | CWB | Cliques 28d | Publicado | Fonte de terceiro | Nota |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 23/11/2026 | 17 | 9,1 | 7,8 | 22,9 | 16,5 | 7,7 | 6.114 | `vale-a-pena-deixar-o-carro-no-aeroporto-ou-ir-de-uber`, `preco-estacionamento-aeroporto-ferias`, `voo-de-madrugada-guarulhos` | | Marco desta spec. Posição geral do GSC na cabeça; em VCP é "estacionamento viracopos" |
+| 30/11/2026 | 14 | 9,4 | 7,8 | 23,3 | 17,5 | 7,7 | 5.996 | nada novo (os 3 posts de 23 e 24/11 já estão na linha anterior; 0 FAQ nova) | | Janela de 31/10 a 27/11, só 4 dias depois da anterior. Nenhuma cabeça mexeu mais de 2 posições; o placar caiu 3 porque "estacionamento aeroporto viracopos" (9,8 para 10,6) e dois termos de CNF com poucas impressões saíram do top 10. Auditoria de 23/11 falhou (issue #30 aberta) e a de hoje ainda não tinha rodado; publicação ok (0 pendentes, último build em 29/11), mas a issue #34 de publicação parada segue aberta. Preço pesquisado escondido (mais de 90 dias) em BSB (3), FLN, MCZ, CGB, LDB, JPA e REC |
 
 Placar de IA de 28/11/2026: Movepark 17, Bandeira Park 21, Xpark 5 em 36 células ([CSV](dados/placar-ia/placar-2026-11-28.csv)). Medidos Gemini, Google visão geral e Google Modo IA; ChatGPT e Perplexity estavam deslogados e o envio no Claude não disparou, então ficaram sem medida.
 
