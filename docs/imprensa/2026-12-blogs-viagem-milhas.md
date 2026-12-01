@@ -2,7 +2,7 @@
 
 > **Atividade:** [Conteúdo 72](https://app.clickup.com/t/17tn9e9gfhh) · **Spec:** [`docs/specs/plano-autoridade-backlinks.md`](../specs/plano-autoridade-backlinks.md) (§5.4) · **Lista e status:** [`docs/specs/dados/blogs-viagem-milhas-2026-11-30.csv`](../specs/dados/blogs-viagem-milhas-2026-11-30.csv)
 >
-> **Estado em 01/12/2026:** primeiro lote enviado pelo Gmail de trabalho do Diego: Melhores Destinos, Aeroflap, 360meridianos e Esse Mundo é Nosso. O do Viaje na Viagem voltou, porque o endereço publicado no site não existe (seção 4.1). Faltam os outros 15 da lista. O link que vier entra em `docs/specs/dados/backlinks-controle.csv`.
+> **Estado em 01/12/2026:** primeiro lote enviado pelo Gmail de trabalho do Diego: Melhores Destinos, Aeroflap, 360meridianos e Esse Mundo é Nosso. O do Viaje na Viagem voltou, porque o endereço publicado no site não existe (seção 4.1). O segundo lote (Dicas de Viagem, Fui Ser Viajante, Quero Viajar Mais, Mala de Aventuras e Tô Pensando em Viajar) está programado para 02/12 às 08:00. Faltam 10 da lista, dois deles sem e-mail (AEROIN e Grupo Dicas). O link que vier entra em `docs/specs/dados/backlinks-controle.csv`.
 
 ## 1. O que a gente oferece
 
@@ -170,6 +170,15 @@ calculadora, com data."
 | 01/12/2026 | Aeroflap | A (notícia, gancho no Piso Econômico de Salvador) | enviado ao e-mail comercial, pedindo encaminhamento à redação |
 | 01/12/2026 | 360meridianos | B (Confins) | enviado |
 | 01/12/2026 | Esse Mundo é Nosso | B (Guarulhos) | enviado. A conta já recebeu deles mídia kit (2020) e proposta de publieditorial (2023), então a resposta pode vir com preço |
+| 02/12/2026, 08:00 | Dicas de Viagem | A + B (post das 13 opções em Guarulhos) | programado no Gmail |
+| 02/12/2026, 08:00 | Fui Ser Viajante | A (gancho no Galeão, guia do Santos Dumont) | programado no Gmail |
+| 02/12/2026, 08:00 | Quero Viajar Mais | B (post de aluguel de carro em Guarulhos) | programado no Gmail |
+| 02/12/2026, 08:00 | Mala de Aventuras | A + B (post de estacionamento em Guarulhos) | programado no Gmail. A conta já tinha contato com eles |
+| 02/12/2026, 08:00 | Tô Pensando em Viajar | A + B (post de estacionamento em Guarulhos) | programado no Gmail |
+
+O segundo lote saiu pelo "Programar envio" do Gmail, com o horário de Brasília: fica na pasta
+Programados até a hora e pode ser cancelado lá. O Grupo Dicas, oitavo da lista, só tem Instagram e
+fica fora do e-mail, como a AEROIN.
 
 Como saiu: e-mail aberto pelo link de composição do Gmail, que **não insere a assinatura automática**
 (a da conta é da Fera). A mensagem fecha com "Diego / Movepark · movepark.co" e a resposta chega no
