@@ -552,8 +552,80 @@ Na próxima, varra também as afirmações sem número do parceiro que mudou (de
 - **"Dois pátios parceiros" em Guarulhos.** 27 frases em 11 campos contam dois parceiros na praça
   (Aerovalet e Aeropark), mas a Pare Seguro está no ar desde 05/11/2026. Já estava errado no texto
   de manhã; corrigir pede incluir a Pare Seguro nas comparações e nas distâncias por terminal, uma
-  rodada de texto própria.
-- A rodada da Pare Seguro de 01/12/2026 (acima) continua valendo.
+  rodada de texto própria. **Feito na rodada de 01/12/2026 (abaixo).**
+- A rodada da Pare Seguro de 01/12/2026 (acima) continua valendo. **Feita (abaixo), com tabela
+  diferente da agendada.**
+
+## Rodada extra de 01/12/2026: a Pare Seguro vira o menor preço de Guarulhos
+
+A tabela agendada para 01/12 (descoberta a R$ 24,90, pacote de R$ 370,00, mínimo de 3) entrou à 0h
+e durou até as 9h41. A Pare Seguro aprovou no mesmo dia a proposta do estudo de 26/11, e a
+descoberta foi trocada pelo agendamento (`pricing_schedule` 8a1996fa, aplicado pelo cron com a
+tabela anterior em `replaced`). Card: [Virada de preço 01/12](https://app.clickup.com/t/17tn9ea6eum).
+
+| Vaga | Antes de 01/12 | Desde 01/12/2026 |
+| --- | --- | --- |
+| Descoberta | R$ 18,90 por dia até 14, R$ 290,00 de 15 a 30, mínimo 2 | R$ 15,90 de 2 a 6, R$ 10,90 de 7 a 14, R$ 199,90 de 15 a 30, R$ 10,90 por dia extra, mínimo 2 |
+| Coberta | R$ 28,90 por dia, R$ 350,00 de 15 a 30, mínimo 2 | R$ 38,90 por dia, R$ 420,00 de 15 a 30, mínimo 3 |
+| Balcão (riscado) | R$ 19,90 / R$ 29,90 | online + 10% arredondado a ,90: R$ 17,90, R$ 11,90 e R$ 219,90 na descoberta; R$ 42,90 e R$ 461,90 na coberta (`pricing_schedule` 2efc2d4d) |
+
+Unidade nativa (sem `mirror_source`), então a troca foi no Hub e não no white-label.
+
+### O que foi gravado
+
+Migration `20261210120000_frescor_pare_seguro_gru_dezembro.sql` (837 KB, aplicada por `pg_net` do
+commit 0e13b590 com trava de md5): **95 campos**, sendo 12 em `faq` (6 FAQs de destino de GRU),
+12 em `faq_i18n`, 39 em `blog_post` (19 posts) e 32 em `blog_post_i18n`. Leitura de volta: 95 de
+95 idênticos. `lint:bloco-fato` ok, 12 blocos.
+
+Posts: as duas donas de preço (`preco-estacionamento-aeroporto-guarulhos-saiba-tudo-aqui`,
+`como-estacionar-barato-no-aeroporto-de-guarulhos`), os seis que citavam a Pare Seguro com tabela
+velha (voo atrasou, Uber, férias, madrugada, próximo do aeroporto, fim de ano) e onze que tratavam a
+Aerovalet como a mais barata (terminais 1, 2 e 3, mensal, GRU Airport, quanto custa, convênio, guia
+das 5 opções, segurança, guia do aeroporto, Aeropark coberta).
+
+### O que mudou de sentido
+
+- **O mais barato de Guarulhos depende da duração**, e a resposta nova vai na primeira frase das
+  FAQs e das donas: na vaga descoberta, a Pare Seguro é a mais barata de 2 a 14 e de 23 a 31
+  diárias, com o **menor preço de Guarulhos na semana (R$ 76,30) e no mês (R$ 199,90)** contra
+  parceiros e terceiros consultados em 26/11/2026 (Bandeira Park e MultiPark a R$ 93,17 na semana).
+  A Aerovalet fica com 1 diária (R$ 16,90), de 15 a 22 diárias e a vaga coberta. O Aeropark é o
+  mais caro da descoberta em qualquer duração.
+- "A Pare Seguro empata com o Aeropark" (R$ 132,30 na semana) e "a tabela sobe em 1º de dezembro"
+  saíram. A descoberta baixou e a coberta subiu.
+- Post do Uber: com o pacote de R$ 199,90, o carro compensa até **10 a 30 diárias** conforme o
+  bairro (antes, 6 a 12). Pinheiros e Santo Amaro ganham o mês sem tarifa dinâmica.
+- "Dois pátios parceiros" virou três, com a Pare Seguro nas tabelas de distância (3,97, 4,51 e
+  4,88 km dos terminais 1, 2 e 3, de `destination_point` com PostGIS).
+
+### Corrigido de passagem
+
+Distâncias velhas (Aeropark 2,7 km → 1,88 km; Aerovalet 4,5 km → 4,85 km); o Aeropark na tabela de
+19/10 em várias traduções em inglês (R$ 139.30, R$ 21.90) → tabela de 13/11; coberta do Aeropark em
+15 diárias R$ 388,50 → R$ 373,50; endereço errado da Aerovalet no guia do aeroporto (Av. Monteiro
+Lobato, que é a rua da Pare Seguro) → Av. Novo Brasil, 954.
+
+### Verificador
+
+Todo R$ novo sai do `simulate_price` de 01/12 (9 vagas de GRU, 1 a 31 diárias, online e balcão),
+de diferença entre dois totais da ficha ou da consulta de terceiros de 26/11 (`prospect_location`).
+Valor da tabela velha só passa se já estava no texto **e** não está em trecho da Pare Seguro: os
+múltiplos de R$ 18,90, R$ 28,90 e R$ 29,90 coincidem com Virapark, Abbapark, Aeropark e corridas de
+Uber, e reprovar tudo isso travaria a rodada em falso positivo. Resíduos: nenhum valor exclusivo da
+tabela velha sobrou.
+
+### Aberto
+
+- O guia do aeroporto (`guia-completo-sobre-o-aeroporto-de-guarulhos`, pt) tem uma tabela de
+  "estacionamentos por distância" com lotes sem ficha (BR Parking, Express Park, Yellow Parking),
+  tempo e via inventados e ordem que já não fecha. Precisa de revisão própria.
+- Os posts dos terminais 2 e 3 não trazem a Pare Seguro nas tabelas de distância (o Aeropark segue
+  o mais perto, o que continua verdade).
+- Leitura do teste em 22/12/2026 (card acima). Se a tabela voltar, a rodada se desfaz a partir dos
+  95 textos originais guardados em `docs/specs/frescor-originais/20261201-pare-seguro-gru.json`
+  (com o md5 de cada um). Antes de restaurar, rode o verificador neles como texto novo: a tabela de
+  13/11 do Aeropark e as distâncias corrigidas de passagem voltariam erradas.
 
 ## O procedimento, para a próxima rodada
 
