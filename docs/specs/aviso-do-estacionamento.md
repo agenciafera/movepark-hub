@@ -82,6 +82,15 @@ Primeiro aviso cadastrado (Pare Seguro, Guarulhos, 23/11/2026): cobrança por ma
 do traslado, paga ao estacionamento na chegada. Limite de malas e valor ficam a cargo da Pare Seguro
 e entram no texto quando ela confirmar.
 
+Nationpark e Abbapark (Afonso Pena, 01/12/2026, migration `20261210160000_aviso_nation_abba_cwb.sql`):
+pedido do Edson para o voucher do Hub repetir os avisos do voucher do white-label. O texto junta a
+caixa de aviso do voucher do WL (contatos do traslado e de dúvidas) com o aviso "Importante" da
+praça no WL (veículo grande vai para vaga descoberta com preço de coberta; voucher impresso não é
+obrigatório, mas agiliza o atendimento). **O e-mail de "Cancelamento/Estorno" do voucher do WL fica
+de fora de propósito:** na reserva do Hub quem cancela e estorna é a Movepark, pela conta do
+cliente, e mandar o cliente escrever ao parceiro levaria o pedido a quem não recebeu o pagamento.
+Vale para todo parceiro que pedir o mesmo.
+
 ## Testes
 
 | Camada | Arquivo |
