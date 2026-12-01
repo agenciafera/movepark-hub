@@ -2,7 +2,7 @@
 
 > **Atividade:** [Conteúdo 72](https://app.clickup.com/t/17tn9e9gfhh) · **Spec:** [`docs/specs/plano-autoridade-backlinks.md`](../specs/plano-autoridade-backlinks.md) (§5.4) · **Lista e status:** [`docs/specs/dados/blogs-viagem-milhas-2026-11-30.csv`](../specs/dados/blogs-viagem-milhas-2026-11-30.csv)
 >
-> **Estado em 30/11/2026:** lista de 20 blogs (mais 5 reservas) medida e com contato, mensagens prontas e menções sem link levantadas. Falta o envio, que sai de uma pessoa da equipe (seção 4). O link que vier entra em `docs/specs/dados/backlinks-controle.csv`.
+> **Estado em 01/12/2026:** primeiro lote enviado pelo Gmail de trabalho do Diego: Melhores Destinos, Aeroflap, 360meridianos e Esse Mundo é Nosso. O do Viaje na Viagem voltou, porque o endereço publicado no site não existe (seção 4.1). Faltam os outros 15 da lista. O link que vier entra em `docs/specs/dados/backlinks-controle.csv`.
 
 ## 1. O que a gente oferece
 
@@ -160,6 +160,20 @@ calculadora, com data."
 - **Registro:** cada envio, resposta e link vão para a planilha da lista (`status`, `enviado_em`,
   `resposta`, `link_conquistado`). O link no ar vai também para `backlinks-controle.csv`, com `custo_rs`
   0 e a observação "conquistado, Conteúdo 72".
+
+### 4.1 Envios
+
+| Data | Blog | Proposta | Resultado |
+|---|---|---|---|
+| 01/12/2026 | Melhores Destinos | A | enviado |
+| 01/12/2026 | Viaje na Viagem | B | **voltou**: `redacao@viajenaviagem.com` não existe, embora a página `/anuncie` publique esse endereço para pautas. O outro e-mail da página é o comercial, que vende publi. Alternativa: comentar no post de trem para Guarulhos ou procurar o Ricardo Freire por outro canal |
+| 01/12/2026 | Aeroflap | A (notícia, gancho no Piso Econômico de Salvador) | enviado ao e-mail comercial, pedindo encaminhamento à redação |
+| 01/12/2026 | 360meridianos | B (Confins) | enviado |
+| 01/12/2026 | Esse Mundo é Nosso | B (Guarulhos) | enviado. A conta já recebeu deles mídia kit (2020) e proposta de publieditorial (2023), então a resposta pode vir com preço |
+
+Como saiu: e-mail aberto pelo link de composição do Gmail, que **não insere a assinatura automática**
+(a da conta é da Fera). A mensagem fecha com "Diego / Movepark · movepark.co" e a resposta chega no
+e-mail de trabalho do Diego. A AEROIN, terceira da lista, só tem formulário e fica para o lote seguinte.
 
 ## 5. Menções sem link
 
