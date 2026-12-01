@@ -606,6 +606,14 @@ Distâncias velhas (Aeropark 2,7 km → 1,88 km; Aerovalet 4,5 km → 4,85 km); 
 15 diárias R$ 388,50 → R$ 373,50; endereço errado da Aerovalet no guia do aeroporto (Av. Monteiro
 Lobato, que é a rua da Pare Seguro) → Av. Novo Brasil, 954.
 
+**Meta description das FAQs.** A página `/faq/<slug>` monta "palavra-chave: resposta. preço. CTA" e
+deixa uns 59 caracteres para a resposta, cortada por palavra. As seis FAQs de GRU saíram partidas
+("o estacionamento mais barato perto do."). Duas correções (`20261210130000_faq_gru_frase_curta_meta.sql`
+e `encolher` em `src/lib/seo.ts`): o corte agora prefere o fim de frase, e cada resposta abre com
+uma frase de até 58 caracteres que responde sozinha ("É a Pare Seguro: R$ 76,30 a semana e
+R$ 199,90 o mês."). **Regra para a próxima rodada:** a primeira frase do `answer` de FAQ de destino
+cabe em 58 caracteres; o resto da resposta vem depois.
+
 ### Verificador
 
 Todo R$ novo sai do `simulate_price` de 01/12 (9 vagas de GRU, 1 a 31 diárias, online e balcão),
