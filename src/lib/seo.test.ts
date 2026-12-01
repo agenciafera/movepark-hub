@@ -286,3 +286,34 @@ describe("regra de marca", () => {
     for (const t of todos) expect(t).not.toMatch(/[—–]/);
   });
 });
+
+describe("buildMetaDescription com resposta de FAQ (fill)", () => {
+  const base = {
+    keyword: "Estacionamento Aeroporto Guarulhos",
+    price: priceHook(15.9),
+    cta: "comparar" as const,
+  };
+
+  it("corta no fim da primeira frase quando ela cabe, sem levar o começo da seguinte", () => {
+    const texto = buildMetaDescription({
+      ...base,
+      fill: "É a Pare Seguro: R$ 76,30 a semana e R$ 199,90 o mês. São os menores preços de Guarulhos.",
+    });
+    expect(texto).toBe(
+      `Estacionamento Aeroporto Guarulhos: É a Pare Seguro: R$ 76,30 a semana e R$ 199,90 o mês. ${priceHook(15.9)} ${META_CTA.comparar}`,
+    );
+    expect(texto.length).toBeLessThanOrEqual(META_MAX);
+  });
+
+  // Regressão de 01/12/2026: sem frase curta, o corte por palavra publicava
+  // "o estacionamento mais barato perto do." Ainda acontece com frase longa, mas a
+  // frase curta de abertura passou a ser respeitada.
+  it("sem frase que caiba, corta por palavra e nunca passa do limite", () => {
+    const texto = buildMetaDescription({
+      ...base,
+      fill: "Na semana e no mês, o estacionamento mais barato perto do Aeroporto de Guarulhos é a Pare Seguro, parceira Movepark.",
+    });
+    expect(texto.length).toBeLessThanOrEqual(META_MAX);
+    expect(texto.endsWith(META_CTA.comparar)).toBe(true);
+  });
+});

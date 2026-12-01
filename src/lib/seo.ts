@@ -378,11 +378,20 @@ export function buildMetaDescription(args: {
 /** Abaixo disto o `fill` vira um toco e sai inteiro da frase. */
 const FILL_MIN = 40;
 
-/** Corta em `max` sem quebrar palavra e sem reticência: o texto segue sendo uma frase. */
+/**
+ * Corta em `max` sem quebrar palavra e sem reticência: o texto segue sendo uma frase.
+ *
+ * Se uma frase inteira cabe (fim em ". " a partir de `FILL_MIN`), o corte é nela. Cortar só por
+ * palavra publicava a resposta da FAQ partida no meio ("o estacionamento mais barato perto do.",
+ * nas seis FAQs de Guarulhos em 01/12/2026), e a frase curta de abertura que o texto traz para
+ * isso acabava levando junto o começo da seguinte.
+ */
 function encolher(texto: string, max: number): string {
-  const limpo = texto.replace(/\s+/g, " ").trim().replace(/[.,;:]+$/, "");
+  const limpo = texto.replace(/\s+/g, " ").trim().replace(/[.,;:…]+$/, "");
   if (max <= 0) return "";
   if (limpo.length <= max) return limpo;
+  const fimDeFrase = limpo.lastIndexOf(". ", max);
+  if (fimDeFrase >= FILL_MIN) return limpo.slice(0, fimDeFrase);
   const corte = limpo.slice(0, max);
   const espaco = corte.lastIndexOf(" ");
   return (espaco > 0 ? corte.slice(0, espaco) : corte).replace(/[.,;:]+$/, "");
