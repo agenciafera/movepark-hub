@@ -669,6 +669,90 @@ MultiPark com 1, 7, 15 e 30 diárias desde 27/11). Guarulhos não.
 - Os oficiais de BSB, REC, JPA, MCZ, POA, NVT, LDB, SDU e FAO seguem sem preço pesquisado, e o de
   Confins só tem a diária.
 
+## Rodada extra de 01/12/2026: Nationpark e Abbapark baixam a tabela em Curitiba
+
+As duas unidades de Curitiba baixaram a tabela no white-label em 01/12/2026, numa contraproposta do
+Edson à análise que mostrou queda de reservas depois das altas de 28/09 e 27/10. O Kallef trocou as
+classes PHP dos dois WLs, e o espelho copiou as seis vagas entre 17h05 e 17h10 (horário de
+Brasília). Card: [Virada de preço Dez/26](https://app.clickup.com/t/17tn9ea6mph).
+
+| Vaga (3-6 / 7-14 / 15+ diárias) | Tabela de 27/10/2026 | Desde 01/12/2026 |
+| --- | --- | --- |
+| Nationpark descoberta | R$ 26,90 / 25,90 / 24,90 | R$ 22,90 / 21,90 / 20,90 |
+| Nationpark coberta | R$ 34,90 / 33,90 / 32,90 | R$ 30,90 / 29,90 / 28,90 |
+| Nationpark premium (Vaga MAX) | R$ 36,90 / 35,90 / 34,90 | R$ 32,90 / 31,90 / 30,90 |
+| Abbapark descoberta | R$ 22,90 / 21,90 / 20,90 | R$ 19,90 / 18,90 / 17,90 |
+| Abbapark coberta | R$ 29,90 / 28,90 / 27,90 | R$ 27,90 / 26,90 / 25,90 |
+| Abbapark premium (Vaga MAX) | R$ 31,90 / 30,90 / 29,90 | R$ 29,90 / 28,90 / 27,90 |
+| Balcão (riscado) | descoberta ÷ 0,90, coberta sem riscado, MAX + R$ 1,00 por dia | 10% acima do online nas três vagas (÷ 0,90) |
+
+Unidades espelhadas (`mirror_source = wl_sampling`, checkout `hub`). O `simulate_price` bate o
+`price-simulation` dos dois WLs de 1 a 30 diárias, online e balcão, nas seis vagas (180 pontos, zero
+divergência). A primeira republicação depois do espelho saiu às 17h14.
+
+### O que foi gravado
+
+Migration `20261210150000_frescor_nation_abba_cwb_dezembro.sql` (478 KB): **48 campos**, sendo 6 em
+`faq` (4 FAQs de destino de CWB), 6 em `faq_i18n`, 22 em `blog_post` (12 posts) e 14 em
+`blog_post_i18n`. Originais com md5 em `docs/specs/frescor-originais/20261201-nation-abba-cwb.json`.
+
+Posts de Curitiba: preço (dona), estacionamento barato, top 3, mais próximo, é seguro e o guia do
+aeroporto, com en e es onde existem. Posts de outras praças com linha de Curitiba: voo atrasou,
+Uber, férias, fim de ano, quanto custa (pt, en, es) e convênio (pt, en, es). O bloco "em números"
+das três donas é a saída de `bun run lint:bloco-fato -- --print CWB`, que agora traz também a nota
+de avaliações da Abbapark.
+
+### O que mudou de sentido
+
+- **O balcão vale nas três vagas.** "O desconto não vale para todos os tipos de vaga" e "reservar
+  antes não devolve nada na coberta" deixaram de ser verdade. A armadilha "contar com o desconto na
+  vaga coberta", do post de estacionamento barato, virou o contrário: quem chega sem reserva na
+  coberta paga 10% a mais.
+- **Na quinzena contra o oficial, a premium da Abbapark (R$ 418,50) passou para baixo da Área B
+  (R$ 429,45)**, e a coberta mais barata dos parceiros sai 40% abaixo do edifício garagem (antes,
+  35%). Contra a Área C, o parceiro mais barato segue mais caro, agora por R$ 30,00 na quinzena
+  (antes, R$ 75,00).
+- **Diferença entre os dois pátios:** R$ 3,00 por dia na descoberta em qualquer duração (antes,
+  R$ 4,00), R$ 21,00 na semana e R$ 90,00 no mês.
+- **Escada do post de estacionamento barato:** de R$ 515,00 (Nationpark premium no balcão) a
+  R$ 268,50, R$ 246,50 ou 48% (antes, 42%); o maior degrau virou dispensar a cobertura.
+- **Curitiba contra Guarulhos:** a comparação passou a usar a Pare Seguro (R$ 76,30 a semana,
+  R$ 199,90 o mês, tabela de 01/12/2026). Curitiba segue mais cara, cerca de 2,7 vezes no mês.
+- **Post do Uber:** com a estadia mínima a R$ 59,70, Santa Felicidade deixou de "empatar" e passou a
+  compensar o carro em 3 diárias; com dinâmica, Centro e Água Verde vão a 4 diárias e Santa
+  Felicidade a 6.
+- **FAQ do mais barato:** a Abbapark fica abaixo do Nikkey e do Best Park na semana (cotados em
+  27/11/2026), e o Nikkey fica abaixo dela no mês. As respostas das FAQs reescritas abrem com frase
+  de até 58 caracteres.
+
+### Corrigido de passagem
+
+- FAQ do mais barato (pt, en, es): o Hangar Vip aparecia a R$ 15,90; a ficha pesquisada em
+  27/11/2026 diz R$ 36,00 a diária. Saiu da frase.
+- FAQ de quanto custa: a data dos terceiros ("agosto e setembro de 2026") virou a real, 27/11/2026
+  para Hangar Vip e Nikkey.
+- Top 3 (pt): "Dois em agosto de 2026" para "quantos parceiros existem hoje" virou dezembro.
+
+### Verificador
+
+Todo R$ novo de Curitiba sai do `simulate_price` de 01/12/2026, da consulta de terceiros de
+27/11/2026 (`prospect_location`) ou de diferença entre dois deles. Nenhum valor exclusivo da tabela
+de 27/10 sobrou perto de Nationpark, Abbapark ou Curitiba. **Armadilha nova:** a descoberta nova da
+Nationpark é idêntica à descoberta velha da Abbapark (R$ 22,90 / 21,90 / 20,90, e R$ 153,30, R$ 313,50
+e R$ 627,00 nos totais). Esses valores não podem ser lidos como vencidos nem como certos sem olhar a
+unidade da frase; o verificador listou toda frase sobre a Abbapark com valor que hoje é da
+Nationpark, e os três casos que sobraram eram da premium nova da Abbapark. Resíduos justificados:
+valores de Londrina, Porto Alegre e Virapark que coincidem com a tabela velha, e a frase histórica
+"subiu em 27 de outubro".
+
+### Aberto
+
+- O post de estacionamento barato e o de mais próximo ainda dizem que, em Guarulhos, "o pátio mais
+  barato fica 3 km mais longe e sequer declara o tempo de traslado"; com a Pare Seguro como a mais
+  barata, a frase precisa ser conferida na próxima rodada de GRU.
+- A escada de Guarulhos citada no post de estacionamento barato (63%) usa a Aerovalet de 28/10, não
+  a Pare Seguro.
+
 ## O procedimento, para a próxima rodada
 
 > Desde 12/11/2026 o método mora na skill `.claude/skills/frescor-de-preco/SKILL.md`, que cobre

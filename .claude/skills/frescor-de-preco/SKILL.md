@@ -373,6 +373,10 @@ próxima rodada" e esta skill no mesmo commit. Mensagem de commit no padrão
 - **Posts de outra praça citam esta praça** (comparações e convênio). Varra o acervo inteiro.
 - **Inglês usa ponto decimal** (`R$ 39.90`, `R$ 1,077.00`): a regex só no formato brasileiro não
   acha nada em en.
+- **Tabela nova de um parceiro igual à velha de outro.** Em 01/12/2026 a descoberta nova da
+  Nationpark ficou idêntica à descoberta velha da Abbapark, com os mesmos totais. Valor que está nas
+  duas listas não é vencido nem certo: decida pela unidade da frase, e liste toda frase de um
+  parceiro com valor que hoje pertence ao outro.
 - **Post retratado numa data antiga escapa da lista de vencidos.** Se o texto ainda tem a tabela
   de duas viradas atrás, os valores dele não estão no `before` desta. Procure também por toda
   menção ao parceiro (fronteira de palavra) no acervo da praça e leia o que vier.
