@@ -635,6 +635,40 @@ tabela velha sobrou.
   (com o md5 de cada um). Antes de restaurar, rode o verificador neles como texto novo: a tabela de
   13/11 do Aeropark e as distâncias corrigidas de passagem voltariam erradas.
 
+## Rodada extra de 01/12/2026: âncora do oficial de Guarulhos
+
+Pedido da reunião de marketing de 27/11 (campanha de comparação de preços em GRU e VCP): preencher
+a âncora do estacionamento oficial e as colunas vazias de concorrente na página de comparação
+(`/estacionamentos/<destino>/mais-barato`). Viracopos já estava completo (oficial, Bandeira Park e
+MultiPark com 1, 7, 15 e 30 diárias desde 27/11). Guarulhos não.
+
+### O que foi gravado
+
+`20261210140000_gru_ancoragem_oficial_e_reserva.sql` e `20261210141000_gru_moto_tabela_oficial_dezembro.sql`:
+
+- **Oficial de Guarulhos entra como lote mapeado** (`public_slug = estacionamento-oficial`), com o
+  Standard da tabela de valores do GRU Airport de 01/12/2026: R$ 83,00, R$ 481,00, R$ 502,00 e
+  R$ 528,00. A tabela é PNG (`Tabela_de_Valores_pt_<data>.png`) e muda de nome a cada reajuste.
+  A reserva online do oficial (Indigo Neo) respondeu "Falha ao carregar as taxas", então vale o
+  balcão, como no oficial de Viracopos.
+- **Bandeira Park e MultiPark de Guarulhos com o preço que a reserva cobra**: R$ 24,99, R$ 125,93,
+  R$ 233,87 e R$ 323,82. Dividem o pátio da Av. Novo Brasil, 954, e o site das duas encaminha para o
+  mesmo sistema (xpark), em que o período vai na URL
+  (`/checkout?airport=GRU&src=<marca>&tier=descoberta&start=...&end=...`). O banco tinha o valor
+  anunciado no site (R$ 18,49; R$ 13,31 a partir de 7), que a reserva não cobra.
+- **Oito FAQs de destino de GRU** (pt, e as respostas en/es de cinco delas) saíram do setor
+  Economy de R$ 22,00, que não existe mais no mapa nem na tabela do oficial, das tabelas oficiais de
+  agosto e setembro, de "o oficial cobra a mesma diária em qualquer duração" (a de GRU tem pacote) e
+  do Bandeira Park como menor diária sem reserva (agora é o Park 222, R$ 18,99, de 26/11).
+
+### Aberto
+
+- **Posts do blog com os mesmos valores velhos**: cerca de 20 publicados citam o Bandeira Park a
+  R$ 18,49 ou 7 diárias por R$ 93,17 (GRU e VCP), o pacote oficial de R$ 505,00 ou o oficial de
+  agosto. Ficam para uma rodada de frescor própria.
+- Os oficiais de BSB, REC, JPA, MCZ, POA, NVT, LDB, SDU e FAO seguem sem preço pesquisado, e o de
+  Confins só tem a diária.
+
 ## O procedimento, para a próxima rodada
 
 > Desde 12/11/2026 o método mora na skill `.claude/skills/frescor-de-preco/SKILL.md`, que cobre
