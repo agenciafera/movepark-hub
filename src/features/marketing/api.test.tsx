@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { server } from "@/test/msw/server";
 import { edge, falha, renderMutation, rpc, tabela } from "@/test/msw/supabase";
 import {
   useCreateLead,
@@ -11,7 +13,10 @@ import {
   useSaveDispatchConfig,
   useSaveSegment,
   useSaveStages,
+  useDeleteEmailModel,
+  useSaveEmailModel,
   useSendCampaignTest,
+  useUploadMarketingImage,
   useSimulateCampaign,
   useSyncContacts,
 } from "./api";
@@ -353,5 +358,65 @@ describe("useSaveDispatchConfig", () => {
       p_email_from: null,
       p_run_cap: 30,
     });
+  });
+});
+
+describe("modelos de e-mail", () => {
+  it("salva pelo RPC auditado", async () => {
+    const chamada = rpc("marketing_save_email_model", { json: "m-1" });
+    const { result } = renderMutation(() => useSaveEmailModel());
+    const id = await result.current.mutateAsync({
+      name: "Abandono",
+      subject: "Oi",
+      preheader: null,
+      blocks: [{ type: "divisor" }],
+    });
+    expect(id).toBe("m-1");
+    expect(chamada.ultimoBody).toEqual({
+      p_model_id: null,
+      p_name: "Abandono",
+      p_description: null,
+      p_subject: "Oi",
+      p_preheader: null,
+      p_blocks: [{ type: "divisor" }],
+    });
+  });
+
+  it("apaga pelo RPC auditado", async () => {
+    const chamada = rpc("marketing_delete_email_model", { status: 204 });
+    const { result } = renderMutation(() => useDeleteEmailModel());
+    await result.current.mutateAsync("m-1");
+    expect(chamada.ultimoBody).toEqual({ p_model_id: "m-1" });
+  });
+});
+
+describe("useUploadMarketingImage", () => {
+  it("pede a URL assinada à Edge, sobe o arquivo e devolve a URL pública", async () => {
+    const pedido = edge("marketing-run", {
+      json: {
+        path: "campanhas/a.jpg",
+        token: "t",
+        url: "https://x.supabase.co/storage/v1/object/public/marketing-media/campanhas/a.jpg",
+      },
+    });
+    let subiu = false;
+    server.use(
+      http.put("*/storage/v1/object/upload/sign/marketing-media/*", () => {
+        subiu = true;
+        return HttpResponse.json({ Key: "marketing-media/campanhas/a.jpg" });
+      }),
+    );
+    const { result } = renderMutation(() => useUploadMarketingImage());
+    const url = await result.current.mutateAsync(new File(["x"], "a.jpg", { type: "image/jpeg" }));
+    expect(pedido.ultimoBody).toEqual({ acao: "upload", tipo: "image/jpeg" });
+    expect(subiu).toBe(true);
+    expect(url).toContain("marketing-media/campanhas/a.jpg");
+  });
+
+  it("recusa formato que o e-mail não abre", async () => {
+    const { result } = renderMutation(() => useUploadMarketingImage());
+    await expect(
+      result.current.mutateAsync(new File(["x"], "a.webp", { type: "image/webp" })),
+    ).rejects.toThrow("A imagem precisa ser JPG ou PNG.");
   });
 });

@@ -20,6 +20,7 @@ import type {
 import type { SegmentGroup } from "./segmentBuilder.logic";
 import type { CampaignCanvas } from "./canvas.logic";
 import type { ResultadoDoTeste, Simulacao } from "./simulacao.logic";
+import type { Bloco } from "./emailBlocos.logic";
 
 export const marketingKeys = {
   all: ["marketing"] as const,
@@ -42,6 +43,8 @@ export const marketingKeys = {
   dispatchConfig: () => [...marketingKeys.all, "dispatch-config"] as const,
   campaignCost: (id: string) => [...marketingKeys.all, "campaign-cost", id] as const,
   costOverview: () => [...marketingKeys.all, "cost-overview"] as const,
+  emailModels: () => [...marketingKeys.all, "email-models"] as const,
+  emailPreview: (entrada: unknown) => [...marketingKeys.all, "email-preview", entrada] as const,
   rfm: (locationIds?: string[], windowDays?: number) =>
     [...marketingKeys.all, "rfm", locationIds, windowDays] as const,
   rfmContacts: (segment: string, locationIds?: string[]) =>
@@ -537,6 +540,124 @@ export function useCostOverview() {
     staleTime: 60_000,
     queryFn: async (): Promise<CostOverview> => {
       return (await rpcAuditada("marketing_cost_overview", {})) as CostOverview;
+    },
+  });
+}
+
+// ─── E-mail em blocos e modelos (docs/specs/email-de-campanha-em-blocos.md) ───
+
+export type EmailDoNo = { subject: string; preheader: string | null; blocks: Bloco[] };
+
+export type ModeloDeEmail = {
+  id: string;
+  name: string;
+  description: string | null;
+  subject: string;
+  preheader: string | null;
+  blocks: Bloco[];
+  updated_at: string;
+};
+
+export type PreviaDoEmail = { subject: string; html: string; problemas: string[]; fotos: string[] };
+
+export function useEmailModels() {
+  return useQuery({
+    queryKey: marketingKeys.emailModels(),
+    queryFn: async (): Promise<ModeloDeEmail[]> => {
+      // Tabela de 20261211120000, fora do database.ts (o gerador de tipos reescreve o arquivo
+      // inteiro hoje). Mesma saída das RPCs sem tipo.
+      const cliente = supabase as unknown as {
+        from: (t: string) => {
+          select: (c: string) => {
+            is: (c: string, v: null) => {
+              order: (c: string) => PromiseLike<{ data: unknown; error: unknown }>;
+            };
+          };
+        };
+      };
+      const { data, error } = await cliente
+        .from("marketing_email_model")
+        .select("id, name, description, subject, preheader, blocks, updated_at")
+        .is("deleted_at", null)
+        .order("name");
+      if (error) throw error;
+      return (data ?? []) as ModeloDeEmail[];
+    },
+  });
+}
+
+export function useSaveEmailModel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (m: {
+      id?: string;
+      name: string;
+      description?: string | null;
+      subject: string;
+      preheader: string | null;
+      blocks: Bloco[];
+    }) =>
+      (await rpcAuditada("marketing_save_email_model", {
+        p_model_id: m.id ?? null,
+        p_name: m.name,
+        p_description: m.description ?? null,
+        p_subject: m.subject,
+        p_preheader: m.preheader,
+        p_blocks: m.blocks,
+      })) as string,
+    onSuccess: () => qc.invalidateQueries({ queryKey: marketingKeys.emailModels() }),
+  });
+}
+
+export function useDeleteEmailModel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await rpcAuditada("marketing_delete_email_model", { p_model_id: id });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: marketingKeys.emailModels() }),
+  });
+}
+
+/**
+ * Prévia do e-mail montada no servidor, pelo mesmo montador do envio: o que se vê é o que sai.
+ * `null` desliga a consulta (o editor manda a entrada já com atraso de digitação).
+ */
+export function useEmailPreview(
+  entrada: { campaignId?: string; locationIds?: string[]; email: EmailDoNo } | null,
+) {
+  return useQuery({
+    queryKey: marketingKeys.emailPreview(entrada),
+    enabled: Boolean(entrada),
+    staleTime: 60_000,
+    placeholderData: (anterior) => anterior,
+    queryFn: () =>
+      chamarMarketingRun<PreviaDoEmail>({
+        acao: "previa",
+        campaignId: entrada!.campaignId,
+        locationIds: entrada!.locationIds,
+        email: entrada!.email,
+      }),
+  });
+}
+
+/** Sobe uma imagem JPG ou PNG para o bucket público de campanha e devolve a URL pública. */
+export function useUploadMarketingImage() {
+  return useMutation({
+    mutationFn: async (file: File): Promise<string> => {
+      if (file.type !== "image/png" && file.type !== "image/jpeg") {
+        throw new Error("A imagem precisa ser JPG ou PNG.");
+      }
+      if (file.size > 2 * 1024 * 1024) throw new Error("A imagem passa de 2 MB.");
+      const alvo = await chamarMarketingRun<{ path: string; token: string; url: string }>({
+        acao: "upload",
+        tipo: file.type,
+      });
+      const { error } = await supabase.storage
+        .from("marketing-media")
+        .uploadToSignedUrl(alvo.path, alvo.token, file, { contentType: file.type });
+      if (error) throw error;
+      return alvo.url;
     },
   });
 }
