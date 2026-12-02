@@ -1,23 +1,48 @@
 // Leitura do pedido da Edge marketing-run, separada para ter teste sem subir Supabase.
 // O motor em si mora em _shared/marketing/run.ts.
 
-export type Acao = "executar" | "simular" | "testar";
+export type Acao = "executar" | "simular" | "testar" | "previa" | "upload";
+
+export type EmailDaPrevia = { subject: string; preheader: string | null; blocks: unknown };
 
 export type Pedido =
-  | { ok: true; acao: Acao; campaignId: string; limit: number; para: string | null }
+  | { ok: true; acao: "executar" | "simular" | "testar"; campaignId: string; limit: number; para: string | null }
+  | { ok: true; acao: "previa"; campaignId: string | null; locationIds: string[] | null; email: EmailDaPrevia }
+  | { ok: true; acao: "upload"; tipo: "image/jpeg" | "image/png" }
   | { ok: false; erro: string };
 
 /**
  * `acao` escolhe o que a tela pede: executar (o padrão, para o botão antigo continuar igual),
- * simular (teste de mesa, não grava nada) ou testar (manda os e-mails para um endereço interno).
+ * simular (teste de mesa, não grava nada), testar (manda os e-mails para um endereço interno),
+ * previa (monta um e-mail em blocos, com ou sem campanha) ou upload (URL assinada para uma imagem
+ * JPG ou PNG no bucket marketing-media).
  */
 export function lerPedido(body: unknown): Pedido {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const acao = b.acao === undefined ? "executar" : b.acao;
+  if (acao === "upload") {
+    return b.tipo === "image/jpeg" || b.tipo === "image/png"
+      ? { ok: true, acao, tipo: b.tipo }
+      : { ok: false, erro: "a imagem precisa ser JPG ou PNG" };
+  }
+  if (acao === "previa") {
+    const e = (b.email && typeof b.email === "object" ? b.email : {}) as Record<string, unknown>;
+    return {
+      ok: true,
+      acao,
+      campaignId: typeof b.campaignId === "string" && b.campaignId.trim() ? b.campaignId.trim() : null,
+      locationIds: Array.isArray(b.locationIds) ? b.locationIds.map(String) : null,
+      email: {
+        subject: String(e.subject ?? ""),
+        preheader: typeof e.preheader === "string" ? e.preheader : null,
+        blocks: e.blocks,
+      },
+    };
+  }
   const campaignId = String(b.campaignId ?? "").trim();
   if (!campaignId) return { ok: false, erro: "campaignId obrigatório" };
-  const acao = b.acao === undefined ? "executar" : b.acao;
   if (acao !== "executar" && acao !== "simular" && acao !== "testar") {
-    return { ok: false, erro: "acao inválida: use executar, simular ou testar" };
+    return { ok: false, erro: "acao inválida: use executar, simular, testar, previa ou upload" };
   }
   const limit = typeof b.limit === "number" ? b.limit : 100;
   const para = typeof b.para === "string" && b.para.trim() ? b.para.trim() : null;

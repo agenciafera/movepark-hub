@@ -10,7 +10,10 @@
 import { validateCanvas } from "./canvas.ts";
 import { type Canvas, renderMergeTags } from "./engine.ts";
 import { type Actor, actorJson, runCampaign } from "./run.ts";
-import { enviarTeste, simularCampanha } from "./simulate.ts";
+import { enviarTeste, previaDoEmail, simularCampanha } from "./simulate.ts";
+import { hostsDeImagem, validarBlocos } from "./email-blocos.ts";
+import { contextoDaCampanha, montarEmailDoNo } from "./email-dados.ts";
+import { siteUrl } from "../email.ts";
 import { calendario, hojeEmBrasilia } from "./calendario.ts";
 import { oportunidadesDeHoje } from "./oportunidades.ts";
 
@@ -32,9 +35,10 @@ export const MARKETING_HANDLED = [
   "marketing_list_leads", "marketing_list_coupons", "marketing_get_dispatch_config",
   "marketing_get_opportunities", "marketing_get_breakdown", "marketing_get_trend",
   "marketing_get_calendar", "marketing_measure_campaign", "marketing_simulate_campaign",
+  "marketing_list_email_models", "marketing_preview_email",
   "marketing_save_segment", "marketing_delete_segment", "marketing_save_campaign",
   "marketing_set_campaign_status", "marketing_move_lead", "marketing_save_coupon",
-  "marketing_set_coupon_active", "marketing_set_dispatch_config", "marketing_send_test", "marketing_run_campaign",
+  "marketing_set_coupon_active", "marketing_set_dispatch_config", "marketing_send_test", "marketing_save_email_model", "marketing_run_campaign",
   "marketing_set_dispatch_enabled",
 ] as const;
 
@@ -285,6 +289,36 @@ export async function callMarketing(
       };
     }
 
+    case "marketing_list_email_models":
+      return {
+        modelos: await rows(
+          db.from("marketing_email_model")
+            .select("id, name, description, subject, preheader, blocks, updated_at")
+            .is("deleted_at", null)
+            .order("name"),
+        ),
+      };
+
+    case "marketing_preview_email": {
+      let email = { subject: txt(a.subject) ?? "", preheader: txt(a.preheader), blocks: a.blocks as unknown };
+      if (a.campaign_id && a.node_id) {
+        const { data: camp } = await db.from("marketing_campaign")
+          .select("canvas")
+          .eq("id", String(a.campaign_id))
+          .is("deleted_at", null)
+          .maybeSingle();
+        const node = ((camp?.canvas as Canvas | null)?.nodes ?? []).find((n) => n.id === String(a.node_id));
+        if (!node || node.type !== "email") throw new Error("Nó de e-mail não encontrado nesta campanha.");
+        email = {
+          subject: String(node.data?.subject ?? ""),
+          preheader: (node.data?.preheader as string | null) ?? null,
+          blocks: node.data?.blocks ?? [],
+        };
+      }
+      const r = await previaDoEmail(db, { campaignId: txt(a.campaign_id), email });
+      return { channel: "email", subject: r.subject, body: r.html, problemas: r.problemas };
+    }
+
     case "marketing_simulate_campaign":
       return await (deps.simular ?? simularCampanha)(db, String(a.campaign_id), actor);
 
@@ -320,12 +354,9 @@ export async function callMarketing(
         doc = (data?.doc ?? {}) as Record<string, unknown>;
       }
       if (node.type === "email") {
-        return {
-          channel: "email",
-          contact_key: chave,
-          subject: renderMergeTags(String(node.data?.subject ?? ""), doc),
-          body: renderMergeTags(String(node.data?.body ?? ""), doc, { escape: true }),
-        };
+        const ctx = await contextoDaCampanha(db, locsDaCampanha);
+        const montado = montarEmailDoNo(node, doc, ctx, `${siteUrl()}/descadastro`);
+        return { channel: "email", contact_key: chave, subject: montado.subject, body: montado.html };
       }
       return {
         channel: "whatsapp",
@@ -515,6 +546,23 @@ export async function callMarketing(
         p_email_from: null,
         p_actor: ator,
       });
+
+    case "marketing_save_email_model": {
+      // @ts-expect-error - Deno global
+      const hosts = hostsDeImagem(siteUrl(), Deno.env.get("SUPABASE_URL") ?? "");
+      const problemas = validarBlocos(a.blocks, hosts);
+      if (problemas.length > 0) return { ok: false, erro: problemas.join(" ") };
+      const id = await rpc(db, "marketing_save_email_model", {
+        p_model_id: txt(a.model_id),
+        p_name: String(a.name ?? ""),
+        p_description: txt(a.description),
+        p_subject: String(a.subject ?? ""),
+        p_preheader: txt(a.preheader),
+        p_blocks: a.blocks,
+        p_actor: ator,
+      });
+      return { model_id: id };
+    }
 
     case "marketing_send_test":
       return await (deps.testar ?? enviarTeste)(db, String(a.campaign_id), {

@@ -45,7 +45,7 @@ Deno.test("lerPedido: simular e testar com o endereço", () => {
 Deno.test("lerPedido: ação desconhecida recusa", () => {
   assertEquals(lerPedido({ campaignId: "c-1", acao: "disparar_tudo" }), {
     ok: false,
-    erro: "acao inválida: use executar, simular ou testar",
+    erro: "acao inválida: use executar, simular, testar, previa ou upload",
   });
 });
 
@@ -68,4 +68,19 @@ Deno.test("a rotina roda campanha em andamento e agendada que já chegou na hora
   for (const status of ["draft", "paused", "done", "archived"]) {
     assertEquals(deveRodarNaRotina({ status, scheduled_at: null }, agora), false);
   }
+});
+
+Deno.test("lerPedido: prévia não exige campanha e leva o e-mail", () => {
+  assertEquals(lerPedido({ acao: "previa", email: { subject: "Oi", blocks: [] } }), {
+    ok: true,
+    acao: "previa",
+    campaignId: null,
+    locationIds: null,
+    email: { subject: "Oi", preheader: null, blocks: [] },
+  });
+});
+
+Deno.test("lerPedido: upload só JPG ou PNG", () => {
+  assertEquals(lerPedido({ acao: "upload", tipo: "image/png" }), { ok: true, acao: "upload", tipo: "image/png" });
+  assertEquals(lerPedido({ acao: "upload", tipo: "image/gif" }), { ok: false, erro: "a imagem precisa ser JPG ou PNG" });
 });

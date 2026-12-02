@@ -35,11 +35,13 @@ export async function contextoDaCampanha(
   if (!locationIds || locationIds.length === 0) return { ...CONTEXTO_VAZIO, unidades: [], fotos: [] };
   const site = (opts.site ?? siteUrl()).replace(/\/+$/, "");
   const fetcher = opts.fetcher ?? fetch;
-  const { data } = await admin
+  const { data, error } = await admin
     .from("location")
     .select(`id, name, public_slug, photos, destination:destination(name, public_slug), ${LOCATION_BRAND_SELECT}`)
     .in("id", locationIds)
     .is("deleted_at", null);
+  // Sem a unidade o e-mail ainda sai (topo da Movepark, sem card); o erro fica no log da Edge.
+  if (error) console.warn("[marketing] leitura das unidades do e-mail falhou:", error.message);
   const linhas = ((data ?? []) as Array<Record<string, unknown>>).slice();
   if (linhas.length === 0) return { ...CONTEXTO_VAZIO, unidades: [], fotos: [] };
   const ordem = (id: unknown) => locationIds.indexOf(String(id));

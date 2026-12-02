@@ -152,3 +152,27 @@ Deno.test("resultado da campanha usa 30 dias por padrão", async () => {
     args: { p_campaign_id: "c-1", p_window_days: 30 },
   });
 });
+
+Deno.test("salvar modelo com bloco ruim devolve o problema e não grava", async () => {
+  const db = bancoFalso({ marketing_save_email_model: "m-1" });
+  const r = await callMarketing(db, ator, "marketing_save_email_model", {
+    name: "X",
+    subject: "Oi",
+    blocks: [{ type: "botao", rotulo: "Ir", link: "http://x" }],
+  }, semAviso);
+  assertEquals(r, { ok: false, erro: "Bloco 1 (botão): o link precisa começar com https://." });
+  assertEquals(db.chamadas.some((c) => c.fn === "marketing_save_email_model"), false);
+});
+
+Deno.test("salvar modelo válido grava pelo RPC auditado com o ator", async () => {
+  const db = bancoFalso({ marketing_save_email_model: "m-1" });
+  const r = await callMarketing(db, ator, "marketing_save_email_model", {
+    name: "Abandono",
+    subject: "Oi {{nome}}",
+    blocks: [{ type: "titulo", texto: "Sua vaga" }],
+  }, semAviso);
+  assertEquals(r, { model_id: "m-1" });
+  const c = db.chamadas.find((x) => x.fn === "marketing_save_email_model");
+  assertEquals(c?.args.p_name, "Abandono");
+  assertEquals((c?.args.p_actor as { kind: string }).kind, "api_key");
+});

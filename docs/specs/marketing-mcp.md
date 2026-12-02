@@ -144,6 +144,8 @@ entre registros" em `mcp.md`).
 | `marketing_get_contact` | `email` ou `phone` ou `contact_key` | Documento completo do contato, RFM, cartões de lead e mensagens recebidas |
 | `marketing_list_campaigns` | nada | Campanhas com status, público e estatística |
 | `marketing_get_campaign` | `campaign_id` | Fluxo, segmento, estacionamento (empresa e unidades), matrículas por status, problemas de prontidão (inclusive falta de estacionamento), últimas mensagens e gasto (`marketing_campaign_cost`) |
+| `marketing_list_email_models` | nada | Modelos de e-mail de campanha (nome, descrição, assunto, pré-texto, blocos). Ver [email-de-campanha-em-blocos.md](./email-de-campanha-em-blocos.md) |
+| `marketing_preview_email` | `subject`, `preheader?`, `blocks` ou `campaign_id` + `node_id` | O e-mail montado pelo montador do envio (`{ channel, subject, body }`, desenhado no chat), com uma pessoa real do estacionamento da campanha, e os problemas dos blocos |
 | `marketing_simulate_campaign` | `campaign_id` | Teste de mesa sem gravar nada: estacionamento, quem entra contra o teto por execução, quem recebe o quê, quem fica de fora e por quê, exemplo montado, custo previsto e gasto. Ver [marketing-automation.md](./marketing-automation.md) § 7.6 |
 | `marketing_render_message` | `campaign_id`, `node_id`, `contact_key?` | Assunto e corpo montados para um contato, sem enviar |
 | `marketing_list_leads` | `stage_key?`, `location_ids?`, `search?` | Cartões do quadro |
@@ -171,6 +173,7 @@ leem só `marketing_*` e `booking`, e nunca `wl_booking`.
 | `marketing_save_coupon` | os campos de `manager_upsert_platform_coupon` | Cria ou edita cupom da Movepark |
 | `marketing_set_coupon_active` | `coupon_id`, `active` | Pausa ou reativa |
 | `marketing_set_dispatch_config` | `test_recipient?`, `daily_cap?` | Destinatário de ensaio e teto diário. O remetente e o teto por execução não mudam por aqui |
+| `marketing_save_email_model` | `model_id?`, `name`, `description?`, `subject`, `preheader?`, `blocks` | Cria ou edita um modelo de e-mail (RPC auditada). Bloco inválido volta como problema e não grava |
 | `marketing_send_test` | `campaign_id`, `to?`, `contact_key?` | Manda os e-mails da campanha para um endereço da lista fechada `marketing_test_addresses`, com `[Teste]` no assunto. Recusa qualquer outro endereço; não matricula nem conta no teto do dia ([marketing-automation.md](./marketing-automation.md) § 7.7) |
 
 ### Disparo (`marketing:dispatch`)

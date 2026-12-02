@@ -33,10 +33,16 @@ const DEFINICAO = {
   description:
     'Árvore do segmento: {"match":"all"|"any","rules":[{"field","op","value"} ou outro grupo]}. Campos e operadores em marketing_list_segment_fields.',
 };
+const BLOCOS = {
+  type: "array",
+  items: { type: "object" },
+  description:
+    'Blocos do e-mail, em ordem. Tipos: titulo {texto}; texto {texto, aceita **negrito**, *itálico* e [rótulo](https://...)}; botao {rotulo, link https, estilo "cheio" ou "contorno"}; imagem {url https do movepark.co ou do Storage, JPG ou PNG, alt, link?}; cupom {codigo de cupom ativo, descricao?}; estacionamento {location_id? de uma unidade da campanha}; divisor {}. Marcações: {{nome}}, {{reservas}}, {{ticket_medio}}, {{total_gasto}}, {{dias_sem_comprar}}, {{carro}}. Nunca HTML.',
+};
 const FLUXO = {
   type: "object",
   description:
-    'Fluxo da campanha: {"nodes":[{"id","type","data"}],"edges":[{"from","to","branch"?}]}. type: trigger (data.modo: "continua" pega quem entrar no segmento enquanto a campanha estiver ligada e roda sozinha a cada 15 minutos das 8h às 21h com a chave geral ligada; "unica", o padrão, pega quem está no segmento agora e fecha), email (data.subject, data.body com {{nome}} etc.), whatsapp (data.template, data.params), wait (data.hours), condition (data.field, data.op, data.value; arestas com branch "yes"/"no"), exit.',
+    'Fluxo da campanha: {"nodes":[{"id","type","data"}],"edges":[{"from","to","branch"?}]}. type: trigger (data.modo: "continua" pega quem entrar no segmento enquanto a campanha estiver ligada e roda sozinha a cada 15 minutos das 8h às 21h com a chave geral ligada; "unica", o padrão, pega quem está no segmento agora e fecha), email (data.subject, data.preheader e data.blocks, no formato de marketing_preview_email; data.body com HTML é o formato antigo, não use), whatsapp (data.template, data.params), wait (data.hours), condition (data.field, data.op, data.value; arestas com branch "yes"/"no"), exit.',
 };
 
 export const MARKETING_TOOLS: MarketingToolDef[] = [
@@ -121,6 +127,19 @@ export const MARKETING_TOOLS: MarketingToolDef[] = [
     scope: "marketing:read",
     description: "Uma campanha: fluxo, segmento, estacionamento (empresa e unidades), matrículas por status, problemas que impedem executar, as últimas mensagens e o gasto até agora (mensagens enviadas, custo em reais e média por mensagem).",
     inputSchema: obj({ campaign_id: UUID }, ["campaign_id"]),
+  },
+  {
+    name: "marketing_list_email_models",
+    scope: "marketing:read",
+    description: "Modelos de e-mail de campanha salvos, com nome, descrição, assunto, pré-texto e blocos. Comece por um modelo e adapte à campanha.",
+    inputSchema: obj({}),
+  },
+  {
+    name: "marketing_preview_email",
+    scope: "marketing:read",
+    description:
+      "Monta o e-mail pronto, como o cliente vê, a partir de blocos (subject, preheader, blocks) ou de um nó de uma campanha (campaign_id + node_id), com uma pessoa real do estacionamento da campanha. Devolve os problemas dos blocos. A tela desenha a prévia: mostre antes de salvar o e-mail.",
+    inputSchema: obj({ campaign_id: UUID, node_id: S, subject: S, preheader: S, blocks: BLOCOS }),
   },
   {
     name: "marketing_simulate_campaign",
@@ -300,6 +319,15 @@ export const MARKETING_TOOLS: MarketingToolDef[] = [
     scope: "marketing:write",
     description: "Troca o destinatário de ensaio (todo e-mail vai para ele em vez do cliente; vazio desliga) e o teto diário de envios. O remetente e o teto de pessoas por execução não mudam por aqui: só pela tela do Manager.",
     inputSchema: obj({ test_recipient: S, daily_cap: INT }),
+  },
+  {
+    name: "marketing_save_email_model",
+    scope: "marketing:write",
+    description: "Cria (sem model_id) ou edita um modelo de e-mail reutilizável. Recusa bloco inválido e devolve os problemas.",
+    inputSchema: obj(
+      { model_id: UUID, name: S, description: S, subject: S, preheader: S, blocks: BLOCOS },
+      ["name", "subject", "blocks"],
+    ),
   },
   {
     name: "marketing_send_test",

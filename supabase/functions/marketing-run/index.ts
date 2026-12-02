@@ -11,6 +11,11 @@
 // simular           → teste de mesa (simulate.ts): quem recebe, quem fica de fora, custo. Não grava.
 // testar            → manda os e-mails da campanha para `para`, que precisa estar na lista fechada
 //                     marketing_test_addresses. Não matricula nem conta no teto do dia.
+// previa            → { campaignId?, locationIds?, email: { subject, preheader?, blocks } }: o e-mail
+//                     montado pelo mesmo montador do envio, os problemas dos blocos e as fotos de
+//                     e-mail das unidades. Não grava nada (docs/specs/email-de-campanha-em-blocos.md).
+// upload            → { tipo: "image/jpeg" | "image/png" }: URL assinada para subir a imagem no
+//                     bucket público marketing-media, e a URL pública que vai no bloco.
 //
 // Quem pode chamar: hub_admin (JWT do painel). É ferramenta de disparo em massa, então a trava é
 // explícita e não depende só de `verify_jwt`.
@@ -24,7 +29,7 @@
 // @ts-expect-error - Deno remote import
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { type Actor, runCampaign, RunError } from "../_shared/marketing/run.ts";
-import { enviarTeste, simularCampanha } from "../_shared/marketing/simulate.ts";
+import { enviarTeste, previaDoEmail, simularCampanha } from "../_shared/marketing/simulate.ts";
 import { deveRodarNaRotina, lerPedido } from "./logic.ts";
 
 const corsHeaders = {
@@ -115,6 +120,21 @@ Deno.serve(async (req: Request) => {
 
   const ator: Actor = { kind: "hub_admin", id: userData.user.id, label: userData.user.email ?? "hub_admin" };
   try {
+    if (pedido.acao === "previa") {
+      return json(await previaDoEmail(admin, {
+        campaignId: pedido.campaignId,
+        locationIds: pedido.locationIds,
+        email: pedido.email,
+      }));
+    }
+    if (pedido.acao === "upload") {
+      const ext = pedido.tipo === "image/png" ? "png" : "jpg";
+      const path = `campanhas/${crypto.randomUUID()}.${ext}`;
+      const { data, error } = await admin.storage.from("marketing-media").createSignedUploadUrl(path);
+      if (error || !data) throw new RunError(400, error?.message ?? "não deu para preparar o envio da imagem");
+      const { data: pub } = admin.storage.from("marketing-media").getPublicUrl(path);
+      return json({ path, token: data.token, url: pub.publicUrl });
+    }
     if (pedido.acao === "simular") return json(await simularCampanha(admin, pedido.campaignId, ator));
     if (pedido.acao === "testar") {
       return json(await enviarTeste(admin, pedido.campaignId, { para: pedido.para, actor: ator }));
