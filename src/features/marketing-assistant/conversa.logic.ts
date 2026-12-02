@@ -84,6 +84,8 @@ const GRUPOS: Record<string, Grupo> = {
   marketing_get_calendar: "calendario",
   marketing_measure_campaign: "resultado",
   marketing_simulate_campaign: "simulacao",
+  marketing_preview_email: "mensagem",
+  marketing_save_email_model: "gravacao",
   marketing_send_test: "teste",
 };
 
@@ -144,6 +146,17 @@ const ROTULOS: Record<string, [string, string, string]> = {
     "Não conseguiu fazer o teste de mesa",
   ],
   marketing_send_test: ["Enviando o teste…", "Enviou o teste", "Não conseguiu enviar o teste"],
+  marketing_list_email_models: [
+    "Lendo os modelos de e-mail…",
+    "Leu os modelos de e-mail",
+    "Não conseguiu ler os modelos de e-mail",
+  ],
+  marketing_preview_email: [
+    "Montando a prévia do e-mail…",
+    "Montou a prévia do e-mail",
+    "Não conseguiu montar a prévia do e-mail",
+  ],
+  marketing_save_email_model: ["Salvando o modelo…", "Salvou o modelo", "Não conseguiu salvar o modelo"],
   marketing_set_dispatch_enabled: [
     "Preparando a mudança da chave geral…",
     "Preparou a mudança da chave geral",
@@ -206,6 +219,8 @@ export function linkDaGravacao(
       return { rotulo: "Abrir os cupons", href: "/manager/marketing/cupons" };
     case "marketing_set_dispatch_config":
       return { rotulo: "Abrir as campanhas", href: "/manager/marketing/campanhas" };
+    case "marketing_save_email_model":
+      return { rotulo: "Abrir os modelos", href: "/manager/marketing/modelos" };
     default:
       return null;
   }

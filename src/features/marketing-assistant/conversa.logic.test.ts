@@ -224,3 +224,15 @@ describe("próximos passos", () => {
     expect(m.passos).toEqual([]);
   });
 });
+
+describe("e-mail em blocos no chat", () => {
+  it("prévia desenha como mensagem e modelo salvo como gravação com link", () => {
+    expect(grupoDaTool("marketing_preview_email")).toBe("mensagem");
+    expect(grupoDaTool("marketing_save_email_model")).toBe("gravacao");
+    expect(linkDaGravacao("marketing_save_email_model", {}, { model_id: "m-1" })).toEqual({
+      rotulo: "Abrir os modelos",
+      href: "/manager/marketing/modelos",
+    });
+    expect(rotuloDaTool("marketing_preview_email", "pronta")).toBe("Montou a prévia do e-mail");
+  });
+});
