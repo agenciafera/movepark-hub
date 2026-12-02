@@ -70,8 +70,9 @@ begin
   insert into public.marketing_segment(id, name, slug, definition)
     values (seg, 'Mkt teste', 'mkt-teste-segmento',
             '{"match":"all","rules":[{"field":"email","op":"eq","value":"mkt-teste-cliente@ex.com"}]}'::jsonb);
-  insert into public.marketing_campaign(id, name, slug, segment_id, send_cap)
-    values (camp, 'Mkt teste', 'mkt-teste-campanha', seg, 10);
+  -- Com unidade: desde 20261211100000 campanha sem estacionamento não matricula.
+  insert into public.marketing_campaign(id, name, slug, segment_id, send_cap, location_ids)
+    values (camp, 'Mkt teste', 'mkt-teste-campanha', seg, 10, array[loc]);
 
   perform set_config('test.loc', loc::text, false);
   perform set_config('test.adm', adm::text, false);
