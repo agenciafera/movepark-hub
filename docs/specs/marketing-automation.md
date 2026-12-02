@@ -327,7 +327,9 @@ por uma campanha contínua não entra de novo nela.
 
 ### 7.3 As travas, nesta ordem
 
-`decideSend` decide, e a ordem é a mesma da lei antes do produto:
+Antes de qualquer envio, a matrícula exige estacionamento de uma empresa só e respeita o teto por
+execução (§ 7.5). Depois, por mensagem, `decideSend` decide, e a ordem é a mesma da lei antes do
+produto:
 
 1. **Supressão** (bounce, reclamação, descadastro) vence tudo. Desde 02/12/2026 a devolução
    permanente e a reclamação de spam que a SES manda (`email_event`, Edge `ses-events`) entram
@@ -343,6 +345,72 @@ religar e reenviar), `suppressed` é decisão do contato (não se reverte sozinh
 
 `marketing_test_recipient`, quando preenchido, manda **todo** e-mail para esse endereço em vez do
 cliente. É o modo de ensaio com o disparo ligado.
+
+### 7.5 Uma empresa por campanha e teto por execução (02/12/2026)
+
+Pedido do Kallef antes da primeira execução: nunca misturar estacionamentos e nunca disparar para
+muita gente por engano. Migration `20261211100000_marketing_trava_simulacao_custo.sql`, teste
+`marketing_trava_simulacao_custo.test.sql`.
+
+- **Uma empresa por campanha.** `location_ids` precisa ter as unidades de uma única empresa. Salvar
+  unidades de empresas diferentes é recusado pelo gatilho `marketing_campaign_scope_guard`, venha de
+  onde vier (tela, MCP, SQL). Campanha **sem** unidade salva como rascunho, mas não matricula:
+  `marketing_enroll_campaign` recusa com o motivo de `marketing_scope_problem`. A regra de quem entra
+  mora numa função só, `marketing_campaign_eligible`, usada pela matrícula e pela simulação, e ela
+  não devolve ninguém sem escopo válido: nunca cai no documento da rede inteira. Antes, campanha sem
+  unidade pegava a base toda (o rascunho de abandono juntava 32 clientes da Pare Seguro e 2 da
+  Abbapark).
+- **O envio lê o documento da unidade da campanha.** `marketing_due_enrollments` passou a montar o
+  documento com `location_ids` da campanha. Antes usava o da rede: a condição "já comprou?" e as
+  marcações `{{reservas}}` e `{{total_gasto}}` contavam reserva de outro estacionamento. A prévia
+  `marketing_render_message` também recorta pela unidade da campanha.
+- **Teto de pessoas por execução** (`app_setting.marketing_run_audience_cap`, 50). A matrícula
+  **recusa** quando a rodada colocaria mais gente que isso, em vez de cortar calado; a saída é baixar
+  o teto da campanha (`send_cap`) ou dividir o segmento. A rodada também não processa mais do que o
+  teto, venha o `limit` de onde vier. Só muda pela tela do Manager (`marketing_set_dispatch_config`
+  com `p_run_cap`, exige `is_hub_admin()`): a IA lê, não mexe.
+
+### 7.6 Teste de mesa (simulação)
+
+Opcional (decisão do Kallef em 02/12/2026), mas é o que o agente faz antes de propor executar e o
+que o cartão de execução mostra. Botão **Simular** na campanha, tool `marketing_simulate_campaign` e
+Edge `marketing-run` com `acao: "simular"`.
+
+O banco entrega os dados sem gravar nada (`marketing_simulate_campaign`: escopo, quem entraria,
+quem já está com passo vencido, gasto, config de disparo e base de custo) e
+`_shared/marketing/simulate.ts` anda o fluxo com as mesmas funções do motor (`nextStep`,
+`decideSend`, `renderMergeTags`). Mostra: se pode executar e o que bloqueia, estacionamento, quantos
+entram contra o teto, quem recebe o quê por canal, quem fica de fora e por quê, um exemplo montado,
+a lista de pessoas (nome curto e e-mail mascarado) e o custo. A conta considera a chave geral ligada
+e avisa à parte se ela está desligada ou se o destinatário de ensaio desvia os e-mails. "Até o fim
+do fluxo" pula as esperas e lê as condições com o documento de agora, então é o máximo. A simulação
+fica na auditoria (`campaign.simulate`).
+
+### 7.7 Envio de teste
+
+Tool `marketing_send_test` e botão **Enviar teste** no painel da simulação. Manda os e-mails do
+caminho da campanha, com `[Teste]` no assunto e os dados de uma pessoa real do público que receberia
+o e-mail, para um endereço da **lista fechada** `app_setting.marketing_test_addresses` (hoje
+`kallef@orbitaldev.com.br` e `leo.henrique@movepark.co`). Qualquer outro endereço é recusado. A lista
+só muda no banco, nunca pela IA. Não matricula, não grava `marketing_message`, não conta no teto do
+dia e funciona com a chave desligada. O link de descadastro vai sem token, para um clique no teste
+não descadastrar o cliente usado de exemplo. WhatsApp não tem envio de teste. Fica na auditoria
+(`campaign.test_send`).
+
+### 7.8 Custo
+
+Base em `app_setting.marketing_cost_basis` (JSON com fonte e data), lida por
+`_shared/marketing/custo.ts`. Em 02/12/2026: Amazon SES a US$ 0,10 por mil e-mails; Meta, Brasil, a
+US$ 0,0625 por mensagem de marketing entregue (US$ 0,0068 utilidade), tabela vigente desde
+01/10/2026; dólar PTAX de 02/12/2026 a R$ 5,5912. Por mensagem: e-mail R$ 0,00056, WhatsApp
+R$ 0,34945. WhatsApp de campanha é sempre contado como marketing, a categoria mais cara.
+
+Cada envio grava `marketing_message.cost_brl` na hora, com a base do momento, então o gasto passado
+não muda quando a base for atualizada (o que já tinha saído ganhou custo pela base de 02/12).
+Leituras: `marketing_campaign_cost` (gasto, mensagens e média por mensagem da campanha) e
+`marketing_cost_overview` (mês, total, média por campanha e por mensagem). A previsão sai na
+simulação, no cartão de execução do assistente e na aba Mensagens; o gasto da operação, no painel de
+disparo da lista de campanhas. Para atualizar a cotação ou o preço, troque o JSON da base.
 
 ### 7.4 Descadastro
 
@@ -462,3 +530,10 @@ dias com 286 criadas, 137 pagas, 142 expiradas e 7 canceladas.
 - **Avisos da SES ligados.** Tópico `movepark-ses-eventos`, inscrição da Edge `ses-events` e
   configuration set `movepark-eventos` como padrão de `movepark.co` (ver `email-eventos-ses.md`).
   Devolução permanente e reclamação passam a bloquear o contato na hora.
+- **Abandono separado por empresa (§ 7.5).** O rascunho virou "Recuperação de abandono, Pare Seguro
+  (contínua)" (unidade Aeroporto de Guarulhos) e nasceu "Recuperação de abandono, Abbapark
+  (contínua)" (Aeroporto Afonso Pena), com o mesmo segmento e o mesmo e-mail. Teste de mesa da Pare
+  Seguro em 02/12: 5 pessoas entram, 3 e-mails saem, 1 fica de fora sem e-mail e 1 sem
+  consentimento, custo abaixo de um centavo. O envio de teste chegou a `kallef@orbitaldev.com.br`
+  (entrega confirmada pela SES) sem matricular ninguém. A Abbapark não tinha ninguém no segmento
+  naquela hora.

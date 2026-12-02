@@ -461,6 +461,7 @@ Baseada em análise dos projetos legados `movepark-backoffice-v4` e `movepark-ne
 | `20261209174000_aerovalet_sai_terminais_guarulhos.sql` | **A Aerovalet sai do texto, Terminais 1, 2 e 3 (27/11/2026):** os três posts por terminal em pt, en e es (24 campos), com distância de cada pátio a cada terminal no PostGIS. Ver `rotina-mensal-frescor.md` |
 | `20261209175000_aerovalet_sai_mensal_guarulhos.sql` | **A Aerovalet sai do texto, mensal de Guarulhos (27/11/2026):** pt, en e es (6 campos); a seção dos degraus passa a explicar o pacote fixo de 15 a 30 diárias da Pare Seguro. Junto, o `bloco-de-fato.mjs` deixa de anunciar diária avulsa com mínimo de 2 diárias. Ver `rotina-mensal-frescor.md` |
 | `20261209176000_aerovalet_sai_donas_guarulhos.sql` | **A Aerovalet sai do texto, donas de Guarulhos (27/11/2026):** preço, estacionamento próximo e como estacionar barato (9 campos), com o bloco em números saído do `lint:bloco-fato -- --print GRU`. Ver `rotina-mensal-frescor.md` |
+| `20261211100000_marketing_trava_simulacao_custo.sql` | **Campanha sem mistura de estacionamento, com teto, teste de mesa e custo (02/12/2026):** gatilho que recusa unidades de empresas diferentes, matrícula que recusa campanha sem unidade e rodada acima do teto por execução (`marketing_run_audience_cap`, 50), documento do envio recortado pela unidade da campanha, `marketing_simulate_campaign` (não grava), lista fechada de endereços de teste, base de custo e `marketing_message.cost_brl`. Ver `marketing-automation.md` § 7.5 a 7.8 |
 
 ## Pendências
 

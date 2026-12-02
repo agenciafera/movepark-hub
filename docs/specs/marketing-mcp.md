@@ -143,11 +143,12 @@ entre registros" em `mcp.md`).
 | `marketing_list_contacts` | `segment_id` ou `definition` ou `rfm_segment`, `location_ids?`, `limit?` | Contatos com nome, e-mail, telefone e comportamento |
 | `marketing_get_contact` | `email` ou `phone` ou `contact_key` | Documento completo do contato, RFM, cartões de lead e mensagens recebidas |
 | `marketing_list_campaigns` | nada | Campanhas com status, público e estatística |
-| `marketing_get_campaign` | `campaign_id` | Fluxo, segmento, matrículas por status, problemas de prontidão e últimas mensagens |
+| `marketing_get_campaign` | `campaign_id` | Fluxo, segmento, estacionamento (empresa e unidades), matrículas por status, problemas de prontidão (inclusive falta de estacionamento), últimas mensagens e gasto (`marketing_campaign_cost`) |
+| `marketing_simulate_campaign` | `campaign_id` | Teste de mesa sem gravar nada: estacionamento, quem entra contra o teto por execução, quem recebe o quê, quem fica de fora e por quê, exemplo montado, custo previsto e gasto. Ver [marketing-automation.md](./marketing-automation.md) § 7.6 |
 | `marketing_render_message` | `campaign_id`, `node_id`, `contact_key?` | Assunto e corpo montados para um contato, sem enviar |
 | `marketing_list_leads` | `stage_key?`, `location_ids?`, `search?` | Cartões do quadro |
 | `marketing_list_coupons` | nada | Cupons da Movepark com uso |
-| `marketing_get_dispatch_config` | nada | Chave geral, teto diário, enviados hoje, destinatário de ensaio e remetente |
+| `marketing_get_dispatch_config` | nada | Chave geral, teto diário, teto por execução, enviados hoje, destinatário de ensaio, lista de endereços de teste, remetente e base de custo |
 | `marketing_get_opportunities` | `location_ids?` | Oportunidades de hoje (27/11/2026): por jogada do manual, público, alcance por e-mail, ticket médio, porquê, segmento pronto e a frase do pedido. Ver [assistente-marketing-proativo.md](./assistente-marketing-proativo.md) § 4 |
 | `marketing_get_breakdown` | `dimension`, `definition?`, `location_ids?` | A base de compradores, ou um segmento, dividida por aeroporto, tarifa, canal, origem do tráfego, pagamento, faixa de ticket ou dia da semana da entrada |
 | `marketing_get_trend` | `granularity?`, `from?`, `to?`, `location_ids?` | Compras, abandonos e receita por dia ou semana, até 20 períodos |
@@ -164,18 +165,19 @@ leem só `marketing_*` e `booking`, e nunca `wl_booking`.
 |---|---|---|
 | `marketing_save_segment` | `segment_id?`, `name`, `definition`, `description?`, `location_ids?` | Cria ou edita. Campo ou operador desconhecido é recusado. Segmento de sistema não muda |
 | `marketing_delete_segment` | `segment_id` | Soft delete; recusa segmento de sistema e segmento de campanha em andamento |
-| `marketing_save_campaign` | `campaign_id?`, `name`, `segment_id`, `location_ids?`, `canvas?`, `send_cap?` | Cria ou edita, sempre como rascunho ou pausada. Devolve os problemas de prontidão |
+| `marketing_save_campaign` | `campaign_id?`, `name`, `segment_id`, `location_ids`, `canvas?`, `send_cap?` | Cria ou edita, sempre como rascunho ou pausada. `location_ids` são unidades de **uma** empresa: empresas diferentes são recusadas e sem unidade a campanha não executa. Devolve os problemas de prontidão |
 | `marketing_set_campaign_status` | `campaign_id`, `status` (`draft`, `paused`, `archived`) | `running` e `done` são do motor, não da tool |
 | `marketing_move_lead` | `lead_id`, `stage_key` | Move o cartão (desliga a sincronia automática dele, como na tela) |
 | `marketing_save_coupon` | os campos de `manager_upsert_platform_coupon` | Cria ou edita cupom da Movepark |
 | `marketing_set_coupon_active` | `coupon_id`, `active` | Pausa ou reativa |
-| `marketing_set_dispatch_config` | `test_recipient?`, `daily_cap?` | Destinatário de ensaio e teto diário. O remetente não muda por aqui |
+| `marketing_set_dispatch_config` | `test_recipient?`, `daily_cap?` | Destinatário de ensaio e teto diário. O remetente e o teto por execução não mudam por aqui |
+| `marketing_send_test` | `campaign_id`, `to?`, `contact_key?` | Manda os e-mails da campanha para um endereço da lista fechada `marketing_test_addresses`, com `[Teste]` no assunto. Recusa qualquer outro endereço; não matricula nem conta no teto do dia ([marketing-automation.md](./marketing-automation.md) § 7.7) |
 
 ### Disparo (`marketing:dispatch`)
 
 | Tool | Entrada | O que faz |
 |---|---|---|
-| `marketing_run_campaign` | `campaign_id`, `limit?` (padrão 100, até 500) | Uma rodada do motor, igual ao botão da tela. Recusa fluxo com problema de prontidão |
+| `marketing_run_campaign` | `campaign_id`, `limit?` (padrão 100, até o teto por execução) | Uma rodada do motor, igual ao botão da tela. Recusa fluxo com problema de prontidão, campanha sem estacionamento ou com empresas misturadas, e rodada acima do teto por execução |
 | `marketing_set_dispatch_enabled` | `enabled`, `reason` (obrigatório) | Liga ou desliga a chave geral (`marketing_dispatch_enabled`) |
 
 ## 6. Travas que valem também para a IA
@@ -188,6 +190,9 @@ leem só `marketing_*` e `booking`, e nunca `wl_booking`.
   `app_setting.team_daily_digest_recipients`, dizendo qual chave ligou e o motivo.
 - **Remetente só leitura:** `marketing_email_from` aparece em `marketing_get_dispatch_config` e não
   muda pelo MCP.
+- **Estacionamento e teto (02/12/2026):** campanha só matricula com unidades de uma empresa e nunca
+  mais gente que o teto por execução (`marketing_run_audience_cap`, 50), que a IA lê e não muda. O
+  envio de teste só vai para a lista fechada `marketing_test_addresses`, que também não muda pelo MCP.
 - **Escopo por tool:** o dispatcher do MCP já trata tool fora de escopo como inexistente (`isToolCallable`).
 
 ## 7. Testes
