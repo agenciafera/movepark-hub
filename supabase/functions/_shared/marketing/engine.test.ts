@@ -2,6 +2,8 @@ import { assertEquals } from "jsr:@std/assert";
 import {
   advancesAfterDelivery,
   type Canvas,
+  fechaCampanha,
+  modoDaCampanha,
   decideSend,
   MAX_DELIVERY_ATTEMPTS,
   nextStep,
@@ -276,4 +278,18 @@ Deno.test("advancesAfterDelivery: falha tenta de novo até o teto e depois segue
   assertEquals(advancesAfterDelivery("failed", 1), false);
   assertEquals(advancesAfterDelivery("failed", MAX_DELIVERY_ATTEMPTS - 1), false);
   assertEquals(advancesAfterDelivery("failed", MAX_DELIVERY_ATTEMPTS), true);
+});
+
+Deno.test("modo da campanha: contínua só quando a Entrada pede; fluxo antigo é envio único", () => {
+  const com = (data?: Record<string, unknown>): Canvas => ({ nodes: [{ id: "t", type: "trigger", data }], edges: [] });
+  assertEquals(modoDaCampanha(com({ modo: "continua" })), "continua");
+  assertEquals(modoDaCampanha(com({ modo: "unica" })), "unica");
+  assertEquals(modoDaCampanha(com()), "unica");
+  assertEquals(modoDaCampanha({ nodes: [], edges: [] }), "unica");
+});
+
+Deno.test("campanha contínua não fecha quando a leva termina; a única fecha", () => {
+  assertEquals(fechaCampanha(0, "unica"), true);
+  assertEquals(fechaCampanha(0, "continua"), false);
+  assertEquals(fechaCampanha(3, "unica"), false);
 });

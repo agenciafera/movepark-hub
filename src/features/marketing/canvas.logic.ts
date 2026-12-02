@@ -30,6 +30,17 @@ export type CampaignCanvas = {
   edges: CampaignEdge[];
 };
 
+export type ModoDaCampanha = "continua" | "unica";
+
+/**
+ * Como a campanha pega gente, guardado na Entrada (`data.modo`). Espelho de `modoDaCampanha` do
+ * motor (supabase/functions/_shared/marketing/engine.ts). Sem a escolha, é envio único.
+ */
+export function modoDaCampanha(canvas: CampaignCanvas): ModoDaCampanha {
+  const entrada = canvas.nodes.find((n) => n.type === "trigger");
+  return entrada?.data?.modo === "continua" ? "continua" : "unica";
+}
+
 export const NODE_LIBRARY: Array<{
   type: CampaignNodeType;
   label: string;

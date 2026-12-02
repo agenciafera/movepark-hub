@@ -342,7 +342,7 @@ export function CampaignCanvasEditor({
 function resumoDoNo(node: CampaignNode): string {
   switch (node.type) {
     case "trigger":
-      return "Quem entra no segmento da campanha";
+      return node.data?.modo === "continua" ? "Quem entrar no segmento, sempre" : "Quem está no segmento agora";
     case "email":
       return String(node.data?.subject || "Sem assunto");
     case "whatsapp":
@@ -385,6 +385,42 @@ function Inspetor({
           </Button>
         )}
       </div>
+
+      {node.type === "trigger" && (
+        <div className="flex flex-col gap-2" role="radiogroup" aria-label="Quem entra na campanha">
+          {[
+            {
+              modo: "unica",
+              titulo: "Uma vez",
+              texto: "Quem está no segmento agora. A campanha fecha quando todos passarem pelo fluxo.",
+            },
+            {
+              modo: "continua",
+              titulo: "Sempre",
+              texto:
+                "Quem entrar no segmento enquanto a campanha estiver ligada. Roda sozinha a cada 15 minutos, das 8h às 21h.",
+            },
+          ].map((o) => {
+            const marcado = (node.data?.modo === "continua" ? "continua" : "unica") === o.modo;
+            return (
+              <button
+                key={o.modo}
+                type="button"
+                role="radio"
+                aria-checked={marcado}
+                onClick={() => set({ modo: o.modo })}
+                className={cn(
+                  "rounded-md border p-2 text-left transition-colors",
+                  marcado ? "border-primary bg-primary/5" : "border-hairline hover:border-primary",
+                )}
+              >
+                <span className="block text-body-sm font-medium text-ink">{o.titulo}</span>
+                <span className="block text-caption-sm text-muted">{o.texto}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {node.type === "email" && (
         <>

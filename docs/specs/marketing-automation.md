@@ -295,11 +295,29 @@ mandar o e-mail do "sim" para quem deu "não" é pior do que não mandar nada.
    condição sem o ramo pedido também conclui. Se depois do envio vem o fim, conclui na hora; se vem
    uma espera, ela começa a contar do envio.
 
+**Contínua ou envio único (02/12/2026).** A Entrada do fluxo guarda `data.modo`:
+
+| Modo | Quem entra | Quando fecha |
+|---|---|---|
+| `unica` (padrão, e todo fluxo anterior a 02/12/2026) | quem está no segmento na hora da execução | quando ninguém mais está pendente |
+| `continua` | quem entrar no segmento enquanto a campanha estiver ligada | nunca sozinha: só pausando |
+
+**A rotina** (`pg_cron` `marketing-run`, a cada 15 minutos das 8h às 21h de Brasília) chama a Edge
+com a chave interna do Vault (`x-marketing-run-key`, conferida por `marketing_run_expected_key`) e
+roda uma rodada de cada campanha em andamento e de cada agendada (`scheduled_at`) que chegou na hora,
+com o ator "servidor". Ela só chama com a chave geral ligada e com trabalho a fazer: desligada, cada
+passagem gravaria uma mensagem segurada por pessoa. A primeira execução de uma campanha continua no
+clique do admin. Limite conhecido: a matrícula é única por campanha e contato, então quem já passou
+por uma campanha contínua não entra de novo nela.
+
 ### 7.3 As travas, nesta ordem
 
 `decideSend` decide, e a ordem é a mesma da lei antes do produto:
 
-1. **Supressão** (bounce, reclamação, descadastro) vence tudo.
+1. **Supressão** (bounce, reclamação, descadastro) vence tudo. Desde 02/12/2026 a devolução
+   permanente e a reclamação de spam que a SES manda (`email_event`, Edge `ses-events`) entram
+   sozinhas em `marketing_suppression` pelo gatilho `email_event_suppress_marketing`. Devolução
+   temporária não bloqueia.
 2. **Consentimento** do canal. `whatsapp_consent` nasce `false`: a Meta exige opt-in ativo.
 3. **Endereço** no canal.
 4. **Chave geral** `marketing_dispatch_enabled`.
@@ -320,6 +338,11 @@ denúncia de spam, que é bem pior do que perder o contato.
 A Edge `marketing-unsubscribe` é `verify_jwt=false` e aceita **só o token aleatório**
 (`unsubscribe_token`), nunca e-mail cru: com e-mail, qualquer um descadastraria qualquer pessoa só
 sabendo o endereço. Responde `{ok:true}` mesmo para token desconhecido, para não virar oráculo.
+
+**Um clique (02/12/2026).** Todo e-mail de campanha leva `List-Unsubscribe` e
+`List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058), que o Gmail e o Yahoo pedem de quem
+manda campanha. O provedor faz POST direto na Edge com o token e o canal na URL
+(`?t=<token>&c=email`), e sai só do e-mail.
 
 Sair de um canal só **não** carimba `unsubscribed_at`: sair do WhatsApp não é sair da base, e
 carimbar faria a matrícula excluir quem ainda aceita e-mail.
@@ -372,24 +395,22 @@ então não carregam gate de papel, e por isso têm `execute` revogado de `anon`
 
 ## 10. Em aberto
 
-- **Agendamento.** `marketing_campaign.scheduled_at` existe e a Edge aceita ser chamada, mas não há
-  cron ligado: hoje a execução é pelo botão. Ligar um `pg_cron` que chame `marketing-run` para
-  campanhas `scheduled` é o passo natural.
+- ~~**Agendamento.**~~ Resolvido em 02/12/2026: rotina `marketing-run` e modo contínuo (§ 7.2). A
+  tela ainda não tem campo para `scheduled_at`; agendar uma data é pelo MCP.
 - **Métrica de abertura e clique.** `marketing_message` grava envio e falha, não engajamento. Pixel e
   link rastreado são decisão à parte (e têm implicação de privacidade).
 - **Templates de WhatsApp.** O nó pede o nome do template aprovado na Meta na mão. Um catálogo lido da
   API da Meta evitaria erro de digitação.
 - **Lead B2B.** O pipeline hoje é de consumidor. `partner_lead` (captação de estacionamento) segue em
   `/manager/partners`, sem integração com este funil.
-- **Consentimento de e-mail.** `marketing_contact.email_consent` nasce `true` e nenhum contato tem
-  `consent_source`, enquanto a Política de Privacidade v3 diz que oferta exige consentimento. A
-  preferência "Ofertas e promoções" da conta (`profiles.preferences.notifications.email_offers`)
-  não chega aqui. Levantado em 25/11/2026 e deixado para depois por decisão do Kallef; **precisa
-  ser resolvido antes de ligar o disparo**.
-- **Teto do dia em UTC.** O `marketing-run` conta o envio do dia a partir da meia-noite UTC (21h em
-  Brasília).
-- **Remetente.** `app_setting.marketing_email_from` está com um Gmail pessoal; o remetente de
-  campanha precisa ser um endereço do domínio da Movepark verificado no SES.
+- **Consentimento de e-mail.** Em 02/12/2026 o Kallef confirmou que toda a base deu opt-in de e-mail
+  na ferramenta de marketing anterior, e os 781 contatos daquele dia ganharam `consent_source` e
+  `consent_at` (migration `20261210200000`). Falta o contato que chega depois: a caixa de oferta no
+  checkout e a preferência "Ofertas e promoções" da conta (`profiles.preferences.notifications.email_offers`)
+  ainda não alimentam `marketing_contact`, e o default de `email_consent` segue `true`.
+- ~~**Teto do dia em UTC.**~~ Resolvido em 02/12/2026: conta da meia-noite de Brasília.
+- ~~**Remetente.**~~ Resolvido em 02/12/2026: `Movepark <ofertas@movepark.co>`, com resposta para
+  `contato@movepark.co` (`app_setting.marketing_email_reply_to`).
 - **Um cartão por tentativa.** Cada reserva iniciada vira um cartão no quadro de leads, então quem
   tenta várias vezes aparece várias vezes (houve contato com 44 cartões).
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  modoDaCampanha,
   addNode,
   type CampaignCanvas,
   connect,
@@ -205,5 +206,14 @@ describe("alcance", () => {
     expect(vistos.has("email-1")).toBe(true);
     expect(vistos.has("exit-1")).toBe(true);
     expect(vistos.has("email-2")).toBe(false);
+  });
+});
+
+describe("modo da campanha", () => {
+  it("contínua só quando a Entrada pede; sem escolha é envio único", () => {
+    const c = emptyCanvas();
+    expect(modoDaCampanha(c)).toBe("unica");
+    const trigger = c.nodes.find((n) => n.type === "trigger")!;
+    expect(modoDaCampanha(updateNodeData(c, trigger.id, { modo: "continua" }))).toBe("continua");
   });
 });

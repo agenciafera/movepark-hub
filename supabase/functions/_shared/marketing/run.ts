@@ -16,12 +16,14 @@ import {
   nextStep,
   renderMergeTags,
   waitUntil,
+  fechaCampanha,
+  modoDaCampanha,
 } from "./engine.ts";
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
 
-export type Actor = { kind: "hub_admin" | "api_key"; id: string | null; label: string };
+export type Actor = { kind: "hub_admin" | "api_key" | "servidor"; id: string | null; label: string };
 
 export type RunResult = {
   enrolled: number;
@@ -363,7 +365,9 @@ export async function runCampaign(
     .from("marketing_campaign")
     .update({
       stats: { ...stats, updated_at: new Date().toISOString() },
-      ...(pendentes === 0 ? { status: "done", finished_at: new Date().toISOString() } : {}),
+      ...(fechaCampanha(pendentes ?? 0, modoDaCampanha(canvas))
+        ? { status: "done", finished_at: new Date().toISOString() }
+        : {}),
     })
     .eq("id", campaignId);
 

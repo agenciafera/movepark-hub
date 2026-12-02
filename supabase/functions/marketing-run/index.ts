@@ -10,11 +10,17 @@
 //
 // Quem pode chamar: hub_admin (JWT do painel). É ferramenta de disparo em massa, então a trava é
 // explícita e não depende só de `verify_jwt`.
+//
+// Rotina (desde 02/12/2026): o pg_cron `marketing-run` chama com o header `x-marketing-run-key`
+// (chave no Vault, conferida por `marketing_run_expected_key`) e corpo vazio, a cada 15 minutos das
+// 8h às 21h. Roda toda campanha em andamento e toda agendada que chegou na hora, uma rodada cada,
+// com o ator "servidor". Com a chave geral desligada não roda nada: senão cada passagem gravaria
+// uma mensagem segurada por pessoa. Spec: docs/specs/marketing-automation.md § 7.2.
 
 // @ts-expect-error - Deno remote import
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { runCampaign, RunError } from "../_shared/marketing/run.ts";
-import { lerPedido } from "./logic.ts";
+import { type Actor, runCampaign, RunError } from "../_shared/marketing/run.ts";
+import { deveRodarNaRotina, lerPedido } from "./logic.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -29,6 +35,36 @@ function json(body: unknown, status = 200) {
   });
 }
 
+// deno-lint-ignore no-explicit-any
+type Sb = any;
+
+/** Uma rodada de cada campanha que a rotina deve rodar. Erro numa não para as outras. */
+async function rodarRotina(admin: Sb) {
+  const { data: chave } = await admin
+    .from("app_setting").select("value").eq("key", "marketing_dispatch_enabled").maybeSingle();
+  if (String(chave?.value ?? "").toLowerCase() !== "true") return { rodou: 0, motivo: "chave geral desligada" };
+
+  const { data: campanhas } = await admin
+    .from("marketing_campaign")
+    .select("id, name, status, scheduled_at")
+    .is("deleted_at", null)
+    .in("status", ["running", "scheduled"]);
+  const ator: Actor = { kind: "servidor", id: null, label: "Rotina de campanhas" };
+  const resultados: Array<Record<string, unknown>> = [];
+  for (const c of (campanhas ?? []) as Array<{ id: string; name: string; status: string; scheduled_at: string | null }>) {
+    if (!deveRodarNaRotina(c)) continue;
+    try {
+      const r = await runCampaign(admin, c.id, { limit: 200, actor: ator });
+      resultados.push({ campanha: c.name, ...r });
+    } catch (e) {
+      const erro = e instanceof Error ? e.message : String(e);
+      console.error(`[marketing-run] rotina, campanha ${c.id}: ${erro}`);
+      resultados.push({ campanha: c.name, erro });
+    }
+  }
+  return { rodou: resultados.length, resultados };
+}
+
 // @ts-expect-error - Deno global
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -41,6 +77,14 @@ Deno.serve(async (req: Request) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     { auth: { persistSession: false } },
   );
+
+  // ── Rotina: chave interna, roda o que está em andamento ────────────────────
+  const chaveDaRotina = (req.headers.get("x-marketing-run-key") ?? "").trim();
+  if (chaveDaRotina) {
+    const { data: esperada } = await admin.rpc("marketing_run_expected_key");
+    if (!esperada || chaveDaRotina !== esperada) return json({ error: "forbidden" }, 403);
+    return json(await rodarRotina(admin));
+  }
 
   // ── Gate: só hub_admin ─────────────────────────────────────────────────────
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();

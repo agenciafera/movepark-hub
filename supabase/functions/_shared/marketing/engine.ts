@@ -10,6 +10,23 @@ export interface CanvasNode {
   data?: Record<string, unknown>;
 }
 
+export type ModoDaCampanha = "continua" | "unica";
+
+/**
+ * Como a campanha pega gente (Entrada do fluxo, `data.modo`). Contínua pega quem entrar no
+ * segmento enquanto ela estiver ligada e roda sozinha pela rotina; única pega quem está no segmento
+ * agora e fecha quando todos passam. Fluxo sem a escolha, de antes de 02/12/2026, é único.
+ */
+export function modoDaCampanha(canvas: { nodes: CanvasNode[] }): ModoDaCampanha {
+  const entrada = canvas.nodes.find((n) => n.type === "trigger");
+  return entrada?.data?.modo === "continua" ? "continua" : "unica";
+}
+
+/** A campanha fecha quando ninguém está pendente, a não ser a contínua, que espera gente nova. */
+export function fechaCampanha(pendentes: number, modo: ModoDaCampanha): boolean {
+  return pendentes === 0 && modo === "unica";
+}
+
 export interface CanvasEdge {
   from: string;
   to: string;
