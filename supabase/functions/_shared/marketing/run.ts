@@ -46,7 +46,31 @@ type RunDeps = {
   sendEmail: typeof sendEmailReal;
   sendWhatsAppTemplate: typeof sendWhatsAppReal;
   siteUrl: typeof siteUrlReal;
+  /** Base das Edges, para o cabeçalho de descadastro de um clique. */
+  supabaseUrl: () => string;
 };
+
+/**
+ * Meia-noite de hoje em Brasília. O teto do dia contava da meia-noite UTC (21h em Brasília), e o
+ * que saía à noite caía no teto do dia seguinte. O Brasil não tem horário de verão desde 2019.
+ */
+export function inicioDoDiaEmBrasilia(agora: Date = new Date()): Date {
+  const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
+  return new Date(`${dia}T00:00:00-03:00`);
+}
+
+/**
+ * Cabeçalhos do descadastro de um clique (RFC 8058), que o Gmail e o Yahoo pedem de quem manda
+ * campanha: aparece um "Cancelar inscrição" no topo do e-mail, e o provedor faz POST direto na
+ * Edge, sem abrir página. O link do rodapé continua.
+ */
+export function cabecalhosDeDescadastro(supabaseUrl: string, token: string): Record<string, string> {
+  if (!token || !supabaseUrl) return {};
+  return {
+    "List-Unsubscribe": `<${supabaseUrl.replace(/\/+$/, "")}/functions/v1/marketing-unsubscribe?t=${token}&c=email>`,
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  };
+}
 
 export function actorJson(actor: Actor): Record<string, unknown> {
   return { kind: actor.kind, id: actor.id, label: actor.label };
@@ -80,6 +104,8 @@ export async function runCampaign(
     sendEmail: opts.deps?.sendEmail ?? sendEmailReal,
     sendWhatsAppTemplate: opts.deps?.sendWhatsAppTemplate ?? sendWhatsAppReal,
     siteUrl: opts.deps?.siteUrl ?? siteUrlReal,
+    // @ts-expect-error - Deno global
+    supabaseUrl: opts.deps?.supabaseUrl ?? (() => Deno.env.get("SUPABASE_URL") ?? ""),
   };
   const limit = Math.min(Math.max(Number(opts.limit ?? 100) || 100, 1), 500);
 
@@ -113,7 +139,9 @@ export async function runCampaign(
       "marketing_daily_send_cap",
       "marketing_test_recipient",
       "marketing_email_from",
+      "marketing_email_reply_to",
       "partner_email_from",
+      "support_inbox",
     ]);
   const cfg: Record<string, string> = Object.fromEntries(
     (settings ?? []).map((r: { key: string; value: string }) => [r.key, r.value ?? ""]),
@@ -121,11 +149,11 @@ export async function runCampaign(
   const dispatchEnabled = String(cfg.marketing_dispatch_enabled).toLowerCase() === "true";
   const testRecipient = (cfg.marketing_test_recipient ?? "").trim();
   const from = (cfg.marketing_email_from || cfg.partner_email_from || "").trim();
+  const replyTo = (cfg.marketing_email_reply_to || cfg.support_inbox || "").trim() || undefined;
   const dailyCap = Number(cfg.marketing_daily_send_cap ?? "200") || 200;
 
   // Quanto já saiu hoje, somando todas as campanhas. O teto é da plataforma, não da campanha.
-  const inicioDoDia = new Date();
-  inicioDoDia.setHours(0, 0, 0, 0);
+  const inicioDoDia = inicioDoDiaEmBrasilia();
   const { count: sentToday } = await admin
     .from("marketing_message")
     .select("id", { count: "exact", head: true })
@@ -253,8 +281,10 @@ export async function runCampaign(
         const res = await deps.sendEmail({
           from,
           to: destinoReal,
+          replyTo,
           subject: assunto ?? "Movepark",
           html: wrapEmail(corpo, unsubscribeUrl),
+          headers: cabecalhosDeDescadastro(deps.supabaseUrl(), String(contato?.unsubscribe_token ?? "")),
         });
         ok = res.ok;
         erro = res.error;

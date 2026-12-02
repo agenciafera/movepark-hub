@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert";
-import { channelsFor, isValidToken, normalizeChannel, patchFor } from "./logic.ts";
+import { channelsFor, isValidToken, lerPedidoDeDescadastro, normalizeChannel, patchFor } from "./logic.ts";
 
 Deno.test("isValidToken aceita uuid e recusa o resto", () => {
   assertEquals(isValidToken("3f2504e0-4f89-41d3-9a0c-0305e82c3301"), true);
@@ -46,4 +46,30 @@ Deno.test("a supressão cobre os canais certos", () => {
   assertEquals(channelsFor("all"), ["email", "whatsapp"]);
   assertEquals(channelsFor("email"), ["email"]);
   assertEquals(channelsFor("whatsapp"), ["whatsapp"]);
+});
+
+const TOKEN = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+
+Deno.test("um clique do Gmail (RFC 8058): token e canal na URL, corpo de formulário", () => {
+  assertEquals(
+    lerPedidoDeDescadastro(
+      `https://x.supabase.co/functions/v1/marketing-unsubscribe?t=${TOKEN}&c=email`,
+      "List-Unsubscribe=One-Click",
+    ),
+    { token: TOKEN, channel: "email" },
+  );
+});
+
+Deno.test("a página de descadastro manda JSON, como antes", () => {
+  assertEquals(
+    lerPedidoDeDescadastro(
+      "https://x.supabase.co/functions/v1/marketing-unsubscribe",
+      JSON.stringify({ token: TOKEN, channel: "whatsapp" }),
+    ),
+    { token: TOKEN, channel: "whatsapp" },
+  );
+});
+
+Deno.test("corpo que não é JSON e sem token na URL não vira pedido", () => {
+  assertEquals(lerPedidoDeDescadastro("https://x.supabase.co/functions/v1/marketing-unsubscribe", "lixo"), null);
 });

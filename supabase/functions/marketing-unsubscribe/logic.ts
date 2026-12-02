@@ -46,3 +46,28 @@ export function patchFor(channel: UnsubChannel, agora: string): Record<string, u
 export function channelsFor(channel: UnsubChannel): Array<"email" | "whatsapp"> {
   return channel === "all" ? ["email", "whatsapp"] : [channel];
 }
+
+/**
+ * Lê o pedido de descadastro de qualquer das duas portas.
+ *
+ * - A página `/descadastro` manda JSON `{ token, channel }`.
+ * - O botão "Cancelar inscrição" do Gmail e do Yahoo (RFC 8058) faz POST na URL do cabeçalho
+ *   `List-Unsubscribe`, com corpo de formulário `List-Unsubscribe=One-Click`. O token e o canal vêm
+ *   na própria URL (`?t=<token>&c=email`), porque o provedor não manda mais nada.
+ *
+ * Devolve `null` quando não há como ler um token: o chamador responde 400.
+ */
+export function lerPedidoDeDescadastro(
+  url: string,
+  corpo: string,
+): { token: string; channel: UnsubChannel } | null {
+  const params = new URL(url).searchParams;
+  const daUrl = (params.get("t") ?? "").trim();
+  if (daUrl) return { token: daUrl, channel: normalizeChannel(params.get("c")) };
+  try {
+    const body = JSON.parse(corpo);
+    return { token: String(body?.token ?? "").trim(), channel: normalizeChannel(body?.channel) };
+  } catch {
+    return null;
+  }
+}

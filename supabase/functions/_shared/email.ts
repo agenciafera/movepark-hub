@@ -92,6 +92,8 @@ interface SendArgs {
   html: string;
   replyTo?: string;
   attachments?: EmailAttachment[];
+  /** Cabeçalhos extras (o List-Unsubscribe das campanhas). Somam com o do configuration set. */
+  headers?: Record<string, string>;
 }
 
 const TEXTO_ALTERNATIVO = "Este e-mail requer um cliente compatível com HTML.";
@@ -101,10 +103,11 @@ const TEXTO_ALTERNATIVO = "Este e-mail requer um cliente compatível com HTML.";
  * ".", então nenhuma linha começa com ponto e link longo chega íntegro (regressão do magic link de
  * 10/07/2026, quando o ponto do domínio era comido no dot-stuffing).
  */
-function mailOptions({ from, to, subject, html, replyTo, attachments }: SendArgs) {
+function mailOptions({ from, to, subject, html, replyTo, attachments, headers }: SendArgs) {
   const configSet = (env("SES_CONFIGURATION_SET") ?? "").trim();
+  const cabecalhos = { ...(headers ?? {}), ...(configSet ? { "X-SES-CONFIGURATION-SET": configSet } : {}) };
   return {
-    ...(configSet ? { headers: { "X-SES-CONFIGURATION-SET": configSet } } : {}),
+    ...(Object.keys(cabecalhos).length > 0 ? { headers: cabecalhos } : {}),
     from,
     to,
     replyTo,

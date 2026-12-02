@@ -806,3 +806,22 @@ Deno.test("tplOrphanChargeTeam: cobrança paga sem reserva no Hub, com ids e lin
   assertStringIncludes(solto.html, "sem reserva no metadata");
   assertEquals(solto.html.includes("/manager/bookings/"), false);
 });
+
+Deno.test("composeRawEmail: cabeçalhos extras saem no e-mail (descadastro de um clique)", async () => {
+  const raw = await composeRawEmail({
+    from: "Movepark <ofertas@movepark.co>",
+    to: "a@b.com",
+    subject: "Oferta",
+    html: "<p>oi</p>",
+    replyTo: "contato@movepark.co",
+    headers: {
+      "List-Unsubscribe": "<https://x.supabase.co/functions/v1/marketing-unsubscribe?t=abc&c=email>",
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    },
+  });
+  // Cabeçalho longo pode vir dobrado em mais de uma linha (RFC 5322); desdobra antes de comparar.
+  const desdobrado = raw.replace(/\r?\n[ \t]+/g, " ");
+  assertStringIncludes(desdobrado, "List-Unsubscribe: <https://x.supabase.co/functions/v1/marketing-unsubscribe?t=abc&c=email>");
+  assertStringIncludes(desdobrado, "List-Unsubscribe-Post: List-Unsubscribe=One-Click");
+  assertStringIncludes(desdobrado, "Reply-To: contato@movepark.co");
+});

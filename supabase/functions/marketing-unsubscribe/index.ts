@@ -5,6 +5,8 @@
 // uma lista é a definição de dark pattern.
 //
 // POST /functions/v1/marketing-unsubscribe   { "token": uuid, "channel"?: "email" | "whatsapp" }
+// POST /functions/v1/marketing-unsubscribe?t=<token>&c=email   (um clique do Gmail/Yahoo, RFC 8058;
+//      corpo `List-Unsubscribe=One-Click`, vindo do cabeçalho List-Unsubscribe do e-mail)
 // → { ok: true }
 //
 // O token é o `marketing_contact.unsubscribe_token` (uuid aleatório, unique). Não aceita e-mail
@@ -16,7 +18,7 @@
 
 // @ts-expect-error - Deno remote import
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { channelsFor, isValidToken, normalizeChannel, patchFor } from "./logic.ts";
+import { channelsFor, isValidToken, lerPedidoDeDescadastro, normalizeChannel, patchFor } from "./logic.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -38,13 +40,10 @@ Deno.serve(async (req: Request) => {
 
   let token = "";
   let channel: ReturnType<typeof normalizeChannel> = "all";
-  try {
-    const body = await req.json();
-    token = String(body?.token ?? "").trim();
-    channel = normalizeChannel(body?.channel);
-  } catch {
-    return json({ error: "payload inválido" }, 400);
-  }
+  const pedido = lerPedidoDeDescadastro(req.url, await req.text().catch(() => ""));
+  if (!pedido) return json({ error: "payload inválido" }, 400);
+  token = pedido.token;
+  channel = pedido.channel;
 
   // Formato errado nem chega ao banco.
   if (!isValidToken(token)) return json({ ok: true });
