@@ -9,6 +9,8 @@
  * Tipo de nó novo entra nos dois lugares.
  */
 
+import { hostsDaTela, validarBlocos } from "./emailBlocos.logic";
+
 export type CampaignNodeType = "trigger" | "email" | "whatsapp" | "wait" | "condition" | "exit";
 
 export type CampaignNode = {
@@ -233,7 +235,12 @@ export function validateCanvas(canvas: CampaignCanvas): CanvasProblem[] {
       if (!String(node.data?.subject ?? "").trim()) {
         problemas.push({ nodeId: node.id, message: "E-mail sem assunto." });
       }
-      if (!String(node.data?.body ?? "").trim()) {
+      // E-mail em blocos (02/12/2026) vale sem `body`; o HTML em `body` é o formato antigo.
+      if (Array.isArray(node.data?.blocks)) {
+        for (const m of validarBlocos(node.data?.blocks, hostsDaTela())) {
+          problemas.push({ nodeId: node.id, message: m });
+        }
+      } else if (!String(node.data?.body ?? "").trim()) {
         problemas.push({ nodeId: node.id, message: "E-mail sem corpo." });
       }
     }

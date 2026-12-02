@@ -217,3 +217,23 @@ describe("modo da campanha", () => {
     expect(modoDaCampanha(updateNodeData(c, trigger.id, { modo: "continua" }))).toBe("continua");
   });
 });
+
+describe("e-mail em blocos", () => {
+  const fluxoComEmail = (data: Record<string, unknown>): CampaignCanvas => ({
+    nodes: [
+      { id: "t", type: "trigger", x: 0, y: 0 },
+      { id: "e", type: "email", x: 0, y: 0, data },
+      { id: "x", type: "exit", x: 0, y: 0 },
+    ],
+    edges: [{ from: "t", to: "e" }, { from: "e", to: "x" }],
+  });
+
+  it("é válido sem body, e bloco ruim vira problema", () => {
+    expect(validateCanvas(fluxoComEmail({ subject: "Oi", blocks: [{ type: "titulo", texto: "Oi" }] }))).toEqual([]);
+    expect(
+      validateCanvas(fluxoComEmail({ subject: "Oi", blocks: [{ type: "botao", rotulo: "Ir", link: "http://x" }] }))
+        .map((p) => p.message),
+    ).toEqual(["Bloco 1 (botão): o link precisa começar com https://."]);
+    expect(validateCanvas(fluxoComEmail({ subject: "Oi" })).map((p) => p.message)).toEqual(["E-mail sem corpo."]);
+  });
+});

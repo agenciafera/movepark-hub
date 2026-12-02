@@ -81,3 +81,20 @@ Deno.test("reclama de entrada que não leva a lugar nenhum", () => {
   const c: Canvas = { nodes: [{ id: "trigger", type: "trigger" }], edges: [] };
   assertEquals(msgs(c).some((m) => m.includes("não leva a lugar nenhum")), true);
 });
+
+function fluxoComEmail(data: Record<string, unknown>): Canvas {
+  return {
+    nodes: [{ id: "t", type: "trigger" }, { id: "e", type: "email", data }, { id: "x", type: "exit" }],
+    edges: [{ from: "t", to: "e" }, { from: "e", to: "x" }],
+  };
+}
+
+Deno.test("e-mail em blocos é válido sem body, e bloco ruim vira problema", () => {
+  assertEquals(validateCanvas(fluxoComEmail({ subject: "Oi", blocks: [{ type: "titulo", texto: "Oi" }] })), []);
+  assertEquals(
+    validateCanvas(fluxoComEmail({ subject: "Oi", blocks: [{ type: "botao", rotulo: "Ir", link: "http://x" }] }))
+      .map((p) => p.message),
+    ["Bloco 1 (botão): o link precisa começar com https://."],
+  );
+  assertEquals(validateCanvas(fluxoComEmail({ subject: "Oi" })).map((p) => p.message), ["E-mail sem corpo."]);
+});

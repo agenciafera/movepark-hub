@@ -6,6 +6,8 @@
 // (canvas.test.ts aqui, canvas.logic.test.ts lá). Mudou lá, muda aqui.
 // Spec: docs/specs/marketing-mcp.md § 3.
 
+import { siteUrl } from "../email.ts";
+import { hostsDeImagem, validarBlocos } from "./email-blocos.ts";
 import type { Canvas, NodeType } from "./engine.ts";
 
 export type CanvasProblem = { nodeId: string | null; message: string };
@@ -48,7 +50,12 @@ export function validateCanvas(canvas: Canvas): CanvasProblem[] {
       if (!String(node.data?.subject ?? "").trim()) {
         problemas.push({ nodeId: node.id, message: "E-mail sem assunto." });
       }
-      if (!String(node.data?.body ?? "").trim()) {
+      // E-mail em blocos (02/12/2026) vale sem `body`; o HTML em `body` é o formato antigo.
+      if (Array.isArray(node.data?.blocks)) {
+        // @ts-expect-error - Deno global
+        const hosts = hostsDeImagem(siteUrl(), Deno.env.get("SUPABASE_URL") ?? "");
+        for (const m of validarBlocos(node.data?.blocks, hosts)) problemas.push({ nodeId: node.id, message: m });
+      } else if (!String(node.data?.body ?? "").trim()) {
         problemas.push({ nodeId: node.id, message: "E-mail sem corpo." });
       }
     }
