@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useParams } from "react-router-dom";
-import { FloppyDisk, PaperPlaneTilt } from "@phosphor-icons/react";
+import { ClipboardText, FloppyDisk, PaperPlaneTilt, X } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -26,15 +26,21 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CampaignCanvasEditor } from "@/features/marketing/CampaignCanvasEditor";
+import { EscolhaDoEstacionamento } from "@/features/marketing/EscolhaDoEstacionamento";
+import { SimulacaoDaCampanha } from "@/features/marketing/SimulacaoDaCampanha";
 import {
   useCampaign,
+  useCampaignCost,
   useCampaignMessages,
   useDispatchConfig,
   useRunCampaign,
   useSaveCampaign,
   useSegmentPreview,
   useSegments,
+  useSendCampaignTest,
+  useSimulateCampaign,
 } from "@/features/marketing/api";
+import { plural, reais, type Simulacao } from "@/features/marketing/simulacao.logic";
 import {
   type CampaignCanvas,
   emptyCanvas,
@@ -67,6 +73,9 @@ export default function ManagerMarketingCampaign() {
   const executar = useRunCampaign();
   const config = useDispatchConfig();
   const mensagens = useCampaignMessages(id);
+  const gasto = useCampaignCost(id);
+  const simular = useSimulateCampaign();
+  const testar = useSendCampaignTest();
 
   const [canvas, setCanvas] = React.useState<CampaignCanvas | null>(null);
   // Tela cheia do editor: o fluxo cresce em nós e o canvas de 600px vira o gargalo.
@@ -74,6 +83,10 @@ export default function ManagerMarketingCampaign() {
   const { fullscreen, alternar, sair } = useFullscreen();
   const [segmentId, setSegmentId] = React.useState<string>("");
   const [sendCap, setSendCap] = React.useState<number>(100);
+  const [locationIds, setLocationIds] = React.useState<string[]>([]);
+  // Teste de mesa mais recente. Some quando algo muda, para ninguém confirmar olhando número velho.
+  const [simulacao, setSimulacao] = React.useState<Simulacao | null>(null);
+  const [paraTeste, setParaTeste] = React.useState<string>("");
 
   // Carrega o estado local uma vez, quando a campanha chega. Sincronizar a cada render sobrescreveria
   // o que a pessoa está editando a cada refetch em background.
@@ -82,13 +95,15 @@ export default function ManagerMarketingCampaign() {
       setCanvas((campanha.data.canvas as unknown as CampaignCanvas) ?? emptyCanvas());
       setSegmentId(campanha.data.segment_id ?? "");
       setSendCap(campanha.data.send_cap ?? 100);
+      setLocationIds(campanha.data.location_ids ?? []);
     }
   }, [campanha.data, canvas]);
 
   const segmentoEscolhido = segmentos.data?.find((s) => s.id === segmentId);
+  // A contagem do segmento já vem recortada pelo estacionamento da campanha.
   const previa = useSegmentPreview(
     (segmentoEscolhido?.definition as unknown as SegmentGroup) ?? EMPTY_DEFINITION,
-    undefined,
+    locationIds.length > 0 ? locationIds : undefined,
     Boolean(segmentoEscolhido),
   );
 
@@ -100,17 +115,54 @@ export default function ManagerMarketingCampaign() {
   }
 
   const problemas = validateCanvas(canvas);
-  const podeDisparar = problemas.length === 0 && Boolean(segmentId);
+  const podeDisparar = problemas.length === 0 && Boolean(segmentId) && locationIds.length > 0;
+  const testes = config.data?.testAddresses ?? [];
+  const destinoDoTeste = paraTeste || testes[0] || "";
 
   function gravar(extra?: { status?: "draft" | "paused" }) {
+    setSimulacao(null);
     return salvar.mutateAsync({
       id,
       name: campanha.data!.name,
       segmentId: segmentId || null,
+      locationIds,
       canvas: canvas!,
       sendCap,
       ...(extra?.status ? { status: extra.status } : {}),
     });
+  }
+
+  async function rodarSimulacao() {
+    try {
+      await gravar();
+      setSimulacao(await simular.mutateAsync(id));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não deu para simular.");
+    }
+  }
+
+  async function mandarTeste() {
+    try {
+      const r = await testar.mutateAsync({ campaignId: id, para: destinoDoTeste });
+      if (r.falhas.length > 0) {
+        toast.error(`Falhou o envio de ${plural(r.falhas.length, "e-mail", "e-mails")}: ${r.falhas[0].erro}`);
+      } else {
+        toast.success(`Teste enviado para ${r.para}: ${plural(r.enviados.length, "e-mail", "e-mails")}.`);
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não deu para enviar o teste.");
+    }
+  }
+
+  function avisoDeExecucao(): string {
+    const chave = config.data?.enabled
+      ? "O disparo está LIGADO: isto envia para clientes reais."
+      : "O disparo está desligado. A campanha monta a próxima mensagem de cada pessoa e grava como segurada, sem enviar. Ninguém sai do lugar no fluxo.";
+    const teste = simulacao
+      ? ` Pela simulação: ${plural(simulacao.publico.entram_nesta_execucao, "pessoa entra", "pessoas entram")}` +
+        `${simulacao.escopo.empresa ? `, clientes de ${simulacao.escopo.empresa}` : ""}, custo previsto de ${reais(simulacao.custo.nesta_execucao.total_brl)}.`
+      : " Você ainda não simulou esta campanha.";
+    return `${chave}${teste} Continuar?`;
   }
 
   if (fullscreen) {
@@ -174,13 +226,19 @@ export default function ManagerMarketingCampaign() {
               Salvar
             </Button>
             <Button
+              variant="outline"
+              size="sm"
+              disabled={simular.isPending || salvar.isPending}
+              onClick={rodarSimulacao}
+            >
+              <ClipboardText className="mr-2 size-4" />
+              {simular.isPending ? "Simulando…" : "Simular"}
+            </Button>
+            <Button
               size="sm"
               disabled={!podeDisparar || executar.isPending || salvar.isPending}
               onClick={async () => {
-                const aviso = config.data?.enabled
-                  ? "O disparo está LIGADO: isto envia para clientes reais. Confirma?"
-                  : "O disparo está desligado. A campanha monta a próxima mensagem de cada pessoa e grava como segurada, sem enviar. Ninguém sai do lugar no fluxo. Continuar?";
-                if (!confirm(aviso)) return;
+                if (!confirm(avisoDeExecucao())) return;
                 try {
                   await gravar();
                   const r = await executar.mutateAsync(id);
@@ -207,6 +265,54 @@ export default function ManagerMarketingCampaign() {
         </p>
       )}
 
+      {simulacao && (
+        <Panel className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-body font-semibold text-ink">Teste de mesa</h2>
+            <Button variant="ghost" size="sm" onClick={() => setSimulacao(null)} aria-label="Fechar o teste de mesa">
+              <X className="size-4" />
+            </Button>
+          </div>
+          <SimulacaoDaCampanha
+            simulacao={simulacao}
+            acoes={
+              testes.length > 0 ? (
+                <div className="flex flex-wrap items-end gap-2 rounded-md bg-surface-soft p-3">
+                  <div className="flex min-w-[240px] flex-col gap-1.5">
+                    <Label>Enviar os e-mails desta campanha para</Label>
+                    <Select value={destinoDoTeste} onValueChange={setParaTeste}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {testes.map((t) => (
+                          <SelectItem key={t} value={t}>
+                            {t}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={testar.isPending || Boolean(simulacao.escopo.problema)}
+                    onClick={mandarTeste}
+                  >
+                    <PaperPlaneTilt className="mr-2 size-4" />
+                    {testar.isPending ? "Enviando…" : "Enviar teste"}
+                  </Button>
+                  <p className="basis-full text-caption-sm text-muted">
+                    Sai com [Teste] no assunto e os dados do exemplo acima. Ninguém entra na campanha e
+                    não conta no teto do dia.
+                  </p>
+                </div>
+              ) : null
+            }
+          />
+        </Panel>
+      )}
+
       <Tabs defaultValue="fluxo">
         <TabsList>
           <TabsTrigger value="fluxo">Fluxo</TabsTrigger>
@@ -225,7 +331,14 @@ export default function ManagerMarketingCampaign() {
 
         <TabsContent value="publico" className="mt-4">
           <Panel className="flex flex-col gap-5">
-            <div className="grid gap-3 tablet:grid-cols-2">
+            <div className="grid gap-3 tablet:grid-cols-3">
+              <EscolhaDoEstacionamento
+                value={locationIds}
+                onChange={(ids) => {
+                  setLocationIds(ids);
+                  setSimulacao(null);
+                }}
+              />
               <div className="flex flex-col gap-1.5">
                 <Label>Segmento</Label>
                 <Select value={segmentId} onValueChange={setSegmentId}>
@@ -251,7 +364,8 @@ export default function ManagerMarketingCampaign() {
                   onChange={(e) => setSendCap(Number(e.target.value) || 1)}
                 />
                 <p className="text-caption-sm text-muted">
-                  Corta o público na matrícula. Serve de freio para a primeira execução.
+                  Soma de todas as execuções. Cada execução também respeita o teto de{" "}
+                  {config.data?.runCap ?? 50} pessoas.
                 </p>
               </div>
             </div>
@@ -282,13 +396,28 @@ export default function ManagerMarketingCampaign() {
                 </ul>
               </div>
             )}
-            {!segmentId && (
-              <p className="text-body-sm text-muted">Escolha um segmento para liberar o disparo.</p>
+            {(!segmentId || locationIds.length === 0) && (
+              <p className="text-body-sm text-muted">
+                Escolha o estacionamento e o segmento para liberar o disparo.
+              </p>
             )}
           </Panel>
         </TabsContent>
 
-        <TabsContent value="mensagens" className="mt-4">
+        <TabsContent value="mensagens" className="mt-4 flex flex-col gap-4">
+          {(gasto.data?.mensagens ?? 0) > 0 && (
+            <div className="grid gap-3 tablet:grid-cols-3">
+              <PanelStat rotulo="Gasto até agora" valor={reais(gasto.data?.custo_brl ?? 0)} destaque />
+              <PanelStat
+                rotulo="Mensagens enviadas"
+                valor={`${gasto.data?.email ?? 0} e-mails, ${gasto.data?.whatsapp ?? 0} WhatsApp`}
+              />
+              <PanelStat
+                rotulo="Média por mensagem"
+                valor={reais(gasto.data?.media_por_mensagem_brl ?? 0)}
+              />
+            </div>
+          )}
           {mensagens.isLoading ? (
             <Skeleton className="h-64 w-full" />
           ) : (mensagens.data ?? []).length === 0 ? (

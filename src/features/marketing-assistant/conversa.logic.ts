@@ -1,3 +1,5 @@
+import { linhasDaPropostaDeExecucao } from "@/features/marketing/simulacao.logic";
+
 /**
  * Lógica pura da página Assistente de IA (docs/specs/assistente-marketing.md § 8): ler as partes
  * de mensagem do AI SDK, escolher o componente de cada tool, montar o cartão da proposta.
@@ -53,6 +55,8 @@ export type Grupo =
   | "tendencia"
   | "calendario"
   | "resultado"
+  | "simulacao"
+  | "teste"
   | "generico";
 
 const GRUPOS: Record<string, Grupo> = {
@@ -79,6 +83,8 @@ const GRUPOS: Record<string, Grupo> = {
   marketing_get_trend: "tendencia",
   marketing_get_calendar: "calendario",
   marketing_measure_campaign: "resultado",
+  marketing_simulate_campaign: "simulacao",
+  marketing_send_test: "teste",
 };
 
 export function grupoDaTool(nome: string): Grupo {
@@ -132,6 +138,12 @@ const ROTULOS: Record<string, [string, string, string]> = {
     "Não conseguiu mudar a configuração do disparo",
   ],
   marketing_run_campaign: ["Preparando a execução…", "Preparou a execução", "Não conseguiu preparar a execução"],
+  marketing_simulate_campaign: [
+    "Fazendo o teste de mesa…",
+    "Fez o teste de mesa",
+    "Não conseguiu fazer o teste de mesa",
+  ],
+  marketing_send_test: ["Enviando o teste…", "Enviou o teste", "Não conseguiu enviar o teste"],
   marketing_set_dispatch_enabled: [
     "Preparando a mudança da chave geral…",
     "Preparou a mudança da chave geral",
@@ -223,6 +235,15 @@ export function linhasDoCartao(
   tool: string,
   r: Record<string, unknown>,
 ): { titulo: string; linhas: string[]; podeConfirmar: boolean } {
+  if (tool === "marketing_run_campaign" && ("empresa" in r || "custo_resumo" in r)) {
+    // Proposta de 02/12/2026 em diante: o resumo é o teste de mesa (estacionamento, custo, bloqueios).
+    const problemas = Array.isArray(r.problemas) ? (r.problemas as string[]) : [];
+    return {
+      titulo: "Executar a campanha",
+      linhas: linhasDaPropostaDeExecucao(r),
+      podeConfirmar: problemas.length === 0,
+    };
+  }
   if (tool === "marketing_run_campaign") {
     const problemas = Array.isArray(r.problemas) ? (r.problemas as string[]) : [];
     const linhas = [String(r.campanha ?? "Campanha sem nome")];

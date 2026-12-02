@@ -27,10 +27,12 @@ import {
 } from "@/components/ui/table";
 import {
   useCampaigns,
+  useCostOverview,
   useDispatchConfig,
   useSaveCampaign,
   useSaveDispatchConfig,
 } from "@/features/marketing/api";
+import { dataDaCotacao, plural, reais } from "@/features/marketing/simulacao.logic";
 import { emptyCanvas } from "@/features/marketing/canvas.logic";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -135,6 +137,7 @@ export default function ManagerMarketingCampaigns() {
 function PainelDeDisparo() {
   const config = useDispatchConfig();
   const salvar = useSaveDispatchConfig();
+  const custos = useCostOverview();
   const [destinoTeste, setDestinoTeste] = React.useState<string | null>(null);
 
   const ligado = config.data?.enabled ?? false;
@@ -246,7 +249,64 @@ function PainelDeDisparo() {
             }
           />
         </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="teto-execucao">Teto de pessoas por execução</Label>
+          <Input
+            id="teto-execucao"
+            type="number"
+            min={1}
+            max={500}
+            key={config.data?.runCap}
+            defaultValue={config.data?.runCap ?? 50}
+            onBlur={(e) => {
+              const valor = Number(e.target.value) || 50;
+              if (valor === config.data?.runCap) return;
+              salvar.mutate(
+                { runCap: valor },
+                {
+                  onSuccess: () => toast.success("Teto por execução salvo."),
+                  onError: (err) => toast.error(err instanceof Error ? err.message : "Falhou."),
+                },
+              );
+            }}
+          />
+          <p className="text-caption-sm text-muted">
+            Execução que pegaria mais gente é recusada. O assistente não muda este número.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-1.5 tablet:col-span-2">
+          <Label>Quem recebe o envio de teste</Label>
+          <p className="text-body-sm text-ink">
+            {(config.data?.testAddresses ?? []).join(", ") || "Ninguém configurado"}
+          </p>
+          <p className="text-caption-sm text-muted">
+            Lista fechada: o envio de teste da campanha só vai para estes endereços.
+          </p>
+        </div>
       </div>
+
+      {custos.data && (
+        <div className="flex flex-col gap-1 border-t border-hairline pt-4 text-body-sm">
+          <p className="text-ink">
+            Gasto no mês: <span className="font-medium">{reais(custos.data.mes.custo_brl)}</span> em{" "}
+            {plural(custos.data.mes.mensagens, "mensagem", "mensagens")}. Desde o começo:{" "}
+            {reais(custos.data.total.custo_brl)} em {plural(custos.data.total.mensagens, "mensagem", "mensagens")}
+            {custos.data.total.campanhas > 0
+              ? `, média de ${reais(custos.data.total.media_por_campanha_brl ?? 0)} por campanha e ${reais(custos.data.total.media_por_mensagem_brl ?? 0)} por mensagem.`
+              : "."}
+          </p>
+          {custos.data.base?.cotacao_em && (
+            <p className="text-caption-sm text-muted">
+              Custo estimado com e-mail a US$ {String(custos.data.base.email_usd_por_mil ?? 0.1).replace(".", ",")} por
+              mil, WhatsApp de marketing a US$ {String(custos.data.base.whatsapp_marketing_usd ?? 0.0625).replace(".", ",")}{" "}
+              por mensagem entregue e dólar a R$ {String(custos.data.base.dolar_brl ?? "").replace(".", ",")} em{" "}
+              {dataDaCotacao(custos.data.base.cotacao_em)}.
+            </p>
+          )}
+        </div>
+      )}
     </Panel>
   );
 }

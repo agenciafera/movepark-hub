@@ -19,6 +19,7 @@ import type {
 } from "@/types/domain";
 import type { SegmentGroup } from "./segmentBuilder.logic";
 import type { CampaignCanvas } from "./canvas.logic";
+import type { ResultadoDoTeste, Simulacao } from "./simulacao.logic";
 
 export const marketingKeys = {
   all: ["marketing"] as const,
@@ -39,6 +40,8 @@ export const marketingKeys = {
   campaign: (id: string) => [...marketingKeys.all, "campaign", id] as const,
   messages: (campaignId: string) => [...marketingKeys.all, "messages", campaignId] as const,
   dispatchConfig: () => [...marketingKeys.all, "dispatch-config"] as const,
+  campaignCost: (id: string) => [...marketingKeys.all, "campaign-cost", id] as const,
+  costOverview: () => [...marketingKeys.all, "cost-overview"] as const,
   rfm: (locationIds?: string[], windowDays?: number) =>
     [...marketingKeys.all, "rfm", locationIds, windowDays] as const,
   rfmContacts: (segment: string, locationIds?: string[]) =>
@@ -455,6 +458,89 @@ export function useRunCampaign() {
   });
 }
 
+/** A mensagem de erro da Edge (o motivo da trava) é mais útil que "FunctionsHttpError". */
+async function erroDaEdge(error: unknown): Promise<Error> {
+  const contexto = (error as { context?: { json?: () => Promise<unknown> } })?.context;
+  try {
+    const corpo = (await contexto?.json?.()) as { error?: string } | undefined;
+    if (corpo?.error) return new Error(corpo.error);
+  } catch {
+    // corpo não é JSON: cai na mensagem do próprio erro
+  }
+  return error instanceof Error ? error : new Error("Não deu certo.");
+}
+
+async function chamarMarketingRun<T>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke("marketing-run", { body });
+  if (error) throw await erroDaEdge(error);
+  if ((data as { error?: string })?.error) throw new Error((data as { error: string }).error);
+  return data as T;
+}
+
+/**
+ * Teste de mesa (docs/specs/marketing-automation.md § 7.6): quem receberia o quê, de qual
+ * estacionamento, quem fica de fora e quanto custa. Não grava nada.
+ */
+export function useSimulateCampaign() {
+  return useMutation({
+    mutationFn: (campaignId: string) => chamarMarketingRun<Simulacao>({ campaignId, acao: "simular" }),
+  });
+}
+
+/** Manda os e-mails da campanha para um endereço da lista interna de teste (§ 7.7). */
+export function useSendCampaignTest() {
+  return useMutation({
+    mutationFn: (input: { campaignId: string; para: string }) =>
+      chamarMarketingRun<ResultadoDoTeste>({ campaignId: input.campaignId, acao: "testar", para: input.para }),
+  });
+}
+
+export type CampaignCost = {
+  mensagens: number;
+  email: number;
+  whatsapp: number;
+  custo_brl: number;
+  media_por_mensagem_brl: number | null;
+  primeiro_envio: string | null;
+  ultimo_envio: string | null;
+};
+
+/** Quanto a campanha já gastou: soma do custo gravado em cada envio. */
+export function useCampaignCost(campaignId: string) {
+  return useQuery({
+    queryKey: marketingKeys.campaignCost(campaignId),
+    enabled: Boolean(campaignId),
+    queryFn: async (): Promise<CampaignCost> => {
+      // Função de 20261211100000, fora do database.ts: regenerar os tipos hoje reescreve o arquivo
+      // inteiro com outro gerador. Mesma chamada sem tipo das RPCs auditadas.
+      return (await rpcAuditada("marketing_campaign_cost", { p_campaign_id: campaignId })) as CampaignCost;
+    },
+  });
+}
+
+export type CostOverview = {
+  mes: { desde: string; mensagens: number; custo_brl: number };
+  total: {
+    mensagens: number;
+    campanhas: number;
+    custo_brl: number;
+    media_por_mensagem_brl: number | null;
+    media_por_campanha_brl: number | null;
+  };
+  base: { dolar_brl?: number; cotacao_em?: string; email_usd_por_mil?: number; whatsapp_marketing_usd?: number };
+};
+
+/** Gasto da operação: no mês, no total e em média por mensagem e por campanha. */
+export function useCostOverview() {
+  return useQuery({
+    queryKey: marketingKeys.costOverview(),
+    staleTime: 60_000,
+    queryFn: async (): Promise<CostOverview> => {
+      return (await rpcAuditada("marketing_cost_overview", {})) as CostOverview;
+    },
+  });
+}
+
 export function useCampaignMessages(campaignId: string) {
   return useQuery({
     queryKey: marketingKeys.messages(campaignId),
@@ -478,7 +564,11 @@ export function useCampaignMessages(campaignId: string) {
 export type DispatchConfig = {
   enabled: boolean;
   dailyCap: number;
+  /** Teto de pessoas por execução: acima dele a execução é recusada (§ 7.5). */
+  runCap: number;
   testRecipient: string;
+  /** Lista fechada de quem pode receber o envio de teste. Só muda no banco. */
+  testAddresses: string[];
   emailFrom: string;
 };
 
@@ -495,13 +585,20 @@ export function useDispatchConfig() {
           "marketing_daily_send_cap",
           "marketing_test_recipient",
           "marketing_email_from",
+          "marketing_run_audience_cap",
+          "marketing_test_addresses",
         ]);
       if (error) throw error;
       const map = Object.fromEntries((data ?? []).map((r) => [r.key, r.value ?? ""]));
       return {
         enabled: String(map.marketing_dispatch_enabled).toLowerCase() === "true",
         dailyCap: Number(map.marketing_daily_send_cap ?? "200") || 200,
+        runCap: Number(map.marketing_run_audience_cap ?? "50") || 50,
         testRecipient: map.marketing_test_recipient ?? "",
+        testAddresses: String(map.marketing_test_addresses ?? "")
+          .split(/[,;\s]+/)
+          .map((x) => x.trim().toLowerCase())
+          .filter(Boolean),
         emailFrom: map.marketing_email_from ?? "",
       };
     },
@@ -511,7 +608,7 @@ export function useDispatchConfig() {
 export function useSaveDispatchConfig() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (patch: Partial<DispatchConfig>) => {
+    mutationFn: async (patch: Partial<Omit<DispatchConfig, "testAddresses">>) => {
       if (patch.enabled !== undefined) {
         // Vai para a auditoria com o motivo fixo da tela; pelo MCP o motivo é obrigatório e livre.
         await rpcAuditada("marketing_set_dispatch_enabled", {
@@ -521,6 +618,7 @@ export function useSaveDispatchConfig() {
       }
       if (
         patch.dailyCap !== undefined ||
+        patch.runCap !== undefined ||
         patch.testRecipient !== undefined ||
         patch.emailFrom !== undefined
       ) {
@@ -528,6 +626,7 @@ export function useSaveDispatchConfig() {
           p_test_recipient: patch.testRecipient ?? null,
           p_daily_cap: patch.dailyCap ?? null,
           p_email_from: patch.emailFrom ?? null,
+          p_run_cap: patch.runCap ?? null,
         });
       }
     },

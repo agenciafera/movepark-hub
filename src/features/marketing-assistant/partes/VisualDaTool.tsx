@@ -1,9 +1,11 @@
-import { CheckCircle } from "@phosphor-icons/react";
+import { CheckCircle, PaperPlaneTilt } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { ConversionFunnel } from "@/features/marketing/ConversionFunnel";
 import { Discoveries } from "@/features/marketing/Discoveries";
 import { ProfileMatrix } from "@/features/marketing/ProfileMatrix";
 import { RfmMatrix } from "@/features/marketing/RfmMatrix";
+import { SimulacaoDaCampanha } from "@/features/marketing/SimulacaoDaCampanha";
+import { lerSimulacao, plural, type ResultadoDoTeste } from "@/features/marketing/simulacao.logic";
 import type {
   MarketingDiscoveries,
   MarketingFunnel,
@@ -64,6 +66,23 @@ export function VisualDaTool({
       return <Calendario saida={s} />;
     case "resultado":
       return <ResultadoDaCampanha saida={s} />;
+    case "simulacao": {
+      const sim = lerSimulacao(s);
+      return sim ? <SimulacaoDaCampanha simulacao={sim} compacto /> : null;
+    }
+    case "teste": {
+      const t = s as ResultadoDoTeste | null;
+      if (!t?.para) return null;
+      return (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-sm text-ink">
+          <PaperPlaneTilt size={16} weight="fill" className="shrink-0 text-mp-primary" />
+          {t.falhas?.length
+            ? `Falhou o envio de ${plural(t.falhas.length, "e-mail", "e-mails")} para ${t.para}: ${t.falhas[0].erro}`
+            : `Teste enviado para ${t.para}: ${plural(t.enviados.length, "e-mail", "e-mails")}` +
+              (t.contato_de_exemplo ? `, com os dados de ${t.contato_de_exemplo}.` : ".")}
+        </p>
+      );
+    }
     case "gravacao": {
       const link = linkDaGravacao(parte.nome, parte.entrada, s);
       return (

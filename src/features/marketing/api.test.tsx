@@ -11,6 +11,8 @@ import {
   useSaveDispatchConfig,
   useSaveSegment,
   useSaveStages,
+  useSendCampaignTest,
+  useSimulateCampaign,
   useSyncContacts,
 } from "./api";
 import { emptyCanvas } from "./canvas.logic";
@@ -233,6 +235,41 @@ describe("useSaveCampaign", () => {
   });
 });
 
+describe("useSimulateCampaign", () => {
+  it("pede o teste de mesa à Edge, sem executar", async () => {
+    const chamada = edge("marketing-run", {
+      json: { campanha: { nome: "Abandono" }, escopo: {}, publico: {}, custo: {}, bloqueios: [], pode_executar: true },
+    });
+    const { result } = renderMutation(() => useSimulateCampaign());
+
+    const r = await result.current.mutateAsync("camp-1");
+
+    expect(chamada.ultimoBody).toEqual({ campaignId: "camp-1", acao: "simular" });
+    expect(r.pode_executar).toBe(true);
+  });
+
+  it("mostra o motivo da trava que a Edge devolveu", async () => {
+    falha("edge", "marketing-run", 400, "A campanha não tem estacionamento.");
+    const { result } = renderMutation(() => useSimulateCampaign());
+
+    await expect(result.current.mutateAsync("camp-1")).rejects.toThrow("A campanha não tem estacionamento.");
+  });
+});
+
+describe("useSendCampaignTest", () => {
+  it("manda o endereço escolhido junto com a ação testar", async () => {
+    const chamada = edge("marketing-run", {
+      json: { para: "kallef@orbitaldev.com.br", enviados: [{ node_id: "e1", assunto: "Oi" }], falhas: [] },
+    });
+    const { result } = renderMutation(() => useSendCampaignTest());
+
+    const r = await result.current.mutateAsync({ campaignId: "camp-1", para: "kallef@orbitaldev.com.br" });
+
+    expect(chamada.ultimoBody).toEqual({ campaignId: "camp-1", acao: "testar", para: "kallef@orbitaldev.com.br" });
+    expect(r.enviados).toHaveLength(1);
+  });
+});
+
 describe("useRunCampaign", () => {
   it("chama a Edge com o id da campanha", async () => {
     const chamada = edge("marketing-run", {
@@ -300,6 +337,21 @@ describe("useSaveDispatchConfig", () => {
       p_test_recipient: "qa@movepark.co",
       p_daily_cap: 500,
       p_email_from: null,
+      p_run_cap: null,
+    });
+  });
+
+  it("teto por execução vai como p_run_cap", async () => {
+    const chamada = rpc("marketing_set_dispatch_config", { json: {} });
+    const { result } = renderMutation(() => useSaveDispatchConfig());
+
+    await result.current.mutateAsync({ runCap: 30 });
+
+    expect(chamada.ultimoBody).toEqual({
+      p_test_recipient: null,
+      p_daily_cap: null,
+      p_email_from: null,
+      p_run_cap: 30,
     });
   });
 });
