@@ -35,12 +35,12 @@ describe("exportação da lista de reservas", () => {
         location: { name: "Aeroporto de Guarulhos", company: { name: "Pare Seguro", slug: "pare-seguro" } },
       },
     } as unknown as UnifiedBookingRow;
-    const r = exportRow(doParceiro, { showSource: false, showCompany: true, valueMode: "total" });
+    const r = exportRow(doParceiro, { showSource: false, showCompany: true, valueMode: "total", showPaid: true });
     expect(r["Canal"]).toBe("Site Pare Seguro");
   });
 
   it("quem não tem white-label não ganha coluna Origem nem o canal White-label", () => {
-    const o = { showSource: false, showCompany: false, valueMode: "parking" as const };
+    const o = { showSource: false, showCompany: false, valueMode: "parking" as const, showPaid: true };
     expect(exportHeaders(o)).not.toContain("Origem");
     const r = exportRow(hub, o);
     expect(r["Canal"]).toBe("");
@@ -58,7 +58,7 @@ describe("exportação da lista de reservas", () => {
   });
 
   it("com white-label: origem, contato e pagamento do site sem o nome do gateway", () => {
-    const o = { showSource: true, showCompany: true, valueMode: "total" as const };
+    const o = { showSource: true, showCompany: true, valueMode: "total" as const, showPaid: true };
     const r = exportRow(site, o);
     expect(r).toMatchObject({
       Origem: "White-label", Reserva: "271001-0001", Canal: "Reserva online", Telefone: "11999990000",
@@ -68,11 +68,23 @@ describe("exportação da lista de reservas", () => {
   });
 
   it("reserva do site no modo diárias: sem detalhe de diária, com o valor pago", () => {
-    const o = { showSource: true, showCompany: true, valueMode: "parking" as const };
+    const o = { showSource: true, showCompany: true, valueMode: "parking" as const, showPaid: true };
     const r = exportRow(site, o);
     expect(r["Qtd. diárias"]).toBe("");
     expect(r["Valor da diária (R$)"]).toBe("");
     expect(r["Valor pago (R$)"]).toBe("150,50");
+    expect(Object.keys(r)).toEqual(exportHeaders(o));
+  });
+
+  it("o parceiro recebe diárias, quantas e a diária, sem o valor pago (02/12/2026)", () => {
+    const o = { showSource: false, showCompany: false, valueMode: "parking" as const, showPaid: false };
+    expect(exportHeaders(o)).not.toContain("Valor pago (R$)");
+    expect(exportHeaders(o)).toEqual(expect.arrayContaining(["Diárias (R$)", "Qtd. diárias", "Valor da diária (R$)"]));
+    const r = exportRow(hub, o);
+    expect(r["Valor pago (R$)"]).toBeUndefined();
+    expect(r["Diárias (R$)"]).toBe("111,60");
+    expect(r["Qtd. diárias"]).toBe("4");
+    expect(r["Valor da diária (R$)"]).toBe("27,90");
     expect(Object.keys(r)).toEqual(exportHeaders(o));
   });
 });

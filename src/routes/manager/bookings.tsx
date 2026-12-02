@@ -178,7 +178,7 @@ export default function ManagerBookings() {
             <ManagerFilterBar showCompare={false} />
             <ExportBookingsButton
               filters={filters}
-              options={{ showSource: true, showCompany: true, valueMode: "parking" }}
+              options={{ showSource: true, showCompany: true, valueMode: "parking", showPaid: true }}
               filePrefix="reservas-rede"
             />
             <BookingColumnsPicker

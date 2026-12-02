@@ -89,7 +89,7 @@ export default function OperatorBookings() {
   const navigate = useNavigate();
   const colunas = useBookingColumns("operator");
   const { hasWl } = useHasWl();
-  const { scopedCompanyId, effectiveCompanyIds, hasScope } = useAuth();
+  const { scopedCompanyId, effectiveCompanyIds, hasScope, session } = useAuth();
   const companyId = effectiveCompanyIds[0];
   // Balcão (sem finance:read): a reserva vem pelas RPCs do balcão, sem valor, e a coluna de valor
   // some da tabela (o servidor só libera `booking`/`payment` a quem tem o escopo).
@@ -184,7 +184,13 @@ export default function OperatorBookings() {
           <div className="flex flex-wrap items-center gap-2">
             <ExportBookingsButton
               filters={filters}
-              options={{ showSource: hasWl, showCompany: false, valueMode: "parking" }}
+              options={{
+                showSource: hasWl,
+                showCompany: false,
+                valueMode: "parking",
+                // O parceiro não recebe "Valor pago" na planilha (02/12/2026); só o hub_admin.
+                showPaid: session?.role === "hub_admin",
+              }}
               filePrefix="reservas"
             />
             <BookingColumnsPicker

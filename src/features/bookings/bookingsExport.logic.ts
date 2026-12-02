@@ -6,6 +6,10 @@
  * exatamente o recorte dos filtros. A coluna Origem só existe para quem tem white-label (§ 2), e
  * Empresa só no Manager. Valor segue a tela: no modo diárias (Operator e, desde 26/11/2026,
  * Manager) saem as diárias, quantas, a diária e o valor pago; no modo total, só o total.
+ *
+ * "Valor pago" só sai para a equipe Movepark (`showPaid`, 02/12/2026). O parceiro concilia pelas
+ * diárias, e o valor pago inclui o que não é dele (tarifa de serviço, extras), o que fazia a
+ * planilha divergir do relatório do estacionamento.
  */
 import { BOOKING_STATUS_LABELS } from "@/components/shared/StatusBadge";
 import { formatDateTime } from "@/lib/format";
@@ -16,7 +20,13 @@ import type { UnifiedBookingRow } from "@/types/domain";
 /** Teto do arquivo: acima disso a tela pede para encurtar o período. */
 export const EXPORT_MAX_ROWS = 10_000;
 
-export type ExportOptions = { showSource: boolean; showCompany: boolean; valueMode: "total" | "parking" };
+export type ExportOptions = {
+  showSource: boolean;
+  showCompany: boolean;
+  valueMode: "total" | "parking";
+  /** Coluna "Valor pago (R$)" no modo diárias. Só a equipe Movepark (hub_admin) vê. */
+  showPaid: boolean;
+};
 
 export function exportHeaders(o: ExportOptions): string[] {
   return [
@@ -36,7 +46,12 @@ export function exportHeaders(o: ExportOptions): string[] {
     "Check-out",
     "Pagamento",
     ...(o.valueMode === "parking"
-      ? ["Diárias (R$)", "Qtd. diárias", "Valor da diária (R$)", "Valor pago (R$)"]
+      ? [
+          "Diárias (R$)",
+          "Qtd. diárias",
+          "Valor da diária (R$)",
+          ...(o.showPaid ? ["Valor pago (R$)"] : []),
+        ]
       : ["Valor (R$)"]),
   ];
 }
@@ -73,7 +88,7 @@ export function exportRow(row: UnifiedBookingRow, o: ExportOptions): Record<stri
     out["Diárias (R$)"] = csvMoney(v.value);
     out["Qtd. diárias"] = v.daily ? String(v.daily.days) : "";
     out["Valor da diária (R$)"] = v.daily ? csvMoney(v.daily.perDay) : "";
-    out["Valor pago (R$)"] = csvMoney(v.paid);
+    if (o.showPaid) out["Valor pago (R$)"] = csvMoney(v.paid);
   } else {
     out["Valor (R$)"] = csvMoney(v.value);
   }
