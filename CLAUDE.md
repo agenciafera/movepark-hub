@@ -197,6 +197,12 @@ Regras **fixas** do projeto, não sugestões. Se algo conflitar com elas, **siga
   só **config** (`app_setting`: remetente, inbox, flags) e o log de envios. Trocar o transporte
   (SES vs Resend) é decisão à parte e não mexe nesta regra. Custo aceito: editar copy exige deploy;
   se um dia a edição sem deploy for necessidade real, reabra como Q em vez de improvisar via banco.
+  **Campanha de marketing é conteúdo, não template (02/12/2026, decisão do Kallef).** A regra vale
+  para o layout, a casca e o HTML de cada bloco, que moram no código (`_shared/email.ts` e
+  `_shared/marketing/email-blocos.ts`). O conteúdo de campanha (quais blocos, em que ordem, com que
+  texto e imagem) e os modelos reutilizáveis de campanha (`marketing_email_model`) moram no banco,
+  como post de blog, e nunca carregam HTML: o montador escapa tudo. E-mail transacional segue só no
+  código. Ver [`docs/specs/email-de-campanha-em-blocos.md`](docs/specs/email-de-campanha-em-blocos.md).
 
 - **ADR-008 · O contexto de implementação mora no repo.** Três camadas, um lar cada, e quem
   implementa (dev ou Claude Code) lê **a spec no repo**, não o ClickUp nem `gestao/`. (1) **ClickUp**
