@@ -7,7 +7,8 @@
  * answer-first que saem no HTML, na meta description e no gêmeo Markdown.
  */
 
-import { buildMetaDescription, destinationKeyword, priceHook } from "@/lib/seo";
+import { buildMetaDescription, destinationKeyword } from "@/lib/seo";
+import { ganchosMenorPorDia } from "@/lib/menor-por-dia.mjs";
 
 export const INDEX_DURATIONS = [1, 7, 15, 30] as const;
 
@@ -476,14 +477,12 @@ export function formatDistance(m: number | null): string | null {
  * responde "quanto custa" já no snippet. Corta em 160 sem quebrar palavra.
  */
 export function metaDescription(dest: PriceDestination, summary: DestinationSummary): string {
-  const menor =
-    summary.byDuration.find((s) => s.days === 1) ??
-    [...summary.byDuration].sort((a, b) => a.days - b.days)[0];
   const quantos = `${summary.unitCount} ${summary.unitCount === 1 ? "parceiro" : "parceiros"} e preço de balcão`;
   return buildMetaDescription({
     keyword: `${destinationKeyword(dest)}: quanto custa`,
     extra: quantos,
-    price: menor ? priceHook(menor.from, menor.days) : null,
+    // Menor preço por dia entre as durações, igual à página do destino (02/12/2026).
+    price: ganchosMenorPorDia(summary.byDuration.map((d) => ({ days: d.days, total: d.from }))),
     cta: "comparar",
   });
 }

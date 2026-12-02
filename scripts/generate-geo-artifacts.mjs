@@ -29,7 +29,12 @@ import { faqDaPaginaDeDestino } from "./faq-camadas.mjs";
 import { fraseTraslado } from "./traslado.mjs";
 import { resumoCurto } from "./resumo-curto.mjs";
 import { respostaMaisBarato } from "../src/lib/resposta-mais-barato.mjs";
-import { fraseMenorPorDia, ganchoPorDia, menorPorDia } from "../src/lib/menor-por-dia.mjs";
+import {
+  fraseMenorPorDia,
+  ganchoPorDia,
+  ganchosMenorPorDia,
+  menorPorDia,
+} from "../src/lib/menor-por-dia.mjs";
 
 // Host canônico: mesma fonte do front e do sitemap. Este script escreve o corpus que as IAs
 // leem (llms-full.txt, faq/*.md, precos/*.md, destinos/*.md), então host errado aqui é o site
@@ -156,9 +161,21 @@ function ganchoDePreco(valor, dias = 1) {
  * faltar: sai primeiro o complemento, depois o preço; palavra-chave e CTA ficam.
  */
 function metaDescricao({ keyword, fill, extra, price, cta }) {
+  // Lista de preços: da variação mais completa para a mais curta, vale a primeira que couber
+  // (mesma regra de `buildMetaDescription`).
+  const precos = (Array.isArray(price) ? price : [price])
+    .map((p) => (p ?? "").trim())
+    .filter(Boolean);
+  if (precos.length > 1) {
+    for (const p of precos.slice(0, -1)) {
+      const texto = metaDescricao({ keyword, fill, extra, price: p, cta });
+      if (texto.includes(p)) return texto;
+    }
+    return metaDescricao({ keyword, fill, extra, price: precos.at(-1), cta });
+  }
   const fecho = CTA_META[cta];
   const complemento = (extra ?? "").trim().replace(/[.\s]+$/, "") || null;
-  const preco = (price ?? "").trim() || null;
+  const preco = precos[0] ?? null;
   // Espaço que sobra para o `fill` com a frase montada. Sem esta conta o resumo tinha um
   // teto fixo e 161 gêmeos fechavam em 115 caracteres, jogando fora o espaço da SERP.
   const fixo = keyword.length + 2 + 1 + (preco ? preco.length + 1 : 0) + fecho.length + 1;
@@ -534,6 +551,13 @@ function resumoPorDuracao(dest, dias) {
 }
 
 /**
+ * ["A partir de R$ 6,66 por dia em 30 diárias.", "R$ 6,66 por dia em 30 diárias."]: o menor
+ * por dia entre as durações do resumo, da forma completa para a curta (vai para `metaDescricao`).
+ */
+const ganchoDoResumo = (resumo) =>
+  ganchosMenorPorDia(resumo.map((r) => ({ days: r.dias, total: r.total })));
+
+/**
  * "Menor preço por dia <lugar>: R$ 6,66, no Pare Seguro (Vaga Descoberta), em 30 diárias por
  * R$ 199,90." Mesma frase da página (`menor-por-dia.mjs`). Na duração de 1 diária ela repetiria
  * a primeira linha do resumo, então não sai.
@@ -706,9 +730,8 @@ for (const dest of destinosComPreco) {
           return `${n} ${n === 1 ? "parceiro" : "parceiros"} e preço de balcão`;
         })(),
         price: (() => {
-          const r = resumoPorDuracao(dest, diasIndice);
-          const menor = r.find((x) => x.dias === 1) ?? r[0];
-          return menor ? ganchoDePreco(menor.total, menor.dias) : null;
+          // Menor preço por dia, a mesma frase da página (`metaDescription` em priceIndex.logic.ts).
+          return ganchoDoResumo(resumoPorDuracao(dest, diasIndice));
         })(),
         cta: "comparar",
       }),
@@ -1002,9 +1025,8 @@ function tabelaTopMarkdown(dest, limit = 5) {
           })(),
           price: (() => {
             const dp = precoPorSlugDest.get(d.slug);
-            const r = dp ? resumoPorDuracao(dp, diasIndice) : [];
-            const menor = r.find((x) => x.dias === 1) ?? r[0];
-            return menor ? ganchoDePreco(menor.total, menor.dias) : null;
+            // Menor preço por dia, igual a `destinationMetaDescription` da página React.
+            return ganchoDoResumo(dp ? resumoPorDuracao(dp, diasIndice) : []);
           })(),
           cta: precoPorSlugDest.get(d.slug) ? "comparar" : "consultar",
         }),
@@ -1591,12 +1613,11 @@ for (const d of destinations) {
       // menor preço real e CTA. Sem ela o agente tinha que somar a tabela inteira para
       // responder "quanto custa no mínimo".
       const resumoDaPraca = resumoPorDuracao(dest, diasIndice);
-      const menorDaPraca = resumoDaPraca.find((r) => r.dias === 1) ?? resumoDaPraca[0] ?? null;
       bloco.push(
         metaDescricao({
           keyword: `${keywordDestino(dest)}: quanto custa`,
           extra: `${unidades.length} ${unidades.length === 1 ? "vaga de parceiro" : "vagas de parceiro"}`,
-          price: menorDaPraca ? ganchoDePreco(menorDaPraca.total, menorDaPraca.dias) : null,
+          price: ganchoDoResumo(resumoDaPraca),
           cta: "comparar",
         }),
         "",

@@ -19,3 +19,8 @@ export declare function menorPorDia(opcoes: (OpcaoPorDia | null | undefined)[]):
 export declare function fraseMenorPorDia(m: MenorPorDia, lugar: string): string;
 
 export declare function ganchoPorDia(m: { perDay: number; days: number } | null): string | null;
+
+/** Do mais completo para o mais curto; vazio quando não há preço. */
+export declare function ganchosMenorPorDia(
+  opcoes: ({ days: number; total: number | null } | null | undefined)[],
+): string[];

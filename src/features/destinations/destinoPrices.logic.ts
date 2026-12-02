@@ -19,7 +19,8 @@
  */
 
 import { caminhoFicha } from "@/lib/urls";
-import { buildMetaDescription, priceHook } from "@/lib/seo";
+import { buildMetaDescription } from "@/lib/seo";
+import { ganchosMenorPorDia } from "@/lib/menor-por-dia.mjs";
 import {
   buildMatrix,
   carUnits,
@@ -307,7 +308,8 @@ export function destinationMetaDescription(args: {
   // não tem preço. Sem ela, a description dos aeroportos só com lote mapeado ficava em 96
   // caracteres e jogava fora um terço do espaço que o Google dá.
   const n = s?.unitCount ?? 0;
-  const parceiros = n > 0 ? `${n} ${n === 1 ? "estacionamento parceiro" : "estacionamentos parceiros"}` : null;
+  const parceiros =
+    n > 0 ? `${n} ${n === 1 ? "estacionamento parceiro" : "estacionamentos parceiros"}` : null;
   const m = args.prospectCount ?? 0;
   const mapeados =
     m > 0
@@ -320,7 +322,11 @@ export function destinationMetaDescription(args: {
   return buildMetaDescription({
     keyword: autoral ?? `Estacionamento ${args.label}`,
     extra: comparados ?? args.city,
-    price: menor ? priceHook(menor.from, menor.days) : null,
+    // O menor preço POR DIA, não a diária avulsa: em Guarulhos o snippet dizia "R$ 16,90 a
+    // diária" com o pacote de 30 diárias a R$ 6,66 por dia na mesma página (02/12/2026).
+    price: s
+      ? ganchosMenorPorDia(s.byDuration.map((d) => ({ days: d.days, total: d.from })))
+      : null,
     cta,
   });
 }
@@ -540,7 +546,10 @@ export function marketSuperlatives(rows: ProximityRow[]): MarketSuperlatives {
   let cheapest: ProximityRow | null = null;
   let bestRated: ProximityRow | null = null;
   for (const row of rows) {
-    if (row.dailyFrom != null && (cheapest === null || row.dailyFrom < (cheapest.dailyFrom as number))) {
+    if (
+      row.dailyFrom != null &&
+      (cheapest === null || row.dailyFrom < (cheapest.dailyFrom as number))
+    ) {
       cheapest = row;
     }
     if (

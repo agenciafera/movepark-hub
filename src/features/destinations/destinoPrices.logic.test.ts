@@ -160,7 +160,11 @@ describe("destinationMetaDescription", () => {
     expect(texto.startsWith(VCP)).toBe(true);
     // O Intl separa símbolo e valor com espaço NÃO quebrável; comparar com espaço
     // comum daria um falso negativo e esconderia a asserção que interessa.
-    expect(texto).toContain(brl(40));
+    // O menor preço POR DIA (o pacote de 7 diárias), não a diária avulsa de R$ 40. Com a
+    // abertura longa, a frase completa ("A partir de ...") estoura 160 e entra a forma curta,
+    // em vez de o preço sair do snippet (era o que aconteceria em Guarulhos, 02/12/2026).
+    expect(texto).toContain(`. ${brl(24.9)} por dia em 7 diárias. `);
+    expect(texto).not.toContain(brl(40));
     expect(texto.endsWith("Compare e reserve pela Movepark.")).toBe(true);
     expect(texto.length).toBeLessThanOrEqual(160);
   });
@@ -196,7 +200,12 @@ describe("destinationMetaDescription", () => {
   it("sem preço, mantém a abertura humana, a prova de quantidade e o CTA", () => {
     const vazio = destinationSummary(viracopos({ units: [] }), DESTINO_DURATIONS);
     for (const summary of [null, vazio]) {
-      const texto = destinationMetaDescription({ ...base, authored: VCP, summary, prospectCount: 9 });
+      const texto = destinationMetaDescription({
+        ...base,
+        authored: VCP,
+        summary,
+        prospectCount: 9,
+      });
       expect(texto).toBe(`${VCP}, 9 estacionamentos mapeados. Compare e reserve pela Movepark.`);
       // O espaço da SERP é usado: sem a prova de quantidade a frase parava em 124.
       expect(texto.length).toBeGreaterThanOrEqual(120);
@@ -210,7 +219,7 @@ describe("destinationMetaDescription", () => {
 
   it("sem texto humano, deriva tudo do dado", () => {
     const texto = destinationMetaDescription({ ...base, summary: comPreco, prospectCount: 4 });
-    expect(texto).toContain(brl(40));
+    expect(texto).toContain(`A partir de ${brl(24.9)} por dia em 7 diárias.`);
     expect(texto).toContain("2 estacionamentos parceiros e mais 4 mapeados");
     expect(texto.length).toBeLessThanOrEqual(160);
   });
@@ -228,7 +237,8 @@ describe("destinationMetaDescription", () => {
   });
 
   it("nunca corta no meio de uma palavra", () => {
-    const enorme = "Aeroporto Internacional de São Paulo, Guarulhos, Governador André Franco Montoro";
+    const enorme =
+      "Aeroporto Internacional de São Paulo, Guarulhos, Governador André Franco Montoro";
     const texto = destinationMetaDescription({
       ...base,
       label: `${enorme} ${enorme}`,
@@ -398,7 +408,9 @@ describe("proximityRanking", () => {
   it("diária pesquisada sem data não entra no ranking, que é afirmação sem lastro", () => {
     const [linha] = proximityRanking({
       units: [],
-      prospects: [{ name: "Sem data", slug: "sem-data", distance_km: 1, researched_daily_brl: 22.9 }],
+      prospects: [
+        { name: "Sem data", slug: "sem-data", distance_km: 1, researched_daily_brl: 22.9 },
+      ],
       destinationSlug: "d",
     });
     expect(linha.dailyFrom).toBeNull();
@@ -434,7 +446,12 @@ describe("marketSuperlatives", () => {
           researched_daily_brl: 20,
           researched_at: "2026-08-29",
         },
-        { name: "Bem avaliado", slug: "bem-avaliado", distance_km: 4, rating: { avg: 4.9, count: 50 } },
+        {
+          name: "Bem avaliado",
+          slug: "bem-avaliado",
+          distance_km: 4,
+          rating: { avg: 4.9, count: 50 },
+        },
       ],
       destinationSlug: "aeroporto-de-viracopos",
       now: new Date("2026-09-02T12:00:00Z"),
@@ -559,8 +576,18 @@ describe("preço pesquisado do lote mapeado", () => {
   it("a resposta curta é a menor diária, com a data em que foi conferida", () => {
     const linhas = pesquisadoRows(
       [
-        mapeado({ slug: "a", name: "Park Confins", public_name: "Park Confins - X", researched_daily_brl: 35 }),
-        mapeado({ slug: "b", name: "Central Park", public_name: "Central Park - X", researched_daily_brl: 22.9 }),
+        mapeado({
+          slug: "a",
+          name: "Park Confins",
+          public_name: "Park Confins - X",
+          researched_daily_brl: 35,
+        }),
+        mapeado({
+          slug: "b",
+          name: "Central Park",
+          public_name: "Central Park - X",
+          researched_daily_brl: 22.9,
+        }),
       ],
       "d",
     );

@@ -54,3 +54,21 @@ export function ganchoPorDia(m) {
     ? `A partir de ${brl(m.perDay)} a diária.`
     : `A partir de ${brl(m.perDay)} por dia em ${m.days} diárias.`;
 }
+
+/**
+ * Os ganchos da description a partir das durações que a página compara: o menor preço por dia,
+ * seja ele a diária avulsa ou um pacote, do mais completo para o mais curto. A description tenta
+ * o primeiro e cai para o segundo quando a abertura do destino é longa: em Guarulhos a frase
+ * completa levava a description a 163 caracteres e o preço saía inteiro do snippet.
+ *
+ * É o que a description do destino e da tabela de preços usam desde 02/12/2026; antes elas
+ * abriam pela diária avulsa ("A partir de R$ 16,90 a diária") e escondiam do snippet o menor
+ * preço da praça (R$ 6,66 por dia em 30 diárias, em Guarulhos).
+ */
+export function ganchosMenorPorDia(opcoes) {
+  const m = menorPorDia(opcoes);
+  const longo = ganchoPorDia(m);
+  if (longo == null) return [];
+  if (m.days === 1) return [longo];
+  return [longo, `${brl(m.perDay)} por dia em ${m.days} diárias.`];
+}

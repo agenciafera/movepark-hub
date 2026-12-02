@@ -1151,7 +1151,8 @@ describe("DestinoPage · quanto custa e distância", () => {
         document.querySelector('meta[name="description"]')?.getAttribute("content") ?? "";
       // Estrutura única da description: palavra-chave na abertura, menor preço real e CTA.
       expect(meta.startsWith("Estacionamento Aeroporto Guarulhos")).toBe(true);
-      expect(meta).toMatch(/A partir de R\$\s?40,00 a diária\./);
+      // O menor preço POR DIA (pacote de 7 diárias), não a diária avulsa de R$ 40 (02/12/2026).
+      expect(meta).toMatch(/A partir de R\$\s?24,90 por dia em 7 diárias\./);
       expect(meta.endsWith("Compare e reserve pela Movepark.")).toBe(true);
       expect(meta.length).toBeLessThanOrEqual(160);
     });

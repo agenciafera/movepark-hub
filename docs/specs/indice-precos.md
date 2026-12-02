@@ -49,6 +49,13 @@ precificada ganha página.
   superfície dizia esse número; a IA extraía "a partir de R$ 15,90 a diária". A description da
   "mais barato" passa a carregar o mesmo número ("A partir de R$ 6,66 por dia em 30 diárias"),
   com a duração escrita para o "a partir de" não esconder a condição.
+- **A description do destino e de `/precos` também abre pelo menor por dia** (02/12/2026), na
+  página React e no gêmeo Markdown (`ganchosMenorPorDia`). Antes dizia "A partir de R$ 16,90 a
+  diária" na página mais procurada de Guarulhos. O gancho completo ("A partir de R$ 6,66 por dia
+  em 30 diárias.") estoura 160 caracteres com a abertura escrita no banco, então
+  `buildMetaDescription` aceita uma lista de variações e usa a primeira que couber; a curta é
+  "R$ 6,66 por dia em 30 diárias.". O preço só sai da frase quando nem ela cabe. Onde a diária
+  avulsa já é o menor por dia, a frase continua "A partir de R$ X a diária.".
 - **Moto compara com moto, van com van.** `parking_type_code = motorcycle` e
   `large_vehicle` (Vaga Max, vans e utilitários, desde 23/11/2026) saem da tabela de carro,
   dos resumos e do "mais barato" (`carUnits`; nos scripts de build, `price-index-json.mjs` e

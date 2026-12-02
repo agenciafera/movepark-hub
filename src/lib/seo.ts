@@ -331,14 +331,30 @@ export function buildMetaDescription(args: {
    * ela cede espaço ao preço, mas não sai da frase. Abaixo de `FILL_MIN` sai inteiro.
    */
   fill?: string | null;
-  /** Prova de preço pronta (`priceHook`) ou qualquer outra prova numérica. */
-  price?: string | null;
+  /**
+   * Prova de preço pronta (`priceHook`) ou qualquer outra prova numérica. Uma lista traz
+   * variações da mais completa para a mais curta: vale a primeira que couber, e o preço só sai
+   * da frase quando nem a mais curta cabe.
+   */
+  price?: string | string[] | null;
   /** Complemento da abertura: bairro, cidade, quantos parceiros. Sem ponto final. */
   extra?: string | null;
   cta: MetaCta;
 }): string {
   const cta = META_CTA[args.cta];
-  const preco = args.price?.trim() || null;
+  const precos = (Array.isArray(args.price) ? args.price : [args.price])
+    .map((p) => p?.trim())
+    .filter((p): p is string => Boolean(p));
+  if (precos.length > 1) {
+    // Cada variação de preço passa pela montagem inteira; a primeira que sair com o preço
+    // dentro vence. A última tentativa segue o caminho normal (e pode descartar o preço).
+    for (const p of precos.slice(0, -1)) {
+      const texto = buildMetaDescription({ ...args, price: p });
+      if (texto.includes(p)) return texto;
+    }
+    return buildMetaDescription({ ...args, price: precos.at(-1) });
+  }
+  const preco = precos[0] ?? null;
   const extra = args.extra?.trim().replace(/[.\s]+$/, "") || null;
 
   // Espaço que sobra para o `fill` com a frase inteira montada: chave + ": " + fill + "." +
@@ -350,11 +366,7 @@ export function buildMetaDescription(args: {
   const abertura = fill && fill.length >= FILL_MIN ? `${args.keyword}: ${fill}` : args.keyword;
 
   const montar = (comExtra: boolean, comPreco: boolean) =>
-    [
-      `${abertura}${comExtra && extra ? `, ${extra}` : ""}.`,
-      comPreco && preco ? preco : null,
-      cta,
-    ]
+    [`${abertura}${comExtra && extra ? `, ${extra}` : ""}.`, comPreco && preco ? preco : null, cta]
       .filter(Boolean)
       .join(" ");
 
@@ -387,7 +399,10 @@ const FILL_MIN = 40;
  * isso acabava levando junto o começo da seguinte.
  */
 function encolher(texto: string, max: number): string {
-  const limpo = texto.replace(/\s+/g, " ").trim().replace(/[.,;:…]+$/, "");
+  const limpo = texto
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.,;:…]+$/, "");
   if (max <= 0) return "";
   if (limpo.length <= max) return limpo;
   const fimDeFrase = limpo.lastIndexOf(". ", max);
