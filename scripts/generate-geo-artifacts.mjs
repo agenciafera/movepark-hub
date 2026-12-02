@@ -27,6 +27,7 @@ import { agruparGuiasPorDestino, rebaixarHeadings } from "./llms-indice.mjs";
 import { buildPriceIndexJson } from "./price-index-json.mjs";
 import { faqDaPaginaDeDestino } from "./faq-camadas.mjs";
 import { fraseTraslado } from "./traslado.mjs";
+import { resumoCurto } from "./resumo-curto.mjs";
 import { respostaMaisBarato } from "../src/lib/resposta-mais-barato.mjs";
 import { fraseMenorPorDia, ganchoPorDia, menorPorDia } from "../src/lib/menor-por-dia.mjs";
 
@@ -181,18 +182,6 @@ function metaDescricao({ keyword, fill, extra, price, cta }) {
     if (texto.length <= META_MAX) return texto;
   }
   return `${keyword}.`.slice(0, META_MAX).trim();
-}
-
-/** As primeiras `max` letras de um texto, fechando em palavra inteira e sem pontuação solta. */
-function resumoCurto(texto, max) {
-  const limpo = String(texto ?? "")
-    .replace(/[#*_`>\[\]]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (limpo.length <= max) return limpo.replace(/[.,;:]$/, "");
-  const corte = limpo.slice(0, max);
-  const espaco = corte.lastIndexOf(" ");
-  return (espaco > 0 ? corte.slice(0, espaco) : corte).replace(/[.,;:]$/, "");
 }
 
 /** Escapa aspas para o valor caber numa linha de front matter. */
