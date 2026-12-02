@@ -45,7 +45,7 @@ export function novoBloco(type: Bloco["type"]): Bloco {
     case "texto":
       return { type, texto: "" };
     case "botao":
-      return { type, rotulo: "", link: "https://movepark.co", estilo: "cheio" };
+      return { type, rotulo: "", link: SITE_URL, estilo: "cheio" };
     case "imagem":
       return { type, url: "", alt: "" };
     case "cupom":

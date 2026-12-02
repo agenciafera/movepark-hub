@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SITE_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import {
   type EmailDoNo,
@@ -351,7 +352,7 @@ function CamposDoBloco({
             aria-label="Link do botão"
             value={bloco.link}
             onChange={(e) => onPatch({ link: e.target.value })}
-            placeholder="https://movepark.co/..."
+            placeholder={`${SITE_URL}/...`}
           />
           <Select value={bloco.estilo ?? "cheio"} onValueChange={(v) => onPatch({ estilo: v })}>
             <SelectTrigger aria-label="Estilo do botão">

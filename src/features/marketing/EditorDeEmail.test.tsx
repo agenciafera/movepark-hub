@@ -3,6 +3,7 @@ import * as React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { edge, tabela } from "@/test/msw/supabase";
+import { SITE_URL } from "@/lib/site";
 import { EditorDeEmail } from "./EditorDeEmail";
 
 function comQuery(ui: React.ReactElement) {
@@ -20,7 +21,7 @@ describe("EditorDeEmail", () => {
     expect(onChange).toHaveBeenCalledWith({
       subject: "Oi",
       preheader: null,
-      blocks: [{ type: "botao", rotulo: "", link: "https://movepark.co", estilo: "cheio" }],
+      blocks: [{ type: "botao", rotulo: "", link: SITE_URL, estilo: "cheio" }],
     });
   });
 

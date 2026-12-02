@@ -55,6 +55,7 @@ export const managerSections: Section[] = [
           { to: "/manager/marketing/leads", label: "Leads", icon: Kanban },
           { to: "/manager/marketing/segmentos", label: "Segmentos", icon: UsersThree },
           { to: "/manager/marketing/campanhas", label: "Campanhas", icon: PaperPlaneTilt },
+          { to: "/manager/marketing/modelos", label: "Modelos de e-mail", icon: EnvelopeSimple },
           { to: "/manager/marketing/cupons", label: "Cupons", icon: Ticket },
         ],
       },

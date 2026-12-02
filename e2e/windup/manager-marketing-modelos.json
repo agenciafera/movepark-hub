@@ -1,0 +1,99 @@
+{
+  "scenario_id": "manager-marketing-modelos",
+  "start_url": "/manager/marketing/modelos",
+  "task": "Passo 1: aguarde a pagina carregar. Passo 2: verifique que a pagina exibe o texto \"Modelos de e-mail\". Passo 3: verifique que a pagina exibe o texto \"Abandono\". Passo 4: verifique que a pagina exibe o texto \"Novo modelo\".",
+  "tags": [
+    "smoke",
+    "leitura",
+    "autenticado"
+  ],
+  "seed": {
+    "localStorage": {
+      "sb-mgaigbezdalbyuqiofcf-auth-token": "{\"access_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyb2xlIjoiYXV0aGVudGljYXRlZCIsImF1ZCI6ImF1dGhlbnRpY2F0ZWQiLCJleHAiOjQxMDI0NDQ4MDB9.windup-nao-assinado\", \"token_type\": \"bearer\", \"expires_in\": 999999999, \"expires_at\": 4102444800, \"refresh_token\": \"windup-fake-refresh\", \"user\": {\"id\": \"00000000-0000-4000-8000-000000000001\", \"aud\": \"authenticated\", \"role\": \"authenticated\", \"email\": \"qa@windup.local\"}}"
+    }
+  },
+  "network": [
+    {
+      "url": "**/auth/v1/user*",
+      "json": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "aud": "authenticated",
+        "role": "authenticated",
+        "email": "qa@windup.local"
+      }
+    },
+    {
+      "url": "**/auth/v1/token*",
+      "json": {
+        "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyb2xlIjoiYXV0aGVudGljYXRlZCIsImF1ZCI6ImF1dGhlbnRpY2F0ZWQiLCJleHAiOjQxMDI0NDQ4MDB9.windup-nao-assinado",
+        "token_type": "bearer",
+        "expires_in": 999999999,
+        "refresh_token": "windup-fake-refresh",
+        "user": {
+          "id": "00000000-0000-4000-8000-000000000001"
+        }
+      }
+    },
+    {
+      "url": "**/rest/v1/profiles*",
+      "json": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "full_name": "QA Windup",
+          "first_name": "QA",
+          "last_name": "Windup",
+          "role": "hub_admin"
+        }
+      ]
+    },
+    {
+      "url": "**/rest/v1/profile_company*",
+      "json": []
+    },
+    {
+      "url": "**/rest/v1/company_role_scope*",
+      "json": []
+    },
+    {
+      "url": "**/rest/v1/marketing_email_model*",
+      "json": [
+        {
+          "id": "m-1",
+          "name": "Abandono",
+          "description": "Para quem comecou a reservar e nao pagou",
+          "subject": "{{nome}}, sua vaga ficou para tras",
+          "preheader": null,
+          "blocks": [
+            {
+              "type": "titulo",
+              "texto": "Sua vaga ainda esta aqui"
+            }
+          ],
+          "updated_at": "2026-12-02T12:00:00Z"
+        }
+      ]
+    },
+    {
+      "url": "**/functions/v1/marketing-run*",
+      "json": {
+        "subject": "Oi",
+        "html": "<p>Previa</p>",
+        "problemas": [],
+        "fotos": []
+      }
+    },
+    {
+      "url": "**/rest/v1/**",
+      "json": []
+    },
+    {
+      "url": "**/rpc/**",
+      "json": []
+    }
+  ],
+  "hints": [
+    "A lista de modelos fica numa tabela abaixo do titulo.",
+    "O botao Novo modelo fica no topo, ao lado do titulo.",
+    "Sao passos numerados: execute cada um como uma acao propria do plano."
+  ]
+}
