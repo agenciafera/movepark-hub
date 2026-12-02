@@ -85,7 +85,8 @@ Deno.test("renderMergeTags troca nome, ticket e reservas", () => {
 
 Deno.test("renderMergeTags não deixa marcação crua nem 'undefined' na copy", () => {
   const saida = renderMergeTags("Oi {{nome}}, {{campo_que_nao_existe}}fim", {});
-  assertEquals(saida, "Oi , fim");
+  // Sem nome, o espaço antes da vírgula também some (02/12/2026).
+  assertEquals(saida, "Oi, fim");
   assertEquals(saida.includes("{{"), false);
   assertEquals(saida.includes("undefined"), false);
 });
@@ -292,4 +293,10 @@ Deno.test("campanha contínua não fecha quando a leva termina; a única fecha",
   assertEquals(fechaCampanha(0, "unica"), true);
   assertEquals(fechaCampanha(0, "continua"), false);
   assertEquals(fechaCampanha(3, "unica"), false);
+});
+
+Deno.test("sem nome, a sobra da marcação some: nada de \"Oi ,\" nem assunto começando com vírgula", () => {
+  assertEquals(renderMergeTags("{{nome}}, sua vaga ficou para trás", {}), "Sua vaga ficou para trás");
+  assertEquals(renderMergeTags("<p>Oi {{nome}},</p>", {}, { escape: true }), "<p>Oi,</p>");
+  assertEquals(renderMergeTags("Oi {{nome}}, tudo bem?", { display_name: "Ana Souza" }), "Oi Ana, tudo bem?");
 });

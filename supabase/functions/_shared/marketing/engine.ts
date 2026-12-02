@@ -112,10 +112,21 @@ export function renderMergeTags(
     carro: String(doc.vehicle_model ?? ""),
   };
 
-  return texto.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (_todo, chave: string) => {
+  let vazio = false;
+  const saida = texto.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (_todo, chave: string) => {
     const bruto = valores[chave.toLowerCase()] ?? "";
+    if (!bruto) vazio = true;
     return escapar ? escapeHtml(bruto) : bruto;
   });
+  if (!vazio) return saida;
+  // Marcação vazia (contato sem nome, 12% da base em 02/12/2026): tira o espaço que sobra antes da
+  // pontuação ("Oi ," vira "Oi,") e a pontuação que sobra no começo (", sua vaga" vira "Sua vaga").
+  let limpo = saida.replace(/[ \t]+([,.!?;:])/g, "$1");
+  if (/^\s*[,;:]/.test(limpo)) {
+    limpo = limpo.replace(/^\s*[,;:]\s*/, "");
+    limpo = limpo.charAt(0).toUpperCase() + limpo.slice(1);
+  }
+  return limpo;
 }
 
 export type SendStatus = "queued" | "skipped" | "suppressed";
