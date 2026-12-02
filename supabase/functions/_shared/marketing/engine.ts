@@ -94,9 +94,12 @@ const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" 
 export function renderMergeTags(
   texto: string,
   doc: Record<string, unknown>,
-  opts?: { escape?: boolean },
+  opts?: { escape?: boolean | ((valor: string) => string) },
 ): string {
-  const escapar = opts?.escape ?? false;
+  // `escape: true` escapa para HTML; uma função escapa para outro destino (o markdown do bloco de
+  // texto do e-mail em blocos, onde o nome do contato não pode virar link).
+  const escapar: (v: string) => string =
+    typeof opts?.escape === "function" ? opts.escape : opts?.escape ? escapeHtml : (v) => v;
   const nomeCompleto = String(doc.display_name ?? "").trim();
   const primeiroNome = nomeCompleto.split(/\s+/)[0] ?? "";
 
@@ -116,7 +119,7 @@ export function renderMergeTags(
   const saida = texto.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (_todo, chave: string) => {
     const bruto = valores[chave.toLowerCase()] ?? "";
     if (!bruto) vazio = true;
-    return escapar ? escapeHtml(bruto) : bruto;
+    return escapar(bruto);
   });
   if (!vazio) return saida;
   // Marcação vazia (contato sem nome, 12% da base em 02/12/2026): tira o espaço que sobra antes da

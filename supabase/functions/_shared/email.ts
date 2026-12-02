@@ -33,7 +33,7 @@ const env = (k: string) => Deno.env.get(k);
 // Paleta da marca (espelha src/index.css / DESIGN.md). Tese do design: o violeta
 // (primary) só aparece em elemento acionável (CTA); o vermelho é accent (o "park"
 // do logo); navy é o ink/header. Não trocar violeta por vermelho nos botões.
-const BRAND = {
+export const BRAND = {
   violet: "#5D5FEF", // primary / CTA
   violetActive: "#4041A3", // hero (fundo do topo)
   violetSoft: "#C5C4F6",
@@ -209,13 +209,13 @@ export async function sendPartnerEmail(
 
 // ───────────────────────────────────────── templates ─────────────────────────────────────────
 
-const FONT = "'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+export const FONT = "'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 // Links institucionais do rodapé (rotas reais do site).
-function helpUrl(): string {
+export function helpUrl(): string {
   return `${siteUrl()}/contato`;
 }
-function privacyUrl(): string {
+export function privacyUrl(): string {
   return `${siteUrl()}/privacidade`;
 }
 function termsUrl(): string {
@@ -224,7 +224,7 @@ function termsUrl(): string {
 
 // Identificação no rodapé: só a razão social. O endereço da Movepark saiu em 23/11/2026, porque o
 // cliente o confundia com o do estacionamento (docs/specs/logo-do-estacionamento.md).
-const LEGAL_NAME = "Movepark Tecnologia Ltda.";
+export const LEGAL_NAME = "Movepark Tecnologia Ltda.";
 
 /** Estacionamento parceiro no topo do e-mail (ver `shell`). */
 export interface Partner {
@@ -338,7 +338,7 @@ ${footerBrand}
   return html.replace(/\n\s*/g, "").trim();
 }
 
-function button(href: string, label: string): string {
+export function button(href: string, label: string): string {
   // Inline-block <a>: centraliza via text-align do <p> e é válido dentro de <p>. Render
   // ótimo em Gmail/Apple; no Outlook aparece como retângulo violeta com o texto (aceitável).
   return `<a href="${href}" style="display:inline-block;background:${BRAND.violet};color:#ffffff;text-decoration:none;font-family:${FONT};font-size:16px;font-weight:600;line-height:1;padding:15px 30px;border-radius:8px;">${label}</a>`;
