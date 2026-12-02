@@ -12,30 +12,45 @@ function ferramentas(respostas: Record<string, unknown>) {
   };
 }
 
-const CAMPANHA_OK = {
-  marketing_get_campaign: { campanha: { name: "Volta 90 dias", status: "draft", segment_id: "s-1" }, problemas: [] },
-  marketing_get_dispatch_config: { enabled: false },
-  marketing_list_segments: {
-    segmentos: [{ id: "s-1", name: "Sumidos", total: 31, reachable_email: 30, reachable_whatsapp: 0 }],
-  },
+const SIMULACAO_OK = {
+  campanha: { nome: "Abandono Pare Seguro", status: "draft", segmento: "Abandonou nas últimas 12 horas" },
+  escopo: { empresa: "Pare Seguro", unidades: ["Pare Seguro GRU"] },
+  bloqueios: [],
+  avisos: ["A chave geral está desligada: executar agora grava as mensagens como seguradas e ninguém recebe."],
+  publico: { entram_nesta_execucao: 5, processados_nesta_execucao: 5, teto_por_execucao: 50 },
+  mensagens: { nesta_execucao: { email: 4, whatsapp: 0 } },
+  custo: { nesta_execucao: { total_brl: 0.002236 }, ate_o_fim: { total_brl: 0.004472 }, resumo: "menos de R$ 0,01 nesta execução" },
+  gasto: { custo_brl: 0, mensagens: 0 },
+  disparo: { chave_ligada: false },
 };
+const CAMPANHA_OK = { marketing_simulate_campaign: SIMULACAO_OK };
 
 Deno.test("as duas tools de disparo são as únicas que viram proposta", () => {
   assertEquals([...DISPATCH_TOOLS].sort(), ["marketing_run_campaign", "marketing_set_dispatch_enabled"]);
 });
 
-Deno.test("resumirProposta monta o cartão da campanha com público, alcance, chave e problemas", async () => {
+Deno.test("resumirProposta monta o cartão com o teste de mesa: estacionamento, público, custo e bloqueios", async () => {
   const t = ferramentas(CAMPANHA_OK);
   assertEquals(await resumirProposta("marketing_run_campaign", { campaign_id: "c-1" }, t.tool), {
-    campanha: "Volta 90 dias",
+    campanha: "Abandono Pare Seguro",
     status: "draft",
-    segmento: "Sumidos",
-    publico: 31,
-    alcance_email: 30,
-    alcance_whatsapp: 0,
+    segmento: "Abandonou nas últimas 12 horas",
+    empresa: "Pare Seguro",
+    unidades: ["Pare Seguro GRU"],
+    publico: 5,
+    processados: 5,
+    teto_por_execucao: 50,
+    email: 4,
+    whatsapp: 0,
+    custo_previsto_brl: 0.002236,
+    custo_ate_o_fim_brl: 0.004472,
+    custo_resumo: "menos de R$ 0,01 nesta execução",
+    gasto_brl: 0,
     disparo_ligado: false,
+    avisos: SIMULACAO_OK.avisos,
     problemas: [],
   });
+  assertEquals(t.chamadas, ["marketing_simulate_campaign"]);
 });
 
 Deno.test("resumirProposta da chave geral mostra o pedido, o motivo e o estado de agora", async () => {
@@ -77,10 +92,10 @@ Deno.test("proporDisparo grava a proposta e não chama a tool de disparo", async
   assertEquals((gravadas[0] as { args: unknown }).args, { campaign_id: "c-1" });
 });
 
-Deno.test("campanha com problema vira proposta bloqueada", async () => {
+Deno.test("campanha sem estacionamento vira proposta bloqueada", async () => {
   const t = ferramentas({
     ...CAMPANHA_OK,
-    marketing_get_campaign: { campanha: { name: "X", status: "draft", segment_id: null }, problemas: ["Falta o gatilho."] },
+    marketing_simulate_campaign: { ...SIMULACAO_OK, bloqueios: ["A campanha não tem estacionamento."] },
   });
   const gravadas: Array<{ status: string }> = [];
   const r = await proporDisparo("marketing_run_campaign", { campaign_id: "c-1" }, {

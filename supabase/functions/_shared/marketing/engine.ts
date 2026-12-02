@@ -293,6 +293,31 @@ export function nextStep(
   return { kind: "end" };
 }
 
+/**
+ * Todos os envios que o contato receberia daqui até o fim do fluxo, pulando as esperas e lendo as
+ * condições com o documento de agora. É a previsão do teste de mesa: se o contato mudar no meio
+ * (comprar, por exemplo), uma condição adiante pode cortar o resto, então isto é o máximo.
+ */
+export function enviosDoCaminho(
+  canvas: Canvas,
+  currentNodeId: string | null,
+  doc: Record<string, unknown>,
+  maxPassos = 30,
+): CanvasNode[] {
+  const envios: CanvasNode[] = [];
+  const vistos = new Set<string>();
+  let atual = currentNodeId;
+  for (let i = 0; i < maxPassos; i++) {
+    const passo = nextStep(canvas, atual, doc);
+    if (passo.kind === "end") break;
+    if (vistos.has(passo.node.id)) break;
+    vistos.add(passo.node.id);
+    if (passo.kind === "deliver") envios.push(passo.node);
+    atual = passo.node.id;
+  }
+  return envios;
+}
+
 /** Quantas falhas seguidas no mesmo envio antes de o contato seguir o fluxo sem ele. */
 export const MAX_DELIVERY_ATTEMPTS = 3;
 

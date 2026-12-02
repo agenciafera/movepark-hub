@@ -16,28 +16,37 @@ export async function resumirProposta(
   tool: ToolFn,
 ): Promise<Record<string, unknown>> {
   if (nome === "marketing_run_campaign") {
-    const c = (await tool("marketing_get_campaign", { campaign_id: args.campaign_id })) as {
-      campanha?: { name?: string; status?: string; segment_id?: string | null };
-      problemas?: string[];
+    // O cartão mostra o teste de mesa: estacionamento, quem recebe, custo e o que bloqueia. É a
+    // mesma conta que a tela faz no botão Simular, então o admin confirma vendo o efeito real.
+    const s = (await tool("marketing_simulate_campaign", { campaign_id: args.campaign_id })) as {
+      campanha?: { nome?: string; status?: string; segmento?: string | null };
+      escopo?: { empresa?: string | null; unidades?: string[] };
+      bloqueios?: string[];
+      avisos?: string[];
+      publico?: { entram_nesta_execucao?: number; processados_nesta_execucao?: number; teto_por_execucao?: number };
+      mensagens?: { nesta_execucao?: { email?: number; whatsapp?: number } };
+      custo?: { nesta_execucao?: { total_brl?: number }; ate_o_fim?: { total_brl?: number }; resumo?: string };
+      gasto?: { custo_brl?: number; mensagens?: number };
+      disparo?: { chave_ligada?: boolean };
     };
-    const cfg = (await tool("marketing_get_dispatch_config", {})) as { enabled?: boolean };
-    let seg: { name?: string; total?: number; reachable_email?: number; reachable_whatsapp?: number } | null =
-      null;
-    if (c?.campanha?.segment_id) {
-      const l = (await tool("marketing_list_segments", {})) as {
-        segmentos?: Array<{ id: string; name?: string; total?: number; reachable_email?: number; reachable_whatsapp?: number }>;
-      };
-      seg = l?.segmentos?.find((s) => s.id === c.campanha?.segment_id) ?? null;
-    }
     return {
-      campanha: c?.campanha?.name ?? null,
-      status: c?.campanha?.status ?? null,
-      segmento: seg?.name ?? null,
-      publico: seg?.total ?? 0,
-      alcance_email: seg?.reachable_email ?? 0,
-      alcance_whatsapp: seg?.reachable_whatsapp ?? 0,
-      disparo_ligado: cfg?.enabled === true,
-      problemas: c?.problemas ?? [],
+      campanha: s?.campanha?.nome ?? null,
+      status: s?.campanha?.status ?? null,
+      segmento: s?.campanha?.segmento ?? null,
+      empresa: s?.escopo?.empresa ?? null,
+      unidades: s?.escopo?.unidades ?? [],
+      publico: s?.publico?.entram_nesta_execucao ?? 0,
+      processados: s?.publico?.processados_nesta_execucao ?? 0,
+      teto_por_execucao: s?.publico?.teto_por_execucao ?? null,
+      email: s?.mensagens?.nesta_execucao?.email ?? 0,
+      whatsapp: s?.mensagens?.nesta_execucao?.whatsapp ?? 0,
+      custo_previsto_brl: s?.custo?.nesta_execucao?.total_brl ?? 0,
+      custo_ate_o_fim_brl: s?.custo?.ate_o_fim?.total_brl ?? 0,
+      custo_resumo: s?.custo?.resumo ?? null,
+      gasto_brl: s?.gasto?.custo_brl ?? 0,
+      disparo_ligado: s?.disparo?.chave_ligada === true,
+      avisos: s?.avisos ?? [],
+      problemas: s?.bloqueios ?? [],
     };
   }
   if (nome === "marketing_set_dispatch_enabled") {

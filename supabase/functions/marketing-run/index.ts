@@ -4,9 +4,13 @@
 // _shared/marketing/run.ts e é o mesmo que a tool marketing_run_campaign do MCP usa, então as
 // travas valem igual para tela e IA (docs/specs/marketing-mcp.md § 6).
 //
-// POST /functions/v1/marketing-run   { "campaignId": uuid, "limit"?: number }
-// → { enrolled, processed, sent, skipped, suppressed, failed, completed, dispatchEnabled,
-//     testRecipient, capRemaining }
+// POST /functions/v1/marketing-run   { "campaignId": uuid, "acao"?: "executar" | "simular" | "testar",
+//                                      "limit"?: number, "para"?: e-mail }
+// executar (padrão) → { enrolled, processed, sent, skipped, suppressed, failed, completed,
+//                       dispatchEnabled, testRecipient, capRemaining }
+// simular           → teste de mesa (simulate.ts): quem recebe, quem fica de fora, custo. Não grava.
+// testar            → manda os e-mails da campanha para `para`, que precisa estar na lista fechada
+//                     marketing_test_addresses. Não matricula nem conta no teto do dia.
 //
 // Quem pode chamar: hub_admin (JWT do painel). É ferramenta de disparo em massa, então a trava é
 // explícita e não depende só de `verify_jwt`.
@@ -20,6 +24,7 @@
 // @ts-expect-error - Deno remote import
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { type Actor, runCampaign, RunError } from "../_shared/marketing/run.ts";
+import { enviarTeste, simularCampanha } from "../_shared/marketing/simulate.ts";
 import { deveRodarNaRotina, lerPedido } from "./logic.ts";
 
 const corsHeaders = {
@@ -108,11 +113,13 @@ Deno.serve(async (req: Request) => {
   const pedido = lerPedido(body);
   if (!pedido.ok) return json({ error: pedido.erro }, 400);
 
+  const ator: Actor = { kind: "hub_admin", id: userData.user.id, label: userData.user.email ?? "hub_admin" };
   try {
-    const r = await runCampaign(admin, pedido.campaignId, {
-      limit: pedido.limit,
-      actor: { kind: "hub_admin", id: userData.user.id, label: userData.user.email ?? "hub_admin" },
-    });
+    if (pedido.acao === "simular") return json(await simularCampanha(admin, pedido.campaignId, ator));
+    if (pedido.acao === "testar") {
+      return json(await enviarTeste(admin, pedido.campaignId, { para: pedido.para, actor: ator }));
+    }
+    const r = await runCampaign(admin, pedido.campaignId, { limit: pedido.limit, actor: ator });
     return json(r);
   } catch (e) {
     if (e instanceof RunError) return json({ error: e.message }, e.status);

@@ -119,7 +119,14 @@ export const MARKETING_TOOLS: MarketingToolDef[] = [
   {
     name: "marketing_get_campaign",
     scope: "marketing:read",
-    description: "Uma campanha: fluxo, segmento, matrículas por status, problemas que impedem executar e as últimas mensagens.",
+    description: "Uma campanha: fluxo, segmento, estacionamento (empresa e unidades), matrículas por status, problemas que impedem executar, as últimas mensagens e o gasto até agora (mensagens enviadas, custo em reais e média por mensagem).",
+    inputSchema: obj({ campaign_id: UUID }, ["campaign_id"]),
+  },
+  {
+    name: "marketing_simulate_campaign",
+    scope: "marketing:read",
+    description:
+      "Teste de mesa da campanha, sem gravar nem enviar nada. Mostra o estacionamento (empresa e unidades), quantas pessoas entram nesta execução e o teto por execução, quem recebe o quê por canal, quem fica de fora e por quê (sem consentimento, supressão, sem endereço, teto do dia), um exemplo da mensagem montada, o custo previsto em reais (nesta execução e até o fim do fluxo), o gasto até agora e o que bloqueia a execução. Rode SEMPRE antes de propor executar uma campanha e mostre o resultado ao admin.",
     inputSchema: obj({ campaign_id: UUID }, ["campaign_id"]),
   },
   {
@@ -147,7 +154,7 @@ export const MARKETING_TOOLS: MarketingToolDef[] = [
   {
     name: "marketing_get_dispatch_config",
     scope: "marketing:read",
-    description: "Configuração do disparo: chave geral, teto diário, enviados hoje, destinatário de ensaio e remetente.",
+    description: "Configuração do disparo: chave geral, teto diário, teto de pessoas por execução, enviados hoje, destinatário de ensaio, endereços que podem receber o envio de teste, remetente e base de custo (preço por canal, dólar e data da cotação).",
     inputSchema: obj({}),
   },
   {
@@ -219,13 +226,18 @@ export const MARKETING_TOOLS: MarketingToolDef[] = [
   {
     name: "marketing_save_campaign",
     scope: "marketing:write",
-    description: "Cria (sem campaign_id) ou edita uma campanha. Nasce rascunho. Devolve os problemas que ainda impedem executar.",
+    description: "Cria (sem campaign_id) ou edita uma campanha. Nasce rascunho. Devolve os problemas que ainda impedem executar. Uma campanha fala com clientes de UMA empresa só: location_ids precisa ter as unidades de uma única empresa. Sem unidade ela não executa, e unidades de empresas diferentes são recusadas.",
     inputSchema: obj(
       {
         campaign_id: UUID,
         name: S,
         segment_id: UUID,
-        location_ids: LOCS,
+        location_ids: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "Unidades da campanha, todas da mesma empresa (veja marketing_list_locations). Obrigatório para executar: é o que impede misturar clientes de estacionamentos diferentes.",
+        },
         canvas: FLUXO,
         send_cap: { ...INT, description: "Teto de público, de 1 a 10000. Padrão 100." },
       },
@@ -286,14 +298,28 @@ export const MARKETING_TOOLS: MarketingToolDef[] = [
   {
     name: "marketing_set_dispatch_config",
     scope: "marketing:write",
-    description: "Troca o destinatário de ensaio (todo e-mail vai para ele em vez do cliente; vazio desliga) e o teto diário de envios. O remetente não muda por aqui.",
+    description: "Troca o destinatário de ensaio (todo e-mail vai para ele em vez do cliente; vazio desliga) e o teto diário de envios. O remetente e o teto de pessoas por execução não mudam por aqui: só pela tela do Manager.",
     inputSchema: obj({ test_recipient: S, daily_cap: INT }),
+  },
+  {
+    name: "marketing_send_test",
+    scope: "marketing:write",
+    description:
+      "Manda os e-mails da campanha para um endereço interno de teste, com os dados de uma pessoa real do público nas marcações e \"[Teste]\" no assunto. Só aceita os endereços da lista fechada (marketing_get_dispatch_config, test_addresses); qualquer outro é recusado. Não matricula ninguém, não conta no teto do dia e funciona com a chave geral desligada. WhatsApp não tem envio de teste.",
+    inputSchema: obj(
+      {
+        campaign_id: UUID,
+        to: { ...S, description: "Endereço da lista de teste. Ausente = o primeiro da lista." },
+        contact_key: { ...S, description: "Pessoa do público usada de exemplo. Ausente = a primeira." },
+      },
+      ["campaign_id"],
+    ),
   },
   // ── Disparo ────────────────────────────────────────────────────────────────
   {
     name: "marketing_run_campaign",
     scope: "marketing:dispatch",
-    description: "Executa uma rodada da campanha (até limit pessoas, padrão 100). Com a chave geral desligada, monta e grava as mensagens como seguradas sem enviar. Recusa fluxo com problema.",
+    description: "Executa uma rodada da campanha. Processa no máximo o teto por execução (50 hoje) e recusa quando a rodada colocaria mais gente que isso, quando a campanha não tem estacionamento ou mistura empresas, e quando o fluxo tem problema. Com a chave geral desligada, monta e grava as mensagens como seguradas sem enviar. Antes de pedir, rode marketing_simulate_campaign e mande o envio de teste.",
     inputSchema: obj({ campaign_id: UUID, limit: INT }, ["campaign_id"]),
   },
   {

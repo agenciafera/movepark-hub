@@ -2,15 +2,51 @@ import { assertEquals } from "jsr:@std/assert";
 import { deveRodarNaRotina, lerPedido } from "./logic.ts";
 
 Deno.test("lerPedido: campanha e limite", () => {
-  assertEquals(lerPedido({ campaignId: "c-1", limit: 50 }), { ok: true, campaignId: "c-1", limit: 50 });
+  assertEquals(lerPedido({ campaignId: "c-1", limit: 50 }), {
+    ok: true,
+    acao: "executar",
+    campaignId: "c-1",
+    limit: 50,
+    para: null,
+  });
 });
 
 Deno.test("lerPedido: sem limite usa 100", () => {
-  assertEquals(lerPedido({ campaignId: "c-1" }), { ok: true, campaignId: "c-1", limit: 100 });
+  assertEquals(lerPedido({ campaignId: "c-1" }), { ok: true, acao: "executar", campaignId: "c-1", limit: 100, para: null });
 });
 
 Deno.test("lerPedido: limite que não é número é ignorado", () => {
-  assertEquals(lerPedido({ campaignId: "c-1", limit: "999" }), { ok: true, campaignId: "c-1", limit: 100 });
+  assertEquals(lerPedido({ campaignId: "c-1", limit: "999" }), {
+    ok: true,
+    acao: "executar",
+    campaignId: "c-1",
+    limit: 100,
+    para: null,
+  });
+});
+
+Deno.test("lerPedido: simular e testar com o endereço", () => {
+  assertEquals(lerPedido({ campaignId: "c-1", acao: "simular" }), {
+    ok: true,
+    acao: "simular",
+    campaignId: "c-1",
+    limit: 100,
+    para: null,
+  });
+  assertEquals(lerPedido({ campaignId: "c-1", acao: "testar", para: " kallef@orbitaldev.com.br " }), {
+    ok: true,
+    acao: "testar",
+    campaignId: "c-1",
+    limit: 100,
+    para: "kallef@orbitaldev.com.br",
+  });
+});
+
+Deno.test("lerPedido: ação desconhecida recusa", () => {
+  assertEquals(lerPedido({ campaignId: "c-1", acao: "disparar_tudo" }), {
+    ok: false,
+    erro: "acao inválida: use executar, simular ou testar",
+  });
 });
 
 Deno.test("lerPedido: sem campanha recusa", () => {

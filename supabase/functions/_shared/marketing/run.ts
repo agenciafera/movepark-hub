@@ -8,6 +8,7 @@
 import { sendEmail as sendEmailReal, siteUrl as siteUrlReal } from "../email.ts";
 import { sendWhatsAppTemplate as sendWhatsAppReal } from "../whatsapp.ts";
 import { validateCanvas } from "./canvas.ts";
+import { custoPorMensagem, lerBaseDeCusto } from "./custo.ts";
 import {
   advancesAfterDelivery,
   type Canvas,
@@ -79,7 +80,7 @@ export function actorJson(actor: Actor): Record<string, unknown> {
 }
 
 /** Casca do e-mail de marketing. Simples de propósito: o que precisa existir é o descadastro. */
-function wrapEmail(bodyHtml: string, unsubscribeUrl: string): string {
+export function wrapEmail(bodyHtml: string, unsubscribeUrl: string): string {
   return `<!doctype html>
 <html lang="pt-BR"><body style="margin:0;background:#EDEDEF;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EDEDEF;padding:24px 12px;">
@@ -109,7 +110,6 @@ export async function runCampaign(
     // @ts-expect-error - Deno global
     supabaseUrl: opts.deps?.supabaseUrl ?? (() => Deno.env.get("SUPABASE_URL") ?? ""),
   };
-  const limit = Math.min(Math.max(Number(opts.limit ?? 100) || 100, 1), 500);
 
   const { data: campaign, error: campErr } = await admin
     .from("marketing_campaign")
@@ -144,6 +144,8 @@ export async function runCampaign(
       "marketing_email_reply_to",
       "partner_email_from",
       "support_inbox",
+      "marketing_run_audience_cap",
+      "marketing_cost_basis",
     ]);
   const cfg: Record<string, string> = Object.fromEntries(
     (settings ?? []).map((r: { key: string; value: string }) => [r.key, r.value ?? ""]),
@@ -153,6 +155,11 @@ export async function runCampaign(
   const from = (cfg.marketing_email_from || cfg.partner_email_from || "").trim();
   const replyTo = (cfg.marketing_email_reply_to || cfg.support_inbox || "").trim() || undefined;
   const dailyCap = Number(cfg.marketing_daily_send_cap ?? "200") || 200;
+  // Teto de pessoas por execução: a matrícula recusa acima dele (SQL) e a rodada não processa mais
+  // do que ele, venha o limit de onde vier. Spec: marketing-automation.md § 7.5.
+  const tetoPorExecucao = Number(cfg.marketing_run_audience_cap ?? "50") || 50;
+  const limit = Math.min(Math.max(Number(opts.limit ?? 100) || 100, 1), 500, tetoPorExecucao);
+  const baseDeCusto = lerBaseDeCusto(cfg.marketing_cost_basis);
 
   // Quanto já saiu hoje, somando todas as campanhas. O teto é da plataforma, não da campanha.
   const inicioDoDia = inicioDoDiaEmBrasilia();
@@ -307,6 +314,8 @@ export async function runCampaign(
           status: ok ? "sent" : "failed",
           sent_at: ok ? new Date().toISOString() : null,
           error: ok ? null : (erro ?? "falha no envio"),
+          // Custo do momento do envio: o gasto passado não muda quando a base for atualizada.
+          cost_brl: ok ? custoPorMensagem(canal, baseDeCusto) : null,
         })
         .eq("id", msg?.id);
       if (ok) {

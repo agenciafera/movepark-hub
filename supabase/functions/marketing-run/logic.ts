@@ -1,14 +1,27 @@
 // Leitura do pedido da Edge marketing-run, separada para ter teste sem subir Supabase.
 // O motor em si mora em _shared/marketing/run.ts.
 
-export type Pedido = { ok: true; campaignId: string; limit: number } | { ok: false; erro: string };
+export type Acao = "executar" | "simular" | "testar";
 
+export type Pedido =
+  | { ok: true; acao: Acao; campaignId: string; limit: number; para: string | null }
+  | { ok: false; erro: string };
+
+/**
+ * `acao` escolhe o que a tela pede: executar (o padrão, para o botão antigo continuar igual),
+ * simular (teste de mesa, não grava nada) ou testar (manda os e-mails para um endereço interno).
+ */
 export function lerPedido(body: unknown): Pedido {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const campaignId = String(b.campaignId ?? "").trim();
   if (!campaignId) return { ok: false, erro: "campaignId obrigatório" };
+  const acao = b.acao === undefined ? "executar" : b.acao;
+  if (acao !== "executar" && acao !== "simular" && acao !== "testar") {
+    return { ok: false, erro: "acao inválida: use executar, simular ou testar" };
+  }
   const limit = typeof b.limit === "number" ? b.limit : 100;
-  return { ok: true, campaignId, limit };
+  const para = typeof b.para === "string" && b.para.trim() ? b.para.trim() : null;
+  return { ok: true, acao, campaignId, limit, para };
 }
 
 /**

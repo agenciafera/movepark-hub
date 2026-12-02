@@ -10,6 +10,7 @@
 import { validateCanvas } from "./canvas.ts";
 import { type Canvas, renderMergeTags } from "./engine.ts";
 import { type Actor, actorJson, runCampaign } from "./run.ts";
+import { enviarTeste, simularCampanha } from "./simulate.ts";
 import { calendario, hojeEmBrasilia } from "./calendario.ts";
 import { oportunidadesDeHoje } from "./oportunidades.ts";
 
@@ -19,6 +20,8 @@ type Db = any;
 export type MarketingDeps = {
   alertarDisparoLigado: (info: { actorLabel: string; reason: string }) => Promise<void>;
   run?: typeof runCampaign;
+  simular?: typeof simularCampanha;
+  testar?: typeof enviarTeste;
 };
 
 export const MARKETING_HANDLED = [
@@ -28,10 +31,10 @@ export const MARKETING_HANDLED = [
   "marketing_list_campaigns", "marketing_get_campaign", "marketing_render_message",
   "marketing_list_leads", "marketing_list_coupons", "marketing_get_dispatch_config",
   "marketing_get_opportunities", "marketing_get_breakdown", "marketing_get_trend",
-  "marketing_get_calendar", "marketing_measure_campaign",
+  "marketing_get_calendar", "marketing_measure_campaign", "marketing_simulate_campaign",
   "marketing_save_segment", "marketing_delete_segment", "marketing_save_campaign",
   "marketing_set_campaign_status", "marketing_move_lead", "marketing_save_coupon",
-  "marketing_set_coupon_active", "marketing_set_dispatch_config", "marketing_run_campaign",
+  "marketing_set_coupon_active", "marketing_set_dispatch_config", "marketing_send_test", "marketing_run_campaign",
   "marketing_set_dispatch_enabled",
 ] as const;
 
@@ -261,17 +264,33 @@ export async function callMarketing(
           .order("created_at", { ascending: false })
           .limit(20),
       );
+      const escopo = (await rpc(db, "marketing_campaign_scope", { p_campaign_id: camp.id })) as
+        | { problem: string | null; company_name: string | null; locations: Array<{ name: string }> }
+        | null;
+      const gasto = await rpc(db, "marketing_campaign_cost", { p_campaign_id: camp.id });
       return {
         campanha: camp,
+        estacionamento: {
+          empresa: escopo?.company_name ?? null,
+          unidades: (escopo?.locations ?? []).map((l) => l.name),
+          problema: escopo?.problem ?? null,
+        },
         matriculas: porStatus,
-        problemas: validateCanvas(camp.canvas as Canvas).map((p) => p.message),
+        problemas: [
+          ...(escopo?.problem ? [escopo.problem] : []),
+          ...validateCanvas(camp.canvas as Canvas).map((p) => p.message),
+        ],
         mensagens,
+        gasto,
       };
     }
 
+    case "marketing_simulate_campaign":
+      return await (deps.simular ?? simularCampanha)(db, String(a.campaign_id), actor);
+
     case "marketing_render_message": {
       const { data: camp, error } = await db.from("marketing_campaign")
-        .select("id, canvas, segment:segment_id(definition)")
+        .select("id, canvas, location_ids, segment:segment_id(definition)")
         .eq("id", String(a.campaign_id))
         .is("deleted_at", null)
         .maybeSingle();
@@ -282,18 +301,20 @@ export async function callMarketing(
       if (!node || (node.type !== "email" && node.type !== "whatsapp")) {
         throw new Error("Nó de envio (email ou whatsapp) não encontrado nesta campanha.");
       }
+      // O exemplo sai do estacionamento da campanha: nunca um cliente nem um número de outra empresa.
+      const locsDaCampanha = ids(camp.location_ids);
       let chave = a.contact_key ? String(a.contact_key) : null;
       if (!chave && camp.segment?.definition) {
         const amostra = ((await rpc(db, "marketing_segment_contacts", {
           p_definition: camp.segment.definition,
-          p_location_ids: null,
+          p_location_ids: locsDaCampanha,
           p_limit: 1,
         })) as Array<{ contact_key: string }> | null) ?? [];
         chave = amostra[0]?.contact_key ?? null;
       }
       let doc: Record<string, unknown> = {};
       if (chave) {
-        const { data } = await db.rpc("marketing_contact_doc", { p_location_ids: null })
+        const { data } = await db.rpc("marketing_contact_doc", { p_location_ids: locsDaCampanha })
           .eq("contact_key", chave)
           .maybeSingle();
         doc = (data?.doc ?? {}) as Record<string, unknown>;
@@ -493,6 +514,13 @@ export async function callMarketing(
         p_daily_cap: num(a.daily_cap),
         p_email_from: null,
         p_actor: ator,
+      });
+
+    case "marketing_send_test":
+      return await (deps.testar ?? enviarTeste)(db, String(a.campaign_id), {
+        para: txt(a.to),
+        contactKey: txt(a.contact_key),
+        actor,
       });
 
     // ── Disparo ──────────────────────────────────────────────────────────────
