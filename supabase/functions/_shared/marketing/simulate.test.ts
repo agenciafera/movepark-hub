@@ -137,11 +137,18 @@ function bancoDoTeste(d: DadosDaSimulacao) {
       if (fn === "marketing_audit_write") auditoria.push(args);
       return Promise.resolve({ data: null, error: null });
     },
-    from: () => ({
-      select: () => ({
-        in: () => Promise.resolve({ data: [{ key: "marketing_email_from", value: "Movepark <ofertas@movepark.co>" }], error: null }),
-      }),
-    }),
+    // Cadeia genérica: app_setting devolve o remetente; location e coupon, nada (sem unidade e
+    // sem cupom, o contexto do e-mail fica vazio).
+    from: (t: string) => {
+      const q: Record<string, unknown> = {};
+      for (const m of ["select", "in", "is", "eq"]) q[m] = () => q;
+      q.then = (ok: (v: unknown) => void) =>
+        ok({
+          data: t === "app_setting" ? [{ key: "marketing_email_from", value: "Movepark <ofertas@movepark.co>" }] : [],
+          error: null,
+        });
+      return q;
+    },
   };
 }
 
@@ -177,6 +184,7 @@ Deno.test("envio de teste manda os e-mails do caminho para o endereço interno, 
   assertEquals(envios.map((e) => e.to), ["kallef@orbitaldev.com.br", "kallef@orbitaldev.com.br"]);
   assertEquals(envios[0].subject, "[Teste] Pessoa, sua vaga ficou para trás");
   assert(envios[0].html.includes('href="https://movepark.co/descadastro"'));
+  assert(envios[0].html.includes("Você recebeu este e-mail porque aceitou receber ofertas"));
   assertEquals(envios[0].headers, undefined);
   assertEquals(r.enviados.length, 2);
   assertEquals(db.auditoria.length, 1);
@@ -200,4 +208,16 @@ Deno.test("envio de teste recusa campanha sem estacionamento", async () => {
     RunError,
   );
   assertEquals(e.status, 409);
+});
+
+Deno.test("cupom que não vale bloqueia a execução", () => {
+  const s = montarSimulacao(dados(), { cuponsInvalidos: ["SUMIU"] });
+  assertEquals(s.pode_executar, false);
+  assert(s.bloqueios.some((b) => b.includes("SUMIU")));
+});
+
+Deno.test("exemplo do e-mail vem montado pelo montador, com o parceiro no topo", () => {
+  const s = montarSimulacao(dados(), { ctx: { parceiro: { name: "Pare Seguro", logo: null }, unidades: [], fotos: [] } });
+  assert(String(s.exemplo?.body).includes("<!doctype html>"));
+  assert(String(s.exemplo?.body).includes("Pare Seguro"));
 });

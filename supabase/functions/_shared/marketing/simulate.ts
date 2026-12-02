@@ -19,7 +19,16 @@ import {
   renderMergeTags,
 } from "./engine.ts";
 import { type BaseDeCusto, custoPorMensagem, custoPrevisto, type CustoPrevisto, lerBaseDeCusto, reais } from "./custo.ts";
-import { type Actor, actorJson, RunError, wrapEmail } from "./run.ts";
+import { type Actor, actorJson, RunError } from "./run.ts";
+import { hostsDeImagem, validarBlocos } from "./email-blocos.ts";
+import {
+  codigosDeCupom,
+  CONTEXTO_VAZIO,
+  type ContextoDoEmail,
+  contextoDaCampanha,
+  cuponsInvalidos,
+  montarEmailDoNo,
+} from "./email-dados.ts";
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -171,7 +180,11 @@ function esperaEmTexto(node: CanvasNode): string {
 type Pessoa = PessoaDoBanco & { nova: boolean };
 
 /** Monta o teste de mesa a partir do que o banco devolveu. Função pura: é o que o deno test cobre. */
-export function montarSimulacao(d: DadosDaSimulacao): Simulacao {
+export function montarSimulacao(
+  d: DadosDaSimulacao,
+  extra: { ctx?: ContextoDoEmail; cuponsInvalidos?: string[] } = {},
+): Simulacao {
+  const ctx = extra.ctx ?? CONTEXTO_VAZIO;
   const canvas = (d.canvas ?? { nodes: [], edges: [] }) as Canvas;
   const base = lerBaseDeCusto(d.cost_basis);
   const modo = modoDaCampanha(canvas);
@@ -196,6 +209,9 @@ export function montarSimulacao(d: DadosDaSimulacao): Simulacao {
     );
   }
   for (const p of validateCanvas(canvas)) bloqueios.push(`Fluxo: ${p.message}`);
+  for (const c of extra.cuponsInvalidos ?? []) {
+    bloqueios.push(`O cupom ${c} não existe, está inativo ou venceu.`);
+  }
   if (entram > tetoPorExecucao) {
     bloqueios.push(
       `Esta execução colocaria ${entram} pessoas na campanha, acima do teto de ${tetoPorExecucao} por execução. ` +
@@ -261,17 +277,17 @@ export function montarSimulacao(d: DadosDaSimulacao): Simulacao {
         saidasContadas += 1;
         l.nesta_execucao += 1;
         nesta[l.canal] += 1;
-        oQue = node.type === "email"
-          ? `E-mail: ${renderMergeTags(String(node.data?.subject ?? ""), doc)}`
-          : `WhatsApp: ${String(node.data?.template ?? "")}`;
+        // O exemplo sai do montador do envio: o que o admin vê é o que o cliente recebe.
+        const montado = node.type === "email" ? montarEmailDoNo(node, doc, ctx, `${siteUrlReal()}/descadastro`) : null;
+        oQue = montado ? `E-mail: ${montado.subject}` : `WhatsApp: ${String(node.data?.template ?? "")}`;
         if (!exemplo) {
-          exemplo = node.type === "email"
+          exemplo = montado
             ? {
               pessoa: nomeCurto(p.display_name),
               unidade: p.location_name ?? null,
               channel: "email",
-              subject: renderMergeTags(String(node.data?.subject ?? ""), doc),
-              body: renderMergeTags(String(node.data?.body ?? ""), doc, { escape: true }),
+              subject: montado.subject,
+              body: montado.html,
             }
             : {
               pessoa: nomeCurto(p.display_name),
@@ -424,7 +440,11 @@ async function dadosDoBanco(admin: Db, campaignId: string): Promise<DadosDaSimul
 
 /** Teste de mesa de uma campanha. Não grava nada; a auditoria registra que foi feito. */
 export async function simularCampanha(admin: Db, campaignId: string, actor?: Actor): Promise<Simulacao> {
-  const sim = montarSimulacao(await dadosDoBanco(admin, campaignId));
+  const d = await dadosDoBanco(admin, campaignId);
+  const locs = (d.scope?.locations ?? []).map((l) => l.id);
+  const ctx = d.scope?.problem ? CONTEXTO_VAZIO : await contextoDaCampanha(admin, locs);
+  const invalidos = await cuponsInvalidos(admin, codigosDeCupom((d.canvas ?? { nodes: [], edges: [] }) as Canvas));
+  const sim = montarSimulacao(d, { ctx, cuponsInvalidos: invalidos });
   if (actor) {
     const { error } = await admin.rpc("marketing_audit_write", {
       p_actor: actorJson(actor),
@@ -492,6 +512,7 @@ export async function enviarTeste(
     pessoas.find((p) => p.email && p.email_consent && !p.email_suppressed) ??
     pessoas[0] ?? null;
   const doc = (pessoa?.doc ?? {}) as Record<string, unknown>;
+  const ctx = await contextoDaCampanha(admin, (d.scope?.locations ?? []).map((l) => l.id));
 
   let nos = enviosDoCaminho(canvas, null, doc);
   if (!nos.some((n) => n.type === "email")) nos = canvas.nodes.filter((n) => n.type === "email");
@@ -512,16 +533,15 @@ export async function enviarTeste(
   const enviados: ResultadoDoTeste["enviados"] = [];
   const falhas: ResultadoDoTeste["falhas"] = [];
   for (const node of emails) {
-    const assunto = renderMergeTags(String(node.data?.subject ?? "Movepark"), doc);
-    const corpo = renderMergeTags(String(node.data?.body ?? ""), doc, { escape: true });
+    const montado = montarEmailDoNo(node, doc, ctx, `${deps.siteUrl()}/descadastro`);
     const res = await deps.sendEmail({
       from,
       to: para,
       replyTo,
-      subject: `[Teste] ${assunto}`,
-      html: wrapEmail(corpo, `${deps.siteUrl()}/descadastro`),
+      subject: `[Teste] ${montado.subject}`,
+      html: montado.html,
     });
-    if (res.ok) enviados.push({ node_id: node.id, assunto });
+    if (res.ok) enviados.push({ node_id: node.id, assunto: montado.subject });
     else falhas.push({ node_id: node.id, erro: res.error ?? "falha no envio" });
   }
 
@@ -544,4 +564,56 @@ export async function enviarTeste(
   });
   if (error) console.warn("[marketing] auditoria do envio de teste falhou:", error.message);
   return resultado;
+}
+
+const DOC_EXEMPLO: Record<string, unknown> = {
+  display_name: "Maria Souza",
+  bookings_count: 2,
+  avg_ticket: 180,
+  total_spent: 360,
+  days_since_last: 40,
+  vehicle_model: "Onix",
+};
+
+/**
+ * Prévia de um e-mail em blocos, para a tela (Edge marketing-run, ação "previa") e para o chat (tool
+ * marketing_preview_email). Com campanha, usa uma pessoa real do público e as unidades dela; sem,
+ * uma pessoa de exemplo e as unidades pedidas. Devolve também os problemas dos blocos e as fotos de
+ * e-mail das unidades, que o editor oferece para escolha. Não grava nada.
+ */
+export async function previaDoEmail(
+  admin: Db,
+  entrada: {
+    campaignId?: string | null;
+    locationIds?: string[] | null;
+    email: { subject: string; preheader?: string | null; blocks: unknown };
+  },
+): Promise<{ subject: string; html: string; problemas: string[]; fotos: string[] }> {
+  let locs = entrada.locationIds ?? null;
+  let doc = DOC_EXEMPLO;
+  if (entrada.campaignId) {
+    const { data: camp } = await admin
+      .from("marketing_campaign")
+      .select("location_ids")
+      .eq("id", entrada.campaignId)
+      .maybeSingle();
+    const daCampanha = (camp?.location_ids as string[] | null) ?? null;
+    if (daCampanha && daCampanha.length > 0) locs = daCampanha;
+    const { data: amostra } = await admin
+      .rpc("marketing_campaign_eligible", { p_campaign_id: entrada.campaignId })
+      .limit(1);
+    if (Array.isArray(amostra) && amostra[0]?.doc) doc = amostra[0].doc as Record<string, unknown>;
+  }
+  const ctx = await contextoDaCampanha(admin, locs);
+  // @ts-expect-error - Deno global
+  const hosts = hostsDeImagem(siteUrlReal(), Deno.env.get("SUPABASE_URL") ?? "");
+  const problemas = validarBlocos(entrada.email.blocks, hosts);
+  const blocos = Array.isArray(entrada.email.blocks) ? entrada.email.blocks : [];
+  const node = {
+    id: "previa",
+    type: "email" as const,
+    data: { subject: entrada.email.subject, preheader: entrada.email.preheader ?? null, blocks: blocos },
+  };
+  const montado = montarEmailDoNo(node, doc, ctx, `${siteUrlReal()}/descadastro`);
+  return { ...montado, problemas, fotos: ctx.fotos };
 }

@@ -9,6 +9,7 @@ import { sendEmail as sendEmailReal, siteUrl as siteUrlReal } from "../email.ts"
 import { sendWhatsAppTemplate as sendWhatsAppReal } from "../whatsapp.ts";
 import { validateCanvas } from "./canvas.ts";
 import { custoPorMensagem, lerBaseDeCusto } from "./custo.ts";
+import { codigosDeCupom, contextoDaCampanha, cuponsInvalidos, montarEmailDoNo } from "./email-dados.ts";
 import {
   advancesAfterDelivery,
   type Canvas,
@@ -79,25 +80,6 @@ export function actorJson(actor: Actor): Record<string, unknown> {
   return { kind: actor.kind, id: actor.id, label: actor.label };
 }
 
-/** Casca do e-mail de marketing. Simples de propósito: o que precisa existir é o descadastro. */
-export function wrapEmail(bodyHtml: string, unsubscribeUrl: string): string {
-  return `<!doctype html>
-<html lang="pt-BR"><body style="margin:0;background:#EDEDEF;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EDEDEF;padding:24px 12px;">
-    <tr><td align="center">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border-radius:12px;overflow:hidden;">
-        <tr><td style="background:#4041A3;padding:20px 24px;color:#FFFFFF;font-size:18px;font-weight:600;">Movepark</td></tr>
-        <tr><td style="padding:24px;color:#424242;font-size:15px;line-height:1.6;">${bodyHtml}</td></tr>
-        <tr><td style="padding:16px 24px;background:#F7F7F8;color:#6A6A6A;font-size:12px;line-height:1.5;">
-          Você recebeu este e-mail porque tem cadastro na Movepark.
-          <a href="${unsubscribeUrl}" style="color:#5D5FEF;">Descadastrar</a>.
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body></html>`;
-}
-
 export async function runCampaign(
   admin: Db,
   campaignId: string,
@@ -113,7 +95,7 @@ export async function runCampaign(
 
   const { data: campaign, error: campErr } = await admin
     .from("marketing_campaign")
-    .select("id, name, status, canvas, send_cap")
+    .select("id, name, status, canvas, send_cap, location_ids")
     .eq("id", campaignId)
     .is("deleted_at", null)
     .maybeSingle();
@@ -131,6 +113,14 @@ export async function runCampaign(
       `O fluxo tem problema e não roda: ${problemas.map((p) => p.message).join(" ")}`,
     );
   }
+
+  // Cupom do e-mail que não vale mais trava a execução: o cliente receberia um código recusado.
+  const invalidos = await cuponsInvalidos(admin, codigosDeCupom(canvas));
+  if (invalidos.length > 0) {
+    throw new RunError(400, `O cupom ${invalidos.join(", ")} não existe, está inativo ou venceu.`);
+  }
+  // Logo do parceiro, card e fotos das unidades da campanha, lidos uma vez por execução.
+  const ctxDoEmail = await contextoDaCampanha(admin, (campaign.location_ids as string[] | null) ?? null);
 
   // ── Config de disparo ──────────────────────────────────────────────────────
   const { data: settings } = await admin
@@ -246,12 +236,22 @@ export async function runCampaign(
       capRemaining,
     });
 
-    const assunto =
-      canal === "email" ? renderMergeTags(String(node.data?.subject ?? "Movepark"), doc) : null;
-    const corpo =
-      canal === "email"
-        ? renderMergeTags(String(node.data?.body ?? ""), doc, { escape: true })
-        : renderMergeTags(String(node.data?.preview ?? ""), doc);
+    // O e-mail sai do montador de blocos (email-blocos.ts), o mesmo da prévia e do teste de mesa.
+    // O token de descadastro vem antes, porque o link dele vai dentro do HTML.
+    let token = "";
+    if (canal === "email") {
+      const { data: contato } = await admin
+        .from("marketing_contact")
+        .select("unsubscribe_token")
+        .eq("id", contactId)
+        .maybeSingle();
+      token = String(contato?.unsubscribe_token ?? "");
+    }
+    const montado = canal === "email"
+      ? montarEmailDoNo(node, doc, ctxDoEmail, `${deps.siteUrl()}/descadastro?t=${token}`)
+      : null;
+    const assunto = montado?.subject ?? null;
+    const corpo = montado ? montado.html : renderMergeTags(String(node.data?.preview ?? ""), doc);
     const template = canal === "whatsapp" ? String(node.data?.template ?? "") : null;
     // O destino real do ensaio. Guardado na própria linha para a tela não mentir sobre
     // para onde a mensagem foi.
@@ -281,19 +281,13 @@ export async function runCampaign(
       let ok = false;
       let erro: string | undefined;
       if (canal === "email") {
-        const { data: contato } = await admin
-          .from("marketing_contact")
-          .select("unsubscribe_token")
-          .eq("id", contactId)
-          .maybeSingle();
-        const unsubscribeUrl = `${deps.siteUrl()}/descadastro?t=${contato?.unsubscribe_token ?? ""}`;
         const res = await deps.sendEmail({
           from,
           to: destinoReal,
           replyTo,
           subject: assunto ?? "Movepark",
-          html: wrapEmail(corpo, unsubscribeUrl),
-          headers: cabecalhosDeDescadastro(deps.supabaseUrl(), String(contato?.unsubscribe_token ?? "")),
+          html: corpo,
+          headers: cabecalhosDeDescadastro(deps.supabaseUrl(), token),
         });
         ok = res.ok;
         erro = res.error;
