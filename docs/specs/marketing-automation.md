@@ -72,6 +72,21 @@ pulava o e-mail. Ver § 11.
 
 Ferramenta de disparo em massa que nasce ligada manda e-mail para cliente real no primeiro teste.
 
+### 1.5 Consentimento de oferta tem origem (02/12/2026)
+
+A Política de Privacidade v3 diz que oferta por e-mail ou WhatsApp exige consentimento. Cada
+contato guarda de onde veio o sim (`consent_source`) e quando (`consent_at`):
+
+| Origem | Como chega |
+|---|---|
+| `opt-in na ferramenta de marketing anterior (...)` | os 781 contatos de 02/12/2026, confirmados pelo Kallef (migration `20261210200000`) |
+| `checkout` | a caixa "Quero receber ofertas da Movepark por e-mail e WhatsApp", desmarcada por padrão no passo 1, liga e-mail e WhatsApp (RPC `marketing_registrar_opt_in`, só na própria reserva) |
+| `conta` | o switch "Ofertas e promoções" da conta; desligar tira o e-mail (gatilho `profiles_sync_offer_preference`) |
+
+Contato novo nasce **sem** consentimento de e-mail (`email_consent default false`): a sincronização
+que cria o contato a partir da reserva nunca informa o campo, então sem a caixa ninguém recebe
+oferta. O WhatsApp de marketing só sai para quem marcou a caixa.
+
 ---
 
 ## 2. Modelo de dados
@@ -403,11 +418,8 @@ então não carregam gate de papel, e por isso têm `execute` revogado de `anon`
   API da Meta evitaria erro de digitação.
 - **Lead B2B.** O pipeline hoje é de consumidor. `partner_lead` (captação de estacionamento) segue em
   `/manager/partners`, sem integração com este funil.
-- **Consentimento de e-mail.** Em 02/12/2026 o Kallef confirmou que toda a base deu opt-in de e-mail
-  na ferramenta de marketing anterior, e os 781 contatos daquele dia ganharam `consent_source` e
-  `consent_at` (migration `20261210200000`). Falta o contato que chega depois: a caixa de oferta no
-  checkout e a preferência "Ofertas e promoções" da conta (`profiles.preferences.notifications.email_offers`)
-  ainda não alimentam `marketing_contact`, e o default de `email_consent` segue `true`.
+- ~~**Consentimento de e-mail.**~~ Resolvido em 02/12/2026 (§ 1.5): base registrada, caixa no
+  checkout, switch da conta valendo e contato novo nascendo sem consentimento.
 - ~~**Teto do dia em UTC.**~~ Resolvido em 02/12/2026: conta da meia-noite de Brasília.
 - ~~**Remetente.**~~ Resolvido em 02/12/2026: `Movepark <ofertas@movepark.co>`, com resposta para
   `contato@movepark.co` (`app_setting.marketing_email_reply_to`).

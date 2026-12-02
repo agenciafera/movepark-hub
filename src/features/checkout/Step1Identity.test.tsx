@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { Step1Identity } from "./Step1Identity";
 import { mockAuth, mockSession, renderWithProviders } from "@/test/utils";
 import { useProfile, useUpdateProfile } from "@/features/profile/api";
-import { useAttachPhone, useSetEmailHint, useUpdateBookingCustomer } from "./api";
+import { useAttachPhone, useRegistrarOptIn, useSetEmailHint, useUpdateBookingCustomer } from "./api";
 
 vi.mock("@/features/profile/api", () => ({
   useProfile: vi.fn(),
@@ -14,6 +14,7 @@ vi.mock("./api", () => ({
   useUpdateBookingCustomer: vi.fn(),
   useAttachPhone: vi.fn(),
   useSetEmailHint: vi.fn(),
+  useRegistrarOptIn: vi.fn(),
 }));
 // Espião no aceite: sem checkbox, é o submit que registra, e isso precisa de guarda.
 const aceitarTermos = vi.hoisted(() => vi.fn().mockResolvedValue({ ok: true }));
@@ -44,6 +45,8 @@ vi.mock("@/components/ui/phone-field", () => ({
     />
   ),
 }));
+
+const registrarOptIn = vi.fn().mockResolvedValue(undefined);
 
 const defaultProps = {
   bookingId: "bk-1",
@@ -81,6 +84,8 @@ beforeEach(() => {
     mutateAsync: vi.fn().mockResolvedValue(undefined),
     isPending: false,
   } as never);
+  registrarOptIn.mockClear();
+  vi.mocked(useRegistrarOptIn).mockReturnValue({ mutateAsync: registrarOptIn, isPending: false } as never);
 });
 
 describe("Step1Identity", () => {
@@ -261,5 +266,33 @@ describe("Step1Identity", () => {
       auth: mockAuth({ session: mockSession("customer", { email: "pedro@ex.com" }) }),
     });
     expect(screen.getByRole("button", { name: /Continuar/i })).toBeEnabled();
+  });
+
+  it("a caixa de ofertas nasce desmarcada", () => {
+    setProfile({ first_name: "Pedro", last_name: "Araujo" });
+    renderWithProviders(<Step1Identity {...defaultProps} />, {
+      auth: mockAuth({ session: mockSession("customer", { email: "pedro@ex.com" }) }),
+    });
+    expect(screen.getByRole("checkbox", { name: /Quero receber ofertas/i })).not.toBeChecked();
+  });
+
+  it("marcada, a caixa registra o opt-in da reserva ao continuar", async () => {
+    setProfile({ first_name: "Pedro", last_name: "Araujo" });
+    renderWithProviders(<Step1Identity {...defaultProps} />, {
+      auth: mockAuth({ session: mockSession("customer", { email: "pedro@ex.com", phone: "+5511987727182" }) }),
+    });
+    await userEvent.click(screen.getByRole("checkbox", { name: /Quero receber ofertas/i }));
+    await userEvent.click(screen.getByRole("button", { name: /Continuar/i }));
+    await waitFor(() => expect(registrarOptIn).toHaveBeenCalledWith({ bookingCode: "MP-TEST1" }));
+  });
+
+  it("desmarcada, nada é registrado", async () => {
+    setProfile({ first_name: "Pedro", last_name: "Araujo" });
+    renderWithProviders(<Step1Identity {...defaultProps} />, {
+      auth: mockAuth({ session: mockSession("customer", { email: "pedro@ex.com", phone: "+5511987727182" }) }),
+    });
+    await userEvent.click(screen.getByRole("button", { name: /Continuar/i }));
+    await waitFor(() => expect(defaultProps.onNext).toHaveBeenCalled());
+    expect(registrarOptIn).not.toHaveBeenCalled();
   });
 });

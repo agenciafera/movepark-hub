@@ -10,7 +10,7 @@ import { useAuth } from "@/auth/context";
 import { useProfile, useUpdateProfile } from "@/features/profile/api";
 import { useAcceptTerms } from "@/features/legal/api";
 import { LegalDocumentModal } from "@/features/legal/LegalDocumentModal";
-import { useAttachPhone, useSetEmailHint, useUpdateBookingCustomer } from "./api";
+import { useAttachPhone, useRegistrarOptIn, useSetEmailHint, useUpdateBookingCustomer } from "./api";
 import { validateStep1Identity } from "./checkout.logic";
 
 type Props = {
@@ -46,6 +46,7 @@ export function Step1Identity({
   const attachPhone = useAttachPhone();
   const setEmailHint = useSetEmailHint();
   const acceptTerms = useAcceptTerms();
+  const registrarOptIn = useRegistrarOptIn();
 
   // O titular é sempre a conta em sessão (o pagador). Quem entrou por e-mail (OTP/Google) tem o
   // e-mail travado; quem entrou por telefone não tem e-mail na conta e informa aqui.
@@ -60,6 +61,8 @@ export function Step1Identity({
 
   // Bloco passageiro (reserva pra outra pessoa) → só nome e telefone; ele não paga.
   const [forOther, setForOther] = React.useState(!!(passengerFirstName || passengerLastName));
+  // Oferta é opt-in: nasce desmarcada (Política de Privacidade v3, consentimento).
+  const [querOfertas, setQuerOfertas] = React.useState(false);
   const [flight, setFlight] = React.useState(flightNumber ?? "");
   const [otherFirstName, setOtherFirstName] = React.useState(passengerFirstName ?? "");
   const [otherLastName, setOtherLastName] = React.useState(passengerLastName ?? "");
@@ -172,6 +175,13 @@ export function Step1Identity({
 
       // Registra o aceite explícito dos Termos (server-authoritative, RFN005/LGPD) antes de avançar.
       await acceptTerms.mutateAsync({ booking_code: bookingCode });
+      if (querOfertas) {
+        try {
+          await registrarOptIn.mutateAsync({ bookingCode });
+        } catch {
+          // não bloqueia o checkout
+        }
+      }
       onNext();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao salvar dados");
@@ -269,6 +279,18 @@ export function Step1Identity({
             className="h-4 w-4 rounded border-hairline accent-mp-indigo"
           />
           <span className="text-body-md text-ink">A reserva é para outra pessoa</span>
+        </label>
+
+        <label className="flex cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            checked={querOfertas}
+            onChange={(e) => setQuerOfertas(e.target.checked)}
+            className="mt-1 h-4 w-4 rounded border-hairline accent-mp-indigo"
+          />
+          <span className="text-body-md text-ink">
+            Quero receber ofertas da Movepark por e-mail e WhatsApp. Dá para sair quando quiser.
+          </span>
         </label>
       </div>
 

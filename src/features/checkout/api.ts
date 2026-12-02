@@ -339,6 +339,24 @@ export function useSetEmailHint() {
   });
 }
 
+/**
+ * Caixa "Quero receber ofertas" do passo 1 (02/12/2026): liga e-mail e WhatsApp de marketing do
+ * contato da reserva, com origem "checkout". RPC `marketing_registrar_opt_in`, que confere que a
+ * reserva é de quem está logado. Best-effort: não trava o checkout.
+ */
+export function useRegistrarOptIn() {
+  return useMutation({
+    mutationFn: async (args: { bookingCode: string }) => {
+      const rpc = supabase.rpc.bind(supabase) as unknown as (
+        fn: "marketing_registrar_opt_in",
+        a: { p_booking_code: string },
+      ) => PromiseLike<{ error: { message: string } | null }>;
+      const { error } = await rpc("marketing_registrar_opt_in", { p_booking_code: args.bookingCode });
+      if (error) throw error;
+    },
+  });
+}
+
 export function useCancelBooking() {
   const qc = useQueryClient();
   return useMutation({
