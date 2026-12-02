@@ -70,7 +70,12 @@ RLS: só `hub_admin` lê; ninguém escreve fora da `service_role`. Um cron diár
   destinatário, chave "só problemas" e um quadro dos endereços com problema, dizendo se houve
   entrega depois do último problema ("Voltou a receber") ou não.
 
-## Configuração na AWS (conta da Movepark, sa-east-1)
+## Configuração na AWS (conta da Fera, final 7346, sa-east-1)
+
+**Ligada em 02/12/2026** pela linha de comando da AWS. É a conta que tem a identidade
+`movepark.co` (e domínios de outros clientes da Fera, que não mudaram). Teste com o simulador às
+15h22: devolução e reclamação chegaram ao Hub e viraram bloqueio de campanha
+(`marketing_suppression`, ver `marketing-automation.md` § 7.3); a entrega chegou sem bloqueio.
 
 | Recurso | Valor |
 |---|---|

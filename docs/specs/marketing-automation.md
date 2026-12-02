@@ -459,3 +459,6 @@ dias com 286 criadas, 137 pagas, 142 expiradas e 7 canceladas.
 - **Primeira campanha de verdade, em rascunho:** "Recuperação de abandono (contínua)", no segmento
   "Abandonou o checkout nas últimas 12 horas" (12 horas para pegar quem abandona à noite, quando a
   rotina não roda), com um e-mail sem desconto. Nada foi executado: a primeira execução é do admin.
+- **Avisos da SES ligados.** Tópico `movepark-ses-eventos`, inscrição da Edge `ses-events` e
+  configuration set `movepark-eventos` como padrão de `movepark.co` (ver `email-eventos-ses.md`).
+  Devolução permanente e reclamação passam a bloquear o contato na hora.
