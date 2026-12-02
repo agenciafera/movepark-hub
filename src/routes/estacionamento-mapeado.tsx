@@ -23,7 +23,9 @@ import {
   precoPesquisado,
   postsDoLote,
 } from "@/features/destinations/loteMapeadoPreco.logic";
-import { buildMetaDescription } from "@/lib/seo";
+import { buildMetaDescription, proximityAnchorLabel, vizinhosHeading } from "@/lib/seo";
+import { VizinhosDoLoteBlock } from "@/features/destinations/VizinhosDoLote";
+import type { VizinhosDoLote } from "@/features/destinations/vizinhosDoLote.logic";
 import { NO, breadcrumbSchema, faqSchema, parkingFacilitySchema, webPageSchema } from "@/lib/jsonld";
 import { serializarJsonLd } from "@/lib/jsonld-seguro";
 import { formatBRL, formatDate, formatDistance } from "@/lib/format";
@@ -42,6 +44,8 @@ export type EstacionamentoMapeadoLoaderData = {
   google?: GooglePlaceSnapshot | null;
   /** Posts do aeroporto, para o bloco "leia também" sair no HTML do build. */
   posts?: { slug: string; title: string; excerpt: string | null }[];
+  /** As outras unidades do aeroporto, montadas no loader (vizinhosDoLote.logic.ts). */
+  vizinhos?: VizinhosDoLote | null;
 } | null;
 
 /**
@@ -320,6 +324,16 @@ export default function EstacionamentoMapeadoPage() {
             </div>
           )}
         </section>
+
+        {/* As vizinhas do aeroporto, logo depois do "quer reservar aqui?": quem não pode
+            reservar neste lote vê onde pode. Também é o que liga as fichas entre si, como a
+            página do destino faz (auditoria de 02/12/2026 contra a xpark). */}
+        <VizinhosDoLoteBlock
+          vizinhos={data.vizinhos}
+          heading={vizinhosHeading(destination)}
+          sufixoDistancia={proximityAnchorLabel(destination)}
+          className="mt-10"
+        />
 
         {/* CTA secundário: reivindicação. Bloco próprio, com botão, como a spec pede.
             Enquanto o fluxo verificado do E0.17-g não existe, o botão leva ao cadastro de

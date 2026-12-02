@@ -113,6 +113,11 @@ export function shuttleHeading(d: SeoDestination): string {
   return `Traslado até ${artigo(d)} ${seoLabelPrimary(d)}`;
 }
 
+/** H2 das vizinhas na ficha do lote: "Outros estacionamentos perto do Aeroporto Guarulhos". */
+export function vizinhosHeading(d: SeoDestination): string {
+  return `Outros estacionamentos perto d${artigo(d)} ${seoLabelPrimary(d)}`;
+}
+
 /** H2 do mapa. "onde fica o aeroporto de confins" tem 729 impressões e zero clique hoje. */
 export function locationHeading(d: SeoDestination): string {
   return `Onde fica ${artigo(d)} ${seoLabelPrimary(d)}?`;

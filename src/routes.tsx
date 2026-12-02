@@ -13,6 +13,7 @@ import { fetchGooglePlaceSnapshot } from "@/features/reviews/googleApi";
 import { fetchFaqBySlug, fetchFaqCombined, fetchFaqIndex } from "@/features/faqs/api";
 import type { FaqPrecoContexto } from "@/features/faqs/faqPagina.logic";
 import { fetchPriceIndex } from "@/features/price-index/api";
+import { vizinhosDoLote, type VizinhosDoLote } from "@/features/destinations/vizinhosDoLote.logic";
 import {
   INDEX_DURATIONS,
   destinationSummary,
@@ -253,6 +254,7 @@ export type FichaLoaderData =
       faqs: Awaited<ReturnType<typeof fetchFaqCombined>> | null;
       google: Awaited<ReturnType<typeof fetchGooglePlaceSnapshot>> | null;
       posts: Awaited<ReturnType<typeof fetchPostsDoDestino>>;
+      vizinhos: VizinhosDoLote | null;
     }
   | null;
 
@@ -330,7 +332,21 @@ async function fichaMapeadaLoader(destino: string, lote: string): Promise<FichaL
   // em hook de cliente, porque a ficha é pré-renderizada e o link precisa sair no HTML.
   const posts = await fetchPostsDoDestino(destination.id as string).catch(() => []);
 
-  return { kind: "mapeado", destination, prospect, faqs, google, posts };
+  // As outras unidades do aeroporto, com preço, para a ficha ligar as vizinhas como a página
+  // do destino liga. O índice é single-flight com cache: as ~130 fichas dividem UMA chamada da
+  // RPC no build. Falhou, o bloco só não aparece.
+  const vizinhos = await fetchPriceIndex()
+    .then((indice) =>
+      vizinhosDoLote({
+        destinoSlug: destino,
+        loteAtual: caminhoFicha(destino, lote),
+        prospects,
+        unidades: indice?.destinations.find((d) => d.slug === destination.slug)?.units ?? [],
+      }),
+    )
+    .catch(() => null);
+
+  return { kind: "mapeado", destination, prospect, faqs, google, posts, vizinhos };
 }
 
 /**

@@ -364,8 +364,13 @@ Corrigido no mesmo dia:
 
 Em aberto, por decisão:
 
-- Ligar as fichas entre si. No lote mapeado depende só de nós; na ficha do parceiro esbarra
-  no pedido da Pare Seguro (17/11/2026).
+- ✅ **Ligar as fichas de lote mapeado entre si** (02/12/2026): bloco "Outros
+  estacionamentos perto do <destino>" (`vizinhosDoLote.logic.ts`, montado no loader a partir
+  do `destination_price_index` e dos cards do destino). Dois grupos, como a página do destino:
+  "Com reserva online", com o preço do motor em 7 diárias (o tipo de carro mais barato), e
+  "Sem reserva online, preço pesquisado por nós", com o valor e a data (ADR-010); sem preço,
+  só a distância. Em Guarulhos são 16 links por ficha. Na ficha do parceiro segue em aberto,
+  porque esbarra no pedido da Pare Seguro (17/11/2026).
 - Fatos da unidade no topo (minutos até cada terminal, tabela de 1, 7, 15 e 30 diárias, prós e
   contras) com a FAQ do destino abaixo. Reduzir a FAQ do destino a links mexe no ADR-002.
 - Estrelas com a nota de reserva da Movepark, quando o volume sustentar.

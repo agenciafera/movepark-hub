@@ -319,6 +319,24 @@ O **301 da ficha convertida ficou para a E0.17-g**, e não é adiamento: hoje n�
 
 O produto desta página não é a reserva, é **prova de demanda**: em 60 dias dá para chegar no dono com *"sua página teve N visitas e M pessoas pediram para reservar aqui, e você converteu zero porque não está listado"*.
 
+### Vizinhas do aeroporto na ficha (02/12/2026)
+
+Logo depois do "Quer reservar neste estacionamento?", a ficha lista as outras unidades do
+mesmo destino em "Outros estacionamentos perto do <destino>". O motivo é de busca: as fichas de
+lote mapeado aparecem na consulta pela marca do estacionamento e só linkavam a FAQ, enquanto o
+comparador concorrente liga cada ficha a todas as vizinhas (auditoria em
+[agent-readiness-seo.md](./agent-readiness-seo.md)). E é de produto: quem não pode reservar
+aqui vê onde pode.
+
+- Dois grupos, como a página de destino: **"Com reserva online"** (parceiro, preço do motor em
+  7 diárias, tipo de carro mais barato) e **"Sem reserva online, preço pesquisado por nós"**
+  (lote mapeado, valor e data da pesquisa). Preço vencido não sai; sem preço, a linha mostra a
+  distância.
+- Os links vão para as fichas do próprio Movepark. Continua proibido linkar o site ou o motor
+  de reserva de qualquer lote.
+- Montado no loader (`vizinhosDoLote.logic.ts`) a partir do `destination_price_index`
+  (single-flight, uma chamada no build inteiro) e dos cards do destino, que o loader já lia.
+
 ### Notas de implementação
 
 - **Colisão de slug entre as duas tabelas é possível e precisa ser impedida na origem.** Resolver `location` primeiro na rota, e garantir unicidade cruzada na hora de gerar o slug do prospect (checar contra `location.slug` antes de gravar).
