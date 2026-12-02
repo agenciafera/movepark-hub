@@ -310,6 +310,14 @@ derivados, e o post passa a apontar para `/destinos/<slug>` sem ninguém reescre
 
 O mapeamento na importação sai de `_yoast_wpseo_primary_category`, presente nos 93 posts.
 
+**Post nacional aponta para Guarulhos (02/12/2026).** Post que compara vários aeroportos (convênio,
+Uber ou estacionamento, fim de ano, carro danificado, vaga coberta ou descoberta) não tem um
+aeroporto só, mas fica com `destination_id` de `aeroporto-internacional-de-sao-paulo-guarulhos`, e
+não nulo. Nulo apaga o CTA e os cards de unidade, que é justamente o que converte a visita; Guarulhos
+é a praça com mais parceiros e mais busca, e a regra dá o mesmo destino a todos os posts nacionais.
+Os links do corpo para `/estacionamentos/<praça>` cobrem as outras cidades. A regra só muda se o
+post nacional ganhar um CTA próprio de vários destinos.
+
 ## Importador
 
 Script `scripts/import-wp-blog.mjs`, idempotente, com `--dry-run`. A REST API do WordPress
