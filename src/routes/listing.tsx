@@ -31,7 +31,11 @@ import {
   useLocationTypePrices,
   usePriceShowcase,
   type ListingDetail,
+  type TerminalDistance,
 } from "@/features/listing/api";
+import type { PriceUnit } from "@/features/price-index/priceIndex.logic";
+import { FatosDaUnidadeBlock } from "@/features/listing/FatosDaUnidade";
+import { fatosDaUnidade, tabelaDePrecoDaUnidade } from "@/features/listing/fatosDaUnidade.logic";
 import { useSavedListings } from "@/features/search/useSavedListings";
 import { useFaqCombined, type FaqCombinedItem } from "@/features/faqs/api";
 import { FaqList } from "@/features/faqs/FaqList";
@@ -39,7 +43,7 @@ import { groupFaqsByScope } from "@/features/faqs/FaqList.logic";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { optimizedImageUrl } from "@/lib/storage";
 import { parkingTitle } from "@/lib/parkingName";
-import { listingDescription, listingHeading, listingTitle } from "@/lib/seo";
+import { listingDescription, listingHeading, listingTitle, marcaDaFicha } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 import { temAvaliacao } from "@/lib/reviews-volume.mjs";
 import { CANCELLATION_POLICY_LINES_GENERIC } from "@/features/bookings/cancellation.logic";
@@ -74,6 +78,8 @@ type ListingLoaderData =
       listing: ListingDetail;
       faqs: FaqCombinedItem[] | null;
       showcase: PriceShowcase | null;
+      terminais?: TerminalDistance[] | null;
+      precos?: PriceUnit[] | null;
     }
   | { kind: "mapeado" }
   | null;
@@ -173,7 +179,11 @@ export default function ListingPage() {
   // TLDR-first (E3.2): resumo extraível gerado dos dados da unidade. Alimenta apenas a meta
   // description e o JSON-LD (description): extração por IA, sem bloco visível na página.
   // Reusa a query de terminais do bloco "Distância aos terminais" (cache, sem fetch extra).
-  const { data: terminals } = useLocationTerminals(listing?.location.id);
+  // Os terminais e a tabela de preço não dependem de `?vaga=`, então o dado do loader vale para
+  // qualquer tipo em evidência (ao contrário da ficha e da faixa de diária).
+  const { data: terminals } = useLocationTerminals(listing?.location.id, {
+    initialData: loaderData?.terminais ?? undefined,
+  });
   const tldr = listing
     ? buildListingTldr(listing, {
         nearest: nearestTerminal(terminals ?? []),
@@ -356,6 +366,14 @@ export default function ListingPage() {
       to={`?${paramsComVaga(searchParams, upgradeTarget.code)}`}
     />
   ) : null;
+  const marca = marcaDaFicha({
+    publicName: listing.location.public_name,
+    companyName: listing.company.name,
+  });
+  const fatos = fatosDaUnidade(listing, { marca, terminais: terminals ?? [] });
+  const tabelaDePreco = loaderData?.precos
+    ? tabelaDePrecoDaUnidade(loaderData.precos, listing.tipos)
+    : null;
   const hasDescription = (listing.capacity ?? 0) > 0 || !!listing.parking_type.description;
   // A página é por tipo de vaga: descritores de tipo (Coberto, Valet…) saem da lista de amenidades,
   // senão contradizem o próprio tipo do card (86ajmwawc).
@@ -564,6 +582,10 @@ export default function ListingPage() {
             grade, e só `min-w-0` aqui segura. Vale para qualquer coisa larga que entre
             nesta coluna, não só para a trilha. */}
         <div className="min-w-0 space-y-10">
+          {/* O que é só desta unidade, antes de tudo o que se repete entre as fichas do mesmo
+              aeroporto (a FAQ do destino). Ver fatosDaUnidade.logic.ts. */}
+          <FatosDaUnidadeBlock marca={marca} fatos={fatos} tabela={tabelaDePreco} />
+          <Separator />
 
           {/* Descrição e tipo de vaga */}
           {hasDescription && (

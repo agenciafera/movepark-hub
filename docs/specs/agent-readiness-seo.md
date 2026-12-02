@@ -371,8 +371,18 @@ Em aberto, por decisão:
   "Sem reserva online, preço pesquisado por nós", com o valor e a data (ADR-010); sem preço,
   só a distância. Em Guarulhos são 16 links por ficha. Na ficha do parceiro segue em aberto,
   porque esbarra no pedido da Pare Seguro (17/11/2026).
-- Fatos da unidade no topo (minutos até cada terminal, tabela de 1, 7, 15 e 30 diárias, prós e
-  contras) com a FAQ do destino abaixo. Reduzir a FAQ do destino a links mexe no ADR-002.
+- ✅ **Fatos da unidade no topo** (02/12/2026): a ficha do parceiro abre o corpo com
+  "<marca> em resumo" (`fatosDaUnidade.logic.ts` + `FatosDaUnidade.tsx`), logo abaixo das
+  fotos e antes de tudo o que se repete entre as fichas do aeroporto. Fatos: distância a cada
+  terminal (em linha reta, PostGIS), transfer (tempo e frequência), tipos de vaga, nota do
+  Google com snapshot em dia e de quem é a reserva. Tabela de 1, 7, 15 e 30 diárias por tipo
+  de vaga, do `destination_price_index` (o mesmo motor da tabela do destino), com o total, o
+  valor por dia, a estadia mínima quando a duração fica abaixo dela e a data da tabela. Tudo
+  sai no HTML do build: o loader passou a buscar os terminais, que antes só chegavam depois do
+  JavaScript (inclusive o bloco "Distância aos terminais" de "Como chegar"). Ficou de fora:
+  **prós e contras**, porque "contra" na página do parceiro é texto que ele não aprovou, e
+  **minutos por terminal**, porque o banco só tem o tempo da van até o terminal, um número
+  por unidade. A FAQ do destino continua inteira, abaixo; reduzi-la a links mexe no ADR-002.
 - Estrelas com a nota de reserva da Movepark, quando o volume sustentar.
 - As 6 fotos do Aeropark Guarulhos vêm de `Estacionamentos/bandeirapark/`. É a única unidade
   nessa pasta; confirmar com o parceiro se o pátio é dele.

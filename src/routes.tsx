@@ -8,7 +8,12 @@ import {
   fetchDestinationProspects,
   fetchDestinationUnits,
 } from "@/features/destinations/api";
-import { fetchListing, fetchPriceShowcase } from "@/features/listing/api";
+import {
+  fetchListing,
+  fetchLocationTerminals,
+  fetchPriceShowcase,
+  type TerminalDistance,
+} from "@/features/listing/api";
 import { fetchGooglePlaceSnapshot } from "@/features/reviews/googleApi";
 import { fetchFaqBySlug, fetchFaqCombined, fetchFaqIndex } from "@/features/faqs/api";
 import type { FaqPrecoContexto } from "@/features/faqs/faqPagina.logic";
@@ -20,6 +25,7 @@ import {
   overallStats,
   type AirportMeta,
   type IndexProspect,
+  type PriceUnit,
 } from "@/features/price-index/priceIndex.logic";
 import { maisBaratoPorDuracao } from "@/features/price-index/maisBarato.logic";
 import { filterPosts, pageSlice, totalPages } from "@/features/blog/listing.logic";
@@ -246,6 +252,8 @@ export type FichaLoaderData =
       listing: Awaited<ReturnType<typeof fetchListing>>;
       faqs: Awaited<ReturnType<typeof fetchFaqCombined>> | null;
       showcase: Awaited<ReturnType<typeof fetchPriceShowcase>> | null;
+      terminais: TerminalDistance[] | null;
+      precos: PriceUnit[] | null;
     }
   | {
       kind: "mapeado";
@@ -284,7 +292,22 @@ async function fichaLoader({ params, request }: LoaderFunctionArgs): Promise<Fic
         listing.location.slug,
         listing.parking_type.code,
       ).catch(() => null);
-      return { kind: "unidade", listing, faqs, showcase };
+      // "<marca> em resumo": distância aos terminais e a tabela de 1, 7, 15 e 30 diárias, também
+      // no HTML do build. A tabela vem do índice de preço, single-flight com cache: as fichas
+      // dividem uma chamada da RPC no build inteiro. Falhou, o pedaço só não aparece.
+      const terminais = await fetchLocationTerminals(listing.location.id).catch(() => null);
+      const precos = await fetchPriceIndex()
+        .then((indice) =>
+          (indice?.destinations ?? [])
+            .flatMap((d) => d.units)
+            .filter(
+              (u) =>
+                u.company_slug === listing.company.slug &&
+                u.location_slug === listing.location.slug,
+            ),
+        )
+        .catch(() => null);
+      return { kind: "unidade", listing, faqs, showcase, terminais, precos };
     }
   } catch {
     // Cai no lote mapeado: erro de rede na primeira leitura não pode decidir que a ficha
