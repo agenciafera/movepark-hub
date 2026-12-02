@@ -537,3 +537,11 @@ dias com 286 criadas, 137 pagas, 142 expiradas e 7 canceladas.
   consentimento, custo abaixo de um centavo. O envio de teste chegou a `kallef@orbitaldev.com.br`
   (entrega confirmada pela SES) sem matricular ninguém. A Abbapark não tinha ninguém no segmento
   naquela hora.
+- **Primeira execução de verdade (02/12/2026, por volta das 17h40, autorizada pelo Kallef).** O
+  botão do e-mail passou a levar à página da unidade (`/estacionamentos/aeroporto-guarulhos/pare-seguro`
+  e `/estacionamentos/aeroporto-curitiba/abbapark`), o destinatário de ensaio foi esvaziado e a
+  chave geral foi ligada com o motivo na auditoria. Pare Seguro: 5 matriculados, 3 e-mails
+  entregues (SES), 1 sem e-mail e 1 sem consentimento, R$ 0,0017 de custo, igual ao teste de mesa.
+  Abbapark: ninguém no segmento. As duas seguem em andamento, e a rotina roda a cada 15 minutos,
+  das 8h às 21h. Antes de executar, conferi que nenhum dos três tinha pago depois do abandono (o
+  filtro já exclui quem comprou depois).
