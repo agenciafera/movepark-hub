@@ -693,7 +693,7 @@ continua comparando a avulsa. Código: `menorDiariaLonga` (`destinoPrices.logic.
 Maps mostrava mais dois. Entraram o JF Parking (R. Waldemar Amstalden, 250, sem tarifa pública) e o
 Ouro Park, que ocupa o endereço do KM64 (o site do KM64 não resolve e a ficha dele no Google sumiu).
 O KM64 foi despublicado e `/estacionamentos/aeroporto-viracopos/km64` responde 301 para o Ouro Park
-(`LOTE_MAPEADO_QUE_MUDOU` no `src/worker.ts`). Multipark e Aerovalet Viracopos anunciam o endereço e
+(`LOTE_MAPEADO_QUE_MUDOU` no `src/worker.ts`). O post `km64-viracopos` (pt, en, es) saiu em 02/12/2026 com 301 para a mesma ficha, e os posts de Viracopos trocaram o KM64 pelo Ouro Park (migration `20261211110000`). Multipark e Aerovalet Viracopos anunciam o endereço e
 a tabela do Bandeira Park (R. Antônio Luchiari, 1100): é o mesmo pátio e fica uma linha só. Aeroparking,
 oficial e Yellow ganharam as durações que publicam (Aeroparking conferido no simulador de reserva).
 

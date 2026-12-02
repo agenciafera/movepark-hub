@@ -180,6 +180,11 @@ function applyIndexPolicy(response: Response, url: URL): Response {
 export const BLOG_RETIRED_TO_DESTINATION: Record<string, string> = {
   // Repositório removido 24/11/2026: post republicado como guia-completo do Confins
   // com imagens e conteúdo expandido.
+  // KM64, 02/12/2026: o pátio saiu do ar (site e ficha do Google sumiram) e o Ouro Park ocupa o
+  // endereço. O post era da marca, então quem buscar "KM64 Viracopos" vai para a ficha de quem
+  // está lá hoje, o mesmo destino da ficha antiga (LOTE_MAPEADO_QUE_MUDOU). As traduções do post
+  // estão em POST_TRADUZIDO_RETIRADO. Migration 20261211110000.
+  "km64-viracopos": "aeroporto-viracopos/ouro-park",
 };
 
 /**
@@ -647,6 +652,17 @@ const LOTE_MAPEADO_QUE_MUDOU: Record<string, string> = {
  * `blogRedirect` porque nenhum destes caminhos é `/blog/*`, então a ordem entre os dois não
  * importa — mas rodar antes do fallback de asset/404 importa sempre.
  */
+/**
+ * Tradução de post retirado: a mesma decisão do `BLOG_RETIRED_TO_DESTINATION`, no caminho de
+ * cada idioma. O slug traduzido não é o português (o espanhol do KM64 ganhou sufixo), então o
+ * mapa é por caminho inteiro. O destino é a ficha em português, porque ficha não tem versão por
+ * idioma. Reverter = republicar a tradução e tirar a entrada daqui.
+ */
+export const POST_TRADUZIDO_RETIRADO: Record<string, string> = {
+  "/en/blog/km64-viracopos": "/estacionamentos/aeroporto-viracopos/ouro-park",
+  "/es/blog/km64-viracopos-precio-y-transfer": "/estacionamentos/aeroporto-viracopos/ouro-park",
+};
+
 function wpLegacyTarget(path: string): string | undefined {
   return (
     WP_INSTITUTIONAL_REDIRECTS[path] ??
@@ -655,6 +671,7 @@ function wpLegacyTarget(path: string): string | undefined {
     WP_REDIRECTION_PLUGIN_REDIRECTS[path] ??
     FICHA_DE_PARCEIRO_QUE_SAIU[path] ??
     LOTE_MAPEADO_QUE_MUDOU[path] ??
+    POST_TRADUZIDO_RETIRADO[path] ??
     fichaSobApelido(path)
   );
 }

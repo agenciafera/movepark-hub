@@ -168,6 +168,13 @@ sem `where` em `blog_post` derruba o acervo inteiro, e o 404 não avisa ninguém
 estado, compare `select count(*) from blog_post where is_published and deleted_at is null` com o
 `public/blog-slugs.json` do último commit.
 
+**Post traduzido também precisa de destino.** Em 02/12/2026 o `km64-viracopos` saiu porque o lote
+fechou e o Ouro Park ocupou o endereço: o português foi para `BLOG_RETIRED_TO_DESTINATION`, apontando
+a ficha do Ouro Park. As traduções têm slug próprio (`/es/blog/km64-viracopos-precio-y-transfer`) e
+não passam por esse mapa, então ganharam o `POST_TRADUZIDO_RETIRADO`, que leva caminho inteiro para
+caminho inteiro. E despublicar só o `blog_post` não basta: a rota SSG das traduções lê
+`blog_post_i18n.is_published` sem olhar o post pai, então a tradução sai na mesma migration.
+
 ## Os redirects que a planilha não capturou
 
 O plugin `eps-301-redirects` mantém **40 redirects ativos numa tabela do banco**

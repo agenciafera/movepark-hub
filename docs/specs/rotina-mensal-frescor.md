@@ -881,6 +881,79 @@ nenhum valor velho sobrou fora de frase de anúncio e que nenhum travessão ou l
 - Conferir no HTML do build seguinte um post com preço (carimbo com a data da tabela) e o post do
   Bandeira VCP.
 
+## Rodada extra de 02/12/2026: o KM64 vira Ouro Park
+
+Fecha o primeiro "Aberto" de Viracopos que sobrou da rodada anterior. Em 27/11/2026 o KM64 sumiu
+(site fora do ar, ficha do Google apagada) e o Ouro Park passou a operar no mesmo endereço, R. Laviere
+Pereira da Silva, 1305, a 4,1 km do terminal. A ficha `/estacionamentos/aeroporto-viracopos/km64` já
+respondia 301 para o Ouro Park; os posts do blog ainda tratavam o KM64 como lote ativo, com a diária
+de R$ 18,00 e a nota de setembro.
+
+A parte do Bandeira Park de VCP já estava feita pela `20261210170000` (reserva cobra 24,99 / 125,93 /
+233,87 / 323,82, coberta 37,49). A varredura desta rodada só confirmou que nenhum 18,49 sobrou fora de
+frase de anúncio.
+
+### O post do próprio KM64 sai em 301
+
+`km64-viracopos` (pt, en e es) descrevia um lote que não existe. Reescrever o post para o Ouro Park
+herdaria um slug com o nome errado; o lugar da intenção é a ficha. O post e as duas traduções foram
+despublicados (o `is_published` da tradução também, porque a rota SSG das traduções não olha o post pai)
+e as três URLs respondem 301 para `/estacionamentos/aeroporto-viracopos/ouro-park`: a portuguesa por
+`BLOG_RETIRED_TO_DESTINATION`, as traduções pelo mapa novo `POST_TRADUZIDO_RETIRADO` no
+`src/worker.ts` (`/en/blog/km64-viracopos` e `/es/blog/km64-viracopos-precio-y-transfer`). O slug saiu
+do `public/blog-slugs.json`.
+
+### O que foi gravado
+
+`20261211110000_km64_vira_ouro_park_blog.sql` (563 KB): **26 campos**, 14 `body_md` em `blog_post`
+e 12 em `blog_post_i18n` (6 en, 6 es; em quais os melhores, `body_md` e `excerpt`), mais a
+despublicação do post do KM64 e das duas traduções. Campo inteiro com trava de md5, aplicada por
+`supabase db query --linked -f` numa transação com o carimbo no ledger; leitura de volta com md5
+idêntico nos 26.
+
+- pt: Bandeira Park, como pagar mais barato, é seguro, guia de preços (dona), dentro do aeroporto,
+  estacionamento gratuito, Garageinn, guia completo, onde deixar o carro, quais os melhores, Estapar,
+  Aeroparking, Virapark e Yellow.
+- en e es: é seguro, quais os melhores, Estapar, Aeroparking e Yellow.
+
+Todo R$ novo é do Ouro Park (13,99 descoberta, 25,99 coberta, 97,93 em 7, 419,70 em 30) ou da
+Aerovalet Viracopos (18,49 / 93,18), ou diferença e múltiplo deles (12,00; 4,75; 27,98), na consulta
+de 27/11/2026. Nenhum travessão entrou.
+
+### O que mudou de sentido
+
+- **Contagem de pátios**: o guia de preços foi de 14 para 13 lotes ("13 → 12 privados", "11 → 10
+  independentes", "oito → sete têm preço aberto"); o post do Bandeira, de 14 para 13. Os posts do
+  Virapark e do Garageinn foram de 12 para 13, porque ganharam as linhas da Aerovalet Viracopos e do
+  Ouro Park que faltavam.
+- **Virapark caiu de quarto para quinto** na diária, atrás de Aerovalet Viracopos, Ouro Park, Bandeira
+  Park e Multipark.
+- **Tabelas de nota do Google** perderam a linha do KM64 e passaram de "dos 12" para "de 11"; em
+  quais os melhores (en, es), "thirteen / ten" virou "twelve / nine".
+- **O guia de preços trocou a seção do KM64** por "Ouro Park: a menor diária, no endereço do antigo
+  KM64", antes do Bandeira, e perdeu o link para `/blog/km64-viracopos/`.
+- **Tabela de van**: o KM64 saiu sem substituto, porque o intervalo do Ouro Park não foi conferido.
+
+### Resíduos justificados
+
+- Quatro frases que dizem que o KM64 saiu e que o Ouro Park ocupa o endereço dele (Bandeira, como
+  pagar mais barato e duas no guia de preços).
+- "Rodovia Santos Dumont, km 64": é o endereço do Virapark (cinco ocorrências), não o lote.
+- R$ 18,49 da Aerovalet Viracopos e frases "o site do Bandeira anuncia R$ 18,49", já justificadas na
+  rodada anterior.
+
+### Aberto
+
+- Garageinn de VCP com "tabela de 20/10/2026" nos posts de estacionamento gratuito, Estapar e
+  Aeroparking; a tabela vigente é de 12/11/2026. Falta conferir os valores dessas linhas contra o
+  `simulate_price` e trocar a data.
+- O guia completo ainda diz JF Parking a R$ 24,00 / 168,00 (consulta de 07/10), e o JF hoje não
+  publica tarifa.
+- Posts despublicados (o guia automático `guia-completo-aeroporto-viracopos` e outros) ainda citam o
+  KM64; se algum voltar ao ar, passa pela varredura antes.
+- As tabelas de nota do Google usam o snapshot de setembro.
+- O Ouro Park não tem van nem nota conferidas; entrou sem essas colunas.
+
 ## O procedimento, para a próxima rodada
 
 > Desde 12/11/2026 o método mora na skill `.claude/skills/frescor-de-preco/SKILL.md`, que cobre

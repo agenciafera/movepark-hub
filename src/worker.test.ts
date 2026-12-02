@@ -969,6 +969,27 @@ describe("ficha de lote mapeado cujo endereço mudou de dono", () => {
   });
 });
 
+describe("post do KM64, retirado em 02/12/2026", () => {
+  it.each([
+    "/en/blog/km64-viracopos",
+    "/en/blog/km64-viracopos/",
+    "/es/blog/km64-viracopos-precio-y-transfer",
+  ])("a tradução %s vai para a ficha do Ouro Park num salto só", (path) => {
+    const r = wpLegacyRedirect(new URL(`https://movepark.co${path}`));
+    expect(r?.status).toBe(301);
+    expect(r?.headers.get("Location")).toBe("/estacionamentos/aeroporto-viracopos/ouro-park");
+  });
+
+  it("o português vai para a mesma ficha, também no gêmeo .md", () => {
+    expect(blogRedirect(new URL("https://movepark.co/blog/km64-viracopos/"))?.headers.get("Location")).toBe(
+      "/estacionamentos/aeroporto-viracopos/ouro-park",
+    );
+    expect(blogRedirect(new URL("https://movepark.co/blog/km64-viracopos.md"))?.headers.get("Location")).toBe(
+      "/estacionamentos/aeroporto-viracopos/ouro-park.md",
+    );
+  });
+});
+
 describe("ficha de parceiro que voltou para a Movepark", () => {
   /**
    * A Aerovalet saiu e voltou no mesmo dia (27/11/2026). Enquanto esteve fora, as fichas dela
