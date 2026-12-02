@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 import type { CouponPreview } from "./coupon.logic";
 import { buildPriceShowcase, type AddOnOption, type PriceShowcase } from "./reservation.logic";
 import type { AvailabilityCheck, MinStayUnit } from "./availability.logic";
+import { DIAS_REFERENCIA_TIPO, ordenarTiposPorPreco } from "./tipoPadrao.logic";
 import type { GooglePlaceSnapshot } from "@/types/domain";
 import { fetchGooglePlaceSnapshot } from "@/features/reviews/googleApi";
 
@@ -84,6 +85,8 @@ export type ListingDetail = {
     /** Opera 24 horas. Quando `business_hours` é nulo, é daqui que o schema tira o horário. */
     is_24h: boolean;
     directions_text: string | null;
+    /** A unidade leva o cliente ao terminal. É o que deixa o `<title>` falar em traslado. */
+    has_shuttle: boolean;
     shuttle_frequency_minutes: number | null;
     shuttle_to_terminal_minutes: number | null;
     reservation_policy: string | null;
@@ -160,7 +163,7 @@ const baseSelect = `
   id, capacity, is_active, external_checkout_url, photos,
   location:location!inner(
     id, slug, public_slug, public_name, name, address, phone, email, notice, has_notice, legal_name, tax_id, business_hours, is_24h,
-    directions_text, shuttle_frequency_minutes, shuttle_to_terminal_minutes,
+    directions_text, has_shuttle, shuttle_frequency_minutes, shuttle_to_terminal_minutes,
     reservation_policy, partner_notice_md, checkout_mode, go2park_enabled, go2park_whatsapp, timezone, latitude, longitude, google_place_id,
     review_avg, review_count, photos, is_draft, ga4_measurement_id, logo_url, logo_dark_url,
     company:company!inner(id, slug, name, legal_name, tax_id, created_at, logo_url, logo_dark_url),
@@ -176,11 +179,44 @@ const baseSelect = `
 `;
 
 /**
+ * Ordena os tipos pelo preço do motor numa estadia de referência (tipoPadrao.logic.ts).
+ *
+ * Só consulta quando há escolha a fazer. Falha de rede em um tipo vira "sem preço" e não
+ * derruba a ficha: no pior caso vale a ordem do catálogo, que é a de antes.
+ */
+async function ordenarPeloMotor(
+  tipos: TipoDeVaga[],
+  companySlug: string,
+  locationSlug: string,
+): Promise<TipoDeVaga[]> {
+  if (tipos.length < 2) return tipos;
+  const precos = await Promise.all(
+    tipos.map(async (t) => {
+      try {
+        const { data, error } = await supabase.rpc("simulate_price", {
+          p_company: companySlug,
+          p_location: locationSlug,
+          p_parking_type: t.code,
+          p_days: DIAS_REFERENCIA_TIPO,
+        });
+        if (error) throw error;
+        // deno-lint-ignore no-explicit-any
+        const preco = (data as any)?.price;
+        return [t.code, preco != null ? Number(preco) : null] as const;
+      } catch {
+        return [t.code, null] as const;
+      }
+    }),
+  );
+  return ordenarTiposPorPreco(tipos, new Map(precos));
+}
+
+/**
  * A ficha da unidade, por destino e lote (`/estacionamentos/<destino>/<lote>`).
  *
  * Traz a unidade inteira, com TODOS os tipos de vaga ativos, e escolhe um como oferta em
- * evidência: `vagaCode` quando a URL pede (`?vaga=`), senão o mais barato pelo preço de
- * balcão, que é o que a página anuncia como "a partir de". Antes existia uma página por
+ * evidência: `vagaCode` quando a URL pede (`?vaga=`), senão o mais barato pelo motor de
+ * preço, que é o que a página anuncia como "a partir de". Antes existia uma página por
  * tipo, e as três da mesma unidade repetiam endereço, fotos, FAQ e avaliações.
  */
 export async function fetchListing(
@@ -208,9 +244,9 @@ export async function fetchListing(
   if (linhas.length === 0) return null;
 
   // Mais barato primeiro: é a oferta que o card da busca anuncia e a que o `AggregateOffer`
-  // usa como `lowPrice`. Empate desempata pelo código, para a página não trocar de oferta
-  // em evidência entre um build e outro.
-  const tipos: TipoDeVaga[] = linhas
+  // usa como `lowPrice`. O preço vem do motor, não do `base_price` (0 em toda unidade
+  // espelhada); a regra e o desempate estão em tipoPadrao.logic.ts.
+  const tiposPorCatalogo: TipoDeVaga[] = linhas
     .map((r) => ({
       id: r.id as string,
       code: r.company_parking_type.parking_type.code as string,
@@ -222,6 +258,11 @@ export async function fetchListing(
       photos: Array.isArray(r.photos) ? (r.photos as string[]) : [],
     }))
     .sort((a, b) => a.base_price - b.base_price || a.code.localeCompare(b.code));
+  const tipos = await ordenarPeloMotor(
+    tiposPorCatalogo,
+    linhas[0].location.company.slug as string,
+    linhas[0].location.slug as string,
+  );
 
   const escolhido = tipos.find((t) => t.code === vagaCode) ?? tipos[0];
   const match = linhas.find((r) => r.id === escolhido.id)!;
@@ -306,6 +347,7 @@ export async function fetchListing(
       notice: m.location.notice,
       has_notice: m.location.has_notice,
       directions_text: m.location.directions_text ?? null,
+      has_shuttle: m.location.has_shuttle === true,
       shuttle_frequency_minutes:
         m.location.shuttle_frequency_minutes != null
           ? Number(m.location.shuttle_frequency_minutes)

@@ -85,3 +85,28 @@ export function postsDoLote<T extends { slug: string }>(
   const resto = lista.filter((p) => !p.slug.startsWith(prospectSlug));
   return [...daMarca, ...resto].slice(0, limite);
 }
+
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+/**
+ * O preço pesquisado na meta description, da forma mais curta para a mais longa que cabe.
+ *
+ * A ficha já mostra o preço com a data desde 08/09/2026, e a description seguia dizendo só
+ * "Veja as opções e como chegar": o resultado do Google saía sem número, contra o
+ * concorrente que mostra preço e data no snippet. A frase diz de onde vem o valor ("no site
+ * do estacionamento") porque este lote não reserva pela Movepark (ADR-010), e carrega a data
+ * porque preço de terceiro sem data é afirmação sem lastro. Usa a linha da estadia mais curta,
+ * a mesma que abre a lista na página.
+ */
+export function ganchoDoPrecoPesquisado(preco: PrecoPesquisado | null): string[] {
+  const linha = preco?.linhas[0];
+  if (!preco || !linha) return [];
+  const [ano, mes, dia] = preco.researchedAt.slice(0, 10).split("-");
+  const data = `${dia}/${mes}/${ano}`;
+  const valor = brl.format(linha.total);
+  const periodo = linha.days === 1 ? "a diária" : `em ${linha.days} diárias`;
+  return [
+    `Preço no site do estacionamento, conferido em ${data}: ${valor} ${periodo}.`,
+    `${valor} ${periodo} no site do estacionamento (${data}).`,
+  ];
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  nomeDeExibicaoDoLote,
   ancoraParaODestino,
   comecaComEstacionamento,
   nomeDoLoteParaTitulo,
@@ -71,5 +72,34 @@ describe("ancoraParaODestino (Conteúdo 64)", () => {
   it("deixa de fora os lotes sem link externo, inclusive os de Guarulhos", () => {
     expect(ancoraParaODestino("aeroporto-guarulhos", "bandeira-park")).toBeNull();
     expect(ancoraParaODestino("aeroporto-viracopos", "bandeira-park")).toBeNull();
+  });
+});
+
+describe("nomeDeExibicaoDoLote", () => {
+  // Regressão de 02/12/2026: o H1 e o título do Airport Park traziam a razão social.
+  it("tira a razão social entre parênteses", () => {
+    expect(nomeDeExibicaoDoLote("Airport Park (Supera Park Estacionamento Ltda)")).toBe(
+      "Airport Park",
+    );
+    expect(nomeDeExibicaoDoLote("Ponce Park (Ponce Park Garagem Ltda)")).toBe("Ponce Park");
+    expect(nomeDeExibicaoDoLote("Park Bom (Park Bom Serviços S.A.)")).toBe("Park Bom");
+  });
+
+  it("mantém o parêntese que diz quem opera ou qual unidade é", () => {
+    for (const nome of [
+      "Estacionamento Oficial de Guarulhos (GRU Airport)",
+      "Estacionamento Oficial de Salvador (INDIGO)",
+      "MultiPark (unidade Congonhas)",
+      "Aero Park (Park Way)",
+      "Estacionamento Recife (grupo Recife Rent a Car)",
+    ]) {
+      expect(nomeDeExibicaoDoLote(nome)).toBe(nome);
+    }
+  });
+
+  it("o título também sai sem a razão social", () => {
+    expect(tituloLoteMapeado("Airport Park (Supera Park Estacionamento Ltda)", "Guarulhos")).toBe(
+      "Estacionamento Airport Park, em Guarulhos | Movepark",
+    );
   });
 });

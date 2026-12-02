@@ -14,10 +14,15 @@ import type { FaqCombinedItem } from "@/features/faqs/api";
 import { FaqList } from "@/features/faqs/FaqList";
 import {
   ancoraParaODestino,
+  nomeDeExibicaoDoLote,
   nomeDoLoteParaTitulo,
   tituloLoteMapeado,
 } from "@/features/destinations/loteMapeado.logic";
-import { precoPesquisado, postsDoLote } from "@/features/destinations/loteMapeadoPreco.logic";
+import {
+  ganchoDoPrecoPesquisado,
+  precoPesquisado,
+  postsDoLote,
+} from "@/features/destinations/loteMapeadoPreco.logic";
 import { buildMetaDescription } from "@/lib/seo";
 import { NO, breadcrumbSchema, faqSchema, parkingFacilitySchema, webPageSchema } from "@/lib/jsonld";
 import { serializarJsonLd } from "@/lib/jsonld-seguro";
@@ -84,14 +89,17 @@ export default function EstacionamentoMapeadoPage() {
   const distancia = prospect.distance_km == null ? null : formatDistance(prospect.distance_km);
   const ancoraDestino = ancoraParaODestino(destinoSlug, prospect.public_slug ?? prospect.slug);
 
+  // O nome sem a razão social: é o que a pessoa busca e o que cabe na SERP.
+  const nome = nomeDeExibicaoDoLote(prospect.name);
   const title = tituloLoteMapeado(prospect.name, destination.city);
-  // A única página do site que não promete preço, e por escolha: lote mapeado não tem tabela
-  // (ADR-010). Prometer "a partir de R$" aqui seria vender o que a ficha não entrega, então a
-  // prova é a distância medida no banco e o CTA leva à comparação, não ao carrinho.
+  // Lote mapeado não tem tabela transacional (ADR-010), então a description nunca diz "a
+  // partir de" nem promete reserva. O que ela leva é o preço PESQUISADO que a página já mostra,
+  // dizendo de onde ele vem e com a data; sem ele, a prova é a distância medida no banco. O CTA
+  // leva à comparação, não ao carrinho.
   const description = buildMetaDescription({
     keyword: `${nomeDoLoteParaTitulo(prospect.name)}, ${destinationLabel}`,
     extra: distancia ? `a ${distancia} do terminal, em ${destination.city}` : destination.city,
-    price: null,
+    price: ganchoDoPrecoPesquisado(preco),
     cta: "consultar",
   });
 
@@ -108,7 +116,7 @@ export default function EstacionamentoMapeadoPage() {
         <script type="application/ld+json">
           {serializarJsonLd(
             parkingFacilitySchema({
-              name: prospect.name,
+              name: nome,
               url: canonical,
               latitude: prospect.latitude,
               longitude: prospect.longitude,
@@ -132,7 +140,7 @@ export default function EstacionamentoMapeadoPage() {
               { name: "Início", url: SITE_URL },
               { name: "Estacionamentos", url: `${SITE_URL}/estacionamentos` },
               { name: destinationLabel, url: `${SITE_URL}${caminhoDestino(destinoSlug)}` },
-              { name: prospect.name, url: canonical },
+              { name: nome, url: canonical },
             ]),
           )}
         </script>
@@ -166,13 +174,13 @@ export default function EstacionamentoMapeadoPage() {
               ›
             </li>
             <li aria-current="page" className="text-ink">
-              {prospect.name}
+              {nome}
             </li>
           </ol>
         </nav>
 
         <header className="flex flex-col gap-3">
-          <h1 className="text-balance text-display-xl text-ink">{prospect.name}</h1>
+          <h1 className="text-balance text-display-xl text-ink">{nome}</h1>
           {/* Selo em texto, não tooltip: é a frase que explica ao leitor (e ao crawler)
               por que esta página não tem preço nem botão. */}
           <p>
@@ -255,9 +263,9 @@ export default function EstacionamentoMapeadoPage() {
         )}
 
         <section className="mt-8">
-          <h2 className="mb-3 text-display-md text-ink">Onde fica {prospect.name}?</h2>
+          <h2 className="mb-3 text-display-md text-ink">Onde fica {nome}?</h2>
           <GoogleMapEmbed
-            title={`Mapa de ${prospect.name}`}
+            title={`Mapa de ${nome}`}
             target={{ latitude: prospect.latitude, longitude: prospect.longitude }}
             zoom={15}
             className="h-72 w-full rounded-md border border-hairline"
@@ -272,7 +280,7 @@ export default function EstacionamentoMapeadoPage() {
             do CTA do que depois. */}
         <GoogleReviewsBlock
           snapshot={data.google ?? null}
-          placeName={prospect.name}
+          placeName={nome}
           className="mt-10"
         />
 

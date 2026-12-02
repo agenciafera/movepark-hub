@@ -62,7 +62,7 @@ import {
 } from "@/lib/jsonld";
 import { serializarJsonLd } from "@/lib/jsonld-seguro";
 import { SITE_URL } from "@/lib/site";
-import { caminhoFicha } from "@/lib/urls";
+import { caminhoDestino, caminhoFicha } from "@/lib/urls";
 
 /**
  * O que o loader da ficha entrega. A rota `/estacionamentos/:destino/:lote` serve as duas
@@ -239,7 +239,9 @@ export default function ListingPage() {
         locationName: listing.location.name,
       }
     : null;
-  const pageTitle = seoArgs ? listingTitle(seoArgs) : "Estacionamento | Movepark";
+  const pageTitle = seoArgs
+    ? listingTitle({ ...seoArgs, hasShuttle: listing?.location.has_shuttle })
+    : "Estacionamento | Movepark";
   // A SERP recebe a description persuasiva (palavra-chave, menor preço, CTA) e o JSON-LD segue
   // recebendo o resumo factual do `tldr`. Antes as duas eram a mesma frase, e a SERP abria com
   // "Vaga Coberta no Aeropark", que não é a consulta de ninguém.
@@ -402,9 +404,22 @@ export default function ListingPage() {
         )}
         <script type="application/ld+json">
           {serializarJsonLd(
+            // Início › aeroporto › unidade. Até 02/12/2026 o segundo nível era a própria ficha
+            // com o nome do aeroporto (`location.name`), e a ficha ficava sem pai na hierarquia.
+            // Só no JSON-LD: a tela segue sem link para a praça (pedido da Pare Seguro).
             breadcrumbSchema([
               { name: "Início", url: SITE_URL },
-              { name: listing.location.name, url: pageUrl },
+              ...(listing.location.destination?.public_slug
+                ? [
+                    {
+                      name:
+                        listing.location.destination.short_name ??
+                        listing.location.destination.name,
+                      url: `${SITE_URL}${caminhoDestino(listing.location.destination.public_slug)}`,
+                    },
+                  ]
+                : []),
+              { name: seoArgs ? listingHeading(seoArgs) : listing.location.name, url: pageUrl },
             ]),
           )}
         </script>

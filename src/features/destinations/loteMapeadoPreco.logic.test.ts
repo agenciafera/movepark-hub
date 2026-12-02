@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ProspectCard } from "@/types/domain";
-import { postsDoLote, precoPesquisado } from "./loteMapeadoPreco.logic";
+import { ganchoDoPrecoPesquisado, postsDoLote, precoPesquisado } from "./loteMapeadoPreco.logic";
 
 function lote(over: Partial<ProspectCard> = {}): ProspectCard {
   return {
@@ -128,5 +128,35 @@ describe("postsDoLote", () => {
   it("aguenta lista e slug ausentes", () => {
     expect(postsDoLote(undefined, "bandeira-park")).toEqual([]);
     expect(postsDoLote(posts, null).map((p) => p.slug)).toEqual(posts.slice(0, 3).map((p) => p.slug));
+  });
+});
+
+describe("ganchoDoPrecoPesquisado", () => {
+  it("diz de onde vem o preço e a data da conferência", () => {
+    const preco = {
+      researchedAt: "2026-11-26",
+      linhas: [
+        { days: 1, label: "1 diária", total: 59.9, perDay: 59.9 },
+        { days: 15, label: "15 diárias", total: 599, perDay: 39.93 },
+      ],
+    };
+    const [longo, curto] = ganchoDoPrecoPesquisado(preco);
+    expect(longo).toBe(
+      "Preço no site do estacionamento, conferido em 26/11/2026: R$\u00a059,90 a diária.",
+    );
+    expect(curto).toBe("R$\u00a059,90 a diária no site do estacionamento (26/11/2026).");
+  });
+
+  it("sem diária publicada, usa a estadia mais curta que existe", () => {
+    const [longo] = ganchoDoPrecoPesquisado({
+      researchedAt: "2026-11-26",
+      linhas: [{ days: 7, label: "7 diárias", total: 210, perDay: 30 }],
+    });
+    expect(longo).toContain("R$\u00a0210,00 em 7 diárias");
+  });
+
+  // Sem preço, a description não inventa um (ADR-010): o gancho some.
+  it("sem preço pesquisado, não há frase de preço", () => {
+    expect(ganchoDoPrecoPesquisado(null)).toEqual([]);
   });
 });

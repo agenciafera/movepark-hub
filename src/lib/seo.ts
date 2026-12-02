@@ -154,12 +154,18 @@ export function proximityAnchorLabel(d: SeoDestination): string | null {
 }
 
 /**
- * `<title>` da unidade: "Abbapark: Estacionamento Aeroporto Curitiba, Vaga Coberta | Movepark".
+ * `<title>` da unidade: "Aeropark Guarulhos: preço, endereço e traslado | Movepark".
  *
- * A marca vem primeiro porque consulta de marca de parceiro vale 785 cliques e 114.327
- * impressões no período, o maior bloco isolado da demanda, e o título antigo ("Vaga Coberta ·
- * Aeroporto Afonso Pena") não trazia a marca em lugar nenhum. O tipo de vaga fecha a frase e
- * é o que diferencia as três páginas da mesma unidade.
+ * A forma é a da consulta de marca, que é quem chega na ficha: "aeropark guarulhos",
+ * "virapark viracopos preço", "abbapark curitiba endereço". O título antigo repetia o nome da
+ * ficha ("Aeropark - Estacionamento Aeroporto Guarulhos | Movepark"), que não traz nenhum dos
+ * modificadores que a pessoa digita, e em out/2026 as 146 fichas ficaram entre as posições 5 e
+ * 9 com 0,9% de cliques. O comparador que aparece na frente delas usa exatamente esta forma
+ * (ver a auditoria de 02/12/2026 em docs/specs/agent-readiness-seo.md).
+ *
+ * "traslado" só entra quando a unidade declara (`has_shuttle`): sem van, o título fala de
+ * preço e endereço, porque a palavra no título é promessa lida antes do clique (ADR-009).
+ * O H1 continua sendo o nome da ficha (`nomeDaFicha`); só o título muda de forma.
  */
 export function listingTitle(args: {
   publicName?: string | null;
@@ -168,8 +174,39 @@ export function listingTitle(args: {
   parkingTypeName?: string | null;
   destination?: SeoDestination | null;
   locationName: string;
+  hasShuttle?: boolean;
 }): string {
-  return `${nomeDaFicha(args)} | Movepark`;
+  const base = `${marcaDaFicha(args)} ${lugarDaMarca(args)}`;
+  const [completo, curto] = args.hasShuttle
+    ? ["preço, endereço e traslado", "preço e traslado"]
+    : ["preço e endereço", "preço"];
+  return pickTitle(
+    `${base}: ${completo} | Movepark`,
+    `${base}: ${completo}`,
+    `${base}: ${curto} | Movepark`,
+    `${base}: ${curto}`,
+  );
+}
+
+/**
+ * A marca da unidade: o trecho do nome público antes do " - " ("Aeropark - Estacionamento
+ * Aeroporto Guarulhos" vira "Aeropark"). Sem nome público, o nome da empresa.
+ */
+export function marcaDaFicha(args: { publicName?: string | null; companyName: string }): string {
+  const doNome = args.publicName?.split(" - ")[0]?.trim();
+  return doNome || args.companyName.trim();
+}
+
+/**
+ * Como a pessoa chama o lugar junto da marca: "Guarulhos", "Curitiba", "Rodoviária Tietê".
+ * É o rótulo curto do destino sem o "Aeroporto" da frente, que ninguém digita depois da marca.
+ */
+export function lugarDaMarca(args: {
+  destination?: SeoDestination | null;
+  locationName: string;
+}): string {
+  const lugar = args.destination ? seoLabelPrimary(args.destination) : args.locationName;
+  return lugar.replace(/^aeroporto\s+(de\s+|do\s+|da\s+)?/i, "").trim() || lugar;
 }
 
 /**

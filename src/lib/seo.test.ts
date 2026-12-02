@@ -138,10 +138,45 @@ describe("título e H1 da unidade", () => {
     locationName: "Aeroporto Afonso Pena",
   };
 
-  // O nome canônico da ficha, o mesmo que o banco guarda em `location.public_name` e que
-  // aparece no card, no H1, no <title> e no JSON-LD.
-  it("abre pela marca da unidade", () => {
-    expect(listingTitle(abba)).toBe("Abbapark - Estacionamento Aeroporto Curitiba | Movepark");
+  // A forma da consulta de marca: "abbapark curitiba preço". O H1 segue com o nome da ficha.
+  it("abre pela marca e pelo lugar, no formato da consulta", () => {
+    expect(listingTitle({ ...abba, hasShuttle: true })).toBe(
+      "Abbapark Curitiba: preço, endereço e traslado | Movepark",
+    );
+  });
+
+  // "traslado" no título é promessa lida antes do clique (ADR-009).
+  it("sem van declarada, o título não fala em traslado", () => {
+    expect(listingTitle(abba)).toBe("Abbapark Curitiba: preço e endereço | Movepark");
+  });
+
+  it("a marca sai do nome público, antes do hífen", () => {
+    expect(
+      listingTitle({
+        ...abba,
+        companyName: "Aeropark Estacionamentos Ltda",
+        publicName: "Aeropark - Estacionamento Aeroporto Guarulhos",
+        destination: { seo_label: "Aeroporto Guarulhos (GRU)", name: "Aeroporto de Guarulhos" },
+        hasShuttle: true,
+      }),
+    ).toBe("Aeropark Guarulhos: preço, endereço e traslado | Movepark");
+  });
+
+  it("destino que não é aeroporto mantém o nome inteiro", () => {
+    expect(listingTitle({ ...abba, companyName: "Aerovalet", destination: tiete })).toBe(
+      "Aerovalet Rodoviária Tietê: preço e endereço | Movepark",
+    );
+  });
+
+  it("nome longo perde a marca Movepark antes de perder o endereço", () => {
+    const titulo = listingTitle({
+      ...abba,
+      companyName: "Estacionamento Nome Bem Comprido",
+      destination: tiete,
+      hasShuttle: true,
+    });
+    expect(titulo.length).toBeLessThanOrEqual(62);
+    expect(titulo).not.toContain("| Movepark");
   });
 
   // O tipo de vaga saiu do título junto com a página por tipo: são três ofertas de UMA
@@ -160,15 +195,13 @@ describe("título e H1 da unidade", () => {
     const comNome = { ...abba, publicName: "Abbapark - Estacionamento Aeroporto Curitiba" };
     expect(listingHeading(comNome)).toBe("Abbapark - Estacionamento Aeroporto Curitiba");
     expect(listingTitle({ ...abba, publicName: "  " })).toBe(
-      "Abbapark - Estacionamento Aeroporto Curitiba | Movepark",
+      "Abbapark Curitiba: preço e endereço | Movepark",
     );
   });
 
   it("sem destino vinculado, cai para o nome da unidade em vez de quebrar", () => {
     const semDestino = { ...abba, destination: null };
-    expect(listingTitle(semDestino)).toBe(
-      "Abbapark - Estacionamento Aeroporto Afonso Pena | Movepark",
-    );
+    expect(listingTitle(semDestino)).toBe("Abbapark Afonso Pena: preço e endereço | Movepark");
     expect(listingHeading(semDestino)).toBe("Abbapark - Estacionamento Aeroporto Afonso Pena");
   });
 

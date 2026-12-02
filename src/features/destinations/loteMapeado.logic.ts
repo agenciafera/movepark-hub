@@ -27,9 +27,25 @@ export function comecaComEstacionamento(name: string) {
   return /^estacionamentos?\b/.test(normalizar(name));
 }
 
+/**
+ * O nome do lote como a pessoa o procura, sem a razão social entre parênteses.
+ *
+ * O cadastro guarda "Airport Park (Supera Park Estacionamento Ltda)" para desambiguar no
+ * painel, e esse nome ia inteiro para o H1 e o `<title>`. Ninguém busca a razão social, e ela
+ * comia metade do título na SERP. Sai só o parêntese que é empresa (Ltda, S.A., ME, EPP,
+ * Eireli); "(GRU Airport)", "(INDIGO)" e "(unidade Congonhas)" dizem quem opera e ficam.
+ */
+export function nomeDeExibicaoDoLote(name: string) {
+  const limpo = name.trim();
+  const semRazao = limpo
+    .replace(/\s*\([^)]*\b(ltda|s\.?\/?a\.?|me|epp|eireli)\.?\s*\)\s*$/i, "")
+    .trim();
+  return semRazao || limpo;
+}
+
 /** Nome do lote pronto para o título: com o prefixo só quando ele não é redundante. */
 export function nomeDoLoteParaTitulo(name: string) {
-  const limpo = name.trim();
+  const limpo = nomeDeExibicaoDoLote(name);
   return comecaComEstacionamento(limpo) ? limpo : `Estacionamento ${limpo}`;
 }
 

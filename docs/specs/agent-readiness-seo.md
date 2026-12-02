@@ -329,6 +329,49 @@ barato" para dentro da pasta do destino e o `llms.txt` seguiu citando
 para quem pede `Accept: text/markdown` numa URL que não existe, é o `llms.txt` genérico de
 volta em vez da tabela pedida, e a consulta se perde em silêncio.
 
+## Auditoria das fichas de unidade contra a xpark.ai (02/12/2026)
+
+> Pergunta: por que as fichas da xpark (`/aeroportos/<aeroporto>/<lote>`) aparecem na frente
+> das nossas em consulta de marca de estacionamento. Comparação do HTML que o Googlebot
+> recebe, nas mesmas unidades (Aeropark e Airport Park em Guarulhos), mais o GSC de out/2026.
+
+O volume é o mesmo (136 fichas deles, 139 nossas) e a nossa marcação é mais completa. O que
+perde é o resultado na SERP: as 146 fichas ficaram entre as posições 5 e 9 com 0,9% de
+cliques (50,5 mil impressões, 462 cliques). Diferenças medidas:
+
+| | xpark | Movepark (antes) |
+|---|---|---|
+| `<title>` | "Aeropark Guarulhos: preço, endereço e traslado" | "Aeropark - Estacionamento Aeroporto Guarulhos" (lote mapeado com a razão social) |
+| Preço no snippet | sim, com data | parceiro sim, mas da vaga padrão; lote mapeado não |
+| Estrelas | `AggregateRating` com avaliação de reserva própria | nenhuma (a nota do Google não pode ir no schema) |
+| Breadcrumb | Início › Aeroportos › Guarulhos › unidade | parceiro: Início › a própria ficha |
+| Links para as vizinhas | todas as do aeroporto, com "a partir de" | parceiro: nenhum (pedido da Pare Seguro) |
+| Conteúdo próprio da unidade | ~500 palavras, todas da unidade | ~2.500, a maioria FAQ do destino repetida em toda ficha |
+
+Corrigido no mesmo dia:
+
+- **Vaga padrão pelo motor.** A ficha abre no tipo mais barato por `simulate_price` em 7
+  diárias (`tipoPadrao.logic.ts`), não por `base_price`, que é 0 em toda unidade espelhada.
+  Antes o Aeropark abria na coberta (R$ 24,90 por dia) com a descoberta a R$ 18,90, e esse
+  número ia para card, description e `AggregateOffer`.
+- **`<title>` no formato da consulta de marca** (`listingTitle`): "<marca> <lugar>: preço,
+  endereço e traslado | Movepark", com "traslado" só quando `location.has_shuttle`. O H1
+  continua o nome da ficha.
+- **Breadcrumb do parceiro** com o aeroporto no meio. Só no JSON-LD: a tela segue sem link
+  para a praça.
+- **Lote mapeado:** razão social fora do título, do H1 e do schema (`nomeDeExibicaoDoLote`),
+  e a description leva o preço pesquisado com a origem e a data (`ganchoDoPrecoPesquisado`).
+
+Em aberto, por decisão:
+
+- Ligar as fichas entre si. No lote mapeado depende só de nós; na ficha do parceiro esbarra
+  no pedido da Pare Seguro (17/11/2026).
+- Fatos da unidade no topo (minutos até cada terminal, tabela de 1, 7, 15 e 30 diárias, prós e
+  contras) com a FAQ do destino abaixo. Reduzir a FAQ do destino a links mexe no ADR-002.
+- Estrelas com a nota de reserva da Movepark, quando o volume sustentar.
+- As 6 fotos do Aeropark Guarulhos vêm de `Estacionamentos/bandeirapark/`. É a única unidade
+  nessa pasta; confirmar com o parceiro se o pátio é dele.
+
 ## Heading em forma de pergunta fecha com "?"
 
 Um H2 escrito como pergunta **tem que terminar em "?"**. Vale nas páginas públicas
