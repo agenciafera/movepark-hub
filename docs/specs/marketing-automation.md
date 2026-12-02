@@ -444,3 +444,18 @@ migration `20261207100000_marketing_automacao_correcoes.sql` e na Edge `marketin
 
 Depois da correção, a base real ficou com 2 campeões e nenhum recorrente no RFM, e o funil de 30
 dias com 286 criadas, 137 pagas, 142 expiradas e 7 canceladas.
+
+## 12. Correções e primeira campanha de 02/12/2026
+
+- **O `{{nome}}` saía vazio.** A reescrita do RFM (`20261029093000`) tirou `display_name` do documento
+  do contato, e o motor tira o nome dali: desde 29/10/2026 todo e-mail sairia "Oi ,". Volta na
+  `20261210240000`, com o teste `marketing_doc_nome.test.sql`, que também confere que todo campo
+  usado por alguma marcação existe no doc. Sem nome (12% da base), o motor limpa a sobra: "Oi ,"
+  vira "Oi," e o assunto não começa com vírgula.
+- **Teste ponta a ponta.** Com a chave geral ligada por segundos, a campanha "Teste ponta a ponta
+  (não usar)", no segmento "Teste interno (não usar)" (só o contato de teste, etiqueta
+  `teste-interno`), mandou 1 e-mail para o endereço de ensaio. A SES aceitou, a campanha de envio
+  único fechou sozinha e a chave voltou a desligada.
+- **Primeira campanha de verdade, em rascunho:** "Recuperação de abandono (contínua)", no segmento
+  "Abandonou o checkout nas últimas 12 horas" (12 horas para pegar quem abandona à noite, quando a
+  rotina não roda), com um e-mail sem desconto. Nada foi executado: a primeira execução é do admin.
