@@ -132,3 +132,14 @@ export function validarBlocos(blocos: unknown, hosts: string[]): string[] {
   });
   return p;
 }
+
+/** HTML do formato antigo virando texto, para abrir no editor de blocos sem perder a mensagem. */
+export function textoDoHtmlAntigo(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>/gi, "\n\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}

@@ -15,6 +15,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EditorDeEmail } from "./EditorDeEmail";
+import { type Bloco, textoDoHtmlAntigo } from "./emailBlocos.logic";
 import {
   Select,
   SelectContent,
@@ -60,6 +63,9 @@ type Props = {
   /** Em tela cheia o canvas cresce e as duas colunas laterais encolhem. */
   fullscreen?: boolean;
   onToggleFullscreen?: () => void;
+  /** A prévia do e-mail usa um cliente e o logo do estacionamento desta campanha. */
+  campaignId?: string;
+  locationIds?: string[];
 };
 
 /**
@@ -78,6 +84,8 @@ export function CampaignCanvasEditor({
   onChange,
   fullscreen = false,
   onToggleFullscreen,
+  campaignId,
+  locationIds,
 }: Props) {
   const areaRef = React.useRef<HTMLDivElement>(null);
   const [selecionado, setSelecionado] = React.useState<string | null>(null);
@@ -327,6 +335,8 @@ export function CampaignCanvasEditor({
           <Inspetor
             node={noSelecionado}
             canvas={value}
+            campaignId={campaignId}
+            locationIds={locationIds}
             onChange={onChange}
             onRemove={() => {
               onChange(removeNode(value, noSelecionado.id));
@@ -365,15 +375,21 @@ function resumoDoNo(node: CampaignNode): string {
 function Inspetor({
   node,
   canvas,
+  campaignId,
+  locationIds,
   onChange,
   onRemove,
 }: {
   node: CampaignNode;
   canvas: CampaignCanvas;
+  campaignId?: string;
+  locationIds?: string[];
   onChange: (next: CampaignCanvas) => void;
   onRemove: () => void;
 }) {
   const set = (patch: Record<string, unknown>) => onChange(updateNodeData(canvas, node.id, patch));
+  const [editandoEmail, setEditandoEmail] = React.useState(false);
+  const blocosDoNo = Array.isArray(node.data?.blocks) ? (node.data?.blocks as Bloco[]) : null;
 
   return (
     <div className="flex flex-col gap-3 rounded-md border border-hairline bg-canvas p-3">
@@ -433,20 +449,38 @@ function Inspetor({
               placeholder="Sua vaga no Confins, {{nome}}"
             />
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="no-corpo">Mensagem</Label>
-            <Textarea
-              id="no-corpo"
-              rows={8}
-              value={String(node.data?.body ?? "")}
-              onChange={(e) => set({ body: e.target.value })}
-              placeholder="Oi {{nome}}, faz {{dias_sem_comprar}} dias que você não viaja com a gente."
-            />
-          </div>
           <p className="text-caption-sm text-muted">
-            Marcações: {"{{nome}}"}, {"{{reservas}}"}, {"{{ticket_medio}}"}, {"{{total_gasto}}"},{" "}
-            {"{{dias_sem_comprar}}"}, {"{{carro}}"}. O link de descadastro entra sozinho no rodapé.
+            {blocosDoNo
+              ? `${blocosDoNo.length} ${blocosDoNo.length === 1 ? "bloco" : "blocos"} no e-mail.`
+              : "E-mail no formato antigo. Abra o editor para passar para blocos."}
           </p>
+          <Button size="sm" onClick={() => setEditandoEmail(true)}>
+            Editar e-mail
+          </Button>
+          <Dialog open={editandoEmail} onOpenChange={setEditandoEmail}>
+            <DialogContent className="max-w-[1200px]">
+              <DialogHeader>
+                <DialogTitle>E-mail</DialogTitle>
+              </DialogHeader>
+              <EditorDeEmail
+                value={{
+                  subject: String(node.data?.subject ?? ""),
+                  preheader: (node.data?.preheader as string | null | undefined) ?? null,
+                  blocks:
+                    blocosDoNo ??
+                    (String(node.data?.body ?? "").trim()
+                      ? [{ type: "texto", texto: textoDoHtmlAntigo(String(node.data?.body)) }]
+                      : []),
+                }}
+                onChange={(v) =>
+                  set({ subject: v.subject, preheader: v.preheader, blocks: v.blocks, body: undefined })
+                }
+                campaignId={campaignId}
+                locationIds={locationIds}
+                aoSalvarComoModelo
+              />
+            </DialogContent>
+          </Dialog>
         </>
       )}
 

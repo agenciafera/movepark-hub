@@ -201,6 +201,8 @@ export default function ManagerMarketingCampaign() {
           onChange={setCanvas}
           fullscreen
           onToggleFullscreen={sair}
+          campaignId={id}
+          locationIds={locationIds}
         />
       </div>
     );
@@ -328,6 +330,8 @@ export default function ManagerMarketingCampaign() {
             onChange={setCanvas}
             fullscreen={fullscreen}
             onToggleFullscreen={alternar}
+            campaignId={id}
+            locationIds={locationIds}
           />
         </TabsContent>
 

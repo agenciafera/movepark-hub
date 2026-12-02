@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { atualizarBloco, moverBloco, novoBloco, removerBloco, validarBlocos } from "./emailBlocos.logic";
+import {
+  atualizarBloco,
+  moverBloco,
+  novoBloco,
+  removerBloco,
+  textoDoHtmlAntigo,
+  validarBlocos,
+} from "./emailBlocos.logic";
 
 // Mesmos casos de supabase/functions/_shared/marketing/email-blocos.test.ts (validação).
 const H = ["movepark.co", "abc.supabase.co"];
@@ -33,5 +40,13 @@ describe("blocos do e-mail na tela", () => {
     expect(removerBloco(b, 1).map((x) => x.type)).toEqual(["titulo", "divisor"]);
     expect(atualizarBloco(b, 0, { texto: "Oi" })[0]).toEqual({ type: "titulo", texto: "Oi" });
     expect(b[0]).toEqual({ type: "titulo", texto: "" });
+  });
+});
+
+describe("e-mail no formato antigo", () => {
+  it("vira texto com parágrafos ao abrir no editor de blocos", () => {
+    expect(
+      textoDoHtmlAntigo('<p>Oi {{nome}},</p><p>A reserva expirou.<br>Ainda dá tempo.</p><p><a href="https://movepark.co">Garantir</a></p>'),
+    ).toBe("Oi {{nome}},\n\nA reserva expirou.\nAinda dá tempo.\n\nGarantir");
   });
 });
