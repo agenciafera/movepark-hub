@@ -40,7 +40,7 @@ import {
   useSendCampaignTest,
   useSimulateCampaign,
 } from "@/features/marketing/api";
-import { plural, reais, type Simulacao } from "@/features/marketing/simulacao.logic";
+import { lerSimulacao, plural, reais, type Simulacao } from "@/features/marketing/simulacao.logic";
 import {
   type CampaignCanvas,
   emptyCanvas,
@@ -135,7 +135,9 @@ export default function ManagerMarketingCampaign() {
   async function rodarSimulacao() {
     try {
       await gravar();
-      setSimulacao(await simular.mutateAsync(id));
+      const r = lerSimulacao(await simular.mutateAsync(id));
+      if (!r) throw new Error("A simulação voltou incompleta. Tente de novo.");
+      setSimulacao(r);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não deu para simular.");
     }

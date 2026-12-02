@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   dataDaCotacao,
   linhaDasSeguradas,
+  linhaDoGasto,
   linhasDaPropostaDeExecucao,
   lerSimulacao,
   reais,
@@ -31,12 +32,27 @@ describe("simulação na tela", () => {
     expect(linhaDasSeguradas({})).toBe("-");
   });
 
-  it("reconhece a saída de simulação e recusa o resto", () => {
+  it("reconhece a saída de simulação, recusa o resto e completa o que faltar", () => {
     expect(lerSimulacao({ ok: false })).toBeNull();
     expect(lerSimulacao(null)).toBeNull();
+    const s = lerSimulacao({ campanha: {}, escopo: {}, publico: {}, custo: {}, bloqueios: [] });
+    expect(s?.custo.nesta_execucao.total_brl).toBe(0);
+    expect(s?.gasto.custo_brl).toBe(0);
+    expect(s?.escopo.unidades).toEqual([]);
+    expect(s?.pessoas).toEqual([]);
+  });
+
+  it("gasto da operação incompleto não vira linha (regressão: o painel de disparo quebrava)", () => {
+    expect(linhaDoGasto({})).toBeNull();
+    expect(linhaDoGasto(null)).toBeNull();
     expect(
-      lerSimulacao({ campanha: {}, escopo: {}, publico: {}, custo: {}, bloqueios: [] }),
-    ).not.toBeNull();
+      linhaDoGasto({
+        mes: { mensagens: 3, custo_brl: 0.0017 },
+        total: { mensagens: 3, campanhas: 1, custo_brl: 0.0017, media_por_campanha_brl: 0.0017, media_por_mensagem_brl: 0.00056 },
+      }),
+    ).toBe(
+      "Gasto no mês: menos de R$ 0,01 em 3 mensagens. Desde o começo: menos de R$ 0,01 em 3 mensagens, média de menos de R$ 0,01 por campanha e menos de R$ 0,01 por mensagem.",
+    );
   });
 
   it("cartão de execução mostra estacionamento, público, custo e o que bloqueia", () => {

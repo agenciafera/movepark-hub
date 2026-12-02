@@ -32,7 +32,7 @@ import {
   useSaveCampaign,
   useSaveDispatchConfig,
 } from "@/features/marketing/api";
-import { dataDaCotacao, plural, reais } from "@/features/marketing/simulacao.logic";
+import { dataDaCotacao, linhaDoGasto } from "@/features/marketing/simulacao.logic";
 import { emptyCanvas } from "@/features/marketing/canvas.logic";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -287,17 +287,10 @@ function PainelDeDisparo() {
         </div>
       </div>
 
-      {custos.data && (
+      {linhaDoGasto(custos.data) && (
         <div className="flex flex-col gap-1 border-t border-hairline pt-4 text-body-sm">
-          <p className="text-ink">
-            Gasto no mês: <span className="font-medium">{reais(custos.data.mes.custo_brl)}</span> em{" "}
-            {plural(custos.data.mes.mensagens, "mensagem", "mensagens")}. Desde o começo:{" "}
-            {reais(custos.data.total.custo_brl)} em {plural(custos.data.total.mensagens, "mensagem", "mensagens")}
-            {custos.data.total.campanhas > 0
-              ? `, média de ${reais(custos.data.total.media_por_campanha_brl ?? 0)} por campanha e ${reais(custos.data.total.media_por_mensagem_brl ?? 0)} por mensagem.`
-              : "."}
-          </p>
-          {custos.data.base?.cotacao_em && (
+          <p className="text-ink">{linhaDoGasto(custos.data)}</p>
+          {custos.data?.base?.cotacao_em && (
             <p className="text-caption-sm text-muted">
               Custo estimado com e-mail a US$ {String(custos.data.base.email_usd_por_mil ?? 0.1).replace(".", ",")} por
               mil, WhatsApp de marketing a US$ {String(custos.data.base.whatsapp_marketing_usd ?? 0.0625).replace(".", ",")}{" "}

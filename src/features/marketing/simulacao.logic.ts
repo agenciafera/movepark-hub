@@ -72,12 +72,77 @@ export type ResultadoDoTeste = {
   whatsapp_sem_teste: string[];
 };
 
-/** A saída de uma tool ou da Edge é uma simulação? Confere o mínimo que o painel usa. */
+const CUSTO_ZERO: CustoPrevisto = { email_brl: 0, whatsapp_brl: 0, total_brl: 0 };
+
+/**
+ * A saída de uma tool ou da Edge é uma simulação? Confere o mínimo e completa o que faltar com
+ * vazio: o painel não pode quebrar a página por um campo ausente (o painel de disparo quebrou
+ * assim no CI de 02/12/2026).
+ */
 export function lerSimulacao(saida: unknown): Simulacao | null {
   const s = saida as Partial<Simulacao> | null;
   if (!s || typeof s !== "object") return null;
   if (!s.campanha || !s.escopo || !s.publico || !s.custo || !Array.isArray(s.bloqueios)) return null;
-  return s as Simulacao;
+  const zero = { email: 0, whatsapp: 0 };
+  return {
+    ...(s as Simulacao),
+    escopo: {
+      empresa: s.escopo.empresa ?? null,
+      problema: s.escopo.problema ?? null,
+      unidades: s.escopo.unidades ?? [],
+    },
+    avisos: s.avisos ?? [],
+    por_unidade: s.por_unidade ?? [],
+    envios: s.envios ?? [],
+    pessoas: s.pessoas ?? [],
+    exemplo: s.exemplo ?? null,
+    pode_executar: s.pode_executar === true,
+    publico: {
+      novos_no_segmento: 0,
+      entram_nesta_execucao: 0,
+      ja_na_campanha: 0,
+      com_passo_vencido: 0,
+      processados_nesta_execucao: 0,
+      teto_por_execucao: 50,
+      teto_da_campanha: 0,
+      amostra_parcial: false,
+      ...(s.publico as Partial<Simulacao["publico"]>),
+    },
+    mensagens: {
+      nesta_execucao: s.mensagens?.nesta_execucao ?? zero,
+      ate_o_fim: s.mensagens?.ate_o_fim ?? zero,
+    },
+    custo: {
+      nesta_execucao: s.custo.nesta_execucao ?? CUSTO_ZERO,
+      ate_o_fim: s.custo.ate_o_fim ?? CUSTO_ZERO,
+      por_mensagem: s.custo.por_mensagem ?? { email_brl: 0, whatsapp_brl: 0 },
+      resumo: s.custo.resumo ?? "",
+      base: s.custo.base ?? { dolar_brl: 0, cotacao_em: "" },
+    },
+    gasto: {
+      mensagens: 0,
+      email: 0,
+      whatsapp: 0,
+      custo_brl: 0,
+      media_por_mensagem_brl: null,
+      ...(s.gasto as Partial<Simulacao["gasto"]> | undefined),
+    },
+  };
+}
+
+/** Linha do gasto da operação no painel de disparo. Nula quando a leitura veio incompleta. */
+export function linhaDoGasto(v: unknown): string | null {
+  const o = v as {
+    mes?: { mensagens?: number; custo_brl?: number };
+    total?: { mensagens?: number; campanhas?: number; custo_brl?: number; media_por_mensagem_brl?: number | null; media_por_campanha_brl?: number | null };
+  } | null;
+  if (!o?.mes || !o?.total) return null;
+  const mes = `Gasto no mês: ${reais(o.mes.custo_brl)} em ${plural(Number(o.mes.mensagens ?? 0), "mensagem", "mensagens")}.`;
+  const total = ` Desde o começo: ${reais(o.total.custo_brl)} em ${plural(Number(o.total.mensagens ?? 0), "mensagem", "mensagens")}`;
+  const medias = Number(o.total.campanhas ?? 0) > 0
+    ? `, média de ${reais(o.total.media_por_campanha_brl ?? 0)} por campanha e ${reais(o.total.media_por_mensagem_brl ?? 0)} por mensagem.`
+    : ".";
+  return mes + total + medias;
 }
 
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
