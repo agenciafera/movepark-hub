@@ -377,6 +377,14 @@ próxima rodada" e esta skill no mesmo commit. Mensagem de commit no padrão
   Nationpark ficou idêntica à descoberta velha da Abbapark, com os mesmos totais. Valor que está nas
   duas listas não é vencido nem certo: decida pela unidade da frase, e liste toda frase de um
   parceiro com valor que hoje pertence ao outro.
+- **Tabela de terceiro em imagem: liste a tabela velha inteira, não só os valores do briefing.**
+  Na rodada de 02/12/2026 o pedido citava o pacote de R$ 505,00 do oficial de Guarulhos; os posts
+  de terminal citavam as treze faixas (1h a 30 diárias) e um post de madrugada citava R$ 79,00 e
+  R$ 460,00, que só a varredura final achou. Baixe a imagem da tabela nova e da anterior e varra por
+  todas as faixas, só em parágrafo que fala do oficial daquela praça.
+- **Lote mapeado que anuncia uma tabela e cobra outra** (Bandeira Park e MultiPark, sistema xpark):
+  vale o que a reserva cobra. O valor anunciado pode ficar citado como anúncio, e um vizinho pode
+  cobrar de fato o mesmo número (a Aerovalet Viracopos cobra os R$ 18,49 que o Bandeira anuncia).
 - **Post retratado numa data antiga escapa da lista de vencidos.** Se o texto ainda tem a tabela
   de duas viradas atrás, os valores dele não estão no `before` desta. Procure também por toda
   menção ao parceiro (fronteira de palavra) no acervo da praça e leia o que vier.

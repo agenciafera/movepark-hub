@@ -663,9 +663,8 @@ MultiPark com 1, 7, 15 e 30 diárias desde 27/11). Guarulhos não.
 
 ### Aberto
 
-- **Posts do blog com os mesmos valores velhos**: cerca de 20 publicados citam o Bandeira Park a
-  R$ 18,49 ou 7 diárias por R$ 93,17 (GRU e VCP), o pacote oficial de R$ 505,00 ou o oficial de
-  agosto. Ficam para uma rodada de frescor própria.
+- ~~Posts do blog com os mesmos valores velhos~~: feito em 02/12/2026, ver "Rodada extra de
+  02/12/2026: posts do blog com o oficial de Guarulhos e o Bandeira Park" abaixo.
 - Os oficiais de BSB, REC, JPA, MCZ, POA, NVT, LDB, SDU e FAO seguem sem preço pesquisado, e o de
   Confins só tem a diária.
 
@@ -751,7 +750,110 @@ valores de Londrina, Porto Alegre e Virapark que coincidem com a tabela velha, e
   barato fica 3 km mais longe e sequer declara o tempo de traslado"; com a Pare Seguro como a mais
   barata, a frase precisa ser conferida na próxima rodada de GRU.
 - A escada de Guarulhos citada no post de estacionamento barato (63%) usa a Aerovalet de 28/10, não
-  a Pare Seguro.
+  a Pare Seguro. (02/12/2026: virou 64% com o oficial de 01/12; a Aerovalet continua sendo a mais
+  barata em 15 diárias, que é a duração da escada, então a referência a ela está certa.)
+
+## Rodada extra de 02/12/2026: posts do blog com o oficial de Guarulhos e o Bandeira Park
+
+Fecha o "Aberto" da âncora de 01/12. O banco já tinha os valores novos em `prospect_location` e nas
+FAQs de destino; os posts do blog (pt e as traduções) ainda citavam os velhos. Pedido da campanha de
+comparação de preços de GRU e VCP (reunião de marketing de 27/11/2026).
+
+### O que estava velho
+
+- **Oficial de Guarulhos**: a tabela de 17/09/2026 (Standard 1h R$ 31,00; 2h 54; 3h 62; 4h 70;
+  diária 79; 2 a 5 diárias 157 / 223 / 290 / 360; 6 a 10 R$ 460,00; 11 a 17 R$ 480,00; 18 a 30
+  R$ 505,00; acima de 30, R$ 19,90 por dia. Premium 38 / 107 / 610 / 690), a leitura de 24/11 dessa
+  mesma tabela e a apuração de agosto com o setor Economy (R$ 22,00, faixa "R$ 22,00 a R$ 100,00").
+  Vale a tabela de valores do GRU Airport de **01/12/2026** (PNG `Tabela_de_Valores_pt_2026_12_01.png`
+  na página do estacionamento): Standard (T1 e T2) 32 / 56 / 65 / 73 por hora, 83 / 164 / 233 / 303 /
+  376 de 1 a 5 diárias, 481 (6 a 10), 502 (11 a 17), 528 (18 a 30), + R$ 21,00 por dia acima de 30;
+  Premium, Edifício Garagem (T2 e T3) e Flex (T3) 40 / 70 / 82 / 93, 112 / 225 / 309 / 408 / 559,
+  591, 638, 722, + R$ 24,00. A 01/12 só cadastrou 1, 7, 15 e 30 diárias; a tabela inteira está
+  aqui porque os posts de terminal citam todas as faixas.
+- **Bandeira Park e MultiPark** (GRU e VCP): o que o site anuncia (R$ 18,49; 13,31 / 10,18 / 7,98
+  por faixa; 7 = 93,17, 15 = 199,65, 30 = 305,40) virou o que a reserva cobra (24,99 / 125,93 /
+  233,87 / 323,82; coberta 37,49 e 388,60), consulta de 01/12 em GRU e de 27/11 em VCP.
+
+### O que foi gravado
+
+`20261210170000_frescor_blog_gru_vcp_oficial_e_reserva.sql` (1,3 MB): **82 campos**, 40 em
+`blog_post` e 42 em `blog_post_i18n` (21 en, 21 es), de 29 posts. Mais
+`20261210171000_frescor_blog_voo_de_madrugada_oficial_gru.sql` (1 campo), achado pela varredura
+final. Aplicadas por `supabase db query --linked -f` numa transação com o carimbo em
+`supabase_migrations.schema_migrations`; leitura de volta com md5 idêntico nos 83 campos.
+
+- GRU, oficial: terminais 1, 2 e 3 (pt, en, es, corpo e resumo), como estacionar barato, preço
+  (dona), mensal, guia GRU Airport, 5 melhores, mais próximo, segurança, fim de ano, férias, voo de
+  madrugada, quanto custa (pt, en, es) e convênio (pt, en, es).
+- GRU, Bandeira/MultiPark: como estacionar barato e preço (dona).
+- VCP, Bandeira/MultiPark: o post do próprio Bandeira, guia de preços (o dos "12 pátios"), como
+  pagar mais barato, quais os melhores (pt, en, es), estacionamento gratuito, guia completo, como
+  funciona, Garageinn, Virapark, Yellow, KM64, Aeroparking, Estapar e é seguro (os cinco últimos em
+  pt, en e es).
+- Curitiba: a frase que cita a escada de Guarulhos (63% para 64%, data do oficial).
+
+Diferenças e percentuais contra os parceiros saem do `simulate_price` lido em 02/12/2026 (Aerovalet
+GRU de 28/10, Pare Seguro de 01/12, Aeropark de 13/11, Virapark de 20/10, Garageinn VCP de 12/11).
+Cinco subagentes reescreveram por grupo de posts sobre um brief com a ficha; um verificador conferiu
+que todo R$ novo é valor da ficha ou soma, diferença, múltiplo ou divisão por dias de dois deles, que
+nenhum valor velho sobrou fora de frase de anúncio e que nenhum travessão ou link mudou.
+
+### O que mudou de sentido
+
+- **Sair do oficial de GRU devolve mais**: em 15 diárias, R$ 323,50 (64,4%) contra a descoberta da
+  Aerovalet (antes R$ 301,50, 63%); R$ 459,50 (72,0%) contra o Premium (antes R$ 431,50).
+- **No mês, a coberta do Aeropark (R$ 717,00) passou para baixo do Premium e do edifício garagem**
+  (R$ 722,00): "R$ 27,00 acima" virou "só R$ 5,00 abaixo", em terminais, mensal e preço.
+- **O Standard no mês (R$ 528,00) fica só R$ 9,00 abaixo da descoberta do Aeropark** (antes, 32).
+- **"Em 15 diárias, o Bandeira Park fica um pouco abaixo da Pare Seguro"** deixou de ser verdade
+  (233,87 contra 199,90) e saiu.
+- **Viracopos perdeu o Bandeira como o mais barato.** Em 1 diária, o Ouro Park (R$ 13,99); em 7, 15
+  e 30, a Aerovalet Viracopos (93,18 / 173,06 / 239,62). O post do Bandeira trocou as faixas por
+  totais da reserva, a "inversão do sétimo dia" ficou só como promessa da tabela anunciada, e a
+  tabela "totais" virou "site anuncia x reserva cobra". Rankings, top 5 e FAQs de mais barato dos
+  posts de VCP foram refeitos; o guia de preços passou de 12 para 14 pátios.
+- **Piso nacional do post "quanto custa"**: a menor diária passou a ser o Ouro Park (R$ 13,99), abaixo
+  dos R$ 15,00 de Navegantes; corpo, resumo e meta acompanham.
+- **Convênio**: "com desconto de seguradora, o oficial ganha de qualquer lote fora do aeroporto"
+  ficou falsa (2h no Standard com 30% dão R$ 39,20 contra a diária de R$ 16,90) e saiu.
+- **Férias**: Guarulhos passou a ter a diária oficial mais alta da lista (R$ 83,00) e subiu para 9º no
+  ranking do mês, acima de Vitória.
+
+### Corrigido de passagem
+
+- Garageinn de VCP ainda na tabela anterior a 12/11 em como funciona e é seguro (398,30 / 853,50 /
+  1.707,00 para 321,30 / 688,50 / 1.377,00).
+- Mais próximo de GRU: Aeropark contra Aerovalet na descoberta era "R$ 10,00 a R$ 30,00 de dois a
+  seis dias" e "R$ 56,00 em sete" (é R$ 6,00 a R$ 18,00 e R$ 49,00).
+- `meta_description` do post do Bandeira dizia "a partir de R$ 40,00".
+
+### Resíduos justificados
+
+- Tabela "site anuncia x reserva cobra" do post do Bandeira, e frases "o site anuncia R$ 18,49" (VCP
+  e os posts de Confins, onde o Bandeira de Vespasiano já estava no preço da reserva desde 07/10).
+- R$ 18,49 e R$ 93,18 da Aerovalet Viracopos, que cobra de fato a tabela que o Bandeira anuncia.
+- R$ 360,00 no terminal 3: são 15 x R$ 24,00 do Premium acima de 30 diárias, não o 5 diárias velho.
+- "17 de setembro de 2026" que sobra nos posts de terminal, segurança, mais próximo e convênio: é a
+  data da conferência de formas de pagamento, tags, fichas das unidades e termos de convênio, não de
+  preço do oficial.
+- Economy de outras praças (Galeão, Confins) e R$ 22,00 de outras praças.
+
+### Aberto
+
+- **Viracopos Aeroparking**: os posts dizem R$ 33,00 a diária (26/11), a ficha diz R$ 29,70 online
+  (10% sobre os R$ 33,00 do local, 27/11). Fora do escopo; vale uma passada.
+- Ouro Park e Aerovalet Viracopos não têm distância, van nem nota na ficha, então entraram como "não
+  conferida" e sem seção própria. A contagem de pátios ficou diferente entre posts de VCP (12, 13 e
+  14), porque cada um contava de um jeito.
+- `meta_description` de quais os melhores de VCP (pt, en, es) ainda diz "diária a partir de
+  R$ 40,00", que é dos parceiros; o post fala de todos os pátios.
+- O guia completo de Confins compara com Guarulhos em números sem fonte (R$ 65,00 / 245,00 /
+  625,00) e tem travessões; precisa de revisão própria.
+- O post de Curitiba ainda diz que, em Guarulhos, "o pátio mais barato fica 3 km mais longe e sequer
+  declara o tempo de traslado" (aberto da rodada de CWB).
+- Conferir no HTML do build seguinte um post com preço (carimbo com a data da tabela) e o post do
+  Bandeira VCP.
 
 ## O procedimento, para a próxima rodada
 
