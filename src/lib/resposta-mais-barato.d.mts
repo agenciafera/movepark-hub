@@ -27,10 +27,17 @@ export interface RespostaMaisBarato {
   /** A resposta da pergunta de 7 dias, quando existe preço de 7 dias. */
   semana: string | null;
   /**
-   * O menor preço do mercado na duração mais curta, para a description. `pesquisado` diz se
+   * O menor preço do mercado para a description: o menor por dia de parceiro quando ele abre a
+   * resposta, senão o da duração mais curta. `pesquisado` diz se
    * ele é de terceiro, sem reserva pela Movepark (a description não pode prometer reserva).
    */
-  menorDoMercado: { total: number; days: number; pesquisado: boolean };
+  menorDoMercado: {
+    total: number;
+    days: number;
+    pesquisado: boolean;
+    /** Preenchido quando a resposta abre pelo menor preço por dia (vai para a description). */
+    perDay: number | null;
+  };
 }
 
 export declare function menorPesquisado(

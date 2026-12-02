@@ -7,7 +7,7 @@
 -- deixar de ter uma entrada por duração pedida, o front quebra a tabela em silêncio.
 
 begin;
-select plan(25);
+select plan(26);
 
 -- ── Existência e superfície ──────────────────────────────────────────────────
 
@@ -94,11 +94,12 @@ begin
   insert into public.pricing_tier (pricing_rule_id, from_day, to_day, unit_price)
     values (v_rule, 1, null, 30);
 
-  -- Vaga 2: tabela que começa no dia 3 (piso de estadia mínima).
+  -- Vaga 2: estadia mínima de 3 com tabela que começa no dia 1. É o caso da Pare Seguro em
+  -- GRU (02/12/2026): o motor devolve preço de 1 diária, mas a vaga não se reserva por 1 dia.
   insert into public.pricing_rule (location_parking_type_id, strategy)
     values (v_lpt_piso, 'uniform_by_duration') returning id into v_rule;
   insert into public.pricing_tier (pricing_rule_id, from_day, to_day, unit_price)
-    values (v_rule, 3, null, 25);
+    values (v_rule, 1, null, 25);
 
   insert into public.pricing_rule (location_parking_type_id, strategy)
     values ((select id from public.location_parking_type where location_id = v_loc_off limit 1),
@@ -136,7 +137,10 @@ select is((pg_temp.unit('pgtap_uniform') -> 'prices' -> 1 ->> 'old_total')::nume
   'o balcão sai junto: R$ 252 com multiplier 1.2');
 
 select is(pg_temp.unit('pgtap_piso') -> 'prices' -> 0 -> 'total', 'null'::jsonb,
-  'abaixo do piso de estadia mínima não existe preço (nada de inventar diária)');
+  'abaixo da estadia mínima não existe preço, mesmo com a tabela começando no dia 1');
+
+select is((pg_temp.unit('pgtap_piso') -> 'prices' -> 1 ->> 'total')::numeric, 175.00,
+  'a partir da estadia mínima o preço volta: 7 diárias a R$ 25 custam R$ 175');
 
 select is((pg_temp.unit('pgtap_piso') ->> 'min_stay_days')::int, 3,
   'a estadia mínima sai declarada, para a página explicar o vazio');

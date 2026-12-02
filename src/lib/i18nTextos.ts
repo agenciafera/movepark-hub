@@ -158,6 +158,9 @@ export type Textos = {
   porDiariaColuna: string;
   /** Cabeçalho da coluna de total do período. O "Total" distingue da coluna por diária. */
   totalDuracao: (dias: number) => string;
+  /** Abre a resposta rápida: o menor preço por dia do destino ("R$ 6,66 ... em 30 diárias"). */
+  menorPorDiaRotulo: string;
+  menorPorDia: (a: { valor: string; onde: string; vaga: string; dias: number; total: string }) => string;
   /** Resposta rápida: "1 diária: a partir de X no Y (Z, W por diária)". */
   aPartirDe: (a: { duracao: string; valor: string; onde: string; vaga: string; porDia?: string }) => string;
   /** Queda do preço por permanência. A ordem da frase muda por idioma. */
@@ -371,6 +374,8 @@ const PT: Textos = {
   verNaPagina: "ver na página",
   entradaMinima: (n) => `entrada a partir de ${n} diárias`,
   diariaMaisBarata: "Diária mais barata:",
+  menorPorDiaRotulo: "Menor preço por dia:",
+  menorPorDia: (a) => `${a.valor}, no ${a.onde} (${a.vaga}), em ${a.dias} diárias por ${a.total}.`,
   mostrarPrecoDe: "Mostrar preço de",
   totalDoPeriodo: (p) => (p ? "Total do período, preço pesquisado" : "Total do período, com reserva online"),
   semReservaPesquisado: "Sem reserva online, preço pesquisado por nós",
@@ -593,6 +598,8 @@ const EN: Textos = {
   verNaPagina: "see on the lot page",
   entradaMinima: (n) => `minimum stay of ${n} days`,
   diariaMaisBarata: "Cheapest daily rate:",
+  menorPorDiaRotulo: "Lowest price per day:",
+  menorPorDia: (a) => `${a.valor} at ${a.onde} (${a.vaga}), for ${a.dias} days at ${a.total}.`,
   mostrarPrecoDe: "Show price for",
   totalDoPeriodo: (p) => (p ? "Total for the period, researched price" : "Total for the period, with online booking"),
   semReservaPesquisado: "No online booking, price researched by us",
@@ -818,6 +825,8 @@ const ES: Textos = {
   verNaPagina: "ver en la página",
   entradaMinima: (n) => `estadía mínima de ${n} días`,
   diariaMaisBarata: "Tarifa diaria más barata:",
+  menorPorDiaRotulo: "Precio más bajo por día:",
+  menorPorDia: (a) => `${a.valor} en ${a.onde} (${a.vaga}), por ${a.dias} días a ${a.total}.`,
   mostrarPrecoDe: "Mostrar precio de",
   totalDoPeriodo: (p) => (p ? "Total del período, precio investigado" : "Total del período, con reserva en línea"),
   semReservaPesquisado: "Sin reserva en línea, precio investigado por nosotros",

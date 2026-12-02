@@ -150,7 +150,9 @@ describe("resposta do mercado (Conteúdo 39)", () => {
     expect(r.semana).toMatch(
       /^Estacionar 7 dias perto do Aeroporto de Confins custa a partir de R\$ 119,00/,
     );
-    expect(r.menorDoMercado).toEqual({ total: 20, days: 1, pesquisado: true });
+    expect(r.menorDoMercado).toEqual({ total: 20, days: 1, pesquisado: true, perDay: null });
+    // O mercado é mais barato por dia (R$ 10,00 no mês), então o parceiro não abre a resposta.
+    expect(r.direta).not.toContain("O menor preço por dia");
   });
 
   it("quando o parceiro é o mais barato, a frase continua sendo a dele", () => {
@@ -161,11 +163,41 @@ describe("resposta do mercado (Conteúdo 39)", () => {
       agora,
     );
     const r = resp({ prosa, linhas, pesquisados: caro, days: DESTINO_DURATIONS });
+    // Abre pelo menor preço por dia (o mês do BePark) e segue com a diária avulsa.
     expect(r.direta).toMatch(
-      /^Hoje, a diária avulsa mais barata perto do Aeroporto de Confins custa R\$ 45,00, no BePark/,
+      /^O menor preço por dia perto do Aeroporto de Confins é R\$ 13,33, no BePark \(Vaga Coberta\), em 30 diárias por R\$ 400,00\. Hoje, a diária avulsa mais barata perto do Aeroporto de Confins custa R\$ 45,00, no BePark/,
     );
-    expect(r.menorDoMercado).toEqual({ total: 45, days: 1, pesquisado: false });
+    // O mês já abriu a resposta e não se repete na frase de duração.
+    expect(r.direta).not.toContain("Para 30 dias");
+    expect(r.menorDoMercado).toEqual({ total: 400, days: 30, pesquisado: false, perDay: 400 / 30 });
     expect(r.direta).toContain("Os demais são de terceiros");
+  });
+
+  it("Guarulhos (02/12/2026): o pacote de 30 diárias da Pare Seguro abre a resposta", () => {
+    // Regressão: a página abria pela diária avulsa e a IA nunca chegava aos R$ 6,66 por dia.
+    const gru = [
+      { days: 1, vencedor: opcao(16.9, 1, "Aerovalet"), vice: null },
+      { days: 7, vencedor: opcao(76.3, 7, "Pare Seguro"), vice: null },
+      { days: 15, vencedor: opcao(178.5, 15, "Aerovalet"), vice: null },
+      { days: 30, vencedor: opcao(199.9, 30, "Pare Seguro"), vice: null },
+    ];
+    const terceiros = pesquisadoRows(
+      [lote("Bandeira Park", [24.99, 125.93, 233.87, 323.82], "2026-12-01")],
+      "aeroporto-guarulhos",
+      DESTINO_DURATIONS,
+      new Date("2026-12-02T12:00:00Z"),
+    );
+    const r = resp({
+      prosa: "Aeroporto de Guarulhos",
+      linhas: gru,
+      pesquisados: terceiros,
+      days: DESTINO_DURATIONS,
+    });
+    expect(r.direta).toMatch(
+      /^O menor preço por dia perto do Aeroporto de Guarulhos é R\$ 6,66, no Pare Seguro/,
+    );
+    expect(r.direta).toContain("em 30 diárias por R$ 199,90.");
+    expect(r.menorDoMercado.perDay).toBeCloseTo(6.663, 2);
   });
 
   it("empate não tira o parceiro da resposta", () => {

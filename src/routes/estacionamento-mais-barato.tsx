@@ -17,6 +17,7 @@ import {
 } from "@/features/price-index/maisBarato.logic";
 import { durationLabel } from "@/features/price-index/priceIndex.logic";
 import { buildMetaDescription, pickTitle, priceHook } from "@/lib/seo";
+import { ganchoPorDia } from "@/lib/menor-por-dia.mjs";
 import { formatBRL, formatDate } from "@/lib/format";
 import { breadcrumbSchema, faqSchema, priceTableOffersSchema } from "@/lib/jsonld";
 import { serializarJsonLd } from "@/lib/jsonld-seguro";
@@ -126,7 +127,13 @@ export default function EstacionamentoMaisBaratoPage() {
   const description = buildMetaDescription({
     keyword: `Estacionamento mais barato perto do ${prosa}`,
     extra: "vencedor e segunda opção",
-    price: priceHook(resposta.menorDoMercado.total, resposta.menorDoMercado.days),
+    price:
+      resposta.menorDoMercado.perDay != null
+        ? ganchoPorDia({
+            perDay: resposta.menorDoMercado.perDay,
+            days: resposta.menorDoMercado.days,
+          })
+        : priceHook(resposta.menorDoMercado.total, resposta.menorDoMercado.days),
     cta: resposta.menorDoMercado.pesquisado ? "conferir" : "comparar",
   });
 

@@ -18,6 +18,8 @@
  * chegar aqui: a RPC já não entrega o vencido e a página confere de novo na renderização.
  */
 
+import { menorPorDia } from "./menor-por-dia.mjs";
+
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 /** Igual ao `formatBRL` de `src/lib/format.ts`: mesmo `Intl`, mesmo espaço não separável. */
@@ -73,6 +75,36 @@ export function respostaMaisBarato({ prosa, linhas, pesquisados, days }) {
 
   const frases = [];
 
+  // O menor preço POR DIA abre a resposta quando é de parceiro e não está na duração da
+  // primeira frase. Em Guarulhos (02/12/2026) o pacote de 30 diárias da Pare Seguro dá R$ 6,66
+  // por dia, o menor da praça, e a página abria pela diária avulsa de outro parceiro. Só vale
+  // se nenhum preço pesquisado de terceiro, em nenhuma duração, for menor por dia: "menor
+  // preço" é afirmação sobre o mercado, não só sobre a nossa vitrine.
+  const porDia = menorPorDia(
+    linhas.map((l) => ({
+      days: l.days,
+      total: l.vencedor.total,
+      onde: l.vencedor.label,
+      vaga: l.vencedor.parkingTypeName,
+    })),
+  );
+  let pesquisadoPorDia = null;
+  for (const d of days) {
+    const p = menorPesquisado(pesquisados, days, d);
+    if (p && (pesquisadoPorDia === null || p.perDay < pesquisadoPorDia))
+      pesquisadoPorDia = p.perDay;
+  }
+  const centavos = (v) => Math.round(v * 100);
+  const porDiaLidera =
+    porDia != null &&
+    porDia.days !== base.days &&
+    (pesquisadoPorDia === null || centavos(porDia.perDay) <= centavos(pesquisadoPorDia));
+  if (porDiaLidera) {
+    frases.push(
+      `O menor preço por dia perto do ${prosa} é ${brl(porDia.perDay)}, no ${porDia.onde} (${porDia.vaga}), em ${diarias(porDia.days)} por ${brl(porDia.total)}.`,
+    );
+  }
+
   const pBase = ganha(base);
   const periodo =
     base.days === 1 ? "a diária avulsa mais barata" : `o menor total para ${diarias(base.days)}`;
@@ -92,6 +124,8 @@ export function respostaMaisBarato({ prosa, linhas, pesquisados, days }) {
   for (const l of [semana, mes]) {
     if (!l || l === base) continue;
     const p = ganha(l);
+    // A duração que já abriu a resposta pelo preço por dia não se repete.
+    if (porDiaLidera && !p && l.days === porDia.days) continue;
     frases.push(
       p
         ? `Para ${l.days} dias, o menor total é ${brl(p.total)} (${brl(p.perDay)} por dia), ${ondePesquisado(p)}; com reserva pela Movepark, ${brl(l.vencedor.total)}, no ${l.vencedor.label}.`
@@ -118,10 +152,15 @@ export function respostaMaisBarato({ prosa, linhas, pesquisados, days }) {
     semana: respostaSemana,
     // `pesquisado` diz se o menor preço é de terceiro: aí a description não pode fechar com
     // "reserve pela Movepark", que prometeria reservar por aquele valor (ADR-009).
-    menorDoMercado: {
-      total: pBase ? pBase.total : base.vencedor.total,
-      days: base.days,
-      pesquisado: pBase != null,
-    },
+    // Com o menor por dia de parceiro na frente, a description carrega ele ("A partir de
+    // R$ 6,66 por dia em 30 diárias"), para o snippet dizer o mesmo número da primeira frase.
+    menorDoMercado: porDiaLidera
+      ? { total: porDia.total, days: porDia.days, pesquisado: false, perDay: porDia.perDay }
+      : {
+          total: pBase ? pBase.total : base.vencedor.total,
+          days: base.days,
+          pesquisado: pBase != null,
+          perDay: null,
+        },
   };
 }

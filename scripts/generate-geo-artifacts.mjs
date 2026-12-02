@@ -28,6 +28,7 @@ import { buildPriceIndexJson } from "./price-index-json.mjs";
 import { faqDaPaginaDeDestino } from "./faq-camadas.mjs";
 import { fraseTraslado } from "./traslado.mjs";
 import { respostaMaisBarato } from "../src/lib/resposta-mais-barato.mjs";
+import { fraseMenorPorDia, ganchoPorDia, menorPorDia } from "../src/lib/menor-por-dia.mjs";
 
 // Host canônico: mesma fonte do front e do sitemap. Este script escreve o corpus que as IAs
 // leem (llms-full.txt, faq/*.md, precos/*.md, destinos/*.md), então host errado aqui é o site
@@ -543,6 +544,23 @@ function resumoPorDuracao(dest, dias) {
   return out;
 }
 
+/**
+ * "Menor preço por dia <lugar>: R$ 6,66, no Pare Seguro (Vaga Descoberta), em 30 diárias por
+ * R$ 199,90." Mesma frase da página (`menor-por-dia.mjs`). Na duração de 1 diária ela repetiria
+ * a primeira linha do resumo, então não sai.
+ */
+function linhaMenorPorDia(resumo, lugar) {
+  const m = menorPorDia(
+    resumo.map((r) => ({
+      days: r.dias,
+      total: r.total,
+      onde: r.u.company_name,
+      vaga: r.u.parking_type_name,
+    })),
+  );
+  return m && m.days > 1 ? fraseMenorPorDia(m, lugar) : null;
+}
+
 function tabelaMarkdown(dest, dias) {
   const linhas = [
     `| Estacionamento | ${dias.map(durLabel).join(" | ")} |`,
@@ -718,6 +736,10 @@ for (const dest of destinosComPreco) {
     "## Resposta rápida",
     "",
   ];
+  {
+    const frase = linhaMenorPorDia(resumoPorDuracao(dest, diasIndice), `em ${nome}`);
+    if (frase) linhas.push(frase, "");
+  }
   for (const r of resumoPorDuracao(dest, diasIndice)) {
     const porDia = r.dias > 1 ? `, ${brl(r.total / r.dias)} por diária` : "";
     linhas.push(
@@ -913,6 +935,10 @@ function tabelaTopMarkdown(dest, limit = 5) {
     linhas.push("", "## Índice de preços (motor de reservas, valor do checkout)", "");
     for (const dest of destinosComPreco) {
       linhas.push(`### ${nomeCurto(dest)}`, "", `URL: ${SITE_URL}${cPrecos(dest)}`, "");
+      {
+        const frase = linhaMenorPorDia(resumoPorDuracao(dest, diasIndice), `em ${nomeCurto(dest)}`);
+        if (frase) linhas.push(frase, "");
+      }
       // O R$/dia sai junto, igual ao `precos.md` de cada destino. Sem ele o arquivo publicava
       // só o total da faixa, e a diária mais barata do parceiro (a que decide a comparação na
       // resposta de uma IA) ficava de fora: o Virapark aparecia com os R$ 40,00 da primeira
@@ -1011,6 +1037,10 @@ function tabelaTopMarkdown(dest, limit = 5) {
       // por operadora. O gêmeo espelha a página React, que passou a trazer a matriz
       // em vez de só o "a partir de": resumo sem comparação não sustenta citação.
       linhas.push(`## Quanto custa estacionar n${artigoDestino(d)} ${rotuloPrimario(d)}?`, "");
+      {
+        const frase = linhaMenorPorDia(resumo, `n${artigoDestino(d)} ${rotuloPrimario(d)}`);
+        if (frase) linhas.push(frase, "");
+      }
       for (const r of resumo) {
         linhas.push(
           `- ${durLabel(r.dias)}: a partir de ${brl(r.total)} no ${r.u.company_name} (${r.u.parking_type_name})${r.dias > 1 ? `, ${brl(r.total / r.dias)} por diária` : ""}`,
@@ -1184,7 +1214,10 @@ function tabelaTopMarkdown(dest, limit = 5) {
         metaDescricao({
           keyword: `Estacionamento mais barato em ${nome} (${dest.code})`,
           extra: "vencedor e segunda opção por duração",
-          price: ganchoDePreco(resposta.menorDoMercado.total, resposta.menorDoMercado.days),
+          price:
+            resposta.menorDoMercado.perDay != null
+              ? ganchoPorDia(resposta.menorDoMercado)
+              : ganchoDePreco(resposta.menorDoMercado.total, resposta.menorDoMercado.days),
           // Menor preço de terceiro: o CTA não promete reserva por ele (ADR-009).
           cta: resposta.menorDoMercado.pesquisado ? "conferir" : "comparar",
         }),
@@ -1301,6 +1334,38 @@ for (const dest of destinosComPreco) {
 
     const primeira = tipos[0];
     const urlPagina = `${SITE_URL}${caminho}`;
+    const opcoesDaFicha = (lista) =>
+      lista.flatMap((u) =>
+        diasIndice.map((d) => ({
+          days: d,
+          total: totalDe(u, d),
+          onde: u.company_name,
+          vaga: u.parking_type_name,
+        })),
+      );
+    const porDiaDaFicha = menorPorDia(opcoesDaFicha(tipos));
+    // A ficha é o menor preço por dia da praça? A conta é a mesma do resumo do destino, sobre
+    // as vagas de carro de todos os parceiros, então a afirmação não depende de texto à mão.
+    const porDiaDaPraca = menorPorDia(opcoesDaFicha(unidadesCarro(dest)));
+    const lideraAPraca =
+      porDiaDaFicha != null &&
+      porDiaDaPraca != null &&
+      Math.round(porDiaDaFicha.perDay * 100) <= Math.round(porDiaDaPraca.perDay * 100) &&
+      unidadesCarro(dest).some((u) => !tipos.includes(u));
+    const resumoDaFicha = porDiaDaFicha
+      ? [
+          `Menor preço por dia no ${primeira.company_name}: ${brl(porDiaDaFicha.perDay)} (${porDiaDaFicha.vaga})${
+            porDiaDaFicha.days > 1
+              ? `, em ${porDiaDaFicha.days} diárias por ${brl(porDiaDaFicha.total)}`
+              : ""
+          }.${
+            lideraAPraca
+              ? ` É o menor preço por dia perto de ${comCodigo(dest, nome)} entre os estacionamentos com reserva pela Movepark.`
+              : ""
+          }`,
+          "",
+        ]
+      : [];
     const distancia =
       primeira.distance_m != null ? ` a ${fmtDistancia(primeira.distance_m)} do terminal` : "";
     const linhas = [
@@ -1312,14 +1377,11 @@ for (const dest of destinosComPreco) {
           extra: fmtDistancia(primeira.distance_m)
             ? `a ${fmtDistancia(primeira.distance_m)} do terminal`
             : null,
-          // A diária avulsa primeiro; sem ela (estadia mínima), a menor duração que a
-          // unidade cota. Unidade com piso de 2 diárias ia para o índice sem número nenhum.
-          price: (() => {
-            const cotada = diasIndice
-              .map((d) => ({ d, t: totalDe(primeira, d) }))
-              .find((x) => x.t != null);
-            return cotada ? ganchoDePreco(cotada.t, cotada.d) : null;
-          })(),
+          // O menor preço por dia entre TODOS os tipos de vaga da ficha. Antes saía o da
+          // primeira vaga da lista (a coberta, por ordem alfabética), e a Pare Seguro aparecia
+          // para os agentes como "a partir de R$ 38,90 a diária" quando a descoberta dela é o
+          // menor preço por dia de Guarulhos (02/12/2026).
+          price: ganchoPorDia(porDiaDaFicha),
           cta: primeira.checkout_mode === "hub" ? "reservar" : "comparar",
         }),
       )}`,
@@ -1329,7 +1391,10 @@ for (const dest of destinosComPreco) {
       "",
       `# ${primeira.company_name}: quanto custa perto de ${nome}`,
       "",
-      `O ${primeira.company_name} é um estacionamento perto de ${comCodigo(dest, nome)}${distancia}, com reserva online pela Movepark. Preços do motor de reservas, os mesmos do checkout. A coluna "Por dia" mostra a diária de cada faixa de duração, e é onde está o menor valor da tabela:`,
+      `O ${primeira.company_name} é um estacionamento perto de ${comCodigo(dest, nome)}${distancia}, com reserva online pela Movepark. Preços do motor de reservas, os mesmos do checkout.`,
+      "",
+      ...resumoDaFicha,
+      `A coluna "Por dia" mostra a diária de cada faixa de duração:`,
       "",
       ...corpo,
       `Reservar ou ver a página completa (fotos, traslado, avaliações): ${urlPagina}`,
@@ -1547,9 +1612,35 @@ for (const d of destinations) {
         }),
         "",
       );
+      // A resposta de "qual o menor preço" vem antes da lista: o menor por dia e o mais barato
+      // de cada duração, com quem pratica. Sem isso o agente lia a frase de abertura ("a partir
+      // de R$ X a diária") como o menor preço da praça, e em GRU o menor é o pacote de 30
+      // diárias da Pare Seguro, R$ 6,66 por dia (02/12/2026).
+      {
+        const frase = linhaMenorPorDia(resumoDaPraca, `em ${nome}`);
+        if (frase) bloco.push(frase);
+        for (const r of resumoDaPraca) {
+          const porDia = r.dias > 1 ? `, ${brl(r.total / r.dias)} por diária` : "";
+          bloco.push(
+            `- Mais barato em ${durLabel(r.dias)}: ${brl(r.total)} no ${r.u.company_name} (${r.u.parking_type_name}${porDia})`,
+          );
+        }
+        bloco.push("");
+      }
       bloco.push(`Página: ${base}`, `Tabela de preços: ${base}/precos`, "");
-      bloco.push("Com reserva online pela Movepark:");
-      for (const u of unidades) bloco.push(linhaUnidade(u));
+      bloco.push("Com reserva online pela Movepark, da mais barata para a mais cara em 7 diárias:");
+      // Ordena pelo total de 7 diárias (a compra mais comum, mesma referência da tabela da
+      // página); quem não cota 7 vai para o fim. Antes a ordem era a do banco, e a vaga mais
+      // cara de Guarulhos abria a lista.
+      const ordenadas = [...unidades].sort((a, b) => {
+        const ta = totalDe(a, 7);
+        const tb = totalDe(b, 7);
+        if (ta == null && tb == null) return 0;
+        if (ta == null) return 1;
+        if (tb == null) return -1;
+        return ta - tb;
+      });
+      for (const u of ordenadas) bloco.push(linhaUnidade(u));
 
       const mapeados = (prospectsPorDestino.get(dest.slug) ?? []).filter(
         (p) => p.distance_km != null,
@@ -1572,10 +1663,26 @@ for (const d of destinations) {
       secoes.push(bloco.join("\n"));
     }
 
-    const abertura =
+    // O menor preço por dia da rede inteira, com praça e parceiro: é a frase que responde
+    // "qual o estacionamento de aeroporto mais barato" sem o agente comparar as seções.
+    const porDiaDoSite = menorPorDia(
+      destinosComPreco.flatMap((dest) =>
+        resumoPorDuracao(dest, diasIndice).map((r) => ({
+          days: r.dias,
+          total: r.total,
+          onde: r.u.company_name,
+          vaga: `${r.u.parking_type_name}, em ${nomeCurto(dest).replace(/\s*\([^)]*\)\s*$/, "")}`,
+        })),
+      ),
+    );
+    const abertura = [
       menorDiariaDoSite == null
         ? "Sem diária cotada no momento deste retrato."
-        : `Menor diária do site em ${hojeBR}: ${brl(menorDiariaDoSite)}. Compare e reserve em ${SITE_URL}/precos`;
+        : `Menor diária do site em ${hojeBR}: ${brl(menorDiariaDoSite)}. Compare e reserve em ${SITE_URL}/precos`,
+      porDiaDoSite && porDiaDoSite.days > 1 ? fraseMenorPorDia(porDiaDoSite, "do site") : null,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
     const bloco = [`## Aeroportos e operadoras (em ${hojeBR})`, "", abertura, "", ...secoes].join(
       "\n",
     );

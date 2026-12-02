@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { destinationKeyword } from "@/lib/seo";
 import { formatBRL, formatDate } from "@/lib/format";
 import { temVolumeParaNota } from "@/lib/reviews-volume.mjs";
+import { menorPorDia } from "@/lib/menor-por-dia.mjs";
 import {
   breadcrumbSchema,
   priceTableOffersSchema,
@@ -102,6 +103,14 @@ export default function PrecosDestinoPage() {
   const nome = destination.short_name ?? destination.name;
   const matrix = buildMatrix(destination, days);
   const summary = destinationSummary(destination, days);
+  const porDia = menorPorDia(
+    summary.byDuration.map((d) => ({
+      days: d.days,
+      total: d.from,
+      onde: d.unitLabel,
+      vaga: d.parkingTypeName,
+    })),
+  );
   const motos = motoUnits(destination.units);
   const vans = vanUnits(destination.units);
   const temMinStay = matrix.rows.some((r) => r.cells.some((c) => c.minStayDays != null));
@@ -204,6 +213,13 @@ export default function PrecosDestinoPage() {
         {/* Resposta rápida: o menor preço por duração, extraível por buscador e IA. */}
         <section className="mt-6 rounded-lg bg-mp-pale p-5 tablet:p-6">
           <h2 className="text-title-md text-ink">Resposta rápida</h2>
+          {porDia && porDia.days > 1 && (
+            <p className="mt-3 text-body-md text-body">
+              <strong className="font-semibold text-ink">Menor preço por dia:</strong>{" "}
+              {formatBRL(porDia.perDay)}, no {porDia.onde} ({porDia.vaga}), em {porDia.days}{" "}
+              diárias por {formatBRL(porDia.total)}.
+            </p>
+          )}
           <ul className="mt-3 space-y-2">
             {summary.byDuration.map((s) => (
               <li key={s.days} className="text-body-md text-body">

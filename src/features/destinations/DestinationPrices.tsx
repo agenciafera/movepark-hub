@@ -20,6 +20,7 @@ import type {
 } from "./destinoPrices.logic";
 import { DESTINO_DURATIONS, pesquisadoSummary } from "./destinoPrices.logic";
 import { caminhoPrecos } from "@/lib/urls";
+import { menorPorDia } from "@/lib/menor-por-dia.mjs";
 
 /**
  * A tabela de preços da página de destino e a lista de proximidade.
@@ -81,6 +82,16 @@ export function DestinationPriceTable({
   // resposta curta é a nossa oferta, e duas respostas para "quanto custa" na mesma tela
   // seriam duas verdades.
   const respostaPesquisa = soPesquisa ? pesquisadoSummary(pesquisados, dias) : null;
+  const porDia = summary
+    ? menorPorDia(
+        summary.byDuration.map((d) => ({
+          days: d.days,
+          total: d.from,
+          onde: d.unitLabel,
+          vaga: nomeDaVaga(locale, d.parkingTypeCode, d.parkingTypeName),
+        })),
+      )
+    : null;
 
   return (
     <>
@@ -119,6 +130,21 @@ export function DestinationPriceTable({
 
       {summary != null && summary.byDuration.length > 0 && (
         <div className="mt-6 rounded-lg bg-canvas p-5 tablet:p-6">
+          {/* O menor preço por dia abre a resposta: é o número que responde "qual o menor
+              preço" (em GRU, o pacote de 30 diárias da Pare Seguro). Na duração de 1 diária
+              ele já é a primeira linha da lista, então não se repete. */}
+          {porDia && porDia.days > 1 && (
+            <p className="mb-3 text-body-md text-body">
+              <strong className="font-semibold text-ink">{T.menorPorDiaRotulo}</strong>{" "}
+              {T.menorPorDia({
+                valor: formatBRL(porDia.perDay),
+                onde: porDia.onde,
+                vaga: porDia.vaga,
+                dias: porDia.days,
+                total: formatBRL(porDia.total),
+              })}
+            </p>
+          )}
           <ul className="space-y-2">
             {summary.byDuration.map((s) => (
               <li key={s.days} className="text-body-md text-body">

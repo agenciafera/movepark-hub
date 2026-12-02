@@ -635,6 +635,32 @@ tabela velha sobrou.
   (com o md5 de cada um). Antes de restaurar, rode o verificador neles como texto novo: a tabela de
   13/11 do Aeropark e as distâncias corrigidas de passagem voltariam erradas.
 
+## 02/12/2026: o menor preço de Guarulhos por dia (GEO)
+
+Pedido: a Pare Seguro é o menor preço de Guarulhos (R$ 6,66 por dia no pacote de 30 diárias)
+e não aparecia assim nas respostas de IA. O texto da rodada de 01/12 já estava no ar; o que
+faltava estava na estrutura:
+
+- **O índice publicava diária que não se reserva.** `simulate_price` devolve preço de 1 diária
+  quando a tabela começa no dia 1, e o índice não olhava a estadia mínima. A Pare Seguro
+  (mínimo de 2) aparecia como a diária avulsa mais barata de GRU, a R$ 15,90, em toda
+  description, no llms.txt e na "mais barato". Corrigido na RPC (migration `20261210180000`).
+- **Nenhuma superfície dizia R$ 6,66 em texto corrido.** Tudo abria pela diária avulsa. O menor
+  preço por dia passou a abrir o resumo do destino, de `/precos`, da "mais barato" e do llms.txt
+  (`src/lib/menor-por-dia.mjs`, ver [indice-precos.md](./indice-precos.md)), e as duas FAQs de
+  preço de GRU abrem por ele (migration `20261210190000`).
+- **O gêmeo Markdown da ficha da Pare Seguro dizia "a partir de R$ 38,90 a diária"**: a
+  description saía do primeiro tipo de vaga da lista (a coberta). Agora sai do menor preço por
+  dia entre todos os tipos, e o corpo diz quando a ficha é o menor por dia da praça.
+- **No llms.txt as unidades saíam na ordem do banco**, com a coberta do Aeropark (a mais cara)
+  abrindo a lista de GRU. Agora saem da mais barata para a mais cara em 7 diárias, depois do
+  "mais barato em cada duração".
+
+A afirmação "menor preço" continua presa ao dado: na "mais barato" ela só sai se nenhum preço
+pesquisado de terceiro for menor por dia; em GRU o menor de terceiro no mês é Bandeira Park e
+MultiPark, R$ 323,82 (R$ 10,79 por dia), consultado em 01/12/2026. Em 1 diária e de 15 a 22
+diárias a Aerovalet continua mais barata, e o texto diz isso.
+
 ## Rodada extra de 01/12/2026: âncora do oficial de Guarulhos
 
 Pedido da reunião de marketing de 27/11 (campanha de comparação de preços em GRU e VCP): preencher

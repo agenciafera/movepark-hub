@@ -34,7 +34,21 @@ precificada ganha página.
   não renderiza riscado (`economyPct` devolve null).
 - **Estadia mínima aparece como regra, não como buraco.** Célula abaixo do piso mostra
   "entrada a partir de N diárias" (o motor devolve null abaixo da primeira faixa; ver
-  [espelhamento-preco-wl.md](./espelhamento-preco-wl.md)).
+  [espelhamento-preco-wl.md](./espelhamento-preco-wl.md)). **Desde 02/12/2026 a própria RPC
+  zera o preço abaixo de `min_stay_days`** (migration
+  `20261210180000_price_index_respeita_estadia_minima.sql`): quando a tabela começa no dia 1 e a
+  vaga exige mínimo maior, o motor devolvia valor, e a Pare Seguro (descoberta, mínimo de 2)
+  aparecia em toda a vitrine como "1 diária a partir de R$ 15,90", tomando a diária avulsa da
+  Aerovalet (R$ 16,90), que é quem de fato vende 1 dia.
+- **O menor preço por dia abre o resumo.** Total da faixa dividido pelas diárias, o menor entre
+  as durações comparadas (`src/lib/menor-por-dia.mjs`, usado pela página e pelo gerador dos
+  gêmeos). Sai como primeira linha da resposta rápida do destino e de `/precos`, na primeira
+  frase da página "mais barato" (só quando nenhum preço pesquisado de terceiro é menor por dia,
+  em nenhuma duração) e no llms.txt, por praça e para a rede. Motivo: em 02/12/2026 o menor
+  preço de Guarulhos era o pacote de 30 diárias da Pare Seguro, R$ 6,66 por dia, e nenhuma
+  superfície dizia esse número; a IA extraía "a partir de R$ 15,90 a diária". A description da
+  "mais barato" passa a carregar o mesmo número ("A partir de R$ 6,66 por dia em 30 diárias"),
+  com a duração escrita para o "a partir de" não esconder a condição.
 - **Moto compara com moto, van com van.** `parking_type_code = motorcycle` e
   `large_vehicle` (Vaga Max, vans e utilitários, desde 23/11/2026) saem da tabela de carro,
   dos resumos e do "mais barato" (`carUnits`; nos scripts de build, `price-index-json.mjs` e
