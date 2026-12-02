@@ -38,7 +38,7 @@ Spec: `docs/specs/email-de-campanha-em-blocos.md`.
 | `supabase/functions/_shared/marketing/simulate.ts` | Exemplo e envio de teste pelo montador; bloqueio de cupom; `previaDoEmail` |
 | `supabase/functions/marketing-run/{index,logic}.ts` | Ações `previa` e `upload` |
 | `supabase/functions/_shared/marketing/{tools,handlers}.ts` | Tools de modelo e prévia |
-| `supabase/migrations/20261211110000_marketing_email_model.sql` (novo) | Tabela de modelos, RPCs, bucket, três modelos |
+| `supabase/migrations/20261211120000_marketing_email_model.sql` (novo) | Tabela de modelos, RPCs, bucket, três modelos |
 | `supabase/tests/marketing_email_model.test.sql` (novo) | pgTAP |
 | `src/features/marketing/emailBlocos.logic.ts` (novo) | Espelho da validação e operações do editor |
 | `src/features/marketing/canvas.logic.ts` | Espelho da regra do nó de e-mail |
@@ -964,7 +964,7 @@ git commit -m "feat(marketing): envio, teste de mesa e envio de teste saem pelo 
 ### Task 5: Banco: modelos, bucket e três modelos prontos
 
 **Files:**
-- Create: `supabase/migrations/20261211110000_marketing_email_model.sql`
+- Create: `supabase/migrations/20261211120000_marketing_email_model.sql`
 - Create: `supabase/tests/marketing_email_model.test.sql`
 
 **Interfaces:**
@@ -973,7 +973,7 @@ git commit -m "feat(marketing): envio, teste de mesa e envio de teste saem pelo 
 - [ ] **Step 1: pgTAP que falha**
 
 ```sql
--- pgTAP: modelos de e-mail de campanha e bucket de imagens. Migration 20261211110000.
+-- pgTAP: modelos de e-mail de campanha e bucket de imagens. Migration 20261211120000.
 --   node scripts/pgtap-vivo.mjs supabase/tests/marketing_email_model.test.sql
 begin;
 select plan(8);
@@ -1130,9 +1130,9 @@ comment on table public.marketing_email_model is
 
 ```bash
 ls supabase/migrations | sed 's/_.*//' | sort | uniq -d
-supabase db query --linked -f supabase/migrations/20261211110000_marketing_email_model.sql
+supabase db query --linked -f supabase/migrations/20261211120000_marketing_email_model.sql
 ```
-Depois, pelo MCP do Supabase: `insert into supabase_migrations.schema_migrations(version, name) values ('20261211110000','marketing_email_model') on conflict do nothing;`
+Depois, pelo MCP do Supabase: `insert into supabase_migrations.schema_migrations(version, name) values ('20261211120000','marketing_email_model') on conflict do nothing;`
 Run: `node scripts/pgtap-vivo.mjs supabase/tests/marketing_email_model.test.sql`
 Expected: `ok 1` a `ok 8`.
 
@@ -1143,7 +1143,7 @@ Rodar `get_advisors` (security). Esperado: só os achados conhecidos de função
 - [ ] **Step 6: commit**
 
 ```bash
-git add supabase/migrations/20261211110000_marketing_email_model.sql supabase/tests/marketing_email_model.test.sql
+git add supabase/migrations/20261211120000_marketing_email_model.sql supabase/tests/marketing_email_model.test.sql
 git commit -m "feat(marketing): modelos de e-mail de campanha no banco, bucket de imagens e três modelos prontos"
 ```
 
