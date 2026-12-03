@@ -25,8 +25,24 @@ const SIMULACAO_OK = {
 };
 const CAMPANHA_OK = { marketing_simulate_campaign: SIMULACAO_OK };
 
-Deno.test("as duas tools de disparo são as únicas que viram proposta", () => {
-  assertEquals([...DISPATCH_TOOLS].sort(), ["marketing_run_campaign", "marketing_set_dispatch_enabled"]);
+Deno.test("disparo, chave geral e apagar template são as únicas que viram proposta", () => {
+  assertEquals([...DISPATCH_TOOLS].sort(), [
+    "marketing_delete_whatsapp_template",
+    "marketing_run_campaign",
+    "marketing_set_dispatch_enabled",
+  ]);
+});
+
+Deno.test("apagar template usado por campanha ativa vira cartão sem Confirmar", async () => {
+  const tool = (nome: string) =>
+    Promise.resolve(
+      nome === "marketing_get_whatsapp_template"
+        ? { nome: "cart_tracking2", idioma: "pt_BR", status_rotulo: "aprovado", categoria: "utilidade", editavel: false, campanhas: [{ nome: "Abandono Pare Seguro", status: "running" }] }
+        : null,
+    );
+  const r = await resumirProposta("marketing_delete_whatsapp_template", { name: "cart_tracking2" }, tool);
+  assertEquals(r.problemas, ["Usado por Abandono Pare Seguro. Troque o template nessas campanhas antes de apagar."]);
+  assertEquals(argsDaProposta("marketing_delete_whatsapp_template", { name: " x " }), { ok: true, args: { name: "x" } });
 });
 
 Deno.test("resumirProposta monta o cartão com o teste de mesa: estacionamento, público, custo e bloqueios", async () => {

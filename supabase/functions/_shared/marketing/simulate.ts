@@ -664,6 +664,8 @@ export async function enviarTeste(
         bodyParams: m.bodyParams,
         buttonParams: m.buttonParams,
         language: m.language,
+        headerNames: m.headerNames,
+        bodyNames: m.bodyNames,
       });
       if (res.ok) whatsapp.enviados.push({ node_id: node.id, template: m.template, texto: m.texto });
       else whatsapp.falhas.push({ node_id: node.id, erro: res.error ?? "falha no envio" });

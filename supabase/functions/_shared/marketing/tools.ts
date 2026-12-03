@@ -7,7 +7,7 @@
 // Atenção ao guarda do CI (scripts/check-openapi-drift.mjs): ele colhe os nomes das tools pelo campo
 // de nome escrito como string literal. Nenhum outro campo deste arquivo pode usar essa forma.
 
-export type MarketingScope = "marketing:read" | "marketing:write" | "marketing:dispatch";
+export type MarketingScope = "marketing:read" | "marketing:write" | "marketing:dispatch" | "marketing:optout";
 
 export type MarketingToolDef = {
   name: string;
@@ -156,6 +156,76 @@ export const MARKETING_TOOLS: MarketingToolDef[] = [
     inputSchema: obj({
       status: { ...S, description: "Filtra pelo status da Meta, como APPROVED ou PENDING. Ausente = todos." },
     }),
+  },
+  {
+    name: "marketing_get_whatsapp_template",
+    scope: "marketing:read",
+    description:
+      "Um template do WhatsApp: status, categoria da Meta e a pedida, variáveis, mensagem de exemplo, custo, se dá para editar (só rascunho), o formulário do rascunho, a história (criado, enviado, mudanças de status e de categoria) e as campanhas que usam.",
+    inputSchema: obj({ name: S, language: { ...S, description: "Ausente = pt_BR." } }, ["name"]),
+  },
+  {
+    name: "marketing_get_whatsapp_health",
+    scope: "marketing:read",
+    description:
+      "Saúde do número do WhatsApp na Meta (qualidade verde, amarela ou vermelha, nome aprovado, vazão) e quantos templates há por status.",
+    inputSchema: obj({}),
+  },
+  {
+    name: "marketing_save_whatsapp_template",
+    scope: "marketing:write",
+    description:
+      "Cria (sem template_id) ou edita um RASCUNHO de template do WhatsApp no Hub. Não manda para a Meta: use marketing_submit_whatsapp_template depois de mostrar ao admin. Variável sempre com nome igual a uma marcação da campanha: {{nome}}, {{estacionamento}}, {{unidade}}, {{link_estacionamento}}; cada uma com exemplo. Categoria honesta: oferta, cupom e convite para comprar são marketing; aviso sobre a reserva que a pessoa começou ou fez é utilidade (a Meta reclassifica o que não for). Em marketing, inclua o botão de resposta \"Parar de receber\". Devolve os problemas que impedem o envio. Template já enviado não muda: duplique.",
+    inputSchema: obj(
+      {
+        template_id: { ...UUID, description: "Do rascunho a editar. Ausente = novo." },
+        name: { ...S, description: "Minúsculas, números e _, como movepark_abandono_v1. Não pode repetir." },
+        language: { ...S, description: "Ausente = pt_BR." },
+        category: { type: "string", enum: ["marketing", "utilidade"] },
+        header: { ...S, description: "Cabeçalho de texto, até 60 caracteres e uma variável. Opcional." },
+        body: { ...S, description: "Corpo, até 1.024 caracteres. Não começa nem termina com variável." },
+        footer: { ...S, description: "Rodapé, até 60 caracteres, sem variável. Opcional." },
+        buttons: {
+          type: "array",
+          description:
+            'Até 10. {"type":"quick_reply","text"} | {"type":"url","text","url":"https://...","example"?} (variável só {{1}} no fim da URL, com example) | {"type":"phone","text","phone":"+55..."}. Texto até 25 caracteres.',
+          items: { type: "object" },
+        },
+        examples: { type: "object", description: 'Exemplo de cada variável, como {"nome":"Ana","estacionamento":"Pare Seguro"}.' },
+      },
+      ["name", "category", "body", "examples"],
+    ),
+  },
+  {
+    name: "marketing_submit_whatsapp_template",
+    scope: "marketing:write",
+    description:
+      "Manda o rascunho para a Meta aprovar. A Meta responde em minutos ou até 24 horas, e pode classificar numa categoria diferente da pedida (o retorno diz qual ficou, e o custo segue ela). O catálogo atualiza sozinho a cada 15 minutos; a campanha que usa o template só executa depois de aprovado.",
+    inputSchema: obj({ name: S, language: { ...S, description: "Ausente = pt_BR." } }, ["name"]),
+  },
+  {
+    name: "marketing_duplicate_whatsapp_template",
+    scope: "marketing:write",
+    description:
+      "Cria um rascunho novo a partir de um template do catálogo (de qualquer status), com nome _v2 se não vier outro. É o jeito de mudar template já enviado ou recusado. Template antigo com {{1}} ganha nomes de marcação ({{nome}}, {{estacionamento}}, {{link_estacionamento}}).",
+    inputSchema: obj(
+      { name: S, language: { ...S, description: "Ausente = pt_BR." }, new_name: { ...S, description: "Ausente = <nome>_v2." } },
+      ["name"],
+    ),
+  },
+  {
+    name: "marketing_delete_whatsapp_template",
+    scope: "marketing:write",
+    description:
+      "Apaga um template. Rascunho sai só do Hub; enviado sai também da conta da Meta, que não deixa reusar o nome por 30 dias. Recusa se alguma campanha não encerrada usa o template.",
+    inputSchema: obj({ name: S, language: { ...S, description: "Ausente = pt_BR." } }, ["name"]),
+  },
+  {
+    name: "marketing_whatsapp_opt_out",
+    scope: "marketing:optout",
+    description:
+      "Registra que o cliente pediu, nesta conversa do WhatsApp, para parar de receber mensagens: o telefone fica fora de toda campanha de WhatsApp, inclusive se virar contato depois. Use só com o telefone da própria conversa.",
+    inputSchema: obj({ phone: { ...S, description: "Telefone da conversa, com DDD." } }, ["phone"]),
   },
   {
     name: "marketing_sync_whatsapp_templates",

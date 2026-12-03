@@ -110,21 +110,42 @@ Deno.test("problemasDoWhatsApp: template fora da conta, não aprovado e variáve
   ]);
 });
 
-Deno.test("problemasDoWhatsApp: variável com nome ainda não sai pelo Hub", () => {
+Deno.test("montarWhatsApp: template de variável com nome manda o nome de cada uma", () => {
   const nomeado: ComponenteMeta[] = [
-    { type: "BODY", text: "Oi {{nome}}", example: { body_text_named_params: [{ param_name: "nome", example: "Ana" }] } },
+    { type: "HEADER", format: "TEXT", text: "Oi {{nome}}", example: { header_text_named_params: [{ param_name: "nome", example: "Ana" }] } },
+    {
+      type: "BODY",
+      text: "Sua vaga na {{estacionamento}} está aqui: {{link_estacionamento}}",
+      example: {
+        body_text_named_params: [
+          { param_name: "estacionamento", example: "Pare Seguro" },
+          { param_name: "link_estacionamento", example: "https://movepark.co/x" },
+        ],
+      },
+    },
   ];
   const t = tpl({ name: "x", parameter_format: "NAMED", components: nomeado, variables: variaveisDoTemplate(nomeado) });
-  assertEquals(problemasDoWhatsApp({ nodes: [no({ template: "x", params: ["{{nome}}"] })], edges: [] }, [t]), [
-    "WhatsApp: o template x usa variável com nome, que o Hub ainda não envia.",
-  ]);
+  const no = { id: "w", type: "whatsapp", data: { template: "x", header_params: ["{{nome}}"], params: ["{{estacionamento}}", "{{link_estacionamento}}"] } } as CanvasNode;
+  assertEquals(problemasDoWhatsApp({ nodes: [no], edges: [] }, [t]), []);
+  const m = montarWhatsApp(no, { display_name: "Ana Lima", campaign_brand: "Pare Seguro", campaign_unit_url: "https://movepark.co/x" }, t);
+  assertEquals(m.headerNames, ["nome"]);
+  assertEquals(m.bodyNames, ["estacionamento", "link_estacionamento"]);
+  assertEquals(m.texto, "Oi Ana\n\nSua vaga na Pare Seguro está aqui: https://movepark.co/x");
 });
 
 function bancoDoCatalogo(atuais: Array<Record<string, unknown>>) {
-  const gravados: { upsert: unknown[]; updates: Array<{ valores: unknown; id: unknown }> } = { upsert: [], updates: [] };
+  const gravados: { upsert: unknown[]; updates: Array<{ valores: unknown; id: unknown }>; eventos: unknown[] } = {
+    upsert: [],
+    updates: [],
+    eventos: [],
+  };
   const db = {
     from: (_t: string) => ({
       select: () => Promise.resolve({ data: atuais, error: null }),
+      insert: (linhas: unknown[]) => {
+        gravados.eventos.push(...linhas);
+        return Promise.resolve({ error: null });
+      },
       upsert: (linhas: unknown[]) => {
         gravados.upsert.push(...linhas);
         return Promise.resolve({ error: null });
@@ -169,6 +190,9 @@ Deno.test("sincronizarTemplates: grava o catálogo, conta mudanças e marca o qu
   assertEquals(linha.rejected_reason, null);
   assertEquals((linha.variables as unknown[]).length, 3);
   assertEquals((gravados.updates[0].valores as Record<string, unknown>).status, "DELETED");
+  assertEquals(gravados.eventos, [
+    { template_id: "1", kind: "status", de: "PENDING", para: "APPROVED", via: "sync", actor_label: "Rotina de campanhas" },
+  ]);
 });
 
 Deno.test("montarWhatsApp: nome vazio vira viajante e outra variável vazia é apontada", () => {

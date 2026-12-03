@@ -5,7 +5,12 @@
 // do efeito, e só o clique do admin na Edge marketing-assistant executa, com os argumentos
 // gravados aqui.
 
-export const DISPATCH_TOOLS = new Set(["marketing_run_campaign", "marketing_set_dispatch_enabled"]);
+export const DISPATCH_TOOLS = new Set([
+  "marketing_run_campaign",
+  "marketing_set_dispatch_enabled",
+  // Apagar template é irreversível: a Meta trava o nome por 30 dias (ADR-012, cartão).
+  "marketing_delete_whatsapp_template",
+]);
 
 export type ToolFn = (nome: string, args: Record<string, unknown>) => Promise<unknown>;
 
@@ -49,6 +54,28 @@ export async function resumirProposta(
       problemas: s?.bloqueios ?? [],
     };
   }
+  if (nome === "marketing_delete_whatsapp_template") {
+    const t = (await tool("marketing_get_whatsapp_template", { name: args.name, language: args.language })) as {
+      nome?: string;
+      idioma?: string;
+      status_rotulo?: string;
+      categoria?: string;
+      editavel?: boolean;
+      campanhas?: Array<{ nome: string; status: string }>;
+    };
+    const ativas = (t?.campanhas ?? []).filter((c) => !["archived", "done"].includes(c.status));
+    return {
+      template: t?.nome ?? args.name,
+      idioma: t?.idioma ?? args.language ?? "pt_BR",
+      status: t?.status_rotulo ?? null,
+      categoria: t?.categoria ?? null,
+      rascunho: t?.editavel === true,
+      campanhas: (t?.campanhas ?? []).map((c) => c.nome),
+      problemas: ativas.length > 0
+        ? [`Usado por ${ativas.map((c) => c.nome).join(", ")}. Troque o template nessas campanhas antes de apagar.`]
+        : [],
+    };
+  }
   if (nome === "marketing_set_dispatch_enabled") {
     const cfg = (await tool("marketing_get_dispatch_config", {})) as { enabled?: boolean };
     return {
@@ -72,13 +99,20 @@ export function argsDaProposta(
       args: { campaign_id: args.campaign_id, ...(typeof args.limit === "number" ? { limit: args.limit } : {}) },
     };
   }
+  if (nome === "marketing_delete_whatsapp_template") {
+    if (typeof args.name !== "string" || !args.name.trim()) return { ok: false, erro: "Falta o nome do template." };
+    return {
+      ok: true,
+      args: { name: args.name.trim(), ...(typeof args.language === "string" && args.language ? { language: args.language } : {}) },
+    };
+  }
   if (nome === "marketing_set_dispatch_enabled") {
     if (typeof args.enabled !== "boolean" || !String(args.reason ?? "").trim()) {
       return { ok: false, erro: "Falta dizer se liga ou desliga, e o motivo." };
     }
     return { ok: true, args: { enabled: args.enabled, reason: String(args.reason).trim() } };
   }
-  return { ok: false, erro: "Só execução de campanha e chave geral viram proposta." };
+  return { ok: false, erro: "Só execução de campanha, chave geral e apagar template viram proposta." };
 }
 
 export type GravarProposta = (linha: {
@@ -109,7 +143,7 @@ export async function proporDisparo(
     tool: nome,
     resumo,
     aviso: status === "blocked"
-      ? "A campanha tem problemas e o cartão não oferece Confirmar. Corrija e peça de novo."
+      ? "Há problemas e o cartão não oferece Confirmar. Corrija e peça de novo."
       : "Aguardando o clique do admin no cartão. Nada foi executado.",
   };
 }

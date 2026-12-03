@@ -17,6 +17,10 @@ import {
   useSaveEmailModel,
   useSendCampaignTest,
   useSyncWhatsAppTemplates,
+  useSaveWhatsAppTemplate,
+  useSubmitWhatsAppTemplate,
+  useDuplicateWhatsAppTemplate,
+  useDeleteWhatsAppTemplate,
   useUploadMarketingImage,
   useSimulateCampaign,
   useSyncContacts,
@@ -467,5 +471,47 @@ describe("useUploadMarketingImage", () => {
     await expect(
       result.current.mutateAsync(new File(["x"], "a.webp", { type: "image/webp" })),
     ).rejects.toThrow("A imagem precisa ser JPG ou PNG.");
+  });
+});
+
+describe("gestão de templates do WhatsApp", () => {
+  it("salvar manda o rascunho com o formulário", async () => {
+    const chamada = edge("marketing-run", { json: { id: "t-1", nome: "x", idioma: "pt_BR", problemas: [] } });
+    const { result } = renderMutation(() => useSaveWhatsAppTemplate());
+    const modelo = {
+      nome: "x",
+      idioma: "pt_BR",
+      categoria: "marketing" as const,
+      cabecalho: null,
+      corpo: "Oi {{nome}}, tudo certo?",
+      rodape: null,
+      botoes: [],
+      exemplos: { nome: "Ana" },
+    };
+    await result.current.mutateAsync({ modelo });
+    expect(chamada.ultimoBody).toEqual({ acao: "whatsapp_salvar", id: null, modelo });
+  });
+
+  it("enviar, duplicar e apagar vão com o nome e o idioma", async () => {
+    const enviar = edge("marketing-run", { json: { status_rotulo: "em análise", categoria: "marketing", aviso: "" } });
+    const e = renderMutation(() => useSubmitWhatsAppTemplate());
+    await e.result.current.mutateAsync({ nome: "x", idioma: "pt_BR" });
+    expect(enviar.ultimoBody).toEqual({ acao: "whatsapp_enviar", nome: "x", idioma: "pt_BR" });
+
+    const dup = edge("marketing-run", { json: { id: "t-2", nome: "x_v2" } });
+    const d = renderMutation(() => useDuplicateWhatsAppTemplate());
+    await d.result.current.mutateAsync({ nome: "x" });
+    expect(dup.ultimoBody).toEqual({ acao: "whatsapp_duplicar", nome: "x", idioma: null, novo_nome: null });
+
+    const ap = edge("marketing-run", { json: { apagado: "x", aviso: "" } });
+    const a = renderMutation(() => useDeleteWhatsAppTemplate());
+    await a.result.current.mutateAsync({ nome: "x", idioma: "pt_BR" });
+    expect(ap.ultimoBody).toEqual({ acao: "whatsapp_apagar", nome: "x", idioma: "pt_BR" });
+  });
+
+  it("deixa a recusa chegar à tela (template usado por campanha)", async () => {
+    edge("marketing-run", { status: 409, json: { error: "O template x está em Abandono. Troque o template nessas campanhas antes de apagar." } });
+    const { result } = renderMutation(() => useDeleteWhatsAppTemplate());
+    await expect(result.current.mutateAsync({ nome: "x" })).rejects.toThrow("Troque o template nessas campanhas");
   });
 });

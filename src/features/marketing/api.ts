@@ -21,6 +21,7 @@ import type { SegmentGroup } from "./segmentBuilder.logic";
 import type { CampaignCanvas } from "./canvas.logic";
 import type { ResultadoDoTeste, Simulacao } from "./simulacao.logic";
 import type { Bloco } from "./emailBlocos.logic";
+import type { ModeloDeWhatsApp } from "./whatsappTemplates.logic";
 
 export const marketingKeys = {
   all: ["marketing"] as const,
@@ -566,6 +567,94 @@ export function useSyncWhatsAppTemplates() {
       }),
     onSuccess: (r) => qc.setQueryData(marketingKeys.whatsappTemplates(), r.templates ?? []),
   });
+}
+
+/** Um template com o formulário do rascunho, a história e as campanhas que usam. */
+export type DetalheDoTemplate = TemplateDoWhatsApp & {
+  id: string;
+  editavel: boolean;
+  modelo: ModeloDeWhatsApp | null;
+  historico: Array<{
+    kind: string;
+    de: string | null;
+    para: string | null;
+    motivo: string | null;
+    via: string;
+    actor_label: string | null;
+    created_at: string;
+  }>;
+  campanhas: Array<{ id: string; nome: string; status: string }>;
+};
+
+export type SaudeDoWhatsApp = {
+  numero: string | null;
+  nome_verificado: string | null;
+  nome_aprovado: string | null;
+  qualidade: string | null;
+  qualidade_rotulo: string | null;
+  vazao: string | null;
+  templates_por_status: Record<string, number>;
+};
+
+type RefDoTemplate = { nome: string; idioma?: string | null };
+
+export function useWhatsAppTemplate(ref: RefDoTemplate | null) {
+  return useQuery({
+    queryKey: [...marketingKeys.whatsappTemplates(), "detalhe", ref?.nome ?? "", ref?.idioma ?? ""],
+    enabled: Boolean(ref?.nome),
+    queryFn: () =>
+      chamarMarketingRun<DetalheDoTemplate>({ acao: "whatsapp_template", nome: ref!.nome, idioma: ref!.idioma ?? null }),
+  });
+}
+
+export function useWhatsAppHealth() {
+  return useQuery({
+    queryKey: [...marketingKeys.whatsappTemplates(), "saude"],
+    staleTime: 5 * 60_000,
+    queryFn: () => chamarMarketingRun<SaudeDoWhatsApp>({ acao: "whatsapp_saude" }),
+  });
+}
+
+/** Mutations da gestão de templates: todas atualizam o catálogo da tela. */
+function useAcaoDeTemplate<I, R>(montar: (input: I) => Record<string, unknown>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: I) => chamarMarketingRun<R>(montar(input)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: marketingKeys.whatsappTemplates() }),
+  });
+}
+
+/** Cria ou edita o rascunho (só rascunho muda). Não manda para a Meta. */
+export function useSaveWhatsAppTemplate() {
+  return useAcaoDeTemplate<{ id?: string | null; modelo: ModeloDeWhatsApp }, { id: string; nome: string; problemas: string[] }>(
+    (i) => ({ acao: "whatsapp_salvar", id: i.id ?? null, modelo: i.modelo }),
+  );
+}
+
+/** Manda o rascunho para a Meta aprovar. */
+export function useSubmitWhatsAppTemplate() {
+  return useAcaoDeTemplate<RefDoTemplate, { status_rotulo: string; categoria: string; aviso: string }>((i) => ({
+    acao: "whatsapp_enviar",
+    nome: i.nome,
+    idioma: i.idioma ?? null,
+  }));
+}
+
+export function useDuplicateWhatsAppTemplate() {
+  return useAcaoDeTemplate<RefDoTemplate & { novoNome?: string | null }, { id: string; nome: string }>((i) => ({
+    acao: "whatsapp_duplicar",
+    nome: i.nome,
+    idioma: i.idioma ?? null,
+    novo_nome: i.novoNome ?? null,
+  }));
+}
+
+export function useDeleteWhatsAppTemplate() {
+  return useAcaoDeTemplate<RefDoTemplate, { apagado: string; aviso: string }>((i) => ({
+    acao: "whatsapp_apagar",
+    nome: i.nome,
+    idioma: i.idioma ?? null,
+  }));
 }
 
 export type CampaignCost = {

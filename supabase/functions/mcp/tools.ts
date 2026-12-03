@@ -369,7 +369,9 @@ export const OPERATOR_TOOLS: ToolDef[] = [
 const AVISO_DE_PROPOSTA =
   " Nesta superfície a chamada não executa: cria uma proposta, e o admin confirma no cartão da tela.";
 export const MARKETING_ASSIST_TOOLS: ToolDef[] = [
-  ...MARKETING_TOOLS.map((t) =>
+  // A saída por "parar" é do agente de atendimento, com o telefone da conversa dele. O assistente
+  // da Automação não tem conversa com cliente, então não recebe a tool.
+  ...MARKETING_TOOLS.filter((t) => t.scope !== "marketing:optout").map((t) =>
     t.scope === "marketing:dispatch"
       ? { ...t, scope: "marketing:assist", description: t.description + AVISO_DE_PROPOSTA }
       : t

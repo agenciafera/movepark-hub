@@ -164,6 +164,7 @@ export function resumoDoResultado(tool: string, r: unknown): string {
     return o.dispatchEnabled === false ? `${base} Chave geral desligada: nada saiu para cliente.` : base;
   }
   if (tool === "marketing_set_dispatch_enabled") return o.enabled === true ? "Chave geral ligada." : "Chave geral desligada.";
+  if (tool === "marketing_delete_whatsapp_template") return `Template ${String(o.apagado ?? "")} apagado.`;
   return "Feito.";
 }
 

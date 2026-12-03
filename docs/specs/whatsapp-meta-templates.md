@@ -1,8 +1,9 @@
 # WhatsApp da Automação integrado à Meta
 
-> **Status:** fase 0 no ar em 03/12/2026 (catálogo, envio com cabeçalho e variáveis, custo por
-> categoria, teste para lista fechada, consentimento padrão, Política de Privacidade v4); fases 1 e
-> 2 planejadas.
+> **Status:** fases 0 e 1 no ar em 03/12/2026. Fase 0: catálogo, envio com cabeçalho e variáveis,
+> custo por categoria, teste para lista fechada, consentimento padrão, Política de Privacidade v4.
+> Fase 1: rascunho, envio para aprovação, duplicar, apagar, histórico, saúde do número, tela
+> `/manager/marketing/whatsapp`, variável com nome e saída por "parar" na Mia. Fase 2 planejada.
 > Regras do projeto que valem aqui: ADR-007 (o catálogo de provedores e o layout moram no código;
 > o banco guarda conteúdo e config), ADR-012 (toda capacidade da tela nasce com a ferramenta de IA)
 > e o padrão do assistente da Automação (a IA propõe, a pessoa confirma num cartão o que é
@@ -88,13 +89,16 @@ o passo de WhatsApp.
 
 - **Criar:** `POST /{waba}/message_templates` com nome (minúsculas e `_`), idioma, categoria pedida,
   componentes (cabeçalho de texto, corpo, rodapé, até 10 botões: URL, resposta rápida, telefone) e
-  exemplos. Templates criados no Hub usam **variável nomeada** (`parameter_format: "named"`, como
-  `{{nome}}`), para o mapa de variáveis sair pronto. Validação antes de mandar: nome, tamanhos (corpo
+  exemplos. Templates criados no Hub usam **variável nomeada** (`parameter_format: "NAMED"`, como
+  `{{nome}}`), para o mapa de variáveis sair pronto; o envio manda `parameter_name` em cada valor.
+  Ao duplicar um template antigo, `{{1}}` vira nome de marcação (`{{nome}}` no cabeçalho, link vira
+  `{{link_estacionamento}}`, nome de parceiro vira `{{estacionamento}}`). Validação antes de mandar: nome, tamanhos (corpo
   até 1.024 caracteres, cabeçalho e rodapé até 60), variáveis com exemplo, variável que não começa
   nem termina o corpo. Recusa da Meta volta em português para quem pediu.
 - **Duplicar:** copia os componentes para um rascunho com nome novo (`_v2`), editável.
-- **Editar:** `POST /{template_id}` com os componentes. A Meta aceita 1 edição por dia e 10 por
-  mês em template aprovado, e não troca a categoria de aprovado; o Hub explica isso antes.
+- **Editar:** só rascunho. Template já enviado à Meta fica só leitura no Hub; para mudar (inclusive
+  o recusado), duplica como `_v2`, corrige e manda. Decidido em 03/12/2026 para não depender das
+  regras de edição da Meta (uma por dia e dez por mês em aprovado, categoria travada).
 - **Excluir:** `DELETE /{waba}/message_templates?name=...&hsm_id=...`. Recusa se uma campanha ativa
   usa o template. No assistente vira proposta (D6).
 - **Rascunho local:** template que ainda não foi mandado fica em `whatsapp_template` com status
@@ -102,16 +106,21 @@ o passo de WhatsApp.
 - **Histórico:** `whatsapp_template_event` guarda cada mudança de status, categoria e qualidade
   vista na sincronização (de quando para quando), para a tela contar a história do template.
 - **Saúde do número:** qualidade, nome aprovado e vazão, lidos da Meta na sincronização.
-- **Saída pelo WhatsApp:** a Mia reconhece "parar", "sair" e afins, chama a ferramenta que marca
-  `whatsapp_consent = false` no Hub e confirma para a pessoa. Com o consentimento padrão (D2), é o
-  que protege a qualidade do número.
+- **Saída pelo WhatsApp:** a Mia reconhece "parar", "sair" e afins (e o botão "Parar de receber"),
+  chama a tool `marketing_whatsapp_opt_out` com o telefone da própria conversa (vem do canal, nunca
+  do modelo) e confirma para a pessoa. O Hub bloqueia **por telefone** (DDD e os 8 últimos dígitos,
+  porque a Meta às vezes manda o número sem o 9): suprime o WhatsApp de todo contato com aquele
+  número e um gatilho tira o WhatsApp de contato criado depois. Escopo de plataforma
+  `marketing:optout`, só na chave da Mia (e na da automação); o assistente da Automação não recebe
+  a tool. Com o consentimento padrão (D2), é o que protege a qualidade do número.
 - **Tela** `/manager/marketing/whatsapp`: lista (nome, idioma, status, categoria pedida e da Meta,
   qualidade, campanhas que usam, última mudança), filtros, detalhe com prévia em balão de WhatsApp e
   histórico, e as ações criar, duplicar, editar, excluir e sincronizar. Cartão da saúde do número.
-- **Ferramentas:** `marketing_get_whatsapp_template`, `marketing_save_whatsapp_template` (rascunho),
-  `marketing_submit_whatsapp_template`, `marketing_duplicate_whatsapp_template`,
-  `marketing_delete_whatsapp_template`, `marketing_preview_whatsapp` e
-  `marketing_get_whatsapp_health`.
+- **Ferramentas:** `marketing_get_whatsapp_template` (com a prévia, a história e as campanhas),
+  `marketing_save_whatsapp_template` (rascunho), `marketing_submit_whatsapp_template`,
+  `marketing_duplicate_whatsapp_template`, `marketing_delete_whatsapp_template` (no assistente vira
+  cartão, e o cartão não oferece Confirmar se uma campanha ativa usa o template),
+  `marketing_get_whatsapp_health` e `marketing_whatsapp_opt_out` (só a Mia).
 - **Persona:** ao montar campanha com WhatsApp, procura template aprovado que sirva; se não houver,
   cria (categoria honesta: oferta e cupom são marketing; aviso de reserva começada é utilidade),
   manda para aprovação, avisa que a Meta leva de minutos a 24 horas e salva a campanha com o

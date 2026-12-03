@@ -93,6 +93,10 @@ const GRUPOS: Record<string, Grupo> = {
   marketing_save_lead_stages: "gravacao",
   marketing_set_lead_columns: "gravacao",
   marketing_sync_whatsapp_templates: "gravacao",
+  marketing_save_whatsapp_template: "gravacao",
+  marketing_submit_whatsapp_template: "gravacao",
+  marketing_duplicate_whatsapp_template: "gravacao",
+  marketing_delete_whatsapp_template: "proposta",
 };
 
 export function grupoDaTool(nome: string): Grupo {
@@ -175,6 +179,20 @@ const ROTULOS: Record<string, [string, string, string]> = {
     "Atualizou os templates da Meta",
     "Não conseguiu ler a conta da Meta",
   ],
+  marketing_get_whatsapp_template: ["Abrindo o template…", "Abriu o template", "Não conseguiu abrir o template"],
+  marketing_get_whatsapp_health: [
+    "Conferindo o número do WhatsApp…",
+    "Conferiu o número do WhatsApp",
+    "Não conseguiu conferir o número",
+  ],
+  marketing_save_whatsapp_template: ["Salvando o rascunho…", "Salvou o rascunho", "Não conseguiu salvar o rascunho"],
+  marketing_submit_whatsapp_template: [
+    "Mandando para a Meta aprovar…",
+    "Mandou para a Meta aprovar",
+    "A Meta não aceitou o envio",
+  ],
+  marketing_duplicate_whatsapp_template: ["Duplicando o template…", "Duplicou o template", "Não conseguiu duplicar"],
+  marketing_delete_whatsapp_template: ["Preparando o cartão…", "Preparou o cartão", "Não conseguiu preparar o cartão"],
   marketing_sync_contacts: [
     "Atualizando os contatos…",
     "Atualizou os contatos",
@@ -256,6 +274,11 @@ export function linkDaGravacao(
     case "marketing_save_email_model":
     case "marketing_delete_email_model":
       return { rotulo: "Abrir os modelos", href: "/manager/marketing/modelos" };
+    case "marketing_save_whatsapp_template":
+    case "marketing_submit_whatsapp_template":
+    case "marketing_duplicate_whatsapp_template":
+    case "marketing_sync_whatsapp_templates":
+      return { rotulo: "Abrir os templates do WhatsApp", href: "/manager/marketing/whatsapp" };
     case "marketing_create_lead":
     case "marketing_save_lead_stages":
     case "marketing_set_lead_columns":
@@ -322,11 +345,23 @@ export function linhasDoCartao(
     linhas.push(`Agora ele está ${r.disparo_ligado_agora ? "ligado" : "desligado"}.`);
     return { titulo: ligar ? "Ligar o disparo real" : "Desligar o disparo real", linhas, podeConfirmar: true };
   }
+  if (tool === "marketing_delete_whatsapp_template") {
+    const problemas = Array.isArray(r.problemas) ? (r.problemas as string[]) : [];
+    const linhas = r.rascunho === true
+      ? ["É um rascunho: sai só do Hub."]
+      : [
+        `Está ${String(r.status ?? "na Meta")}${r.categoria ? `, categoria ${String(r.categoria)}` : ""}.`,
+        "Sai da conta da Meta, que não deixa reusar o nome por 30 dias.",
+      ];
+    linhas.push(...problemas);
+    return { titulo: `Apagar o template ${String(r.template ?? "")}`, linhas, podeConfirmar: problemas.length === 0 };
+  }
   return { titulo: tool, linhas: [], podeConfirmar: false };
 }
 
 export function ehPerigosa(tool: string, r: Record<string, unknown>): boolean {
   if (tool === "marketing_set_dispatch_enabled") return r.ligar === true;
+  if (tool === "marketing_delete_whatsapp_template") return r.rascunho !== true;
   return r.disparo_ligado === true;
 }
 

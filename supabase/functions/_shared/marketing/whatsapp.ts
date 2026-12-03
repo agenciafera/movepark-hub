@@ -182,10 +182,6 @@ export function problemasDoWhatsApp(canvas: Canvas, catalogo: TemplateDoCatalogo
       out.push(`WhatsApp: o template ${no.template} está ${rotuloDoStatus(tpl.status)} na Meta. Só template aprovado sai.`);
       continue;
     }
-    if (String(tpl.parameter_format ?? "").toUpperCase() === "NAMED" && tpl.variables.length > 0) {
-      out.push(`WhatsApp: o template ${no.template} usa variável com nome, que o Hub ainda não envia.`);
-      continue;
-    }
     const ordens = ordensDasVariaveis(tpl.variables);
     const faltam = tpl.variables
       .filter((v, i) => !valoresDoNo(no, v, ordens[i]).trim())
@@ -203,6 +199,9 @@ export type WhatsAppMontado = {
   headerParams: string[];
   bodyParams: string[];
   buttonParams: ButtonParams[];
+  /** Nomes das variáveis do cabeçalho e do corpo, só no template de variável com nome. */
+  headerNames?: string[];
+  bodyNames?: string[];
   /** A mensagem como o cliente lê: cabeçalho, corpo e rodapé com os valores. */
   texto: string;
   categoria: CategoriaWhats;
@@ -259,12 +258,19 @@ export function montarWhatsApp(node: CanvasNode, doc: Record<string, unknown>, t
     }
   }
 
+  const nomeado = String(tpl.parameter_format ?? "").toUpperCase() === "NAMED";
   return {
     template: tpl.name,
     language: tpl.language,
     headerParams,
     bodyParams,
     buttonParams,
+    ...(nomeado
+      ? {
+        headerNames: doLugar("header").map((x) => x.v.chave),
+        bodyNames: doLugar("body").map((x) => x.v.chave),
+      }
+      : {}),
     texto: partes.join("\n\n"),
     categoria: categoriaDaMeta(tpl.category),
     vazias,
@@ -321,7 +327,7 @@ export async function catalogoDoCanvas(admin: Db, canvas: Canvas): Promise<Templ
 export type ResultadoDaSincronizacao = {
   total: number;
   novos: string[];
-  mudaram: Array<{ template: string; campo: "status" | "categoria"; de: string | null; para: string }>;
+  mudaram: Array<{ template: string; campo: "status" | "categoria" | "qualidade"; de: string | null; para: string }>;
   sumiram: string[];
 };
 
@@ -346,7 +352,7 @@ export async function sincronizarTemplates(
   const daMeta = await listarTemplatesDaMeta(cfg, wabaId, deps.fetcher ?? fetch);
   const { data: atuais, error } = await admin
     .from("whatsapp_template")
-    .select("id, name, language, status, category, origin, deleted_at");
+    .select("id, name, language, status, category, quality_score, origin, deleted_at");
   if (error) throw error;
   const chave = (n: string, l: string) => `${n}|${l}`;
   const porChave = new Map<string, Record<string, unknown>>(
@@ -364,6 +370,10 @@ export async function sincronizarTemplates(
       }
       if (String(antes.category ?? "") !== t.category) {
         resultado.mudaram.push({ template: t.name, campo: "categoria", de: (antes.category as string) ?? null, para: t.category });
+      }
+      const qualidade = t.quality_score?.score ?? null;
+      if (qualidade && antes.quality_score && String(antes.quality_score) !== qualidade) {
+        resultado.mudaram.push({ template: t.name, campo: "qualidade", de: String(antes.quality_score), para: qualidade });
       }
     }
     return {
@@ -387,6 +397,28 @@ export async function sincronizarTemplates(
   if (linhas.length > 0) {
     const { error: e2 } = await admin.from("whatsapp_template").upsert(linhas, { onConflict: "name,language" });
     if (e2) throw e2;
+  }
+
+  // A história do template: cada mudança vista na Meta vira uma linha (docs/specs § 4, fase 1).
+  if (resultado.mudaram.length > 0) {
+    const ids = new Map(
+      ((atuais ?? []) as Array<Record<string, unknown>>).map((r) => [String(r.name), String(r.id)]),
+    );
+    const KIND = { status: "status", categoria: "categoria", qualidade: "qualidade" } as const;
+    const eventos = resultado.mudaram
+      .filter((m) => ids.has(m.template))
+      .map((m) => ({
+        template_id: ids.get(m.template),
+        kind: KIND[m.campo],
+        de: m.de,
+        para: m.para,
+        via: "sync",
+        actor_label: "Rotina de campanhas",
+      }));
+    if (eventos.length > 0) {
+      const { error: e3 } = await admin.from("whatsapp_template_event").insert(eventos);
+      if (e3) console.warn("[whatsapp] histórico da sincronização falhou:", e3.message);
+    }
   }
 
   const vistos = new Set(daMeta.map((t) => chave(t.name, t.language)));
@@ -415,7 +447,8 @@ export async function listarTemplates(
   if (error) throw error;
   return ((data ?? []) as Array<Record<string, unknown>>).map((r) => {
     const t = linhaDoCatalogo(r);
-    const categoria = categoriaDaMeta(t.category);
+    // Rascunho ainda não tem categoria da Meta: vale a pedida.
+    const categoria = categoriaDaMeta(t.category || t.requested_category);
     const exemplo = montarWhatsApp(
       {
         id: "exemplo",

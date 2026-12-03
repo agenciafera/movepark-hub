@@ -28,7 +28,7 @@ export async function callMarketingAssist(
 ): Promise<unknown> {
   const chamar = deps.chamar ?? callMarketing;
   const ator: Actor = { kind: "hub_admin", id: ctx.profile_id, label: ctx.label };
-  const tool = (n: string, a: Record<string, unknown>) => chamar(admin, ator, n, a, deps);
+  const tool = (n: string, a: Record<string, unknown>) => chamar(admin, ator, n, a, { ...deps, via: "assistente" });
 
   if (DISPATCH_TOOLS.has(nome)) {
     return await proporDisparo(nome, args, {

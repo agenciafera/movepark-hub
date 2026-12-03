@@ -19,6 +19,10 @@
 // whatsapp_templates → { sincronizar?: boolean, status?: "APPROVED" | ... }: o catálogo de templates
 //                     do WhatsApp (status, categoria, variáveis, exemplo, custo); com sincronizar,
 //                     lê a conta da Meta antes (docs/specs/whatsapp-meta-templates.md).
+// whatsapp_template | whatsapp_salvar | whatsapp_enviar | whatsapp_duplicar | whatsapp_apagar |
+// whatsapp_saude     → gestão de templates do WhatsApp pela tela: detalhe com história, rascunho
+//                     ({ id?, modelo }), enviar para a Meta, duplicar ({ nome, novo_nome? }), apagar
+//                     e saúde do número. As mesmas funções das ferramentas de IA (whatsapp-gestao.ts).
 // testar             também aceita `telefone` (lista fechada marketing_test_phones) e `canal`
 //                     ("email", "whatsapp" ou "todos", o padrão).
 //
@@ -39,6 +43,16 @@ import { type Actor, runCampaign, RunError } from "../_shared/marketing/run.ts";
 import { enviarTeste, previaDoEmail, simularCampanha } from "../_shared/marketing/simulate.ts";
 import { lerBaseDeCusto } from "../_shared/marketing/custo.ts";
 import { listarTemplates, sincronizarTemplates } from "../_shared/marketing/whatsapp.ts";
+import {
+  apagarTemplate,
+  detalheDoTemplate,
+  duplicarTemplate,
+  enviarParaAprovacao,
+  GestaoError,
+  lerModelo,
+  salvarRascunho,
+  saudeDoWhatsApp,
+} from "../_shared/marketing/whatsapp-gestao.ts";
 import { deveRodarNaRotina, lerPedido } from "./logic.ts";
 
 const corsHeaders = {
@@ -152,6 +166,24 @@ Deno.serve(async (req: Request) => {
       const { data: pub } = admin.storage.from("marketing-media").getPublicUrl(path);
       return json({ path, token: data.token, url: pub.publicUrl });
     }
+    if (
+      pedido.acao === "whatsapp_template" || pedido.acao === "whatsapp_salvar" || pedido.acao === "whatsapp_enviar" ||
+      pedido.acao === "whatsapp_duplicar" || pedido.acao === "whatsapp_apagar" || pedido.acao === "whatsapp_saude"
+    ) {
+      const ctx = { actor: ator, via: "tela" as const };
+      const ref = { nome: pedido.nome, idioma: pedido.idioma };
+      if (pedido.acao === "whatsapp_saude") return json(await saudeDoWhatsApp(admin));
+      if (pedido.acao === "whatsapp_salvar") {
+        return json(await salvarRascunho(admin, { id: pedido.id, modelo: lerModelo(pedido.modelo) }, ctx));
+      }
+      if (pedido.acao === "whatsapp_enviar") return json(await enviarParaAprovacao(admin, ref, ctx));
+      if (pedido.acao === "whatsapp_duplicar") {
+        return json(await duplicarTemplate(admin, { ...ref, novoNome: pedido.novoNome }, ctx));
+      }
+      if (pedido.acao === "whatsapp_apagar") return json(await apagarTemplate(admin, ref, ctx));
+      const { data: base } = await admin.rpc("marketing_cost_basis");
+      return json(await detalheDoTemplate(admin, ref, lerBaseDeCusto(base)));
+    }
     if (pedido.acao === "whatsapp_templates") {
       const sincronizacao = pedido.sincronizar ? await sincronizarTemplates(admin) : null;
       const { data: base } = await admin.rpc("marketing_cost_basis");
@@ -170,7 +202,7 @@ Deno.serve(async (req: Request) => {
     const r = await runCampaign(admin, pedido.campaignId, { limit: pedido.limit, actor: ator });
     return json(r);
   } catch (e) {
-    if (e instanceof RunError) return json({ error: e.message }, e.status);
+    if (e instanceof RunError || e instanceof GestaoError) return json({ error: e.message }, e.status);
     return json({ error: e instanceof Error ? e.message : "falha ao executar a campanha" }, 500);
   }
 });

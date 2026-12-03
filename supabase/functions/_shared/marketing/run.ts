@@ -316,6 +316,8 @@ export async function runCampaign(
           bodyParams: whats?.bodyParams ?? [],
           buttonParams: whats?.buttonParams ?? [],
           language: whats?.language,
+          headerNames: whats?.headerNames,
+          bodyNames: whats?.bodyNames,
         });
         ok = res.ok;
         erro = res.error;

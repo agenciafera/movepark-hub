@@ -15,6 +15,17 @@ import { hostsDeImagem, validarBlocos } from "./email-blocos.ts";
 import { contextoDaCampanha, docDaCampanha, montarEmailDoNo } from "./email-dados.ts";
 import { lerBaseDeCusto } from "./custo.ts";
 import {
+  apagarTemplate,
+  type DepsDaMeta,
+  detalheDoTemplate,
+  duplicarTemplate,
+  enviarParaAprovacao,
+  lerModelo,
+  salvarRascunho,
+  saudeDoWhatsApp,
+  type Via,
+} from "./whatsapp-gestao.ts";
+import {
   catalogoDoCanvas,
   lerNoWhatsApp,
   listarTemplates,
@@ -36,7 +47,35 @@ export type MarketingDeps = {
   simular?: typeof simularCampanha;
   testar?: typeof enviarTeste;
   sincronizarWhats?: typeof sincronizarTemplates;
+  /** De onde vem a chamada, para a história do template (o assistente passa "assistente"). */
+  via?: Via;
+  /** Graph API da Meta (os testes trocam). */
+  meta?: DepsDaMeta;
 };
+
+/** Os campos da tool (em inglês, como as outras) no formulário do Hub. */
+function modeloDaTool(a: Record<string, unknown>) {
+  const botoes = Array.isArray(a.buttons) ? a.buttons : [];
+  return lerModelo({
+    nome: a.name,
+    idioma: a.language,
+    categoria: a.category === "utilidade" || a.category === "utility" ? "utilidade" : "marketing",
+    cabecalho: a.header,
+    corpo: a.body,
+    rodape: a.footer,
+    botoes: botoes.map((x) => {
+      const b = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+      return {
+        tipo: b.type === "url" ? "url" : b.type === "phone" ? "telefone" : "resposta",
+        texto: b.text,
+        url: b.url,
+        telefone: b.phone,
+        exemplo: b.example,
+      };
+    }),
+    exemplos: a.examples,
+  });
+}
 
 export const MARKETING_HANDLED = [
   "marketing_list_locations", "marketing_get_rfm", "marketing_get_funnel", "marketing_get_discoveries",
@@ -48,6 +87,9 @@ export const MARKETING_HANDLED = [
   "marketing_get_calendar", "marketing_measure_campaign", "marketing_simulate_campaign",
   "marketing_list_email_models", "marketing_preview_email", "marketing_get_costs",
   "marketing_list_whatsapp_templates", "marketing_sync_whatsapp_templates",
+  "marketing_get_whatsapp_template", "marketing_get_whatsapp_health", "marketing_save_whatsapp_template",
+  "marketing_submit_whatsapp_template", "marketing_duplicate_whatsapp_template", "marketing_delete_whatsapp_template",
+  "marketing_whatsapp_opt_out",
   "marketing_save_segment", "marketing_delete_segment", "marketing_save_campaign",
   "marketing_set_campaign_status", "marketing_move_lead", "marketing_save_coupon",
   "marketing_set_coupon_active", "marketing_set_dispatch_config", "marketing_send_test", "marketing_save_email_model", "marketing_delete_email_model",
@@ -129,6 +171,7 @@ export async function callMarketing(
 ): Promise<unknown> {
   const run = deps.run ?? runCampaign;
   const ator = actorJson(actor);
+  const viaDe = () => ({ actor, via: deps.via ?? (actor.kind === "api_key" ? "mcp" as const : "tela" as const) });
 
   switch (name) {
     // ── Leitura ──────────────────────────────────────────────────────────────
@@ -358,6 +401,29 @@ export async function callMarketing(
       const base = lerBaseDeCusto(await rpc(db, "marketing_cost_basis"));
       return { templates: await listarTemplates(db, { status: txt(a.status), base }) };
     }
+
+    case "marketing_get_whatsapp_template": {
+      const base = lerBaseDeCusto(await rpc(db, "marketing_cost_basis"));
+      return await detalheDoTemplate(db, { nome: String(a.name ?? ""), idioma: txt(a.language) }, base);
+    }
+
+    case "marketing_get_whatsapp_health":
+      return await saudeDoWhatsApp(db, deps.meta);
+
+    case "marketing_save_whatsapp_template":
+      return await salvarRascunho(db, { id: txt(a.template_id), modelo: modeloDaTool(a) }, viaDe());
+
+    case "marketing_submit_whatsapp_template":
+      return await enviarParaAprovacao(db, { nome: String(a.name ?? ""), idioma: txt(a.language) }, viaDe(), deps.meta);
+
+    case "marketing_duplicate_whatsapp_template":
+      return await duplicarTemplate(db, { nome: String(a.name ?? ""), idioma: txt(a.language), novoNome: txt(a.new_name) }, viaDe());
+
+    case "marketing_delete_whatsapp_template":
+      return await apagarTemplate(db, { nome: String(a.name ?? ""), idioma: txt(a.language) }, viaDe(), deps.meta);
+
+    case "marketing_whatsapp_opt_out":
+      return await rpc(db, "marketing_whatsapp_opt_out", { p_phone: String(a.phone ?? ""), p_actor: ator });
 
     case "marketing_sync_whatsapp_templates": {
       const r = await (deps.sincronizarWhats ?? sincronizarTemplates)(db);

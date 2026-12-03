@@ -181,6 +181,7 @@ import ManagerMarketingLeads from "@/routes/manager/marketing-leads";
 import ManagerMarketingSegments from "@/routes/manager/marketing-segments";
 import ManagerMarketingCampaigns from "@/routes/manager/marketing-campaigns";
 import ManagerMarketingModelos from "@/routes/manager/marketing-modelos";
+import ManagerMarketingWhatsapp from "@/routes/manager/marketing-whatsapp";
 import ManagerMarketingCampaign from "@/routes/manager/marketing-campaign";
 import ManagerMarketingCupons from "@/routes/manager/marketing-cupons";
 import ManagerMarketingAssistente from "@/routes/manager/marketing-assistente";
@@ -1703,6 +1704,7 @@ export const routes: RouteRecord[] = [
               { path: "marketing/campanhas", element: <ManagerMarketingCampaigns /> },
               { path: "marketing/campanhas/:id", element: <ManagerMarketingCampaign /> },
               { path: "marketing/modelos", element: <ManagerMarketingModelos /> },
+              { path: "marketing/whatsapp", element: <ManagerMarketingWhatsapp /> },
               { path: "marketing/cupons", element: <ManagerMarketingCupons /> },
               { path: "marketing/assistente", element: <ManagerMarketingAssistente /> },
               { path: "marketing/assistente/:conversa", element: <ManagerMarketingAssistente /> },

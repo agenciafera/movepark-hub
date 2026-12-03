@@ -93,6 +93,9 @@ export interface SendTemplateArgs {
   buttonParams?: ButtonParams[];
   /** Idioma do template (o da Meta, como pt_BR). Ausente = o padrão da config. */
   language?: string;
+  /** Template de variável com nome: o nome de cada variável do cabeçalho e do corpo, na ordem. */
+  headerNames?: string[];
+  bodyNames?: string[];
   config?: WhatsAppConfig | null;
 }
 
@@ -105,13 +108,20 @@ export function buildTemplateComponents(p: {
   headerParams?: string[];
   bodyParams?: string[];
   buttonParams?: ButtonParams[];
+  headerNames?: string[];
+  bodyNames?: string[];
 }): Array<Record<string, unknown>> {
   const comps: Array<Record<string, unknown>> = [];
   const texto = (text: string) => ({ type: "text", text });
+  // Variável com nome vai com `parameter_name`; a posicional, só com o texto, na ordem.
+  const comNome = (nomes: string[] | undefined) => (text: string, i: number) =>
+    nomes?.[i] ? { type: "text", parameter_name: nomes[i], text } : texto(text);
   if (p.headerParams && p.headerParams.length > 0) {
-    comps.push({ type: "header", parameters: p.headerParams.map(texto) });
+    comps.push({ type: "header", parameters: p.headerParams.map(comNome(p.headerNames)) });
   }
-  comps.push(...buildBodyComponents(p.bodyParams ?? []));
+  if (p.bodyParams && p.bodyParams.length > 0) {
+    comps.push({ type: "body", parameters: p.bodyParams.map(comNome(p.bodyNames)) });
+  }
   for (const b of [...(p.buttonParams ?? [])].sort((x, y) => x.index - y.index)) {
     if (b.params.length === 0) continue;
     comps.push({ type: "button", sub_type: "url", index: String(b.index), parameters: b.params.map(texto) });
@@ -128,6 +138,8 @@ export async function sendWhatsAppTemplate({
   headerParams,
   buttonParams,
   language,
+  headerNames,
+  bodyNames,
   config,
 }: SendTemplateArgs): Promise<{ ok: boolean; error?: string; wamid?: string }> {
   // @ts-expect-error - Deno env
@@ -163,7 +175,7 @@ export async function sendWhatsAppTemplate({
             name: template,
             language: { code: language || cfg.language },
             components: headerParams || buttonParams
-              ? buildTemplateComponents({ headerParams, bodyParams, buttonParams })
+              ? buildTemplateComponents({ headerParams, bodyParams, buttonParams, headerNames, bodyNames })
               : buildComponents(bodyParams, urlButtonParams),
           },
         }),

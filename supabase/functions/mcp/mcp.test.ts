@@ -349,7 +349,7 @@ Deno.test("toda tool do Manager exige escopo de plataforma", () => {
   // e ela tem que continuar valendo para a próxima tool que chegar.
   // Os de marketing são de plataforma desde 20261207110000_marketing_mcp_base (is_platform_scope).
   const DE_PLATAFORMA = new Set([
-    "blog:write", "wl:read", "marketing:read", "marketing:write", "marketing:dispatch",
+    "blog:write", "wl:read", "marketing:read", "marketing:write", "marketing:dispatch", "marketing:optout",
   ]);
   for (const t of MANAGER_TOOLS) {
     assertEquals(typeof t.scope, "string", `${t.name} sem escopo`);

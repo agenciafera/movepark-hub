@@ -332,7 +332,8 @@ o filtro do handler, o teste mostra o que volta a vazar.
 
 **Marketing (desde 25/11/2026):** as 31 tools `marketing_*` (o módulo de Automação inteiro:
 segmento, campanha, cupom, leads, análises e disparo) entram nesta superfície em três escopos de
-plataforma, `marketing:read`, `marketing:write` e `marketing:dispatch`. Registro único em
+plataforma, `marketing:read`, `marketing:write` e `marketing:dispatch` (e, desde 03/12/2026,
+`marketing:optout`, só para a saída por "parar" da Mia). Registro único em
 `_shared/marketing/tools.ts`, espalhado no `MANAGER_TOOLS`; catálogo completo, travas e decisões em
 [marketing-mcp.md](./marketing-mcp.md). O ator de cada gravação é a chave, gravado em
 `marketing_audit_log`. Em 27/11/2026 entraram cinco leituras para o assistente proativo:

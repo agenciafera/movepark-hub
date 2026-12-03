@@ -1,7 +1,25 @@
 // Leitura do pedido da Edge marketing-run, separada para ter teste sem subir Supabase.
 // O motor em si mora em _shared/marketing/run.ts.
 
-export type Acao = "executar" | "simular" | "testar" | "previa" | "upload" | "whatsapp_templates";
+export type Acao = "executar" | "simular" | "testar" | "previa" | "upload" | "whatsapp_templates" | AcaoDeTemplate;
+
+/** A gestão de templates do WhatsApp pela tela (docs/specs/whatsapp-meta-templates.md, fase 1). */
+export type AcaoDeTemplate =
+  | "whatsapp_template"
+  | "whatsapp_salvar"
+  | "whatsapp_enviar"
+  | "whatsapp_duplicar"
+  | "whatsapp_apagar"
+  | "whatsapp_saude";
+
+const ACOES_DE_TEMPLATE: AcaoDeTemplate[] = [
+  "whatsapp_template",
+  "whatsapp_salvar",
+  "whatsapp_enviar",
+  "whatsapp_duplicar",
+  "whatsapp_apagar",
+  "whatsapp_saude",
+];
 
 export type EmailDaPrevia = { subject: string; preheader: string | null; blocks: unknown };
 
@@ -16,6 +34,15 @@ export type Pedido =
     canal: "email" | "whatsapp" | "todos";
   }
   | { ok: true; acao: "whatsapp_templates"; sincronizar: boolean; status: string | null }
+  | {
+    ok: true;
+    acao: AcaoDeTemplate;
+    nome: string;
+    idioma: string | null;
+    novoNome: string | null;
+    id: string | null;
+    modelo: unknown;
+  }
   | { ok: true; acao: "previa"; campaignId: string | null; locationIds: string[] | null; email: EmailDaPrevia }
   | { ok: true; acao: "upload"; tipo: "image/jpeg" | "image/png" }
   | { ok: false; erro: string };
@@ -29,6 +56,19 @@ export type Pedido =
 export function lerPedido(body: unknown): Pedido {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const acao = b.acao === undefined ? "executar" : b.acao;
+  if (ACOES_DE_TEMPLATE.includes(acao as AcaoDeTemplate)) {
+    const nome = typeof b.nome === "string" ? b.nome.trim() : "";
+    if (acao !== "whatsapp_saude" && acao !== "whatsapp_salvar" && !nome) return { ok: false, erro: "nome do template obrigatório" };
+    return {
+      ok: true,
+      acao: acao as AcaoDeTemplate,
+      nome,
+      idioma: typeof b.idioma === "string" && b.idioma.trim() ? b.idioma.trim() : null,
+      novoNome: typeof b.novo_nome === "string" && b.novo_nome.trim() ? b.novo_nome.trim() : null,
+      id: typeof b.id === "string" && b.id.trim() ? b.id.trim() : null,
+      modelo: b.modelo ?? null,
+    };
+  }
   if (acao === "whatsapp_templates") {
     return {
       ok: true,

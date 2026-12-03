@@ -183,6 +183,13 @@ leem só `marketing_*` e `booking`, e nunca `wl_booking`.
 | `marketing_set_lead_columns` | `columns[]` | Colunas da lista de leads (as de `LEAD_COLUMNS`), com o nome sempre na frente |
 | `marketing_send_test` | `campaign_id`, `to?`, `phone?`, `channel?`, `contact_key?` | Manda as mensagens da campanha para os contatos internos: o e-mail para um endereço da lista fechada `marketing_test_addresses` (com `[Teste]` no assunto) e o WhatsApp para um telefone da lista fechada `marketing_test_phones` (só pela tela). `channel` escolhe e-mail, WhatsApp ou os dois. Recusa qualquer outro destino; não matricula nem conta no teto do dia ([marketing-automation.md](./marketing-automation.md) § 7.7, [whatsapp-meta-templates.md](./whatsapp-meta-templates.md)) |
 | `marketing_sync_whatsapp_templates` | nada | Lê a conta da Meta e atualiza o catálogo agora (a rotina faz a cada 15 minutos). Devolve total, novos, mudanças de status e de categoria e os que sumiram. Auditado como `whatsapp.sync` |
+| `marketing_get_whatsapp_template` | `name`, `language?` | Um template: status, categoria da Meta e a pedida, variáveis, exemplo, custo, se é editável (só rascunho), o formulário do rascunho, a história e as campanhas que usam |
+| `marketing_get_whatsapp_health` | nada | Saúde do número na Meta (qualidade, nome aprovado, vazão) e templates por status |
+| `marketing_save_whatsapp_template` | `template_id?`, `name`, `language?`, `category`, `header?`, `body`, `footer?`, `buttons?`, `examples` | Cria ou edita um rascunho (só rascunho muda), com variável nomeada igual às marcações e exemplo de cada uma. Não manda para a Meta. Auditado na história do template |
+| `marketing_submit_whatsapp_template` | `name`, `language?` | Manda o rascunho para a Meta aprovar; devolve o status e a categoria que a Meta deu |
+| `marketing_duplicate_whatsapp_template` | `name`, `language?`, `new_name?` | Rascunho novo a partir de qualquer template (`_v2`); `{{1}}` de template antigo vira nome de marcação |
+| `marketing_delete_whatsapp_template` | `name`, `language?` | Apaga (rascunho só no Hub; enviado também na Meta, que trava o nome por 30 dias). Recusa se uma campanha ativa usa. No assistente vira cartão |
+| `marketing_whatsapp_opt_out` | `phone` | Escopo `marketing:optout`, só a chave da Mia: o telefone da conversa sai de toda campanha de WhatsApp, inclusive contato criado depois. Fora da superfície do assistente da Automação |
 
 ### Disparo (`marketing:dispatch`)
 

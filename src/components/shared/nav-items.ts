@@ -7,6 +7,7 @@
 
 import { Airplane, ArrowsLeftRight, Article, Bank, Buildings, Calendar, CalendarBlank, ChartBar, ChartPie, CurrencyCircleDollar, EnvelopeSimple, Gear, Handshake, InstagramLogo, Kanban, Key, LockKey, MagnifyingGlass, MapPin, MapPinArea, MapTrifold, Megaphone, PaperPlaneTilt, Percent, Question, Receipt, Robot, Scroll, ShieldCheck, Sparkle, SquaresFour, Star, Tag, Ticket, UserMinus, Users, UsersThree, Wallet,
   ChatCircleDots,
+  WhatsappLogo,
 } from "@phosphor-icons/react";
 import type { NavItem, NavSection } from "./Sidebar.logic";
 
@@ -56,6 +57,7 @@ export const managerSections: Section[] = [
           { to: "/manager/marketing/segmentos", label: "Segmentos", icon: UsersThree },
           { to: "/manager/marketing/campanhas", label: "Campanhas", icon: PaperPlaneTilt },
           { to: "/manager/marketing/modelos", label: "Modelos de e-mail", icon: EnvelopeSimple },
+          { to: "/manager/marketing/whatsapp", label: "Templates do WhatsApp", icon: WhatsappLogo },
           { to: "/manager/marketing/cupons", label: "Cupons", icon: Ticket },
         ],
       },

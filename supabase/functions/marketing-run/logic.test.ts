@@ -114,3 +114,17 @@ Deno.test("lerPedido: catálogo do WhatsApp, com e sem sincronizar", () => {
     status: "APPROVED",
   });
 });
+
+Deno.test("lerPedido: gestão de template pede o nome, menos salvar e saúde", () => {
+  assertEquals(lerPedido({ acao: "whatsapp_enviar" }), { ok: false, erro: "nome do template obrigatório" });
+  assertEquals(lerPedido({ acao: "whatsapp_duplicar", nome: "cart_tracking2", novo_nome: "x_v2" }), {
+    ok: true,
+    acao: "whatsapp_duplicar",
+    nome: "cart_tracking2",
+    idioma: null,
+    novoNome: "x_v2",
+    id: null,
+    modelo: null,
+  });
+  assertEquals(lerPedido({ acao: "whatsapp_saude" }).ok, true);
+});
