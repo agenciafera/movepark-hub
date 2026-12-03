@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { SITE_URL } from "@/lib/site";
 import {
   type BotaoDoModelo,
   exemplosAtualizados,
@@ -160,7 +161,7 @@ export function EditorDeTemplateWhatsApp({
                   aria-label={`Link do botão ${i + 1}`}
                   value={b.url ?? ""}
                   onChange={(e) => botao(i, { url: e.target.value })}
-                  placeholder="https://movepark.co/..."
+                  placeholder={`${SITE_URL}/...`}
                 />
               )}
               {b.tipo === "url" && /\{\{\s*1\s*\}\}$/.test(b.url ?? "") && (

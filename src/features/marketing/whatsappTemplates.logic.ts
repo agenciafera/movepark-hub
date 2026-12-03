@@ -4,6 +4,8 @@
  * mandar para a Meta (`_shared/marketing/whatsapp-gestao.ts`); aqui o espelho só avisa antes.
  */
 
+import { SITE_URL } from "@/lib/site";
+
 export type BotaoDoModelo = {
   tipo: "url" | "resposta" | "telefone";
   texto: string;
@@ -40,7 +42,7 @@ const EXEMPLO_PADRAO: Record<string, string> = {
   primeiro_nome: "Ana",
   estacionamento: "Pare Seguro",
   unidade: "Aeroporto de Guarulhos",
-  link_estacionamento: "https://movepark.co/estacionamentos/aeroporto-guarulhos/pare-seguro",
+  link_estacionamento: `${SITE_URL}/estacionamentos/aeroporto-guarulhos/pare-seguro`,
 };
 
 const VARIAVEL = /\{\{\s*([^{}]*?)\s*\}\}/g;
