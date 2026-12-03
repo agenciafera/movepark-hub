@@ -1075,6 +1075,71 @@ velha**, não só pelas cifras.
 - Confirmar no HTML do build seguinte o carimbo "Preços conferidos no motor de reservas em
   3 de dezembro de 2026" num post de preço de GRU.
 
+## Rodada extra de 03/12/2026: Virapark baixa a faixa de 15+ diárias
+
+**O que mudou.** Proposta da Movepark aprovada pelo cliente (card 17tn9ea667r, Fera's Space): a vaga
+coberta do Virapark passou a cobrar **R$ 24,90 por dia a partir de 15 diárias** (antes, R$ 29,90 de 7
+a 30). O resto ficou: R$ 40,00 em 1 diária, R$ 32,90 de 2 a 6, R$ 29,90 de 7 a 14, balcão de R$ 40,00
+por dia. Motivo: a virada de 20/10 derrubou em 63% as reservas de 15+ diárias. Unidade espelhada; o
+Kallef trocou o PHP do WL em 03/12 e o espelho copiou às 12h07 (`mirror_sampled_at` 15:07 UTC). O WL
+e o `simulate_price` batem ao centavo em 1, 7, 15 e 30 diárias. Novos totais: 15 diárias R$ 373,50,
+30 diárias R$ 747,00. **Degrau de preço:** como a faixa vale para a estadia inteira, 14 diárias
+(R$ 418,60) custam mais que 15 (R$ 373,50); 18 diárias custam R$ 448,20.
+
+**Gravado.** `20261211160000_frescor_virapark_faixa_longa_dezembro.sql` (73 campos: 12 FAQs pt,
+27 campos de post pt, 7 + 7 FAQs en/es, 10 + 10 campos de post en/es), aplicada por `pg_net` do
+commit `b95c3a4c` com trava de md5 do arquivo; leitura de volta idêntica nos 73. A varredura final
+pela data da tabela velha achou mais 5 campos (vaga-coberta-ou-descoberta, excerpt do como-reservar e
+viracopos-aeroparking pt/en/es) que só citavam valores que não mudaram com "20/10/2026":
+`20261211170000_frescor_virapark_residuos_data.sql`. O bloco "em números" dos três posts donos de
+VCP é a saída de `lint:bloco-fato -- --print VCP`.
+
+**Procurado.** Os totais de 29,90 × 15 a 31 (R$ 448,50 a R$ 926,90) nos dois formatos, as
+diferenças derivadas (Garageinn menos Virapark R$ 240,00 e R$ 480,00; balcão R$ 151,50 e R$ 303,00;
+bolsão F R$ 16,50 e R$ 33,00; Guarulhos R$ 176,50 e R$ 153,00; R$ 573,18 a R$ 657,38; R$ 1.593,00;
+R$ 810,00), "a partir de 7/da sétima" com R$ 29,90 como valor final, e a data 20/10/2026 por
+extenso e numérica perto de Virapark ou Viracopos.
+
+**O que mudou de sentido.**
+- "o valor por dia não sobe/não cai mais até 30", "a partir da sétima o preço trava, não existe nova
+  faixa" e "Virapark holds R$ 29.90 with no further tiering": viraram o terceiro degrau (R$ 24,90 na
+  15ª) e o aviso de que 15 diárias custam menos que 14.
+- "dois degraus" virou três; "queda de 25%" do valor por dia virou 37,8% (R$ 40,00 para R$ 24,90).
+- Balcão contra online: "esses 25,3% valem da sétima em diante" virou 25,3% de 7 a 14 e 37,8% de 15
+  em diante; no mês, R$ 453,00 de economia (era R$ 303,00).
+- Distância contra preço: Garageinn passa a custar R$ 315,00 e R$ 630,00 a mais em 15 e 30 diárias;
+  "passam da metade do mês, 53,5% a mais" virou "chegam perto do mês inteiro, 84,3% a mais".
+- Coberto contra bolsão F oficial: R$ 91,50 e R$ 183,00 a menos (eram R$ 16,50 e R$ 33,00); "a
+  diferença dobra" segue verdade. Edifício garagem em 15 diárias: "quase R$ 800" virou "mais de
+  R$ 870". "Multiplica por menos de 23" virou "menos de 19".
+- "Menor preço por dia: Virapark, R$ 29,90 a partir de 7" virou R$ 24,90 a partir de 15.
+
+**Corrigido de passagem.**
+- Garageinn com a tabela de 20/10 que a rodada de 12/11 deixou: R$ 398,30 na semana (é R$ 321,30)
+  no post de reserva antecipada (pt, en, es, com a diferença de balcão de R$ 21,63 para R$ 98,63),
+  no de pagamento antecipado e no post da Azul; R$ 682,80 em 12 diárias (é R$ 550,80) e "R$ 324,00 a
+  mais que o Virapark" (é R$ 192,00) no post de fim de ano; linhas do Garageinn datadas "tabela de
+  20/10/2026" no gratuito, no Estapar e no aeroparking.
+- Guia completo: "Virapark às vezes R$ 33 em alta estação" e "Garageinn às vezes R$ 52" (preço
+  fechado na reserva, nunca variou assim); "custa a partir de R$ 29,90 a diária" virou R$ 13,99 do
+  Ouro Park (consulta de 27/11/2026); "seguro incluído (R$ 29,90/dia)" virou "incluído na diária".
+- Post de longa permanência em pt: a linha "Peso da diferença de tarifa" seguia com R$ 16,50 e
+  R$ 33,00 depois da troca da tabela de cima.
+
+**Resíduos justificados.** Duas frases históricas do post "como pagar mais barato" mantêm "tabela de
+20/10/2026" de propósito ("Deixou de ser com a tabela de 20/10/2026", "a maior alavanca desde a
+tabela de 20/10/2026"). O total antigo de 25 diárias (R$ 747,50) fica a 50 centavos do novo total
+de 30 (R$ 747,00); a varredura casa o valor exato e não confunde os dois. R$ 303,00 continua no guia completo como a economia contra Guarulhos no mês (R$ 1.050 menos
+R$ 747), número novo que coincide com uma diferença antiga.
+
+### Aberto
+
+- O guia completo de Viracopos (pt) segue com afirmações sem fonte sobre seguro, GPS e "100%
+  coberto"; a rodada só tirou o preço delas. Vale uma revisão de conteúdo própria.
+- Confirmar no HTML do build seguinte a linha "Preços conferidos no motor de reservas em 3 de
+  dezembro de 2026" num post de preço de VCP.
+- Leitura do teste: reservas de 15+ diárias do Virapark em 07/12 e 14/12 (subtarefa do card).
+
 ## O procedimento, para a próxima rodada
 
 > Desde 12/11/2026 o método mora na skill `.claude/skills/frescor-de-preco/SKILL.md`, que cobre
