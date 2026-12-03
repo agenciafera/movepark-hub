@@ -223,7 +223,12 @@ caminho. Quem tem `finance:read` vê e usa tudo como descrito acima.
 - Localização (se múltiplas)
 - Status: `pending` · `confirmed` · `active` · `completed` · `cancelled`
 - Tipo de vaga
-- Período (date range picker)
+- Check-in: o mesmo `PeriodPicker` do dashboard (03/12/2026), com os atalhos (hoje, semana, mês)
+  e o calendário que fecha o intervalo em dois cliques. Abre em "Todas as datas", que é o padrão
+  da lista (o pátio vê quem chega sem recorte). No endereço vai `periodo=<atalho>`, ou
+  `periodo=custom&de=&ate=` no personalizado. Substituiu os dois campos de data "Check-in entre",
+  em que o operador preenchia a entrada e esperava a lista filtrar enquanto a saída seguia vazia:
+  link antigo só com `de`/`ate` continua valendo e vira personalizado.
 - Busca por nome, e-mail ou ID
 
 #### Tabela de Reservas

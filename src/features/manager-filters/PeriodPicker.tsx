@@ -23,6 +23,14 @@ type Props = {
   onChange: (next: PeriodState) => void;
   /** Esconde o bloco de comparação em telas que não comparam (listas, moderação). */
   showCompare?: boolean;
+  /**
+   * Opção "sem recorte", para lista que por padrão mostra tudo (reservas do pátio, 03/12/2026).
+   * Com `active`, o gatilho mostra o rótulo em vez de um período e o calendário fica limpo;
+   * escolher um atalho ou um dia sai dela pelo `onChange` de sempre.
+   */
+  allDates?: { active: boolean; label: string; hint: string; onPick: () => void };
+  /** `id` do gatilho, para o `<Label htmlFor>` do filtro. */
+  id?: string;
   className?: string;
 };
 
@@ -67,7 +75,15 @@ function PresetRow({
  * esticava o popover pra mais de 700px e sobrava um vão enorme ao lado dos
  * atalhos.
  */
-export function PeriodPicker({ value, onChange, showCompare = true, className }: Props) {
+export function PeriodPicker({
+  value,
+  onChange,
+  showCompare = true,
+  allDates,
+  id,
+  className,
+}: Props) {
+  const semRecorte = !!allDates?.active;
   const [open, setOpen] = React.useState(false);
   // A ponta em aberto mora num ref, e o state existe só pra redesenhar. Dois cliques
   // no mesmo tick (clique duplo numa data) leem o state antigo e abriam dois
@@ -145,9 +161,11 @@ export function PeriodPicker({ value, onChange, showCompare = true, className }:
 
   // A ponta final é exclusiva por dentro; no calendário mostramos o dia que a
   // pessoa escolheu. Enquanto o intervalo está aberto, só a ponta inicial fica marcada.
-  const shown: DateRange = pendingStart
+  const shown: DateRange | undefined = pendingStart
     ? { from: pendingStart, to: undefined }
-    : { from: range.from, to: subDays(range.to, 1) };
+    : semRecorte
+      ? undefined
+      : { from: range.from, to: subDays(range.to, 1) };
 
   const compareRange: DateRange | undefined = parse(value.compareFrom)
     ? { from: parse(value.compareFrom), to: parse(value.compareTo) }
@@ -164,6 +182,7 @@ export function PeriodPicker({ value, onChange, showCompare = true, className }:
       <PopoverTrigger asChild>
         <button
           type="button"
+          id={id}
           className={cn(
             "flex h-11 items-center gap-2.5 rounded-md border border-hairline bg-canvas px-3.5 text-left transition-colors hover:bg-surface-soft",
             className,
@@ -172,9 +191,11 @@ export function PeriodPicker({ value, onChange, showCompare = true, className }:
           <CalendarBlank className="h-4 w-4 shrink-0 text-mp-indigo" aria-hidden />
           <span className="flex min-w-0 flex-col">
             <span className="truncate text-body-sm font-medium text-ink">
-              {periodLabel(value, range)}
+              {semRecorte && allDates ? allDates.label : periodLabel(value, range)}
             </span>
-            <span className="truncate text-caption-sm text-muted">{formatRangeLabel(range)}</span>
+            <span className="truncate text-caption-sm text-muted">
+              {semRecorte && allDates ? allDates.hint : formatRangeLabel(range)}
+            </span>
           </span>
           <CaretDown className="h-4 w-4 shrink-0 text-muted" aria-hidden />
         </button>
@@ -189,6 +210,18 @@ export function PeriodPicker({ value, onChange, showCompare = true, className }:
       >
         <div className="flex flex-col tablet:flex-row">
           <div className="max-h-[220px] overflow-y-auto border-b border-hairline p-2 tablet:max-h-[336px] tablet:w-48 tablet:shrink-0 tablet:border-b-0 tablet:border-r">
+            {allDates && (
+              <div className="mb-1">
+                <PresetRow
+                  label={allDates.label}
+                  active={semRecorte}
+                  onClick={() => {
+                    setPending(null);
+                    allDates.onPick();
+                  }}
+                />
+              </div>
+            )}
             {groups.map(([group, options]) => (
               <div key={group} className="mb-1">
                 <p className="px-3 py-1.5 text-caption-sm text-muted-soft">{group}</p>
@@ -196,7 +229,7 @@ export function PeriodPicker({ value, onChange, showCompare = true, className }:
                   <PresetRow
                     key={o.value}
                     label={o.label}
-                    active={value.preset === o.value}
+                    active={!semRecorte && value.preset === o.value}
                     onClick={() => pickPreset(o.value)}
                   />
                 ))}
@@ -261,7 +294,9 @@ export function PeriodPicker({ value, onChange, showCompare = true, className }:
         )}
 
         <div className="flex items-center justify-between border-t border-hairline p-3">
-          <span className="text-caption-sm text-muted-soft">{formatRangeLabel(range)}</span>
+          <span className="text-caption-sm text-muted-soft">
+            {semRecorte && allDates ? allDates.hint : formatRangeLabel(range)}
+          </span>
           <Button type="button" size="sm" onClick={() => setOpen(false)}>
             Aplicar
           </Button>

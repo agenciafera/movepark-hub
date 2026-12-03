@@ -6,7 +6,9 @@ import {
   groupLocations,
   locationsLabel,
   periodDays,
+  periodFromUrl,
   periodLabel,
+  periodToUrl,
   pruneLocations,
   resolveCompare,
   resolvePeriod,
@@ -189,5 +191,46 @@ describe("seleção de unidade", () => {
     const selected = ["a", "b"];
     expect(pruneLocations(selected, options)).toBe(selected);
     expect(pruneLocations(selected, [])).toBe(selected);
+  });
+});
+
+describe("periodFromUrl / periodToUrl (período no endereço da lista)", () => {
+  it("endereço limpo é todas as datas", () => {
+    expect(periodFromUrl({ periodo: "", de: "", ate: "" })).toBeNull();
+    expect(periodToUrl(null)).toEqual({ periodo: "", de: "", ate: "" });
+  });
+
+  it("atalho vai e volta pelo nome, sem comparação", () => {
+    const p = periodFromUrl({ periodo: "last7", de: "", ate: "" });
+    expect(p?.preset).toBe("last7");
+    expect(p?.compare).toBe("none");
+    expect(periodToUrl(p)).toEqual({ periodo: "last7", de: "", ate: "" });
+  });
+
+  it("personalizado leva as duas pontas em de/ate", () => {
+    const p = periodFromUrl({ periodo: "custom", de: "2026-10-01", ate: "2026-10-05" });
+    expect(p).toMatchObject({ preset: "custom", customFrom: "2026-10-01", customTo: "2026-10-05" });
+    expect(periodToUrl(p)).toEqual({ periodo: "custom", de: "2026-10-01", ate: "2026-10-05" });
+  });
+
+  it("link antigo só com de/ate (dois campos de data) vira personalizado", () => {
+    const p = periodFromUrl({ periodo: "", de: "2026-10-01", ate: "2026-10-05" });
+    expect(p).toMatchObject({ preset: "custom", customFrom: "2026-10-01", customTo: "2026-10-05" });
+  });
+
+  it("uma ponta só vale pelas duas: o seletor não tem intervalo aberto", () => {
+    expect(periodFromUrl({ periodo: "", de: "2026-10-01", ate: "" })).toMatchObject({
+      customFrom: "2026-10-01",
+      customTo: "2026-10-01",
+    });
+    expect(periodFromUrl({ periodo: "", de: "", ate: "2026-10-05" })).toMatchObject({
+      customFrom: "2026-10-05",
+      customTo: "2026-10-05",
+    });
+  });
+
+  it("atalho desconhecido ou personalizado sem data cai em todas as datas", () => {
+    expect(periodFromUrl({ periodo: "semana-que-vem", de: "", ate: "" })).toBeNull();
+    expect(periodFromUrl({ periodo: "custom", de: "", ate: "" })).toBeNull();
   });
 });

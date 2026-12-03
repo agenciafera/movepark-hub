@@ -267,3 +267,37 @@ export function pruneLocations(selected: string[], options: LocationOption[]): s
   const kept = selected.filter((id) => alive.has(id));
   return kept.length === selected.length ? selected : kept;
 }
+
+/** Chaves do período quando ele mora no endereço da tela (`useUrlFilters`). */
+export type PeriodUrl = { periodo: string; de: string; ate: string };
+
+const PRESETS = new Set<string>(PERIOD_OPTIONS.map((o) => o.value));
+
+/**
+ * Período guardado na URL de uma lista (03/12/2026). `periodo` leva o atalho (`today`, `last7`…)
+ * e `de`/`ate` levam as duas pontas do personalizado. Nada preenchido quer dizer "todas as
+ * datas", que é o padrão das listas de reserva: o pátio abre a tela e vê quem chega, sem recorte.
+ *
+ * Link antigo só com `de`/`ate` (os dois campos de data que o seletor substituiu) vira
+ * personalizado; com uma ponta só, o dia vale pelas duas, porque o seletor não tem intervalo
+ * aberto.
+ */
+export function periodFromUrl(url: PeriodUrl): PeriodState | null {
+  const de = url.de || url.ate;
+  const ate = url.ate || url.de;
+  if (url.periodo === "custom" || (!url.periodo && de)) {
+    if (!de) return null;
+    return { ...DEFAULT_PERIOD, preset: "custom", customFrom: de, customTo: ate, compare: "none" };
+  }
+  if (!PRESETS.has(url.periodo)) return null;
+  return { ...DEFAULT_PERIOD, preset: url.periodo as PeriodPreset, compare: "none" };
+}
+
+/** O inverso: o que vai para o endereço. `null` limpa as três chaves (todas as datas). */
+export function periodToUrl(state: PeriodState | null): PeriodUrl {
+  if (!state) return { periodo: "", de: "", ate: "" };
+  if (state.preset === "custom") {
+    return { periodo: "custom", de: state.customFrom ?? "", ate: state.customTo ?? "" };
+  }
+  return { periodo: state.preset, de: "", ate: "" };
+}

@@ -15,7 +15,14 @@ import {
 } from "@/features/bookings/bookingFilterOptions";
 import { ExtraBookingFilters } from "@/features/bookings/ExtraBookingFilters";
 import type { PaymentMethodFilter } from "@/features/bookings/bookingList.logic";
-import { Input } from "@/components/ui/input";
+import { PeriodPicker } from "@/features/manager-filters/PeriodPicker";
+import {
+  DEFAULT_PERIOD,
+  periodFromUrl,
+  periodToUrl,
+  resolvePeriod,
+} from "@/features/manager-filters/managerFilters.logic";
+import { Label } from "@/components/ui/label";
 import {
   BookingFiltersPanel,
   COMPACT_FIELD,
@@ -55,6 +62,9 @@ const FILTROS = {
   q: "",
   status: "all",
   origem: "all",
+  // Check-in: o atalho do seletor de período em `periodo` e as pontas do personalizado em
+  // `de`/`ate` (as mesmas chaves dos dois campos de data que ele substituiu em 03/12/2026).
+  periodo: "",
   de: "",
   ate: "",
   unidade: "all",
@@ -80,8 +90,13 @@ export default function OperatorBookings() {
   const search = f.q;
   const status = f.status as BookingStatus | "all";
   const source = f.origem as SourceFilter;
-  const from = f.de;
-  const to = f.ate;
+  // Sem período no endereço a lista mostra todas as datas: o pátio abre e vê quem chega.
+  const period = React.useMemo(() => periodFromUrl(f), [f]);
+  const range = React.useMemo(() => (period ? resolvePeriod(period) : null), [period]);
+  // `from` inclusivo e `to` exclusivo (00:00 do dia seguinte); a RPC compara com `<=`, então a
+  // ponta final recua um instante para o check-in marcado à meia-noite seguinte ficar de fora.
+  const from = range?.from.toISOString();
+  const to = range ? new Date(range.to.getTime() - 1).toISOString() : undefined;
   const unidade = f.unidade;
   // Na URL a página conta a partir de 1, como quem lê; na consulta, a partir de 0.
   const page = Math.max(0, (Number(f.pagina) || 1) - 1);
@@ -126,8 +141,8 @@ export default function OperatorBookings() {
       affiliated: hasWl ? yesNoParam(f.afiliado) : undefined,
       // filtra por data de check-in (inclui o dia inteiro do "até")
       dateField: "check_in_at",
-      from: from ? `${from}T00:00:00` : undefined,
-      to: to ? `${to}T23:59:59` : undefined,
+      from,
+      to,
       page,
       pageSize: PAGE_SIZE,
     }),
@@ -216,29 +231,22 @@ export default function OperatorBookings() {
         primaryClassName={unidades.length > 1 ? "desktop:grid-cols-6" : "desktop:grid-cols-5"}
         primary={
           <>
-            <fieldset className="col-span-2 flex min-w-0 flex-col gap-1">
-              <legend className="mb-1 text-caption text-muted">Check-in entre</legend>
-              <div className="flex items-center gap-2">
-                <Input
-                  id="from"
-                  type="date"
-                  aria-label="Check-in de"
-                  value={from}
-                  onChange={(e) => set({ de: e.target.value })}
-                  className={`${COMPACT_FIELD} min-w-0 px-2`}
-                />
-                <span className="text-caption text-muted">e</span>
-                <Input
-                  id="to"
-                  type="date"
-                  aria-label="Check-in até"
-                  value={to}
-                  min={from || undefined}
-                  onChange={(e) => set({ ate: e.target.value })}
-                  className={`${COMPACT_FIELD} min-w-0 px-2`}
-                />
-              </div>
-            </fieldset>
+            <div className="col-span-2 flex min-w-0 flex-col gap-1">
+              <Label htmlFor="booking-period">Check-in</Label>
+              <PeriodPicker
+                id="booking-period"
+                value={period ?? DEFAULT_PERIOD}
+                onChange={(p) => set(periodToUrl(p))}
+                showCompare={false}
+                allDates={{
+                  active: !period,
+                  label: "Todas as datas",
+                  hint: "Sem recorte de check-in",
+                  onPick: () => set(periodToUrl(null)),
+                }}
+                className={`${COMPACT_FIELD} w-full`}
+              />
+            </div>
             <FilterSelect
               id="booking-status"
               label="Status"

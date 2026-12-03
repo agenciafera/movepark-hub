@@ -354,3 +354,63 @@ describe("OperatorBookings · filtros no endereço (13/10/2026)", () => {
     expect(screen.queryByLabelText("Afiliado")).not.toBeInTheDocument();
   });
 });
+
+/**
+ * Check-in pelo seletor de período (03/12/2026): o mesmo do dashboard, no lugar dos dois campos de
+ * data. O operador preenchia a entrada, a saída ficava vazia e a lista não filtrava; agora o
+ * atalho aplica na hora e o intervalo fecha em dois cliques.
+ */
+describe("OperatorBookings · check-in pelo seletor de período (03/12/2026)", () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  it("abre em todas as datas: nada de recorte de check-in na consulta", () => {
+    setup({ hasWl: false, rows: [] });
+    expect(screen.getByLabelText("Check-in")).toHaveTextContent("Todas as datas");
+    const f = vi.mocked(useBookingsPage).mock.calls.at(-1)![0];
+    expect(f.from).toBeUndefined();
+    expect(f.to).toBeUndefined();
+    expect(screen.getByRole("button", { name: "Limpar filtros" })).toBeDisabled();
+  });
+
+  it("um clique no atalho já recorta pelo check-in, sem esperar segunda data", async () => {
+    setup({ hasWl: false, rows: [] });
+    await userEvent.click(screen.getByLabelText("Check-in"));
+    await userEvent.click(await screen.findByRole("button", { name: "Hoje" }));
+    const f = vi.mocked(useBookingsPage).mock.calls.at(-1)![0];
+    expect(f.dateField).toBe("check_in_at");
+    expect(f.from).toBeDefined();
+    expect(f.to).toBeDefined();
+    // `from` abre o dia e `to` fecha um instante antes do dia seguinte (a RPC compara com `<=`).
+    const from = new Date(f.from!);
+    const to = new Date(f.to!);
+    expect(from.getHours()).toBe(0);
+    expect(to.getTime() - from.getTime()).toBe(24 * 60 * 60 * 1000 - 1);
+    expect(screen.getByLabelText("Check-in")).toHaveTextContent("Hoje");
+    expect(screen.getByRole("button", { name: "Limpar filtros" })).toBeEnabled();
+  });
+
+  it("o atalho viaja no endereço e volta do F5", () => {
+    setup({ hasWl: false, rows: [], route: "/operator/bookings?periodo=thisMonth" });
+    expect(screen.getByLabelText("Check-in")).toHaveTextContent("Este mês");
+    expect(vi.mocked(useBookingsPage).mock.calls.at(-1)![0].from).toBeDefined();
+  });
+
+  it("link antigo com de/ate (campos de data) segue valendo como intervalo", () => {
+    setup({ hasWl: false, rows: [], route: "/operator/bookings?de=2026-10-01&ate=2026-10-05" });
+    const f = vi.mocked(useBookingsPage).mock.calls.at(-1)![0];
+    expect(new Date(f.from!).getDate()).toBe(1);
+    // Ponta final inclusiva: o dia 5 inteiro entra.
+    expect(new Date(f.to!).getDate()).toBe(5);
+    expect(new Date(f.to!).getHours()).toBe(23);
+    expect(screen.getByLabelText("Check-in")).toHaveTextContent("1 a 5 out 2026");
+  });
+
+  it("'Todas as datas' tira o recorte e limpa o endereço", async () => {
+    setup({ hasWl: false, rows: [], route: "/operator/bookings?periodo=last7" });
+    await userEvent.click(screen.getByLabelText("Check-in"));
+    await userEvent.click(await screen.findByRole("button", { name: "Todas as datas" }));
+    const f = vi.mocked(useBookingsPage).mock.calls.at(-1)![0];
+    expect(f.from).toBeUndefined();
+    expect(screen.getByRole("button", { name: "Limpar filtros" })).toBeDisabled();
+  });
+});
