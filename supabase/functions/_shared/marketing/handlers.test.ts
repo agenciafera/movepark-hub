@@ -176,3 +176,45 @@ Deno.test("salvar modelo válido grava pelo RPC auditado com o ator", async () =
   assertEquals(c?.args.p_name, "Abandono");
   assertEquals((c?.args.p_actor as { kind: string }).kind, "api_key");
 });
+
+Deno.test("gasto da operação sai da RPC de custo", async () => {
+  const db = bancoFalso({ marketing_cost_overview: { mes: { custo_brl: 0.0017 } } });
+  const r = await callMarketing(db, ator, "marketing_get_costs", {}, semAviso);
+  assertEquals(r, { mes: { custo_brl: 0.0017 } });
+  assertEquals(db.chamadas[0].fn, "marketing_cost_overview");
+});
+
+Deno.test("apagar modelo vai pela RPC auditada com o ator", async () => {
+  const db = bancoFalso();
+  const r = await callMarketing(db, ator, "marketing_delete_email_model", { model_id: "m-1" }, semAviso);
+  assertEquals(r, { ok: true });
+  assertEquals(db.chamadas[0].fn, "marketing_delete_email_model");
+  assertEquals(db.chamadas[0].args.p_model_id, "m-1");
+});
+
+Deno.test("lead de contato que não está na base é recusado com o caminho", async () => {
+  const db = bancoFalso();
+  await assertRejects(
+    () => callMarketing(db, ator, "marketing_create_lead", { email: "ninguem@ex.com" }, semAviso),
+    Error,
+    "Contato não encontrado",
+  );
+});
+
+Deno.test("coluna de lead desconhecida é recusada antes de gravar", async () => {
+  const db = bancoFalso();
+  await assertRejects(
+    () => callMarketing(db, ator, "marketing_set_lead_columns", { columns: ["email", "senha"] }, semAviso),
+    Error,
+    "Coluna desconhecida: senha.",
+  );
+});
+
+Deno.test("etapa com cor fora do formato é recusada antes de gravar", async () => {
+  const db = bancoFalso();
+  await assertRejects(
+    () => callMarketing(db, ator, "marketing_save_lead_stages", { stages: [{ name: "Quente", color: "red", sort_order: 6 }] }, semAviso),
+    Error,
+    "#rrggbb",
+  );
+});

@@ -236,3 +236,14 @@ describe("e-mail em blocos no chat", () => {
     expect(rotuloDaTool("marketing_preview_email", "pronta")).toBe("Montou a prévia do e-mail");
   });
 });
+
+describe("ferramentas que fecham a tela (03/12/2026)", () => {
+  it("quadro de leads e modelo apagado viram gravação com link", () => {
+    for (const t of ["marketing_create_lead", "marketing_save_lead_stages", "marketing_set_lead_columns", "marketing_sync_contacts"]) {
+      expect(grupoDaTool(t)).toBe("gravacao");
+      expect(linkDaGravacao(t, {}, {})).toEqual({ rotulo: "Abrir os leads", href: "/manager/marketing/leads" });
+    }
+    expect(linkDaGravacao("marketing_delete_email_model", {}, { ok: true })?.href).toBe("/manager/marketing/modelos");
+    expect(rotuloDaTool("marketing_get_costs", "pronta")).toBe("Somou o gasto");
+  });
+});

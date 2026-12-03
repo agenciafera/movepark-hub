@@ -87,6 +87,11 @@ const GRUPOS: Record<string, Grupo> = {
   marketing_preview_email: "mensagem",
   marketing_save_email_model: "gravacao",
   marketing_send_test: "teste",
+  marketing_delete_email_model: "gravacao",
+  marketing_sync_contacts: "gravacao",
+  marketing_create_lead: "gravacao",
+  marketing_save_lead_stages: "gravacao",
+  marketing_set_lead_columns: "gravacao",
 };
 
 export function grupoDaTool(nome: string): Grupo {
@@ -157,6 +162,24 @@ const ROTULOS: Record<string, [string, string, string]> = {
     "Não conseguiu montar a prévia do e-mail",
   ],
   marketing_save_email_model: ["Salvando o modelo…", "Salvou o modelo", "Não conseguiu salvar o modelo"],
+  marketing_delete_email_model: ["Apagando o modelo…", "Apagou o modelo", "Não conseguiu apagar o modelo"],
+  marketing_get_costs: ["Somando o gasto…", "Somou o gasto", "Não conseguiu somar o gasto"],
+  marketing_sync_contacts: [
+    "Atualizando os contatos…",
+    "Atualizou os contatos",
+    "Não conseguiu atualizar os contatos",
+  ],
+  marketing_create_lead: ["Criando o lead…", "Criou o lead", "Não conseguiu criar o lead"],
+  marketing_save_lead_stages: [
+    "Mudando as etapas do quadro…",
+    "Mudou as etapas do quadro",
+    "Não conseguiu mudar as etapas",
+  ],
+  marketing_set_lead_columns: [
+    "Mudando as colunas dos leads…",
+    "Mudou as colunas dos leads",
+    "Não conseguiu mudar as colunas",
+  ],
   marketing_set_dispatch_enabled: [
     "Preparando a mudança da chave geral…",
     "Preparou a mudança da chave geral",
@@ -220,7 +243,13 @@ export function linkDaGravacao(
     case "marketing_set_dispatch_config":
       return { rotulo: "Abrir as campanhas", href: "/manager/marketing/campanhas" };
     case "marketing_save_email_model":
+    case "marketing_delete_email_model":
       return { rotulo: "Abrir os modelos", href: "/manager/marketing/modelos" };
+    case "marketing_create_lead":
+    case "marketing_save_lead_stages":
+    case "marketing_set_lead_columns":
+    case "marketing_sync_contacts":
+      return { rotulo: "Abrir os leads", href: "/manager/marketing/leads" };
     default:
       return null;
   }

@@ -35,10 +35,12 @@ export const MARKETING_HANDLED = [
   "marketing_list_leads", "marketing_list_coupons", "marketing_get_dispatch_config",
   "marketing_get_opportunities", "marketing_get_breakdown", "marketing_get_trend",
   "marketing_get_calendar", "marketing_measure_campaign", "marketing_simulate_campaign",
-  "marketing_list_email_models", "marketing_preview_email",
+  "marketing_list_email_models", "marketing_preview_email", "marketing_get_costs",
   "marketing_save_segment", "marketing_delete_segment", "marketing_save_campaign",
   "marketing_set_campaign_status", "marketing_move_lead", "marketing_save_coupon",
-  "marketing_set_coupon_active", "marketing_set_dispatch_config", "marketing_send_test", "marketing_save_email_model", "marketing_run_campaign",
+  "marketing_set_coupon_active", "marketing_set_dispatch_config", "marketing_send_test", "marketing_save_email_model", "marketing_delete_email_model",
+  "marketing_sync_contacts", "marketing_create_lead", "marketing_save_lead_stages", "marketing_set_lead_columns",
+  "marketing_run_campaign",
   "marketing_set_dispatch_enabled",
 ] as const;
 
@@ -66,6 +68,24 @@ function contactKeyFrom(a: Record<string, unknown>): string {
   if (a.email) return String(a.email).trim().toLowerCase();
   if (a.phone) return String(a.phone).replace(/\D/g, "");
   throw new Error("Informe email, phone ou contact_key.");
+}
+
+// Espelho de LEAD_COLUMNS (src/features/marketing/leadColumns.logic.ts): as colunas que a lista de
+// leads sabe mostrar. Mudou lá, muda aqui.
+const COLUNAS_DE_LEAD = [
+  "display_name", "email", "phone", "location_name", "stage_name", "cohort", "growth_stage",
+  "bookings_count", "total_spent", "avg_ticket", "days_since_last", "subscription_candidate",
+  "vehicle_model", "value_cents", "source", "created_at",
+];
+
+async function quadroDoConsumidor(db: Db): Promise<{ id: string; column_prefs: unknown }> {
+  const { data, error } = await db.from("marketing_pipeline")
+    .select("id, column_prefs")
+    .eq("is_default", true)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("Quadro de leads não encontrado.");
+  return data;
 }
 
 async function audit(
@@ -319,6 +339,9 @@ export async function callMarketing(
       return { channel: "email", subject: r.subject, body: r.html, problemas: r.problemas };
     }
 
+    case "marketing_get_costs":
+      return await rpc(db, "marketing_cost_overview");
+
     case "marketing_simulate_campaign":
       return await (deps.simular ?? simularCampanha)(db, String(a.campaign_id), actor);
 
@@ -562,6 +585,104 @@ export async function callMarketing(
         p_actor: ator,
       });
       return { model_id: id };
+    }
+
+    case "marketing_delete_email_model":
+      await rpc(db, "marketing_delete_email_model", { p_model_id: String(a.model_id), p_actor: ator });
+      return { ok: true };
+
+    case "marketing_sync_contacts": {
+      const r = await rpc(db, "marketing_sync_contacts");
+      await audit(db, actor, "contacts.sync", "marketing_contact", null, null, r);
+      return r;
+    }
+
+    case "marketing_create_lead": {
+      const chave = contactKeyFrom(a);
+      const { data: contato, error } = await db.from("marketing_contact")
+        .select("id")
+        .eq("contact_key", chave)
+        .is("deleted_at", null)
+        .maybeSingle();
+      if (error) throw error;
+      if (!contato) throw new Error("Contato não encontrado na base de marketing. Rode marketing_sync_contacts se ele reservou há pouco.");
+      const quadro = await quadroDoConsumidor(db);
+      const { data: etapa } = await db.from("marketing_pipeline_stage")
+        .select("id")
+        .eq("pipeline_id", quadro.id)
+        .eq("stage_key", txt(a.stage_key) ?? "descoberta")
+        .maybeSingle();
+      if (!etapa) {
+        throw new Error("Etapa não encontrada. Use descoberta, interesse, reserva_iniciada, cliente ou perdido.");
+      }
+      const linha = {
+        pipeline_id: quadro.id,
+        stage_id: etapa.id,
+        contact_id: contato.id,
+        location_id: txt(a.location_id),
+        title: txt(a.title),
+        value_cents: Math.max(0, Math.round(num(a.value_cents) ?? 0)),
+        source: "assistente",
+      };
+      const { data: lead, error: insErr } = await db.from("marketing_lead").insert(linha).select("id").single();
+      if (insErr) throw insErr;
+      await audit(db, actor, "lead.create", "marketing_lead", lead.id, null, linha);
+      return { lead_id: lead.id };
+    }
+
+    case "marketing_save_lead_stages": {
+      const etapas = Array.isArray(a.stages) ? (a.stages as Array<Record<string, unknown>>) : [];
+      if (etapas.length === 0) throw new Error("Informe as etapas.");
+      for (const e of etapas) {
+        const nome = String(e.name ?? "").trim();
+        if (!nome || nome.length > 40) throw new Error("Toda etapa precisa de nome, com até 40 letras.");
+        if (e.color !== undefined && !/^#[0-9a-f]{6}$/i.test(String(e.color))) {
+          throw new Error("A cor da etapa vai no formato #rrggbb.");
+        }
+      }
+      const quadro = await quadroDoConsumidor(db);
+      const { data: antes } = await db.from("marketing_pipeline_stage")
+        .select("id, stage_key, name, color, sort_order")
+        .eq("pipeline_id", quadro.id);
+      const porChave = new Map(((antes ?? []) as Array<{ id: string; stage_key: string | null }>)
+        .filter((x) => x.stage_key)
+        .map((x) => [x.stage_key as string, x.id]));
+      for (const e of etapas) {
+        const campos = {
+          name: String(e.name).trim(),
+          sort_order: Math.round(Number(e.sort_order) || 0),
+          ...(e.color !== undefined ? { color: String(e.color) } : {}),
+        };
+        if (e.stage_key) {
+          const id = porChave.get(String(e.stage_key));
+          if (!id) throw new Error(`Etapa ${String(e.stage_key)} não existe neste quadro.`);
+          const { error } = await db.from("marketing_pipeline_stage").update(campos).eq("id", id);
+          if (error) throw error;
+        } else {
+          const { error } = await db.from("marketing_pipeline_stage").insert({ pipeline_id: quadro.id, ...campos });
+          if (error) throw error;
+        }
+      }
+      const { data: depois } = await db.from("marketing_pipeline_stage")
+        .select("id, stage_key, name, color, sort_order")
+        .eq("pipeline_id", quadro.id);
+      await audit(db, actor, "pipeline.stages", "marketing_pipeline", quadro.id, antes, depois);
+      return { etapas: depois };
+    }
+
+    case "marketing_set_lead_columns": {
+      const colunas = Array.isArray(a.columns) ? a.columns.map(String) : [];
+      const desconhecidas = colunas.filter((c) => !COLUNAS_DE_LEAD.includes(c));
+      if (desconhecidas.length > 0) throw new Error(`Coluna desconhecida: ${desconhecidas.join(", ")}.`);
+      // O nome é a âncora da linha: fica sempre, na frente.
+      const finais = ["display_name", ...colunas.filter((c) => c !== "display_name")];
+      const quadro = await quadroDoConsumidor(db);
+      const { error } = await db.from("marketing_pipeline").update({ column_prefs: finais }).eq("id", quadro.id);
+      if (error) throw error;
+      await audit(db, actor, "pipeline.columns", "marketing_pipeline", quadro.id, { column_prefs: quadro.column_prefs }, {
+        column_prefs: finais,
+      });
+      return { colunas: finais };
     }
 
     case "marketing_send_test":

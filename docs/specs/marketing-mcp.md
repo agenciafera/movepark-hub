@@ -146,6 +146,7 @@ entre registros" em `mcp.md`).
 | `marketing_get_campaign` | `campaign_id` | Fluxo, segmento, estacionamento (empresa e unidades), matrículas por status, problemas de prontidão (inclusive falta de estacionamento), últimas mensagens e gasto (`marketing_campaign_cost`) |
 | `marketing_list_email_models` | nada | Modelos de e-mail de campanha (nome, descrição, assunto, pré-texto, blocos). Ver [email-de-campanha-em-blocos.md](./email-de-campanha-em-blocos.md) |
 | `marketing_preview_email` | `subject`, `preheader?`, `blocks` ou `campaign_id` + `node_id` | O e-mail montado pelo montador do envio (`{ channel, subject, body }`, desenhado no chat), com uma pessoa real do estacionamento da campanha, e os problemas dos blocos |
+| `marketing_get_costs` | nada | Gasto com envio: no mês e desde o começo, mensagens, média por campanha e por mensagem, e a base de preço (`marketing_cost_overview`) |
 | `marketing_simulate_campaign` | `campaign_id` | Teste de mesa sem gravar nada: estacionamento, quem entra contra o teto por execução, quem recebe o quê, quem fica de fora e por quê, exemplo montado, custo previsto e gasto. Ver [marketing-automation.md](./marketing-automation.md) § 7.6 |
 | `marketing_render_message` | `campaign_id`, `node_id`, `contact_key?` | Assunto e corpo montados para um contato, sem enviar |
 | `marketing_list_leads` | `stage_key?`, `location_ids?`, `search?` | Cartões do quadro |
@@ -174,6 +175,11 @@ leem só `marketing_*` e `booking`, e nunca `wl_booking`.
 | `marketing_set_coupon_active` | `coupon_id`, `active` | Pausa ou reativa |
 | `marketing_set_dispatch_config` | `test_recipient?`, `daily_cap?` | Destinatário de ensaio e teto diário. O remetente e o teto por execução não mudam por aqui |
 | `marketing_save_email_model` | `model_id?`, `name`, `description?`, `subject`, `preheader?`, `blocks` | Cria ou edita um modelo de e-mail (RPC auditada). Bloco inválido volta como problema e não grava |
+| `marketing_delete_email_model` | `model_id` | Apaga um modelo de e-mail (RPC auditada, soft delete). Campanha que já usou fica com a cópia dela |
+| `marketing_sync_contacts` | nada | Atualiza a base de contatos a partir das reservas (`marketing_sync_contacts`, que desde 03/12/2026 aceita o service_role pela trava comum) |
+| `marketing_create_lead` | `email` ou `phone` ou `contact_key`, `stage_key?`, `location_id?`, `title?`, `value_cents?` | Põe o contato no quadro de leads do consumidor, com origem "assistente" e auditoria |
+| `marketing_save_lead_stages` | `stages[]` (`stage_key?`, `name`, `color?`, `sort_order`) | Edita nome, cor e ordem das etapas e cria etapa nova. Não apaga nem troca `stage_key` |
+| `marketing_set_lead_columns` | `columns[]` | Colunas da lista de leads (as de `LEAD_COLUMNS`), com o nome sempre na frente |
 | `marketing_send_test` | `campaign_id`, `to?`, `contact_key?` | Manda os e-mails da campanha para um endereço da lista fechada `marketing_test_addresses`, com `[Teste]` no assunto. Recusa qualquer outro endereço; não matricula nem conta no teto do dia ([marketing-automation.md](./marketing-automation.md) § 7.7) |
 
 ### Disparo (`marketing:dispatch`)

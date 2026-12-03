@@ -142,6 +142,13 @@ export const MARKETING_TOOLS: MarketingToolDef[] = [
     inputSchema: obj({ campaign_id: UUID, node_id: S, subject: S, preheader: S, blocks: BLOCOS }),
   },
   {
+    name: "marketing_get_costs",
+    scope: "marketing:read",
+    description:
+      "Gasto com envio de campanha: no mês (desde o dia 1, horário de Brasília) e desde o começo, com mensagens enviadas, média por campanha e por mensagem, e a base de preço usada (e-mail, WhatsApp, dólar e data da cotação). O gasto de uma campanha só sai em marketing_get_campaign.",
+    inputSchema: obj({}),
+  },
+  {
     name: "marketing_simulate_campaign",
     scope: "marketing:read",
     description:
@@ -328,6 +335,60 @@ export const MARKETING_TOOLS: MarketingToolDef[] = [
       { model_id: UUID, name: S, description: S, subject: S, preheader: S, blocks: BLOCOS },
       ["name", "subject", "blocks"],
     ),
+  },
+  {
+    name: "marketing_delete_email_model",
+    scope: "marketing:write",
+    description: "Apaga um modelo de e-mail (o registro fica, marcado como apagado, com auditoria). Campanha que já usou o modelo não muda: ela tem a própria cópia dos blocos.",
+    inputSchema: obj({ model_id: UUID }, ["model_id"]),
+  },
+  {
+    name: "marketing_sync_contacts",
+    scope: "marketing:write",
+    description: "Atualiza a base de contatos de marketing a partir das reservas: cria quem ainda não está nela e atualiza nome, e-mail e telefone. Devolve quantos entraram e quantos mudaram. É o mesmo botão de sincronizar da tela.",
+    inputSchema: obj({}),
+  },
+  {
+    name: "marketing_create_lead",
+    scope: "marketing:write",
+    description: "Põe um contato no quadro de leads do consumidor, na etapa pedida (stage_key: descoberta, interesse, reserva_iniciada, cliente ou perdido; padrão descoberta). O contato precisa existir na base (veja marketing_get_contact ou rode marketing_sync_contacts).",
+    inputSchema: obj(
+      {
+        email: S,
+        phone: S,
+        contact_key: S,
+        stage_key: S,
+        location_id: UUID,
+        title: S,
+        value_cents: { ...INT, description: "Valor estimado do lead, em centavos." },
+      },
+    ),
+  },
+  {
+    name: "marketing_save_lead_stages",
+    scope: "marketing:write",
+    description: "Edita as etapas do quadro de leads: nome, cor (#rrggbb) e ordem das existentes (pela stage_key) e cria etapa nova (sem stage_key). Não apaga etapa nem troca a stage_key, que o sincronismo do checkout usa.",
+    inputSchema: obj(
+      {
+        stages: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: { stage_key: S, name: S, color: S, sort_order: INT },
+            required: ["name", "sort_order"],
+            additionalProperties: false,
+          },
+        },
+      },
+      ["stages"],
+    ),
+  },
+  {
+    name: "marketing_set_lead_columns",
+    scope: "marketing:write",
+    description:
+      "Escolhe as colunas da lista de leads, na ordem: display_name (sempre), email, phone, location_name, stage_name, cohort, growth_stage, bookings_count, total_spent, avg_ticket, days_since_last, subscription_candidate, vehicle_model, value_cents, source, created_at.",
+    inputSchema: obj({ columns: { type: "array", items: S } }, ["columns"]),
   },
   {
     name: "marketing_send_test",

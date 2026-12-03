@@ -279,6 +279,20 @@ Regras **fixas** do projeto, não sugestões. Se algo conflitar com elas, **siga
   `supabase/migrations/20261201150000_integracoes_cloudpark.sql` + Edges `integration-deliver` e
   `integration-test`; ver [`docs/specs/integracoes.md`](docs/specs/integracoes.md).
 
+- **ADR-012 · Toda capacidade da tela nasce também como ferramenta de IA (03/12/2026, decisão do
+  Kallef).** O rumo do Hub é centralizar a operação nos agentes de IA. A tela continua, mas tudo que
+  ela faz um agente tem que conseguir fazer pela ferramenta do MCP da superfície certa (`/manager`,
+  `/marketing`, `/operator`, `/customer`). Toda RPC ou gravação de tabela nova chamada por um
+  `api.ts` de `src/features` nasce, **na mesma entrega**, com a tool que faz o mesmo pelas mesmas
+  RPCs e travas do servidor (nunca um caminho paralelo), documentada como a ADR-003 manda. O guarda
+  [`src/features/ferramentas-de-ia.contract.test.ts`](src/features/ferramentas-de-ia.contract.test.ts)
+  reprova capacidade nova sem tool; o que já existia em 03/12/2026 sem tool está na lista
+  `SO_NA_TELA` do mesmo arquivo, que **só encolhe** (126 itens naquele dia). Exceção só por decisão
+  explícita, com data e motivo na linha. Ação de disparo, dinheiro ou irreversível segue o padrão do
+  assistente de marketing: a IA propõe e a pessoa confirma num cartão. Trava que existe para conter a
+  própria IA continua fora do alcance dela de propósito (o teto por execução e o remetente do
+  marketing só mudam na tela). Ver [`docs/specs/marketing-mcp.md`](docs/specs/marketing-mcp.md).
+
 ## Comandos
 
 Sempre via **bun**:
