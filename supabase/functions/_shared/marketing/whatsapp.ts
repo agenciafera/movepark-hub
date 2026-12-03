@@ -10,6 +10,7 @@ import { type ButtonParams, type WhatsAppConfig, whatsappConfigFromEnv } from ".
 import { type ComponenteMeta, listarTemplatesDaMeta } from "../whatsapp-meta.ts";
 import { type BaseDeCusto, custoPorMensagem } from "./custo.ts";
 import { type Canvas, type CanvasNode, renderMergeTags } from "./engine.ts";
+import { alertarMudancasDoWhatsApp } from "./alerta.ts";
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -337,7 +338,13 @@ export type ResultadoDaSincronizacao = {
  */
 export async function sincronizarTemplates(
   admin: Db,
-  deps: { cfg?: WhatsAppConfig | null; wabaId?: string | null; fetcher?: typeof fetch } = {},
+  deps: {
+    cfg?: WhatsAppConfig | null;
+    wabaId?: string | null;
+    fetcher?: typeof fetch;
+    /** Aviso à equipe do que mudou (aprovado, recusado, reclassificado...). Os testes trocam. */
+    alertar?: typeof alertarMudancasDoWhatsApp;
+  } = {},
 ): Promise<ResultadoDaSincronizacao> {
   // @ts-expect-error - Deno env
   const cfg = deps.cfg ?? whatsappConfigFromEnv((k: string) => Deno.env.get(k));
@@ -419,6 +426,11 @@ export async function sincronizarTemplates(
       const { error: e3 } = await admin.from("whatsapp_template_event").insert(eventos);
       if (e3) console.warn("[whatsapp] histórico da sincronização falhou:", e3.message);
     }
+    // O evento em tempo real e a sincronização avisam só o que mudou no catálogo: quem chegar
+    // primeiro avisa, o outro já encontra o valor novo.
+    await (deps.alertar ?? alertarMudancasDoWhatsApp)(admin, {
+      templates: resultado.mudaram.map((m) => ({ template: m.template, idioma: null, campo: m.campo, de: m.de, para: m.para })),
+    });
   }
 
   const vistos = new Set(daMeta.map((t) => chave(t.name, t.language)));

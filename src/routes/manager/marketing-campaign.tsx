@@ -50,14 +50,8 @@ import type { SegmentGroup } from "@/features/marketing/segmentBuilder.logic";
 import { EMPTY_DEFINITION } from "@/features/marketing/segmentBuilder.logic";
 import { useFullscreen } from "@/components/shared/useFullscreen";
 import { formatDateTime } from "@/lib/format";
+import { estadoDaMensagem, linhaDaEntrega } from "@/features/marketing/whatsapp.logic";
 
-const STATUS_MENSAGEM: Record<string, string> = {
-  queued: "Na fila",
-  sent: "Enviada",
-  failed: "Falhou",
-  skipped: "Segurada",
-  suppressed: "Bloqueada",
-};
 
 /**
  * Editor de uma campanha: fluxo, público e histórico de mensagens.
@@ -453,6 +447,9 @@ export default function ManagerMarketingCampaign() {
                 rotulo="Média por mensagem"
                 valor={reais(gasto.data?.media_por_mensagem_brl ?? 0)}
               />
+              {linhaDaEntrega(gasto.data) && (
+                <PanelStat rotulo="WhatsApp na Meta" valor={linhaDaEntrega(gasto.data)!} />
+              )}
             </div>
           )}
           {mensagens.isLoading ? (
@@ -484,7 +481,7 @@ export default function ManagerMarketingCampaign() {
                         </TableCell>
                         <TableCell>{m.to_address || "-"}</TableCell>
                         <TableCell className="max-w-[280px] truncate">{m.subject || "-"}</TableCell>
-                        <TableCell>{STATUS_MENSAGEM[m.status] ?? m.status}</TableCell>
+                        <TableCell>{estadoDaMensagem(m)}</TableCell>
                         <TableCell className="max-w-[260px] truncate text-muted">
                           {m.error || "-"}
                         </TableCell>

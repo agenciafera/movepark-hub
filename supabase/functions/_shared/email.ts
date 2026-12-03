@@ -1508,6 +1508,54 @@ export function tplMarketingDispatchEnabled(i: {
   };
 }
 
+/**
+ * Aviso à equipe quando a Meta muda um template do WhatsApp (aprova, recusa, pausa, reclassifica,
+ * baixa a qualidade) ou o número (sinalizado, limite rebaixado). Fase 2 de
+ * docs/specs/whatsapp-meta-templates.md.
+ */
+export function tplWhatsAppMudancas(i: {
+  templates: Array<{ template: string; idioma: string | null; campo: "status" | "categoria" | "qualidade"; de: string | null; para: string; motivo?: string | null }>;
+  numero: Array<{ evento: string; numero: string | null; limite: string | null }>;
+  quando: string;
+}): { subject: string; html: string } {
+  const R: Record<string, string> = {
+    APPROVED: "aprovado", REJECTED: "recusado", PAUSED: "pausado", DISABLED: "desativado",
+    MARKETING: "marketing", UTILITY: "utilidade", AUTHENTICATION: "autenticação",
+    GREEN: "verde", YELLOW: "amarela", RED: "vermelha",
+  };
+  const r = (v: string | null) => (v ? (R[v.toUpperCase()] ?? v.toLowerCase()) : "");
+  const linha = (t: (typeof i.templates)[number]) => {
+    const nome = `<strong>${escapeHtml(t.template)}</strong>`;
+    if (t.campo === "status") {
+      const motivo = t.motivo ? ` Motivo: ${escapeHtml(t.motivo)}.` : "";
+      return t.para === "APPROVED"
+        ? `${nome} foi aprovado pela Meta e já pode ir para campanha.`
+        : `${nome} está ${r(t.para)} na Meta e não sai em campanha.${motivo}`;
+    }
+    if (t.campo === "categoria") {
+      return `${nome} mudou de ${r(t.de) || "categoria"} para ${r(t.para)}. O custo por mensagem acompanha a categoria nova.`;
+    }
+    return `A qualidade de ${nome} caiu para ${r(t.para)}. Se continuar caindo, a Meta pausa o template.`;
+  };
+  const doNumero = (n: (typeof i.numero)[number]) =>
+    n.evento === "FLAGGED"
+      ? `O número ${escapeHtml(n.numero ?? "")} foi sinalizado pela Meta por qualidade baixa. Diminua o volume de marketing até voltar ao verde.`
+      : `A Meta rebaixou o limite de envio do número ${escapeHtml(n.numero ?? "")}${n.limite ? ` para ${escapeHtml(n.limite)}` : ""}.`;
+  const itens = [...i.templates.map(linha), ...i.numero.map(doNumero)]
+    .map((t) => `<li style="margin:0 0 8px">${t}</li>`)
+    .join("");
+  const total = i.templates.length + i.numero.length;
+  return {
+    subject: total === 1 && i.templates[0]?.campo === "status" && i.templates[0].para === "APPROVED"
+      ? `WhatsApp: ${i.templates[0].template} aprovado`
+      : "WhatsApp: a Meta mudou um template ou o número",
+    html: shell("Mudança no WhatsApp da Movepark", `
+      <p style="margin:0 0 14px">A Meta avisou em ${escapeHtml(i.quando)}:</p>
+      <ul style="margin:0 0 22px;padding-left:20px">${itens}</ul>
+      <p style="margin:0 0 22px;text-align:center">${button(`${siteUrl()}/manager/marketing/whatsapp`, "Ver os templates")}</p>`),
+  };
+}
+
 function escapeHtml(s: string): string {
   return String(s ?? "").replace(/[&<>"']/g, (c) => (
     { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!

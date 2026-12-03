@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { TemplateDoWhatsApp } from "./api";
 import { resumoDoTeste } from "./simulacao.logic";
-import { comValor, previaDoPasso, rotuloDaVariavel, valoresIniciais, variaveisVazias } from "./whatsapp.logic";
+import {
+  comValor,
+  estadoDaMensagem,
+  linhaDaEntrega,
+  previaDoPasso,
+  rotuloDaVariavel,
+  valoresIniciais,
+  variaveisVazias,
+} from "./whatsapp.logic";
 
 // O template de abandono aprovado na conta da Meta em 03/12/2026, como o catálogo devolve.
 const CART: TemplateDoWhatsApp = {
@@ -92,5 +100,21 @@ describe("resumo do envio de teste", () => {
       whatsapp_sem_teste: [],
     });
     expect(r).toEqual({ ok: false, texto: "Falhou: meta 400" });
+  });
+});
+
+describe("entrega do WhatsApp na campanha", () => {
+  it("o aviso da Meta diz se chegou e se foi lida", () => {
+    expect(estadoDaMensagem({ channel: "whatsapp", status: "sent", delivered_at: "x", read_at: "y" })).toBe("Lida");
+    expect(estadoDaMensagem({ channel: "whatsapp", status: "sent", delivered_at: "x", read_at: null })).toBe("Entregue");
+    expect(estadoDaMensagem({ channel: "whatsapp", status: "sent" })).toBe("Enviada");
+    expect(estadoDaMensagem({ channel: "whatsapp", status: "failed", delivered_at: null })).toBe("Falhou");
+    expect(estadoDaMensagem({ channel: "email", status: "suppressed" })).toBe("Bloqueada");
+  });
+
+  it("resume quantos chegaram e quantos leram, e some sem WhatsApp", () => {
+    expect(linhaDaEntrega({ whatsapp: 10, whatsapp_entregues: 8, whatsapp_lidas: 5 })).toBe("8 de 10 chegaram, 5 lidas");
+    expect(linhaDaEntrega({ whatsapp: 1, whatsapp_entregues: 1, whatsapp_lidas: 1 })).toBe("1 de 1 chegou, 1 lida");
+    expect(linhaDaEntrega({ whatsapp: 0 })).toBeNull();
   });
 });

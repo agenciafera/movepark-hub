@@ -104,3 +104,29 @@ export function variaveisVazias(t: TemplateDoWhatsApp, d: DadosDoPasso): string[
   const os = ordens(t.variaveis);
   return t.variaveis.filter((v, i) => !valorDaVariavel(d, v, os[i]).trim()).map(rotuloDaVariavel);
 }
+
+const STATUS_DA_MENSAGEM: Record<string, string> = {
+  queued: "Na fila",
+  sent: "Enviada",
+  failed: "Falhou",
+  skipped: "Segurada",
+  suppressed: "Bloqueada",
+};
+
+/** O estado de uma mensagem da campanha. No WhatsApp, o aviso da Meta diz se chegou e se foi lida. */
+export function estadoDaMensagem(m: { channel: string; status: string; delivered_at?: string | null; read_at?: string | null }): string {
+  if (m.channel === "whatsapp" && m.status === "sent") {
+    if (m.read_at) return "Lida";
+    if (m.delivered_at) return "Entregue";
+  }
+  return STATUS_DA_MENSAGEM[m.status] ?? m.status;
+}
+
+/** "8 de 10 chegaram, 5 lidas": a entrega do WhatsApp da campanha. Nula sem WhatsApp enviado. */
+export function linhaDaEntrega(g: { whatsapp?: number; whatsapp_entregues?: number; whatsapp_lidas?: number } | null | undefined): string | null {
+  const total = Number(g?.whatsapp ?? 0);
+  if (!total) return null;
+  const chegaram = Number(g?.whatsapp_entregues ?? 0);
+  const lidas = Number(g?.whatsapp_lidas ?? 0);
+  return `${chegaram} de ${total} ${chegaram === 1 ? "chegou" : "chegaram"}, ${lidas} ${lidas === 1 ? "lida" : "lidas"}`;
+}

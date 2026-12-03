@@ -665,6 +665,10 @@ export type CampaignCost = {
   media_por_mensagem_brl: number | null;
   primeiro_envio: string | null;
   ultimo_envio: string | null;
+  /** WhatsApps que a Meta avisou que chegaram e que foram lidos (fase 2 do WhatsApp). */
+  whatsapp_entregues?: number;
+  whatsapp_lidas?: number;
+  whatsapp_falharam_na_meta?: number;
 };
 
 /** Quanto a campanha já gastou: soma do custo gravado em cada envio. */
@@ -827,20 +831,38 @@ export function useUploadMarketingImage() {
   });
 }
 
+export type MensagemDaCampanha = {
+  id: string;
+  channel: "email" | "whatsapp";
+  status: string;
+  to_address: string | null;
+  subject: string | null;
+  error: string | null;
+  sent_at: string | null;
+  created_at: string;
+  delivered_at: string | null;
+  read_at: string | null;
+  provider_status: string | null;
+};
+
 export function useCampaignMessages(campaignId: string) {
   return useQuery({
     queryKey: marketingKeys.messages(campaignId),
     enabled: Boolean(campaignId),
     staleTime: 15_000,
     queryFn: async () => {
+      // delivered_at, read_at e provider_status são de 20261211250000, fora do database.ts (regenerar
+      // os tipos hoje reescreve o arquivo inteiro com outro gerador): a leitura vai sem tipo.
+      const colunas: string =
+        "id, channel, status, to_address, subject, error, sent_at, created_at, delivered_at, read_at, provider_status";
       const { data, error } = await supabase
         .from("marketing_message")
-        .select("id, channel, status, to_address, subject, error, sent_at, created_at")
+        .select(colunas)
         .eq("campaign_id", campaignId)
         .order("created_at", { ascending: false })
         .limit(200);
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []) as unknown as MensagemDaCampanha[];
     },
   });
 }

@@ -518,6 +518,11 @@ verify_jwt = false
 [functions.marketing-run]
 verify_jwt = false
 
+# Eventos do webhook da Meta repassados pelo beast-bots (sem JWT; porta por token próprio).
+# Ver docs/specs/whatsapp-meta-templates.md (fase 2).
+[functions.whatsapp-events]
+verify_jwt = false
+
 [edge_runtime]
 enabled = true
 # Supported request policies: `oneshot`, `per_worker`.

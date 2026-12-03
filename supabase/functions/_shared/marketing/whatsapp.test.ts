@@ -177,10 +177,12 @@ Deno.test("sincronizarTemplates: grava o catálogo, conta mudanças e marca o qu
       }),
       { status: 200 },
     )) as unknown as typeof fetch;
+  const avisos: unknown[] = [];
   const r = await sincronizarTemplates(db, {
     cfg: { phoneNumberId: "p", accessToken: "t", apiVersion: "v21.0", language: "pt_BR" },
     wabaId: "w",
     fetcher,
+    alertar: (_db, info) => (avisos.push(info), Promise.resolve(1)),
   });
   assertEquals(r.total, 2);
   assertEquals(r.novos, ["novo"]);
@@ -193,6 +195,7 @@ Deno.test("sincronizarTemplates: grava o catálogo, conta mudanças e marca o qu
   assertEquals(gravados.eventos, [
     { template_id: "1", kind: "status", de: "PENDING", para: "APPROVED", via: "sync", actor_label: "Rotina de campanhas" },
   ]);
+  assertEquals(avisos, [{ templates: [{ template: "cart_tracking2", idioma: null, campo: "status", de: "PENDING", para: "APPROVED" }] }]);
 });
 
 Deno.test("montarWhatsApp: nome vazio vira viajante e outra variável vazia é apontada", () => {

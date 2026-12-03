@@ -3,7 +3,8 @@
 > **Status:** fases 0 e 1 no ar em 03/12/2026. Fase 0: catálogo, envio com cabeçalho e variáveis,
 > custo por categoria, teste para lista fechada, consentimento padrão, Política de Privacidade v4.
 > Fase 1: rascunho, envio para aprovação, duplicar, apagar, histórico, saúde do número, tela
-> `/manager/marketing/whatsapp`, variável com nome e saída por "parar" na Mia. Fase 2 planejada.
+> `/manager/marketing/whatsapp`, variável com nome e saída por "parar" na Mia. Fase 2 (entrega,
+> leitura, custo cobrado, eventos de template em tempo real e alertas) no ar em 03/12/2026.
 > Regras do projeto que valem aqui: ADR-007 (o catálogo de provedores e o layout moram no código;
 > o banco guarda conteúdo e config), ADR-012 (toda capacidade da tela nasce com a ferramenta de IA)
 > e o padrão do assistente da Automação (a IA propõe, a pessoa confirma num cartão o que é
@@ -135,18 +136,26 @@ campanhas de abandono continuam no `cart_tracking2`, que custa cerca de R$ 0,04.
 
 ### Fase 2: entrega e custo real
 
-- O beast-bots passa a repassar os avisos de status também ao Hub (o `repasseDeStatus` vira lista
-  de destinos), com a assinatura da Meta conferida lá, e repassa os eventos de template
-  (`message_template_status_update`, `template_category_update`,
-  `message_template_quality_update`).
-- Edge `whatsapp-webhook` no Hub (sem JWT, chave própria): acha a mensagem pelo `wamid` e grava
-  entregue, lido e falhou (com o código da Meta), mais `pricing.billable` e `pricing.category`. O
-  custo gravado passa a ser o cobrado: mensagem não cobrada (janela de atendimento aberta) fica com
-  custo zero.
-- Evento de template atualiza o catálogo na hora, sem esperar a sincronização.
-- Aviso por e-mail ao admin quando um template é aprovado, recusado, pausado ou reclassificado, e
-  quando a qualidade do número cai.
-- Taxas de entrega e leitura por campanha na tela e no `marketing_measure_campaign`.
+- O beast-bots repassa os avisos de status também ao Hub (o `repasseDeStatus` virou lista de
+  destinos: CRM do white-label e Hub), com a assinatura da Meta conferida lá, e repassa ao Hub os
+  eventos da conta (`message_template_status_update`, `template_category_update`,
+  `message_template_quality_update`, `phone_number_quality_update`), que chegam pela WABA e não pelo
+  número (`repasseDeEventosDaConta` do tenant movepark-hub).
+- Edge `whatsapp-events` no Hub (sem JWT, porta por token próprio `WHATSAPP_EVENTS_TOKEN`, o mesmo
+  valor do segredo `MOVEPARK_HUB_WHATSAPP_EVENTS_TOKEN` do Worker): `marketing_whatsapp_status_apply`
+  acha a mensagem pelo `wamid` e grava entregue, lida e falhou (com o código da Meta), mais
+  `pricing.billable` e `pricing.category`. O custo gravado passa a ser o cobrado: falha e mensagem
+  não cobrada (janela de atendimento aberta) ficam com zero, e a categoria cobrada substitui a
+  estimada. Aviso atrasado nunca volta o status para trás.
+- Evento de template atualiza o catálogo e a história na hora (`via: webhook`, autor "Meta"). Ele e
+  a sincronização só gravam e avisam o que mudou de verdade, então a mesma mudança não chega duas
+  vezes.
+- Aviso por e-mail à equipe (`team_daily_digest_recipients`) quando um template é aprovado,
+  recusado, pausado, desativado ou reclassificado, quando a qualidade dele cai para amarela ou
+  vermelha, e quando o número é sinalizado ou tem o limite rebaixado (`tplWhatsAppMudancas`).
+- Entrega e leitura por campanha: `marketing_campaign_cost` devolve `whatsapp_entregues`,
+  `whatsapp_lidas` e `whatsapp_falharam_na_meta` (aparece no gasto do `marketing_get_campaign` e na
+  aba Mensagens da campanha, com o estado Entregue ou Lida de cada WhatsApp).
 
 ## 5. Banco
 
