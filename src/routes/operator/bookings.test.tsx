@@ -414,3 +414,21 @@ describe("OperatorBookings · check-in pelo seletor de período (03/12/2026)", (
     expect(screen.getByRole("button", { name: "Limpar filtros" })).toBeDisabled();
   });
 });
+
+describe("OperatorBookings · linha do que está na tela (03/12/2026)", () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  it("na lista padrão diz a contagem e que o check-in não tem recorte", () => {
+    setup({ hasWl: false, rows: [reservaHub("MP-1"), reservaHub("MP-2")], total: 1240 });
+    expect(screen.getByTestId("recorte-da-lista")).toHaveTextContent(
+      /1\.240 reservas.*check-in em todas as datas/,
+    );
+  });
+
+  it("com o atalho aplicado, mostra o período por extenso", () => {
+    setup({ hasWl: false, rows: [], route: "/operator/bookings?de=2026-10-01&ate=2026-10-05" });
+    expect(screen.getByTestId("recorte-da-lista")).toHaveTextContent(
+      /0 reservas.*check-in de 1 a 5 de outubro de 2026/,
+    );
+  });
+});

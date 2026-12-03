@@ -31,6 +31,12 @@ type Props = {
   allDates?: { active: boolean; label: string; hint: string; onPick: () => void };
   /** `id` do gatilho, para o `<Label htmlFor>` do filtro. */
   id?: string;
+  /**
+   * Lado do gatilho em que o popover encosta. "end" (padrão) serve ao cabeçalho, em que o
+   * gatilho fica à direita; no começo de uma linha de filtros é "start", senão o popover
+   * atravessa a tela para a esquerda e cobre a sidebar.
+   */
+  align?: "start" | "end";
   className?: string;
 };
 
@@ -81,6 +87,7 @@ export function PeriodPicker({
   showCompare = true,
   allDates,
   id,
+  align = "end",
   className,
 }: Props) {
   const semRecorte = !!allDates?.active;
@@ -204,7 +211,7 @@ export function PeriodPicker({
       {/* `available-height` + rolagem: quando não cabe abaixo do gatilho, a Radix
           vira o popover pra cima, e sem o teto ele saía cortado no topo da tela. */}
       <PopoverContent
-        align="end"
+        align={align}
         collisionPadding={16}
         className="max-h-[var(--radix-popover-content-available-height)] w-[min(calc(100vw-2rem),34rem)] overflow-y-auto p-0"
       >

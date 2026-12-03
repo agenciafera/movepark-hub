@@ -15,6 +15,7 @@ import {
   type BookingPageFilters,
 } from "@/features/bookings/api";
 import { BookingsPager } from "@/features/bookings/BookingsPager";
+import { BookingsScopeLine } from "@/features/bookings/BookingsScopeLine";
 import { ExportBookingsButton } from "@/features/bookings/ExportBookingsButton";
 import { BookingColumnsPicker } from "@/features/bookings/BookingColumnsPicker";
 import { useBookingColumns } from "@/features/bookings/useBookingColumns";
@@ -251,6 +252,14 @@ export default function ManagerBookings() {
         moreActive={countActiveFilters(f)}
         canClear={temFiltro}
         onClear={limpar}
+      />
+
+      <BookingsScopeLine
+        total={isLoading ? undefined : data?.total}
+        dateField="created_at"
+        period={period}
+        range={range}
+        searchAcrossPeriod={term}
       />
 
       {/* Total com a quebra por origem (D4): o site white-label só aparece quando tem reserva no recorte. */}

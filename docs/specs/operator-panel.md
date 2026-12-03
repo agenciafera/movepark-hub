@@ -229,6 +229,11 @@ caminho. Quem tem `finance:read` vê e usa tudo como descrito acima.
   `periodo=custom&de=&ate=` no personalizado. Substituiu os dois campos de data "Check-in entre",
   em que o operador preenchia a entrada e esperava a lista filtrar enquanto a saída seguia vazia:
   link antigo só com `de`/`ate` continua valendo e vira personalizado.
+- Linha do recorte, entre os filtros e a tabela (03/12/2026): quantas reservas e de que
+  datas ("62 reservas · check-in nesta semana (30 de novembro a 6 de dezembro de 2026)"). É o
+  que o Exportar vai levar, e aparece também na lista padrão ("check-in em todas as datas"),
+  porque o operador clicava em Exportar sem saber de que período era a planilha. A lista do
+  Manager tem a mesma linha, pela data da compra.
 - Busca por nome, e-mail ou ID
 
 #### Tabela de Reservas

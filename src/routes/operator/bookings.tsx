@@ -31,6 +31,7 @@ import {
 import { PageHeader } from "@/components/shared/PageHeader";
 import { BookingTable } from "@/features/bookings/BookingTable";
 import { BookingsPager } from "@/features/bookings/BookingsPager";
+import { BookingsScopeLine } from "@/features/bookings/BookingsScopeLine";
 import { ExportBookingsButton } from "@/features/bookings/ExportBookingsButton";
 import { BookingColumnsPicker } from "@/features/bookings/BookingColumnsPicker";
 import { useBookingColumns } from "@/features/bookings/useBookingColumns";
@@ -238,6 +239,7 @@ export default function OperatorBookings() {
                 value={period ?? DEFAULT_PERIOD}
                 onChange={(p) => set(periodToUrl(p))}
                 showCompare={false}
+                align="start"
                 allDates={{
                   active: !period,
                   label: "Todas as datas",
@@ -296,6 +298,13 @@ export default function OperatorBookings() {
         )}
         canClear={temFiltro}
         onClear={clear}
+      />
+
+      <BookingsScopeLine
+        total={isLoading ? undefined : data?.total}
+        dateField="check_in_at"
+        period={period}
+        range={range}
       />
 
       {selecionadas.length > 0 && (
