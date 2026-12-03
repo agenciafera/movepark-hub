@@ -59,7 +59,8 @@ function modeloDaTool(a: Record<string, unknown>) {
   return lerModelo({
     nome: a.name,
     idioma: a.language,
-    categoria: a.category === "utilidade" || a.category === "utility" ? "utilidade" : "marketing",
+    // A categoria vem como a IA escrever: "utilidade", "utility" ou "UTILITY" valem o mesmo.
+    categoria: ["utilidade", "utility"].includes(String(a.category ?? "").trim().toLowerCase()) ? "utilidade" : "marketing",
     cabecalho: a.header,
     corpo: a.body,
     rodape: a.footer,

@@ -245,3 +245,29 @@ Deno.test("save_campaign sem segment_id mantém o segmento da campanha", async (
   await callMarketing(db, ator, "marketing_save_campaign", { campaign_id: "c-1", name: "Abandono", segment_id: null }, semAviso);
   assertEquals(chamadas[0].args.p_segment_id, null, "segment_id null explícito continua limpando");
 });
+
+Deno.test("save_whatsapp_template aceita a categoria em maiúsculas", async () => {
+  const gravados: Array<Record<string, unknown>> = [];
+  const db = {
+    rpc: () => Promise.resolve({ data: null, error: null }),
+    from: () => {
+      const q: Record<string, unknown> = {};
+      q.insert = (linha: Record<string, unknown>) => {
+        gravados.push(linha);
+        const r: Record<string, unknown> = {};
+        r.select = () => r;
+        r.single = () => Promise.resolve({ data: { id: "t-1" }, error: null });
+        r.then = (ok: (v: unknown) => unknown) => Promise.resolve({ error: null }).then(ok);
+        return r;
+      };
+      return q;
+    },
+  };
+  await callMarketing(db, ator, "marketing_save_whatsapp_template", {
+    name: "x_v1",
+    category: "UTILITY",
+    body: "Oi {{nome}}, sua reserva está aqui.",
+    examples: { nome: "Ana" },
+  }, semAviso);
+  assertEquals(gravados[0].requested_category, "UTILITY");
+});

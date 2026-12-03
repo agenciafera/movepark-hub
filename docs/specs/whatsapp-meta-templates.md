@@ -126,6 +126,13 @@ o passo de WhatsApp.
   manda para aprovação, avisa que a Meta leva de minutos a 24 horas e salva a campanha com o
   template, que só executa depois de aprovado.
 
+**Validado em produção (03/12/2026):** o agente duplicou o `cart_tracking2` (as variáveis viraram
+`{{nome}}`, `{{estacionamento}}` e `{{link_estacionamento}}`), apagou o rascunho e criou e mandou o
+`movepark_abandono_v1`, pedido como utilidade e com o botão "Parar de receber". A Meta aprovou em
+minutos e **reclassificou como marketing**; a sincronização gravou as duas mudanças na história.
+Aprendizado: em utilidade, sem o botão de saída (o `cart_tracking2`, sem botão, segue utilidade). As
+campanhas de abandono continuam no `cart_tracking2`, que custa cerca de R$ 0,04.
+
 ### Fase 2: entrega e custo real
 
 - O beast-bots passa a repassar os avisos de status também ao Hub (o `repasseDeStatus` vira lista
