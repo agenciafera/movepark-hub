@@ -1132,6 +1132,19 @@ tabela de 20/10/2026"). O total antigo de 25 diárias (R$ 747,50) fica a 50 cent
 de 30 (R$ 747,00); a varredura casa o valor exato e não confunde os dois. R$ 303,00 continua no guia completo como a economia contra Guarulhos no mês (R$ 1.050 menos
 R$ 747), número novo que coincide com uma diferença antiga.
 
+### Complemento da mesma tarde
+
+A varredura feita depois da rodada (acervo publicado inteiro, pt, en e es) não achou total velho do
+Virapark de 15+ diárias, total velho do Garageinn de 20/10 nem "R$ 29,90 a partir de 7" sem a faixa
+de 15. Três campos tinham ficado com a leitura antiga e foram para
+`20261211180000_frescor_virapark_meta_guia_vcp.sql` (trava de md5, par no ledger, leitura de volta
+idêntica):
+
+- `guia-completo-estacionamento-aeroporto-viracopos`: `excerpt` e `meta_description` diziam "a partir
+  de R$ 29,90 a diária", que é o que o Google mostra no snippet; passaram a R$ 24,90.
+- `vale-a-pena-deixar-o-carro-no-aeroporto-ou-ir-de-uber`: "a tabela da Virapark cresce de R$ 30 a
+  R$ 33 por diária a partir da segunda" passou a valer "da segunda à 14ª diária".
+
 ### Aberto
 
 - O guia completo de Viracopos (pt) segue com afirmações sem fonte sobre seguro, GPS e "100%
