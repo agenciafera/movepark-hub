@@ -227,6 +227,14 @@ Uma linha por semana, sem apagar as anteriores. Números da segunda-feira.
 | 23/11/2026 | 17 | 9,1 | 7,8 | 22,9 | 16,5 | 7,7 | 6.114 | `vale-a-pena-deixar-o-carro-no-aeroporto-ou-ir-de-uber`, `preco-estacionamento-aeroporto-ferias`, `voo-de-madrugada-guarulhos` | | Marco desta spec. Posição geral do GSC na cabeça; em VCP é "estacionamento viracopos" |
 | 30/11/2026 | 14 | 9,4 | 7,8 | 23,3 | 17,5 | 7,7 | 5.996 | nada novo (os 3 posts de 23 e 24/11 já estão na linha anterior; 0 FAQ nova) | | Janela de 31/10 a 27/11, só 4 dias depois da anterior. Nenhuma cabeça mexeu mais de 2 posições; o placar caiu 3 porque "estacionamento aeroporto viracopos" (9,8 para 10,6) e dois termos de CNF com poucas impressões saíram do top 10. Auditoria de 23/11 falhou (issue #30 aberta) e a de hoje ainda não tinha rodado; publicação ok (0 pendentes, último build em 29/11), mas a issue #34 de publicação parada segue aberta. Preço pesquisado escondido (mais de 90 dias) em BSB (3), FLN, MCZ, CGB, LDB, JPA e REC, resolvido à tarde pela onda 2; à noite, só 3 lotes de VCP passavam de 60 dias. Publicado no próprio dia, depois da medição: o post da Conteúdo 93 (carro danificado) e a dona de preço de Confins (Conteúdo 56 e meta description). **Escolha da semana:** terça e quarta, o post da Conteúdo 94 (vaga coberta) e o item 3 da fila em Guarulhos; quarta, 5 FAQs de destino de Guarulhos; quinta, link e fonte de terceiro; quinta e sexta, os 3 lotes de VCP. A Conteúdo 95 (Carnaval 2027) foi para 07 a 09/12, para não somar três posts em sete dias |
 
+FAQs da quarta, semana de 30/11/2026 (publicadas em 03/12, migration `20261211150000`): 5 de
+Guarulhos, escopo `destination`, com en e es. Terminal 2 e "quanto tempo posso deixar o carro" vieram
+do "Pessoas também perguntam" do Google; Terminal 3 (preço), "mais próximo" e "longa permanência",
+de consultas do GSC sem página que respondesse ("estacionamento terminal 3 guarulhos preço", 72
+impressões, posição 16). Atendimento e Mia não tinham pergunta de Guarulhos. Distância de parceiro
+em FAQ usa a mesma régua da página (até o ponto do destino), porque é ela que `lint:distancias`
+confere: distância por terminal, como a dos posts, reprova o guarda.
+
 Placar de IA de 28/11/2026: Movepark 17, Bandeira Park 21, Xpark 5 em 36 células ([CSV](dados/placar-ia/placar-2026-11-28.csv)). Medidos Gemini, Google visão geral e Google Modo IA; ChatGPT e Perplexity estavam deslogados e o envio no Claude não disparou, então ficaram sem medida.
 
 ## 6. Metas
