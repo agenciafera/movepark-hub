@@ -1,0 +1,181 @@
+name: Status do sitemap
+
+# Confere, depois de cada deploy da `main`, que toda URL do sitemap responde 200 e que nenhuma
+# URL que JÁ esteve no sitemap virou 404 (scripts/check-sitemap-status.mjs).
+#
+# Nasceu do Conteúdo 117: o guia de Confins foi despublicado em 14/10/2026 sem 301, saiu do
+# sitemap no mesmo build, e o Google pegou 404 no rastreio de 07/11. O guia foi de 32 cliques a
+# zero e ninguém viu, porque a auditoria semanal (auditoria-site.yml) varre só o que ESTÁ no
+# sitemap. Aqui a checagem guarda a lista de todo caminho que já passou por ele.
+#
+# Essa memória mora no cache do Actions (`sitemap-status-memoria-*`), restaurada no começo e
+# salva no fim mesmo com o run vermelho. O cache expira com 7 dias sem uso; a rodada diária o
+# mantém vivo. Se ele sumir, a próxima rodada recomeça a memória do sitemap atual (perde o
+# histórico, não quebra).
+#
+# O deploy não passa por aqui: o push na `main` dispara o Workers Builds, que publica em ~2 min.
+# Por isso o job espera o `version.json` do ar conter este commit antes de checar. Push que chega
+# no meio cancela a rodada anterior (só o build mais novo interessa). A rodada diária cobre o
+# conteúdo publicado pelo Manager, que sai do ar sem commit nenhum.
+#
+# Com erro, abre ou atualiza uma issue atribuída e o run fica vermelho (mesmo desenho do
+# site-rebuild-health.yml: issue sem dono e run verde não avisam ninguém).
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "30 10 * * *" # 07:30 em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: write # salvar o cache da memória
+
+concurrency:
+  group: sitemap-status
+  cancel-in-progress: true
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Espera este commit entrar no ar
+        if: github.event_name == 'push'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            // O build do Workers leva ~2 min; damos 25 para cobrir fila e o build travado que já
+            // aconteceu. Se outro push publicou antes, o commit no ar já contém este e serve.
+            const alvo = context.sha;
+            const limite = Date.now() + 25 * 60 * 1000;
+            while (Date.now() < limite) {
+              let noAr = null;
+              try {
+                const r = await fetch(`https://movepark.co/version.json?v=${Date.now()}`);
+                if (r.ok) noAr = (await r.json()).commit;
+              } catch {}
+              if (noAr === alvo) return core.info(`no ar: ${alvo}`);
+              if (noAr) {
+                try {
+                  const { data } = await github.rest.repos.compareCommitsWithBasehead({
+                    owner: context.repo.owner, repo: context.repo.repo,
+                    basehead: `${alvo}...${noAr}`, per_page: 1,
+                  });
+                  if (data.status === "ahead" || data.status === "identical")
+                    return core.info(`no ar: ${noAr}, que já contém ${alvo}`);
+                } catch {}
+              }
+              await new Promise((ok) => setTimeout(ok, 30_000));
+            }
+            // Deploy parado é assunto do site-rebuild-health.yml; aqui seguimos e checamos o que
+            // está no ar, que é o que o Google vê.
+            core.warning(`o commit ${alvo} não entrou no ar em 25 minutos; checando o build atual`);
+
+      - name: Restaura a memória de URLs
+        uses: actions/cache/restore@v4
+        with:
+          path: memoria-sitemap.json
+          key: sitemap-status-memoria-${{ github.run_id }}
+          restore-keys: sitemap-status-memoria-
+
+      - name: Confere o status das URLs
+        id: confere
+        # O script só usa módulos do node, então dispensa `bun install`.
+        run: |
+          set +e
+          node scripts/check-sitemap-status.mjs --memoria memoria-sitemap.json \
+            --saida relatorio.md --json relatorio.json > /dev/null
+          echo "codigo=$?" >> "$GITHUB_OUTPUT"
+          cat relatorio.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Salva a memória de URLs
+        if: always() && hashFiles('memoria-sitemap.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: memoria-sitemap.json
+          key: sitemap-status-memoria-${{ github.run_id }}
+
+      - name: Guarda o relatório
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sitemap-status
+          path: |
+            relatorio.md
+            relatorio.json
+            memoria-sitemap.json
+          retention-days: 30
+
+      - name: Abre ou atualiza a issue quando há erro
+        if: steps.confere.outputs.codigo != '0'
+        uses: actions/github-script@v7
+        env:
+          ASSIGNEES: ${{ vars.SITEMAP_STATUS_ASSIGNEES || vars.AUDITORIA_SITE_ASSIGNEES || 'diegoguedesgomes' }}
+        with:
+          script: |
+            const fs = require("fs");
+            const title = "🚫 URL do sitemap fora do ar";
+            const relatorio = fs.existsSync("relatorio.md")
+              ? fs.readFileSync("relatorio.md", "utf8")
+              : "O script falhou antes de gerar o relatório. Veja o log do run.";
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [relatorio.slice(0, 60000), "", `Run: ${run}`].join("\n");
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner, repo: context.repo.repo,
+              state: "open", labels: "sitemap-status",
+            });
+            const assignees = process.env.ASSIGNEES.split(",").map(s => s.trim()).filter(Boolean);
+            const existing = issues.find(i => i.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner, repo: context.repo.repo,
+                issue_number: existing.number, body,
+              });
+              await github.rest.issues.addAssignees({
+                owner: context.repo.owner, repo: context.repo.repo,
+                issue_number: existing.number, assignees,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner, repo: context.repo.repo,
+                title, body, labels: ["sitemap-status"], assignees,
+              });
+            }
+
+      - name: Falha o run enquanto houver erro
+        if: steps.confere.outputs.codigo != '0'
+        run: |
+          # Vem DEPOIS da issue de propósito: o registro fica feito e só então o run fica vermelho.
+          echo "::error title=Status do sitemap::URL quebrada; veja o resumo do run"
+          exit 1
+
+      - name: Fecha a issue quando tudo volta a abrir
+        if: steps.confere.outputs.codigo == '0'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = "🚫 URL do sitemap fora do ar";
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner, repo: context.repo.repo,
+              state: "open", labels: "sitemap-status",
+            });
+            for (const issue of issues.filter(i => i.title === title)) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner, repo: context.repo.repo,
+                issue_number: issue.number,
+                body: "Todas as URLs voltaram a abrir. Fechando.",
+              });
+              await github.rest.issues.update({
+                owner: context.repo.owner, repo: context.repo.repo,
+                issue_number: issue.number, state: "closed",
+              });
+            }

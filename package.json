@@ -35,6 +35,7 @@
     "seo:gsc-comparar": "node scripts/gsc-comparar.mjs",
     "seo:posicao": "node --env-file-if-exists=.env.local scripts/gsc-posicao.mjs",
     "seo:auditoria": "node scripts/auditoria-site.mjs",
+    "seo:sitemap-status": "node scripts/check-sitemap-status.mjs",
     "test:windup": "windup run --all",
     "report:windup": "windup run --all --reporter json --base-url ${WINDUP_BASE_URL:-http://localhost:5173} && node scripts/windup-suite-report.mjs",
     "test:e2e": "NODE_OPTIONS=\"--import ./scripts/ws-polyfill.mjs\" playwright test",

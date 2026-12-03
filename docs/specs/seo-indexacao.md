@@ -353,6 +353,42 @@ robô aos posts.
 publica `/termos-de-uso/` e `/politica-de-privacidade/`. São nomes diferentes, então a
 migração precisa de 301 e não de URL igual. Um teste trava os dois nomes.
 
+### Status das URLs depois de cada deploy (03/12/2026, Conteúdo 117)
+
+O sitemap só lista o que está publicado, então quem confere o sitemap nunca vê a URL que acabou
+de sair dele. Foi o que aconteceu com `/blog/guia-completo-estacionamento-aeroporto-confins/`:
+o post foi despublicado em 14/10/2026 sem 301, saiu do sitemap no mesmo build, e o Google pegou
+**404 no rastreio de 07/11**. O 301 para a praça só entrou em 10/11 e o post foi republicado em
+24/11. Nesse intervalo o guia caiu de 32 cliques para zero e ninguém viu, porque a auditoria
+semanal (`bun run seo:auditoria`) varre o sitemap e a URL já não estava nele. A causa do 404,
+portanto, não foi deploy nem rota: foi a despublicação sem redirect.
+
+[`scripts/check-sitemap-status.mjs`](../../scripts/check-sitemap-status.mjs) faz duas
+conferências, por HEAD:
+
+| URL | Esperado | Erro |
+|---|---|---|
+| está no sitemap | 200 direto | qualquer outro status, redirect incluído |
+| já esteve no sitemap e saiu | 301/308 para página que abre, ou 410 | 404, 5xx, 301 que termina em erro |
+
+302/307 e "saiu mas segue abrindo com 200" são aviso, não reprovam. A lista de tudo que já passou
+pelo sitemap é a **memória** da checagem: um JSON de caminhos, guardado entre rodadas no cache do
+Actions. Uma URL que saiu continua checada em toda rodada, porque o 301 pode sumir depois (mapa do
+worker editado, slug republicado e despublicado de novo). Para esquecer uma URL de propósito, ela
+responde **410**. A lógica é pura e testada em
+[`scripts/sitemap-status.test.mjs`](../../scripts/sitemap-status.test.mjs).
+
+Quem roda é o [`.github/workflows/sitemap-status.yml`](../../.github/workflows/sitemap-status.yml):
+a cada push na `main` ele espera o `version.json` do ar conter o commit (o deploy é do Workers
+Builds, não do GitHub) e confere; uma vez por dia também, porque post despublicado pelo Manager sai
+do ar sem commit. Com erro, abre a issue "URL do sitemap fora do ar" atribuída e o run fica
+vermelho. Medido em 03/12/2026: 1.109 URLs, todas 200, em 49 segundos.
+
+**O que despublicar exige.** Post ou página que já foi indexado não sai do ar com 404: vai em 301
+para a página que herda a intenção (os mapas do `src/worker.ts`, como o
+`BLOG_RETIRED_TO_DESTINATION`) ou responde 410. A checagem só avisa; a decisão continua em
+[blog.md](./blog.md).
+
 ## Indexação de vídeo: miniatura obrigatória (20/08/2026)
 
 O Search Console avisou que nenhum vídeo do site estava sendo indexado, com o motivo

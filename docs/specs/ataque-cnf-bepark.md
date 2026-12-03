@@ -788,6 +788,13 @@ estacionamento" 9,0), e a cabeça piorou.
    (com e sem barra) vai para `/estacionamentos/aeroporto-confins`, e o `.md` vai para o `.md`
    da praça. O teste de contrato (`src/blog-urls.contract.test.ts`) reprova se o slug voltar a
    ser publicado sem sair do mapa.
+
+   **Republicado em 24/11/2026** (commit `96357564`), com o slug fora do mapa e a URL de volta a
+   200. Em 07/11, dentro da janela sem redirect, o Google registrou 404 no rastreio, e o guia foi
+   de 32 cliques para zero (Conteúdo 117). Desde 03/12 o guia linka a praça
+   (migration `20261211290000`) e o workflow `sitemap-status.yml` reprova quando uma URL que já
+   esteve no sitemap vira 404 ([seo-indexacao.md](./seo-indexacao.md)). Falta o passo humano:
+   pedir indexação no Search Console.
 5. **O placar sem dono.** A rodada de 28/10 não rodou e ninguém viu. Precisa de dono com data
    (proposta da planilha: Léo Henrique, dia 28) e do Perplexity logado.
 
