@@ -1,10 +1,17 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { server } from "@/test/msw/server";
 import { mockAuth, mockSession, renderWithProviders } from "@/test/utils";
 import { Sidebar } from "./Sidebar";
+import { limparCacheSanfona } from "./menuSanfona";
+
+// A preferência da sanfona mora no localStorage: cada caso começa do padrão.
+beforeEach(() => {
+  localStorage.clear();
+  limparCacheSanfona();
+});
 
 const SUPABASE_URL = "http://localhost:54321";
 
@@ -192,5 +199,79 @@ describe("Sidebar: parceiro com mais de uma empresa", () => {
     });
     expect(await screen.findByText("Abbapark")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Trocar de empresa" })).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Seções do menu como sanfona (03/12/2026): o título abre e fecha, a escolha fica gravada no
+ * navegador e volta quando a página recarrega.
+ */
+describe("Sidebar: seções em sanfona", () => {
+  const CHAVE = "mp:menu-sanfona:manager";
+
+  it("nasce aberta e fecha no clique do título, gravando a escolha", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Sidebar variant="manager" brandTitle="Backoffice" />, {
+      auth: mockAuth({}),
+      route: "/manager",
+    });
+    const titulo = await screen.findByRole("button", { name: "Financeiro" });
+    expect(titulo).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(titulo);
+    expect(titulo).toHaveAttribute("aria-expanded", "false");
+    const itens = document.getElementById(titulo.getAttribute("aria-controls")!);
+    expect(itens).toHaveClass("desktop:hidden");
+    expect(JSON.parse(localStorage.getItem(CHAVE)!)).toMatchObject({ "secao:Financeiro": false });
+
+    await user.click(titulo);
+    expect(titulo).toHaveAttribute("aria-expanded", "true");
+    expect(JSON.parse(localStorage.getItem(CHAVE)!)).toMatchObject({ "secao:Financeiro": true });
+  });
+
+  it("respeita a preferência gravada ao abrir a página", async () => {
+    localStorage.setItem(CHAVE, JSON.stringify({ "secao:Financeiro": false }));
+    renderWithProviders(<Sidebar variant="manager" brandTitle="Backoffice" />, {
+      auth: mockAuth({}),
+      route: "/manager",
+    });
+    expect(await screen.findByRole("button", { name: "Financeiro" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
+  it("reabre a seção fechada quando a pessoa entra numa tela dela", async () => {
+    // Sem isso o menu esconderia justamente onde a pessoa está.
+    localStorage.setItem(CHAVE, JSON.stringify({ "secao:Financeiro": false }));
+    renderWithProviders(<Sidebar variant="manager" brandTitle="Backoffice" />, {
+      auth: mockAuth({}),
+      route: "/manager/finance/payouts",
+    });
+    const titulo = await screen.findByRole("button", { name: "Financeiro" });
+    await vi.waitFor(() => expect(titulo).toHaveAttribute("aria-expanded", "true"));
+  });
+
+  it("dá para fechar a seção da tela em que a pessoa está", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Sidebar variant="manager" brandTitle="Backoffice" />, {
+      auth: mockAuth({}),
+      route: "/manager/finance/payouts",
+    });
+    const titulo = await screen.findByRole("button", { name: "Financeiro" });
+    await user.click(titulo);
+    expect(titulo).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("a gaveta de subitens também guarda a escolha", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Sidebar variant="manager" brandTitle="Backoffice" />, {
+      auth: mockAuth({}),
+      route: "/manager",
+    });
+    await user.click(await screen.findByRole("button", { name: "Automação" }));
+    expect(JSON.parse(localStorage.getItem(CHAVE)!)).toMatchObject({
+      "grupo:/manager/marketing": true,
+    });
   });
 });

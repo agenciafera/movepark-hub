@@ -9,8 +9,9 @@ import { usePendingPartnerCount } from "@/features/onboarding/managerApi";
 import { useConversas } from "@/features/inbox/api";
 import { contarNaoLidas, juntarPaginas } from "@/features/inbox/inbox.logic";
 import { filterSectionsByScopes } from "./Sidebar.logic";
-import { managerSections, operatorSections, type Item } from "./nav-items";
+import { managerSections, operatorSections, type Item, type Section } from "./nav-items";
 import { secaoAtiva } from "./menuAtivo";
+import { chaveGrupo, chaveSecao, estaAberto, useMenuSanfona } from "./menuSanfona";
 import { Monogram, Wordmark } from "./Brand";
 import { useCompany } from "@/features/companies/api";
 import { useNetworkSize } from "@/features/locations/api";
@@ -108,22 +109,26 @@ function NavRow({
  * A gaveta nasce aberta quando a pessoa já está numa das telas de dentro, senão o menu esconderia
  * justamente onde ela está.
  */
-function NavGroup({ item }: { item: Item }) {
+function NavGroup({ item, variant }: { item: Item; variant: string }) {
   const { pathname } = useLocation();
   const filhos = item.children ?? [];
   const temFilhoAtivo = filhos.some((filho) => secaoAtiva(pathname, filho.to));
-  const [aberto, setAberto] = React.useState(temFilhoAtivo);
+  const { estado, definir } = useMenuSanfona(variant);
+  const chave = chaveGrupo(item.to);
+  // Sem escolha gravada, a gaveta segue a rota: aberta só quando a pessoa está lá dentro.
+  const aberto = estaAberto(estado, chave, temFilhoAtivo);
+  const setAberto = (v: boolean) => definir(chave, v);
 
   // Navegar para dentro do grupo (por link da página, busca, URL colada) reabre a gaveta.
   React.useEffect(() => {
-    if (temFilhoAtivo) setAberto(true);
-  }, [temFilhoAtivo]);
+    if (temFilhoAtivo) definir(chave, true);
+  }, [temFilhoAtivo, chave, definir]);
 
   return (
     <div className="flex flex-col gap-0.5">
       <button
         type="button"
-        onClick={() => setAberto((v) => !v)}
+        onClick={() => setAberto(!aberto)}
         aria-expanded={aberto}
         title={item.label}
         className={cn(
@@ -158,6 +163,92 @@ function NavGroup({ item }: { item: Item }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Os dashboards são prefixo de tudo: só contam quando a rota é exatamente a deles. */
+function itemAtivo(pathname: string, to: string) {
+  if (to === "/manager" || to === "/operator") return pathname.replace(/\/+$/, "") === to;
+  return secaoAtiva(pathname, to);
+}
+
+/**
+ * Seção do menu ("Operação", "Financeiro"...) que abre e fecha pelo título, como sanfona.
+ *
+ * A escolha fica gravada no navegador (`menuSanfona.ts`). Só o desktop mostra o título, então só
+ * lá a seção recolhe: no tablet a sidebar é só-ícone, sem título para clicar de volta, e os
+ * itens continuam à vista.
+ *
+ * Seção fechada não esconde onde a pessoa está: entrar numa tela de dentro (link, busca, URL
+ * colada) reabre a seção, do mesmo jeito que a gaveta de subitens.
+ */
+function NavSection({
+  section,
+  index,
+  variant,
+  badgeDe,
+}: {
+  section: Section;
+  index: number;
+  variant: string;
+  badgeDe: (to: string) => number;
+}) {
+  const { pathname } = useLocation();
+  const { estado, definir } = useMenuSanfona(variant);
+  const chave = section.title ? chaveSecao(section.title) : null;
+  const aberto = chave ? estaAberto(estado, chave, true) : true;
+  const temAtivo = section.items.some((item) =>
+    item.children?.length
+      ? item.children.some((filho) => secaoAtiva(pathname, filho.to))
+      : !item.externo && itemAtivo(pathname, item.to),
+  );
+
+  React.useEffect(() => {
+    // Só na entrada: depende de `temAtivo`, não de `aberto`, para a pessoa poder fechar a
+    // seção em que está.
+    if (chave && temAtivo) definir(chave, true);
+  }, [chave, temAtivo, definir]);
+
+  const idItens = chave ? `menu-${variant}-${index}` : undefined;
+
+  return (
+    <div className="flex flex-col gap-0.5">
+      {section.title && chave && (
+        <>
+          {/* Desktop mostra o título do grupo, que abre e fecha a seção; no tablet
+              (só-ícone) sobra um filete separando. */}
+          <button
+            type="button"
+            onClick={() => definir(chave, !aberto)}
+            aria-expanded={aberto}
+            aria-controls={idItens}
+            className="group hidden items-center rounded-sm px-3 pb-2 text-left text-[11px] font-bold uppercase tracking-[0.4px] text-white/40 transition-colors hover:text-white/70 desktop:flex"
+          >
+            <span className="flex-1">{section.title}</span>
+            <CaretRight
+              aria-hidden
+              className={cn("h-3 w-3 transition-transform", aberto && "rotate-90")}
+            />
+          </button>
+          {index > 0 && (
+            <span aria-hidden className="mx-auto mb-1 h-px w-6 bg-white/10 desktop:hidden" />
+          )}
+        </>
+      )}
+      <div
+        id={idItens}
+        data-recolhida={aberto ? undefined : "true"}
+        className={cn("flex flex-col gap-0.5", !aberto && "desktop:hidden")}
+      >
+        {section.items.map((item) =>
+          item.children?.length ? (
+            <NavGroup key={item.to} item={item} variant={variant} />
+          ) : (
+            <NavRow key={item.to} item={item} badge={badgeDe(item.to)} />
+          ),
+        )}
+      </div>
     </div>
   );
 }
@@ -212,10 +303,7 @@ export function Sidebar({
    * TanStack Query serve as duas pela mesma chave.
    */
   const conversas = useConversas(variant === "manager");
-  const naoLidas =
-    variant === "manager"
-      ? contarNaoLidas(juntarPaginas(conversas.data?.pages))
-      : 0;
+  const naoLidas = variant === "manager" ? contarNaoLidas(juntarPaginas(conversas.data?.pages)) : 0;
 
   const impersonating = !!impersonatedCompanyId && session?.role === "hub_admin";
   // Parceiro em mais de uma empresa: o bloco de contexto vira o seletor (13/10/2026).
@@ -258,36 +346,15 @@ export function Sidebar({
 
       <nav className="flex flex-1 flex-col gap-6">
         {sections.map((section, index) => (
-          <div key={section.title ?? index} className="flex flex-col gap-0.5">
-            {section.title && (
-              <>
-                {/* Desktop mostra o título do grupo; no tablet (só-ícone) sobra um filete separando. */}
-                <span className="hidden px-3 pb-2 text-[11px] font-bold uppercase tracking-[0.4px] text-white/40 desktop:block">
-                  {section.title}
-                </span>
-                {index > 0 && (
-                  <span aria-hidden className="mx-auto mb-1 h-px w-6 bg-white/10 desktop:hidden" />
-                )}
-              </>
-            )}
-            {section.items.map((item) =>
-              item.children?.length ? (
-                <NavGroup key={item.to} item={item} />
-              ) : (
-                <NavRow
-                  key={item.to}
-                  item={item}
-                  badge={
-                    item.to === "/manager/partners"
-                      ? newLeads
-                      : item.to === "/manager/conversas"
-                        ? naoLidas
-                        : 0
-                  }
-                />
-              ),
-            )}
-          </div>
+          <NavSection
+            key={section.title ?? index}
+            section={section}
+            index={index}
+            variant={variant}
+            badgeDe={(to) =>
+              to === "/manager/partners" ? newLeads : to === "/manager/conversas" ? naoLidas : 0
+            }
+          />
         ))}
       </nav>
 
