@@ -10994,6 +10994,15 @@ export type Database = {
         Args: { p_canvas: Json }
         Returns: string[]
       }
+      marketing_contact_address: {
+        Args: { p_contact_id: string }
+        Returns: {
+          email: string
+          email_suppressed: boolean
+          phone: string
+          whatsapp_suppressed: boolean
+        }[]
+      }
       marketing_contact_doc: {
         Args: { p_location_ids?: string[] }
         Returns: {
@@ -11164,6 +11173,13 @@ export type Database = {
           total_spent: number
           value_cents: number
           vehicle_model: string
+        }[]
+      }
+      marketing_login_address: {
+        Args: { p_profile_id: string }
+        Returns: {
+          email: string
+          phone: string
         }[]
       }
       marketing_move_lead: {

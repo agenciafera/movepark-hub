@@ -100,7 +100,10 @@ export function renderMergeTags(
   // texto do e-mail em blocos, onde o nome do contato não pode virar link).
   const escapar: (v: string) => string =
     typeof opts?.escape === "function" ? opts.escape : opts?.escape ? escapeHtml : (v) => v;
-  const nomeCompleto = String(doc.display_name ?? "").trim();
+  // E-mail digitado no campo de nome do checkout não é nome (1 contato em 876, 03/12/2026): sem ele,
+  // a copy cai no texto de quem não tem nome.
+  const nomeDigitado = String(doc.display_name ?? "").trim();
+  const nomeCompleto = nomeDigitado.includes("@") ? "" : nomeDigitado;
   const primeiroNome = nomeCompleto.split(/\s+/)[0] ?? "";
 
   const valores: Record<string, string> = {

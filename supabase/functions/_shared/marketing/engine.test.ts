@@ -91,6 +91,13 @@ Deno.test("renderMergeTags não deixa marcação crua nem 'undefined' na copy", 
   assertEquals(saida.includes("undefined"), false);
 });
 
+Deno.test("e-mail digitado no lugar do nome não vira o nome da pessoa", () => {
+  // 03/12/2026: o assunto saiu "marconio-71@hotmail.com, sua vaga ficou para trás".
+  const doc = { display_name: "fulano-71@hotmail.com" };
+  assertEquals(renderMergeTags("{{nome}}, sua vaga ficou para trás", doc), "Sua vaga ficou para trás");
+  assertEquals(renderMergeTags("Oi {{nome_completo}}!", doc), "Oi!");
+});
+
 Deno.test("renderMergeTags escapa HTML quando pedido", () => {
   const doc = { display_name: '<script>alert("x")</script>' };
   const saida = renderMergeTags("Oi {{nome}}", doc, { escape: true });

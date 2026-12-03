@@ -43,9 +43,9 @@ select is(
   'os três escopos de marketing são de plataforma e atribuíveis a chave');
 
 -- ── 2. Catálogo de campos ───────────────────────────────────────────────────
--- 36 da base mais os 15 de viagem, abandono e preferência (20261209100000, 27/11/2026).
-select is((select count(*)::int from public.marketing_segment_fields()), 51,
-  'o catálogo tem os 51 campos do construtor do front');
+-- 36 da base, 15 de viagem, abandono e preferência (20261209100000, 27/11/2026) e dias até a entrada do carrinho abandonado (20261211260000, 03/12/2026).
+select is((select count(*)::int from public.marketing_segment_fields()), 52,
+  'o catálogo tem os 52 campos do construtor do front');
 
 select is(
   (select jsonb_array_length(options) from public.marketing_segment_fields() where key = 'rfm_segment'),

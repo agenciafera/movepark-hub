@@ -43,6 +43,19 @@ existem porque um disparador precisa de um endereço para entregar, e escrever n
 o identificador a login. Promover continua exigindo OTP, como na tela "Meus logins". É o mesmo
 precedente do `unverified_phone_hint` do checkout.
 
+**O endereço do envio cai para o login (03/12/2026).** As colunas acima vêm do que a pessoa digitou
+na reserva. Quem estava logado e largou o checkout antes de preencher o contato fica com a chave
+`uid:<perfil>` e sem endereço: eram 453 dos 876 contatos, todos com e-mail ou telefone verificado
+no login, e 12 das 31 pessoas das campanhas de abandono não receberam nada por isso. Desde a
+`20261211300000` o endereço é resolvido na hora pela `marketing_contact_address`: primeiro o da
+reserva, depois o do login (`marketing_login_address`, só o verificado, de conta não apagada nem
+bloqueada). O login é lido ao vivo, como o ADR-006 manda para contato de terceiros, e **não** é
+copiado para `marketing_contact`. O bloqueio segue o endereço resolvido: o "parar" do WhatsApp
+grava `tel:<número>` e a devolução da SES grava o próprio e-mail, e os dois valem para quem foi
+alcançado pelo login. O documento do contato traz o mesmo endereço (o alcance da prévia bate com o
+envio) e, sem nome na reserva, o nome do perfil. Nome com `@` (e-mail digitado no campo de nome)
+não vira `{{nome}}`.
+
 ### 1.2 Comportamento é derivado, nunca gravado
 
 Coorte, ticket médio, recorrência e sazonalidade saem de `booking` em tempo de consulta
@@ -573,3 +586,10 @@ dias com 286 criadas, 137 pagas, 142 expiradas e 7 canceladas.
   da Pare Seguro, 1 da Abbapark). O template é o `cart_tracking2`, o mesmo de recuperação de
   carrinho que já estava aprovado na Meta; o `movepark_abandono_v1`, criado no teste da fase 1, não
   é usado por nenhuma campanha.
+- **Endereço do login e segunda chamada (03/12/2026, por volta das 20h).** Na conferência da
+  primeira rodada, 18 das 31 pessoas não tinham recebido nada: 6 pela regra de consentimento
+  anterior à de 03/12 e 12 por falta de endereço na base, embora o login delas tivesse e-mail ou
+  telefone verificado (§ 1.1). Corrigido na `20261211300000`. Por ordem do Kallef, as matrículas
+  dessas 12 voltaram para o começo do fluxo (marca `rechamada` no `meta`) quando a pessoa ainda
+  estava na regra: 11 voltaram (10 da Pare Seguro, 1 da Abbapark) e 1 ficou de fora porque a
+  viagem já tinha começado. As 11 receberam: 3 por WhatsApp e 8 por e-mail.
