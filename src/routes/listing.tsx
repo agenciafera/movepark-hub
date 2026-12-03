@@ -134,6 +134,7 @@ export default function ListingPage() {
     // Mesma regra da ficha: a faixa do build é do tipo padrão. `?? undefined` porque
     // `initialData: null` também conta como dado e mataria o fetch quando o build falhou.
     loaderBateComVaga ? (loaderData?.showcase ?? undefined) : undefined,
+    listing?.tipos.find((t) => t.code === parkingTypeCode)?.min_stay_days,
   );
 
   // GA4 `view_item`: uma vez por oferta (unidade + tipo de vaga), com o "a partir de" do motor.

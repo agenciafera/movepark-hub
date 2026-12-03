@@ -6,7 +6,12 @@ import * as React from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import type { CouponPreview } from "./coupon.logic";
-import { buildPriceShowcase, type AddOnOption, type PriceShowcase } from "./reservation.logic";
+import {
+  buildPriceShowcase,
+  diasDaVitrine,
+  type AddOnOption,
+  type PriceShowcase,
+} from "./reservation.logic";
 import type { AvailabilityCheck, MinStayUnit } from "./availability.logic";
 import { DIAS_REFERENCIA_TIPO, ordenarTiposPorPreco } from "./tipoPadrao.logic";
 import type { GooglePlaceSnapshot } from "@/types/domain";
@@ -29,6 +34,8 @@ export type TipoDeVaga = {
   external_checkout_url: string | null;
   /** Fotos deste tipo (`location_parking_type.photos`). Vazio quando a unidade não separa por tipo. */
   photos: string[];
+  /** Estadia mínima em diárias, quando o tipo exige uma. A vitrine de preço começa nela. */
+  min_stay_days: number | null;
 };
 
 export type ListingDetail = {
@@ -161,6 +168,7 @@ export type ListingDetail = {
 
 const baseSelect = `
   id, capacity, is_active, external_checkout_url, photos,
+  has_minimum_stay, minimum_stay_unit, minimum_stay_value,
   location:location!inner(
     id, slug, public_slug, public_name, name, address, phone, email, notice, has_notice, legal_name, tax_id, business_hours, is_24h,
     directions_text, has_shuttle, shuttle_frequency_minutes, shuttle_to_terminal_minutes,
@@ -256,6 +264,10 @@ export async function fetchListing(
       base_price: Number(r.company_parking_type.base_price),
       external_checkout_url: (r.external_checkout_url ?? null) as string | null,
       photos: Array.isArray(r.photos) ? (r.photos as string[]) : [],
+      min_stay_days:
+        r.has_minimum_stay && r.minimum_stay_unit === "days" && r.minimum_stay_value != null
+          ? Number(r.minimum_stay_value)
+          : null,
     }))
     .sort((a, b) => a.base_price - b.base_price || a.code.localeCompare(b.code));
   const tipos = await ordenarPeloMotor(
@@ -397,21 +409,26 @@ export function useLocationAddOns(locationId: string | undefined) {
         .eq("location_id", locationId!)
         .eq("is_active", true);
       if (error) throw error;
-      return (data ?? [])
-        // deno-lint-ignore no-explicit-any
-        .filter((r: any) => r.add_on_service?.is_active)
-        // deno-lint-ignore no-explicit-any
-        .sort((a: any, b: any) => (a.add_on_service.sort_order ?? 0) - (b.add_on_service.sort_order ?? 0))
-        // deno-lint-ignore no-explicit-any
-        .map((r: any) => ({
-          id: r.add_on_service.id,
-          name: r.add_on_service.name,
-          description: r.add_on_service.description,
-          price:
-            r.price_override != null
-              ? Number(r.price_override)
-              : Number(r.add_on_service.base_price),
-        }));
+      return (
+        (data ?? [])
+          // deno-lint-ignore no-explicit-any
+          .filter((r: any) => r.add_on_service?.is_active)
+          // deno-lint-ignore no-explicit-any
+          .sort(
+            (a: any, b: any) =>
+              (a.add_on_service.sort_order ?? 0) - (b.add_on_service.sort_order ?? 0),
+          )
+          // deno-lint-ignore no-explicit-any
+          .map((r: any) => ({
+            id: r.add_on_service.id,
+            name: r.add_on_service.name,
+            description: r.add_on_service.description,
+            price:
+              r.price_override != null
+                ? Number(r.price_override)
+                : Number(r.add_on_service.base_price),
+          }))
+      );
     },
   });
 }
@@ -570,9 +587,10 @@ export async function fetchPriceShowcase(
   companySlug: string,
   locationSlug: string,
   parkingTypeCode: string,
+  minStayDays?: number | null,
 ): Promise<PriceShowcase | null> {
   const totais = await Promise.all(
-    SHOWCASE_DAYS.map(async (days) => {
+    diasDaVitrine(SHOWCASE_DAYS, minStayDays).map(async (days) => {
       try {
         const { data, error } = await supabase.rpc("simulate_price", {
           p_company: companySlug,
@@ -589,7 +607,7 @@ export async function fetchPriceShowcase(
       }
     }),
   );
-  return buildPriceShowcase(totais);
+  return buildPriceShowcase(totais, minStayDays);
 }
 
 /** Chave de cache da vitrine de preço, compartilhada entre o loader e o cliente. */
@@ -608,10 +626,11 @@ export function usePriceShowcase(
   locationSlug: string | undefined,
   parkingTypeCode: string | undefined,
   initialData?: PriceShowcase | null,
+  minStayDays?: number | null,
 ) {
   return useQuery({
     queryKey: priceShowcaseKey(companySlug, locationSlug, parkingTypeCode),
-    queryFn: () => fetchPriceShowcase(companySlug!, locationSlug!, parkingTypeCode!),
+    queryFn: () => fetchPriceShowcase(companySlug!, locationSlug!, parkingTypeCode!, minStayDays),
     enabled: !!companySlug && !!locationSlug && !!parkingTypeCode,
     initialData,
     staleTime: 60_000,
@@ -703,7 +722,14 @@ export function useAvailability(args: {
   const fromIso = args.from ? args.from.toISOString() : null;
   const toIso = args.to ? args.to.toISOString() : null;
   return useQuery({
-    queryKey: ["check-availability", args.companySlug, args.locationSlug, args.parkingTypeCode, fromIso, toIso] as const,
+    queryKey: [
+      "check-availability",
+      args.companySlug,
+      args.locationSlug,
+      args.parkingTypeCode,
+      fromIso,
+      toIso,
+    ] as const,
     enabled:
       !!args.companySlug &&
       !!args.locationSlug &&

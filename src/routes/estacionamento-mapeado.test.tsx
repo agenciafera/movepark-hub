@@ -182,6 +182,15 @@ describe("Página do lote mapeado (E0.17-e · ADR-010)", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/Recebemos seu pedido/i);
   });
 
+  // Regressão de 02/12/2026: o Button base é `whitespace-nowrap` com `h-12`, e em 375px o
+  // texto do pedido saía para fora do botão.
+  it("o botão do pedido quebra linha em vez de vazar no celular", () => {
+    render();
+    const botao = screen.getByRole("button", { name: /me avise quando abrir/i });
+    expect(botao.className).toMatch(/\bwhitespace-normal\b/);
+    expect(botao.className).toMatch(/\bh-auto\b/);
+  });
+
   it("a reivindicação tem bloco próprio e leva a um caminho real, não a um beco", () => {
     render();
 

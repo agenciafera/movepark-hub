@@ -292,6 +292,7 @@ async function fichaLoader({ params, request }: LoaderFunctionArgs): Promise<Fic
         listing.company.slug,
         listing.location.slug,
         listing.parking_type.code,
+        listing.tipos.find((t) => t.code === listing.parking_type.code)?.min_stay_days,
       ).catch(() => null);
       // "<marca> em resumo": distância aos terminais e a tabela de 1, 7, 15 e 30 diárias, também
       // no HTML do build. A tabela vem do índice de preço, single-flight com cache: as fichas

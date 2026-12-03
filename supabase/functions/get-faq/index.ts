@@ -24,6 +24,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { describeBusinessHours } from "./hours.ts";
 import { AVISO_QUESTION, avisoAutoAnswer } from "./aviso.ts";
+import { linhaDaComodidade, linhaDoTipo, marcaDaUnidade, perguntasAuto } from "./marca.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -79,10 +80,6 @@ function jsonResponse(body: unknown, status = 200, extra: Record<string, string>
   });
 }
 
-function formatBRL(value: number): string {
-  return `R$ ${value.toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
-}
-
 function pluralUnit(value: number, unit: string): string {
   const map: Record<string, [string, string]> = {
     minutes: ["minuto", "minutos"],
@@ -111,6 +108,8 @@ type LocationRow = {
   is_24h: boolean | null;
   business_hours: unknown;
   tolerance_minutes: number | null;
+  public_name: string | null;
+  company: { name: string } | null;
 };
 
 type LptRow = {
@@ -136,7 +135,7 @@ async function buildAutoFaq(supa, locationId: string): Promise<FaqItem[]> {
     supa
       .from("location")
       .select(
-        "id, name, address, phone, email, timezone, notice, has_notice, reservation_policy, partner_notice_md, latitude, longitude, google_maps_url, is_24h, business_hours, tolerance_minutes",
+        "id, name, public_name, company:company_id(name), address, phone, email, timezone, notice, has_notice, reservation_policy, partner_notice_md, latitude, longitude, google_maps_url, is_24h, business_hours, tolerance_minutes",
       )
       .eq("id", locationId)
       .maybeSingle(),
@@ -159,16 +158,12 @@ async function buildAutoFaq(supa, locationId: string): Promise<FaqItem[]> {
   const lptRows = (lpts ?? []) as LptRow[];
   const amRows = (amenities ?? []) as AmenityRow[];
   const items: FaqItem[] = [];
+  const P = perguntasAuto(marcaDaUnidade(L.public_name, L.company?.name ?? null));
 
-  // 1) Endereço / localização
+  // 1) Endereço / localização. Sem fuso horário e sem coordenadas na resposta (03/12/2026):
+  // a pergunta é "onde fica", e as coordenadas já vão no `geo` do LocalBusiness.
   if (L.address) {
     const lines = [L.address];
-    if (L.timezone) lines.push(`Fuso horário: ${L.timezone}.`);
-    if (L.latitude != null && L.longitude != null) {
-      lines.push(
-        `Coordenadas: ${L.latitude.toFixed(5)}, ${L.longitude.toFixed(5)}.`,
-      );
-    }
     if (L.google_maps_url) {
       lines.push(`Google Maps: ${L.google_maps_url}`);
     }
@@ -177,7 +172,7 @@ async function buildAutoFaq(supa, locationId: string): Promise<FaqItem[]> {
       scope: "auto",
       location_id: L.id,
       destination_id: null,
-      question: `Onde fica o estacionamento ${L.name}?`,
+      question: P.endereco,
       answer: lines.join("\n"),
       sort_order: 1,
       category: AUTO_CATEGORY,
@@ -196,7 +191,7 @@ async function buildAutoFaq(supa, locationId: string): Promise<FaqItem[]> {
       scope: "auto",
       location_id: L.id,
       destination_id: null,
-      question: "Qual o horário de funcionamento?",
+      question: P.horario,
       answer: hours,
       sort_order: 1.5,
       category: AUTO_CATEGORY,
@@ -218,20 +213,15 @@ async function buildAutoFaq(supa, locationId: string): Promise<FaqItem[]> {
     (r) => r.company_parking_type?.parking_type && r.capacity != null,
   );
   if (validLpts.length > 0) {
-    const lines = validLpts.map((r) => {
-      const pt = r.company_parking_type!.parking_type!;
-      const base = r.company_parking_type!.base_price;
-      const baseNum = base != null ? Number(base) : 0;
-      const price = baseNum > 0 ? ` — a partir de ${formatBRL(baseNum)}/dia` : "";
-      const cap = r.capacity ? `, ${r.capacity} vagas` : "";
-      return `• ${pt.name}${cap}${price}`;
-    });
+    const lines = validLpts.map((r) =>
+      linhaDoTipo(r.company_parking_type!.parking_type!.name, r.capacity),
+    );
     items.push({
       id: `auto:${L.id}:parking-types`,
       scope: "auto",
       location_id: L.id,
       destination_id: null,
-      question: "Quais tipos de vaga este estacionamento oferece?",
+      question: P.tipos,
       answer: lines.join("\n"),
       sort_order: 2,
       category: AUTO_CATEGORY,
@@ -249,8 +239,8 @@ async function buildAutoFaq(supa, locationId: string): Promise<FaqItem[]> {
       scope: "auto",
       location_id: L.id,
       destination_id: null,
-      question: "Quantas vagas tem este estacionamento?",
-      answer: `Total de ${totalCapacity} vagas distribuídas entre os tipos de vaga disponíveis.`,
+      question: P.capacidade,
+      answer: `São ${totalCapacity.toLocaleString("pt-BR")} vagas, somando todos os tipos.`,
       sort_order: 3,
       category: AUTO_CATEGORY,
     });
@@ -271,7 +261,7 @@ async function buildAutoFaq(supa, locationId: string): Promise<FaqItem[]> {
       scope: "auto",
       location_id: L.id,
       destination_id: null,
-      question: "Existe estadia mínima neste estacionamento?",
+      question: P.estadiaMinima,
       answer: minStays.join("\n"),
       sort_order: 4,
       category: AUTO_CATEGORY,
@@ -281,16 +271,13 @@ async function buildAutoFaq(supa, locationId: string): Promise<FaqItem[]> {
   // 5) Amenidades
   const validAm = amRows.filter((a) => a.amenity);
   if (validAm.length > 0) {
-    const lines = validAm.map((a) => {
-      const n = a.amenity!.name;
-      return a.notes ? `• ${n} — ${a.notes}` : `• ${n}`;
-    });
+    const lines = validAm.map((a) => linhaDaComodidade(a.amenity!.name, a.notes));
     items.push({
       id: `auto:${L.id}:amenities`,
       scope: "auto",
       location_id: L.id,
       destination_id: null,
-      question: "Quais comodidades este estacionamento oferece?",
+      question: P.comodidades,
       answer: lines.join("\n"),
       sort_order: 5,
       category: AUTO_CATEGORY,
@@ -307,7 +294,7 @@ async function buildAutoFaq(supa, locationId: string): Promise<FaqItem[]> {
       scope: "auto",
       location_id: L.id,
       destination_id: null,
-      question: "Como entro em contato com este estacionamento?",
+      question: P.contato,
       answer: parts.join("\n"),
       sort_order: 6,
       category: AUTO_CATEGORY,
@@ -321,7 +308,7 @@ async function buildAutoFaq(supa, locationId: string): Promise<FaqItem[]> {
       scope: "auto",
       location_id: L.id,
       destination_id: null,
-      question: "Há algum aviso importante sobre este estacionamento?",
+      question: P.aviso,
       answer: L.notice,
       sort_order: 7,
       category: AUTO_CATEGORY,
@@ -335,7 +322,7 @@ async function buildAutoFaq(supa, locationId: string): Promise<FaqItem[]> {
       scope: "auto",
       location_id: L.id,
       destination_id: null,
-      question: "Qual a política de reserva deste estacionamento?",
+      question: P.politica,
       answer: L.reservation_policy,
       sort_order: 8,
       category: AUTO_CATEGORY,

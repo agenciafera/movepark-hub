@@ -383,6 +383,19 @@ Em aberto, por decisão:
   **prós e contras**, porque "contra" na página do parceiro é texto que ele não aprovou, e
   **minutos por terminal**, porque o banco só tem o tempo da van até o terminal, um número
   por unidade. A FAQ do destino continua inteira, abaixo; reduzi-la a links mexe no ADR-002.
+- ✅ **"A partir de" e FAQ automática respeitam a estadia mínima** (03/12/2026). A vitrine
+  da ficha (`fetchPriceShowcase`) consultava o `simulate_price` em 1, 7, 15 e 30 diárias, e
+  ele precifica 1 diária mesmo quando o tipo exige mais. A Pare Seguro (descoberta, mínimo de
+  2) saía no card, na meta description e no JSON-LD como "a partir de R$ 15,90 a diária", uma
+  compra que o checkout recusa. Agora a vitrine começa na estadia mínima e a inclui
+  (`diasDaVitrine`): "R$ 15,90 / diária em 2 diárias". O índice de preço já fazia isso desde
+  20261210180000. Na mesma rodada, as perguntas automáticas da `get-faq` passaram a levar a
+  marca ("Onde fica o estacionamento Pare Seguro?", e não "Onde fica o estacionamento
+  Aeroporto de Guarulhos?", que usava o nome interno da unidade), a resposta de tipos de vaga
+  perdeu o preço de catálogo (`base_price`, que ignorava o mínimo) e o travessão, e a de
+  endereço perdeu fuso horário e coordenadas (`get-faq/marca.ts`).
+- Perguntas próprias por unidade: 9 das 11 fichas de parceiro já têm de 4 a 12 cadastradas.
+  A Pare Seguro não tem nenhuma além das automáticas; a Aerovalet Guarulhos está saindo do Hub.
 - Estrelas com a nota de reserva da Movepark, quando o volume sustentar.
 - As 6 fotos do Aeropark Guarulhos vêm de `Estacionamentos/bandeirapark/`. É a única unidade
   nessa pasta; confirmar com o parceiro se o pátio é dele.

@@ -9,6 +9,7 @@ import {
   showcaseFromPrice,
   aPartirDe,
   buildPriceShowcase,
+  diasDaVitrine,
   counterSavings,
   loginGatePath,
 } from "./reservation.logic";
@@ -281,5 +282,29 @@ describe("loginGatePath — só cliente reserva", () => {
         "/login?next=%2Fp%2Faeropark%2Funidade-1%2Fcoberto%3Fcupom%3Dvolta10&trocar=1",
       );
     }
+  });
+});
+
+// Regressão de 03/12/2026: a Pare Seguro (descoberta, mínimo de 2 diárias) saía na ficha como
+// "a partir de R$ 15,90 a diária", porque `simulate_price` precifica 1 diária mesmo abaixo do
+// mínimo. O checkout recusa essa compra.
+describe("vitrine com estadia mínima", () => {
+  it("consulta a partir da mínima e inclui a própria mínima", () => {
+    expect(diasDaVitrine([1, 7, 15, 30], null)).toEqual([1, 7, 15, 30]);
+    expect(diasDaVitrine([1, 7, 15, 30], 2)).toEqual([2, 7, 15, 30]);
+    expect(diasDaVitrine([1, 7, 15, 30], 7)).toEqual([7, 15, 30]);
+  });
+
+  it('o "a partir de" é a mínima, com a duração, e não a diária avulsa', () => {
+    const s = buildPriceShowcase(
+      [
+        { days: 1, total: 15.9 },
+        { days: 2, total: 31.8 },
+        { days: 7, total: 76.3 },
+      ],
+      2,
+    );
+    expect(s?.entry).toEqual({ days: 2, total: 31.8 });
+    expect(aPartirDe(s)).toEqual({ days: 2, total: 31.8, daily: 15.9 });
   });
 });

@@ -309,7 +309,10 @@ export default function EstacionamentoMapeadoPage() {
                 primeiro.
               </p>
               <div>
+                {/* O Button base é `whitespace-nowrap` com altura fixa: em 375px o texto vazava
+                    para fora. Aqui ele quebra em duas linhas e o botão ocupa a largura toda. */}
                 <Button
+                  className="h-auto min-h-12 w-full whitespace-normal text-balance py-3 tablet:w-auto"
                   onClick={() => {
                     trackEvent("prospect_demand_signal", {
                       prospect_slug: prospect.slug,

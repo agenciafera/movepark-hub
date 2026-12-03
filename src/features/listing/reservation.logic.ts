@@ -163,11 +163,33 @@ export type PriceShowcase = {
  * Duração sem preço (estadia mínima do parceiro) simplesmente não entra: é ausência de oferta
  * naquela janela, não oferta de graça.
  */
+/**
+ * Estadias que a vitrine consulta. Com estadia mínima, as abaixo dela saem e a própria mínima
+ * entra: é a compra mais curta que existe, e é ela o "a partir de".
+ *
+ * Regressão de 03/12/2026: `simulate_price` devolve valor para qualquer duração que a tabela
+ * cobre, sem olhar a estadia mínima. A Pare Seguro (descoberta, mínimo de 2) saía no card, na
+ * meta description e no JSON-LD da ficha como "a partir de R$ 15,90 a diária", uma compra que o
+ * checkout recusa. O índice de preço já tinha sido corrigido na véspera
+ * (20261210180000_price_index_respeita_estadia_minima.sql); a ficha não usa o índice.
+ */
+export function diasDaVitrine(base: readonly number[], minStayDays?: number | null): number[] {
+  const min = minStayDays != null && minStayDays > 1 ? minStayDays : 1;
+  return [...new Set([...base.filter((d) => d >= min), ...(min > 1 ? [min] : [])])].sort(
+    (a, b) => a - b,
+  );
+}
+
 export function buildPriceShowcase(
   totais: { days: number; total: number | null }[],
+  minStayDays?: number | null,
 ): PriceShowcase | null {
+  const min = minStayDays ?? 1;
   const validas = totais
-    .filter((t): t is { days: number; total: number } => t.days > 0 && t.total != null && t.total > 0)
+    .filter(
+      (t): t is { days: number; total: number } =>
+        t.days > 0 && t.days >= min && t.total != null && t.total > 0,
+    )
     .sort((a, b) => a.days - b.days);
   const diarias = validas.map((t) => Math.round((t.total / t.days) * 100) / 100);
   if (diarias.length === 0) return null;
