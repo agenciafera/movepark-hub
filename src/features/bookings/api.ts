@@ -164,21 +164,33 @@ async function fetchBookingsPage(
 }
 
 /**
- * Todas as linhas do recorte, para exportar (fase 6): a mesma consulta da tela, de 500 em 500, até
- * `max`. Devolve também o total, para a tela avisar quando o recorte passa do teto.
+ * Teto de linhas por chamada da RPC `bookings_list_page` (`v_limit`, `least(p_limit, 200)`). Pedir
+ * mais não adianta: a RPC devolve 200 e a tela achava que a lista tinha acabado.
+ */
+export const RPC_PAGE_CAP = 200;
+
+/**
+ * Todas as linhas do recorte, para exportar (fase 6): a mesma consulta da tela, página a página no
+ * teto da RPC, até `max`. Devolve também o total, para a tela avisar quando o recorte passa do teto.
+ *
+ * Bug de 03/12/2026: o export pedia 500 por página, recebia 200 (o teto) e, como veio menos do que
+ * pediu, parava ali. Uma lista de 250 reservas saía com 200 na planilha. Agora o laço anda pelo
+ * total que a própria RPC informa, e não pelo tamanho da página devolvida.
  */
 export async function fetchBookingsForExport(
   filters: Omit<BookingPageFilters, "page" | "pageSize">,
   max: number,
 ): Promise<{ total: number; rows: UnifiedBookingRow[] }> {
-  const pageSize = 500;
+  const pageSize = RPC_PAGE_CAP;
   const rows: UnifiedBookingRow[] = [];
   let total = 0;
   for (let page = 0; rows.length < max; page++) {
     const r = await fetchBookingsPage({ ...filters, page, pageSize });
     total = r.total;
     rows.push(...r.rows);
-    if (r.rows.length < pageSize || rows.length >= total) break;
+    // Acabou quando o offset passou do total, ou quando a RPC não devolveu nada (defesa contra laço
+    // infinito se o total mudar entre uma página e outra).
+    if ((page + 1) * pageSize >= total || r.rows.length === 0) break;
   }
   return { total, rows: rows.slice(0, max) };
 }

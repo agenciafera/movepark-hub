@@ -276,7 +276,9 @@ Colunas padrão: `Reserva` · `Criada em` · `Canal` · `Cliente` · `Unidade` �
 - **Ordem fixa: data da compra, mais recente primeiro** (`created_at desc`, 05/10/2026). O filtro de
   período continua recortando pelo check-in; só a ordem segue a compra, para a reserva recém-feita
   aparecer no topo.
-- Export CSV
+- Export CSV: a mesma consulta da tela, página a página no teto da RPC (`bookings_list_page`
+  corta em 200 por chamada), andando pelo total que ela informa. Até 03/12/2026 o export pedia 500,
+  recebia 200 e parava: uma lista de 250 reservas saía com 200 na planilha.
 - Click na linha → drawer lateral (ver 4.2.1)
 - Ações inline: confirmar · cancelar (com permissão)
 

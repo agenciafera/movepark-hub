@@ -146,7 +146,7 @@ describe("useBookingsSummary (desempenho, 13/10/2026)", () => {
 });
 
 describe("fetchBookingsForExport (fase 6)", () => {
-  it("usa a mesma consulta da tela, de 500 em 500, e para quando acabou", async () => {
+  it("usa a mesma consulta da tela, no teto da RPC, e para quando acabou", async () => {
     const fn = rpc("bookings_list_page", {
       json: {
         total: 2,
@@ -160,7 +160,32 @@ describe("fetchBookingsForExport (fase 6)", () => {
     expect(r.total).toBe(2);
     expect(r.rows).toHaveLength(2);
     expect(fn.chamadas).toHaveLength(1);
-    expect(fn.ultimoBody).toMatchObject({ p_source: "wl", p_partner_view: true, p_limit: 500, p_offset: 0 });
+    expect(fn.ultimoBody).toMatchObject({ p_source: "wl", p_partner_view: true, p_limit: 200, p_offset: 0 });
+  });
+
+  it("recorte maior que o teto da RPC sai inteiro: anda pelo total, não pelo tamanho da página (03/12/2026)", async () => {
+    // A RPC corta em 200 por chamada. Uma lista de 250 reservas vinha com 200 na planilha, porque o
+    // laço parava ao receber menos do que os 500 que pedia.
+    const TOTAL = 250;
+    const CAP = 200;
+    const offsets: number[] = [];
+    server.use(
+      http.post(`${SUPABASE_URL}/rest/v1/rpc/bookings_list_page`, async ({ request }) => {
+        const body = (await request.json()) as { p_limit: number; p_offset: number };
+        offsets.push(body.p_offset);
+        const n = Math.max(0, Math.min(Math.min(body.p_limit, CAP), TOTAL - body.p_offset));
+        const items = Array.from({ length: n }, (_, i) => {
+          const id = `w${body.p_offset + i}`;
+          return { source: "wl", id, wl: { id } };
+        });
+        return HttpResponse.json({ total: TOTAL, items });
+      }),
+    );
+    const r = await fetchBookingsForExport({ source: "wl" }, 10_000);
+    expect(r.total).toBe(TOTAL);
+    expect(r.rows).toHaveLength(TOTAL);
+    expect(new Set(r.rows.map((x) => x.id)).size).toBe(TOTAL);
+    expect(offsets).toEqual([0, 200]);
   });
 
   it("corta no teto pedido", async () => {
