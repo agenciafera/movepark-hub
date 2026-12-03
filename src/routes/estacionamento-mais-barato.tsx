@@ -326,6 +326,20 @@ export default function EstacionamentoMaisBaratoPage() {
               </li>
             ))}
           </ul>
+          {/* A praça é a dona da consulta de cabeça ("estacionamento aeroporto <x>") e esta
+              página é dona só do "mais barato". Até 12/2026 as duas dividiam a cabeça em
+              Guarulhos e nenhuma subia; o link de contexto, com a cabeça na âncora, diz ao
+              Google qual das duas responde (canonicalizacao-gru-cwb.md). */}
+          <p className="mt-4 text-pretty text-body-md text-body">
+            Endereço, mapa e traslado de cada pátio ficam na página de{" "}
+            <Link
+              to={caminhoDestino(destino.slug)}
+              className="font-medium text-mp-indigo underline-offset-2 hover:underline"
+            >
+              estacionamento no {prosa}
+            </Link>
+            .
+          </p>
         </section>
 
         {/* A praça completa: os lotes mapeados ainda sem preço pesquisado (inclusive o

@@ -127,6 +127,15 @@ describe("EstacionamentoMaisBaratoPage", () => {
     );
   });
 
+  /** A praça é a dona da cabeça: o link de contexto leva a cabeça na âncora até ela. */
+  it("aponta para a praça com a consulta de cabeça na âncora", async () => {
+    setup();
+    const praca = await screen.findByRole("link", {
+      name: "estacionamento no Aeroporto de Viracopos",
+    });
+    expect(praca).toHaveAttribute("href", "/estacionamentos/aeroporto-de-viracopos");
+  });
+
   /** A praça completa: lote ainda sem preço pesquisado (inclusive o oficial) entra por link. */
   it("lista os lotes mapeados sem preço com link pra ficha", async () => {
     setup({

@@ -47,6 +47,48 @@ A dona de cada cluster de cabeça, na ordem do plano de conteúdo.
 | barato, economia, desconto | `/blog/como-estacionar-barato-no-aeroporto-de-guarulhos/` | `/estacionamento-mais-barato/aeroporto-internacional-de-sao-paulo-guarulhos` |
 | proximidade, perto, onde deixar | `/blog/estacionamento-proximo-do-aeroporto-guarulhos-as-melhores-opcoes/` | `/destinos/aeroporto-internacional-de-sao-paulo-guarulhos` |
 
+### A dona da cabeça de Guarulhos (03/12/2026)
+
+O trio acima cobre preço, barato e proximidade. A consulta de cabeça, "estacionamento aeroporto
+guarulhos", não tinha dona declarada, e quatro URLs da Movepark apareciam nela ao mesmo tempo.
+Search Console, Brasil, 02 a 29/11/2026:
+
+| URL | "estacionamento aeroporto guarulhos" | "estacionamento guarulhos" |
+| --- | --- | --- |
+| `/estacionamentos/aeroporto-guarulhos/mais-barato` | 371 impressões, posição 13,3 (celular 11,9, computador 23,7) | 540, posição 11,7 |
+| `/estacionamentos/aeroporto-guarulhos` (praça) | 329, posição 17,0 (celular 18,0, computador 16,1) | **1.261, posição 11,6, 11 cliques** |
+| `/blog/estacionamento-gru-airport-guia-completo-...` | 156, posição 51,7 | 50, posição 48,7 |
+| `/blog/preco-estacionamento-aeroporto-guarulhos-saiba-tudo-aqui/` | 92, posição 83,0 | 28, posição 72,9 |
+
+**A praça é a dona da cabeça.** Ela recebe a variante de maior volume ("estacionamento
+guarulhos", com mais que o dobro das impressões da `/mais-barato`), é a melhor no computador, que
+é onde Guarulhos estava 13 posições atrás do celular, e é o mesmo desenho de Congonhas e Curitiba,
+onde uma URL só responde e fica entre 7 e 9. A `/mais-barato` ganhava no celular na cabeça, mas o
+título e o H1 dela são do "mais barato", e esse continua sendo o termo dela (complemento do
+cluster barato, acima).
+
+O que mudou para o sinal parar de se dividir:
+
+| Página | Mudança |
+| --- | --- |
+| `/estacionamentos/<destino>/mais-barato` (todas as praças) | Link de contexto para a praça com "estacionamento no Aeroporto de X" na âncora, logo depois de "Mais barato nem sempre é o melhor". Antes ela só apontava para a praça pela trilha e pelo botão "Reservar vaga em X". Teste em `src/routes/estacionamento-mais-barato.test.tsx` |
+| Post de preço | `meta_title` abria com a cabeça exata ("Estacionamento Aeroporto Guarulhos: preço, 7 dias por R$ 76,30") e passou a abrir pela intenção dele: "Preço do estacionamento em Guarulhos: 7 dias por R$ 76,30". O link para a praça ganhou a cabeça na âncora |
+| Post do GRU Airport | `meta_title` "Estacionamento GRU Airport Guarulhos: Parceiro Movepark" virou "Estacionamento GRU Airport: oficial, setores e terminais", a intenção que este mapa dá a ele. O primeiro link do corpo levava o termo do próprio post ("estacionamento GRU Airport") para a praça e passou a levar a cabeça |
+
+Migration `20261211140000_gru_uma_url_por_cabeca.sql`, com trava de md5. Nenhum post saiu do ar:
+os dois são donos de outra intenção e seguem nela.
+
+**Um fato corrigido junto.** O post do GRU Airport chamava o parceiro de "AeroParking" 17 vezes
+(no pt, no en e no es), a grafia de 2025 do pátio que a ficha, a praça e os outros posts chamam de
+Aeropark. Com o nome antigo, o leitor não achava o pátio na praça, e a busca confunde com o
+Viracopos Aeroparking, outro pátio. O `case-de-sucesso-aeroparking-movepark` ficou como está,
+porque é relato datado de 2025.
+
+**Como medir:** na linha semanal da seção 5 de
+[rotina-semanal-busca-e-ia.md](./rotina-semanal-busca-e-ia.md), a coluna GRU (22,9 em 23/11) e, na
+consulta por página, a praça subindo e a `/mais-barato` saindo da cabeça. O Google leva de duas a
+quatro semanas para reler título e link; a primeira leitura que vale é a de 21/12/2026.
+
 ### Afonso Pena (CWB)
 
 | Cluster de cabeça | Página dona | Complemento |
