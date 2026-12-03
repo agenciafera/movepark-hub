@@ -954,6 +954,127 @@ de 27/11/2026. Nenhum travessão entrou.
 - As tabelas de nota do Google usam o snapshot de setembro.
 - O Ouro Park não tem van nem nota conferidas; entrou sem essas colunas.
 
+## Rodada extra de 03/12/2026: o valet de Guarulhos vira Valet Estação Aeromóvel, e a Aerovalet troca as vagas comuns
+
+Três viradas no white-label, todas em unidades espelhadas (o Hub copiou pela `wl-price-mirror`):
+
+| Vaga | Antes | Desde | Espelho |
+| --- | --- | --- | --- |
+| Valet do Aeropark e da Aerovalet (classe única "Valet Estação Aeromóvel", antes "Valet Premium") | Aeropark: R$ 119,20 em 1, R$ 89,90 por dia de 2 a 5, R$ 593,90 / 692,90 / 791,90 fechados, R$ 26,90 por dia acima de 30 (19/10/2026); Aerovalet: tabela do xpark de 02/12 (55,39 / 47,28 / 540,52 / 635,12 / 21,16), que durou horas | R$ 41,61 por diária de 1 a 6, R$ 291,27 fechado de 7 a 10, R$ 399,60 de 11 a 17, R$ 469,16 de 18 a 30, R$ 15,63 por diária a partir de 31; balcão x 1,25; mínimo de 2 diárias; tolerância de 3 horas | 03/12/2026 03h39 UTC |
+| Aerovalet descoberta | 16,90 / 11,90 / 8,90 / 6,90 por dia (28/10/2026) | R$ 24,99 de 1 a 6, R$ 17,99 de 7 a 12, R$ 233,87 fechado de 13 a 17, R$ 323,82 de 18 a 30, R$ 10,79 por dia a partir de 31 (balcão 29,99 / 21,59 / 280,64 / 388,58 / 12,95) | 02/12/2026 21h21 UTC |
+| Aerovalet coberta | 19,90 / 13,90 / 10,90 / 8,90 por dia (28/10/2026) | R$ 37,49 de 1 a 6, R$ 26,99 de 7 a 12, R$ 350,75 fechado de 13 a 17, R$ 388,60 de 18 a 30, R$ 12,95 por dia a partir de 31 (balcão 44,99 / 32,39 / 420,90 / 466,32 / 15,54) | 02/12/2026 23h01 UTC |
+
+O pedido era só o valet (spec do WL em
+`movepark-backoffice/.claude/specs/precos-valet-estacao-aeromovel-2026-12.md`), mas o
+`pricing_mirror_run` desde 01/12 mostrou as duas vagas comuns da Aerovalet também viradas, e as
+comparações dos mesmos campos dependiam delas; a rodada cobriu a praça inteira. Aeropark coberta e
+descoberta (13/11/2026) e Pare Seguro (01/12/2026) não mudaram. Ficha: `simulate_price` lido em
+03/12/2026 para as 9 vagas de GRU, 1 a 31 diárias, online e balcão (mais 45 diárias para as três
+vagas da Aerovalet, que dois posts citam). A Aerovalet passou a cobrar na descoberta exatamente a
+tabela do Bandeira Park e do MultiPark (24,99 / 125,93 / 233,87 / 323,82), e nos dois lados 7 diárias
+custam menos que 6 (R$ 125,93 contra R$ 149,94; R$ 188,93 contra R$ 224,94).
+
+### O que foi gravado
+
+`20261211130000_frescor_gru_valet_estacao_aeromovel.sql` (856 KB): **80 campos**, 13 em `faq`
+(7 FAQs de destino de GRU), 12 em `faq_i18n` (6 en, 6 es), 25 em `blog_post` (19 posts) e 30 em
+`blog_post_i18n` (15 en, 15 es). Mais `20261211131000_frescor_gru_valet_escada_curitiba.sql`
+(1 campo), achado pela varredura final no banco. Aplicadas por `supabase db query --linked -f`,
+cada uma ensaiada antes numa transação desfeita, com o par no ledger
+(`supabase_migrations.schema_migrations`). Leitura de volta: 81 de 81 idênticos.
+`lint:bloco-fato` ok, 12 blocos; `site_rebuild_health()` em `ok` logo depois.
+
+Posts: as duas donas de preço (`preco-estacionamento-aeroporto-guarulhos-saiba-tudo-aqui`,
+`como-estacionar-barato-no-aeroporto-de-guarulhos`, com o bloco "em números" trocado pela saída de
+`lint:bloco-fato --print GRU`), terminais 1, 2 e 3, mensal, GRU Airport, guia das 5 opções, guia do
+aeroporto, mais próximo (bloco também), segurança, Aeropark coberta, quanto custa, convênio, vaga
+coberta ou descoberta, fim de ano, voo atrasou, Uber, preço de Curitiba e barato em Curitiba (os
+dois últimos comparam com Guarulhos). Nove subagentes reescreveram por grupo sobre um brief com a
+ficha e a lista de vencidos; o verificador conferiu que todo R$ novo é valor da ficha, do oficial
+ou de terceiro já no texto, ou soma e diferença de dois deles.
+
+### O que mudou de sentido
+
+- **O valet deixou de ser o produto caro da praça.** Semana a R$ 291,27 (era R$ 593,90), quinzena
+  a R$ 399,60 e mês a R$ 469,16. Em 15 diárias ele passou para **baixo do Standard do oficial**
+  (R$ 102,40 abaixo, era R$ 190,90 acima) e do edifício garagem (R$ 238,40 abaixo); em 30, fica
+  abaixo da coberta (R$ 717,00) e da descoberta (R$ 537,00) do Aeropark, acima só da coberta da
+  Aerovalet (R$ 388,60). "A coberta sai na frente do valet em toda faixa, nos dois pátios" e "o
+  oficial ganha no valet" saíram. O valet **exige 2 diárias** (R$ 83,22): toda célula "1 diária" do
+  valet virou "mínimo de 2 diárias". Os dois pátios cobram o mesmo, e os textos passaram a dizer
+  isso e a descrever o produto: carro entregue ao manobrista no acesso da Estação
+  Aeroporto-Guarulhos (CPTM) e Aeromóvel até os terminais. "Valet Premium" não existe mais.
+- **A Aerovalet perdeu a faixa de 15 a 22 diárias.** Na descoberta, a Pare Seguro é a mais barata
+  em toda duração de 2 a 30 (R$ 199,90 contra R$ 233,87 e R$ 323,82). A Aerovalet fica só com a
+  diária avulsa (R$ 24,99, única que vende 1 diária) e com a coberta a partir de 15 diárias.
+- **"O Aerovalet cobra menos que o Aeropark em todas as durações" caiu.** Na descoberta, o Aeropark
+  é mais barato de 2 a 6 (R$ 19,90 contra R$ 24,99 por dia) e em 18 (R$ 322,20 contra R$ 323,82);
+  a Aerovalet retoma de 7 em diante (R$ 6,37 em 7, R$ 49,63 em 15, R$ 213,18 em 30). Na coberta,
+  o Aeropark é o mais barato de 2 a 14 (R$ 174,30 na semana) e a Aerovalet de 15 a 31 (R$ 350,75 e
+  R$ 388,60). A tese do post "mais próximo" ("ficar mais perto custa mais em toda duração") virou
+  "na viagem curta o mais perto é também o mais barato".
+- **Os degraus da Aerovalet mudaram de lugar.** Só 6 para 7 cai (R$ 149,94 para R$ 125,93 na
+  descoberta, R$ 224,94 para R$ 188,93 na coberta; com 5 dias não compensa, R$ 124,95). Os de
+  16/17 e 29/30 sumiram: de 13 a 17 e de 18 a 30 o preço é fechado e toda virada de faixa sobe;
+  acima de 30 volta a somar R$ 10,79 por dia (31 = R$ 334,49), em vez do piso de R$ 6,90. "20 sai
+  mais barato que 15" e "reserve 17 ou 30" saíram do mensal, da FAQ e das vésperas.
+- **Coberta x descoberta na Aerovalet** deixou de ser "R$ 3,00 por dia que não pesa": R$ 12,50 na
+  diária avulsa (50%), R$ 63,00 na semana, R$ 64,78 no mês (R$ 2,16 por dia). O piso de cobertura
+  barata da praça passou ao Aeropark (R$ 6,00 por dia).
+- **Contra o oficial**: a Aerovalet em 15 diárias ficou 53,4% abaixo do Standard (era 64,4%) e a
+  economia máxima da quinzena passou a ser a Pare Seguro contra o Premium (R$ 438,10, 68,7%; era
+  R$ 459,50, 72,0%); no mês, R$ 204,18 abaixo do Standard (era R$ 321,00). A "escada" do post
+  barato desce pelo Aeropark e termina na Pare Seguro (R$ 302,10, 60%, era R$ 323,50 e 64%), e o
+  post de Curitiba que a cita acompanhou.
+- **Convênio**: a vantagem da reserva online encolheu, mas não virou (convênio de 30% custa
+  R$ 7,14 a mais por dia, era R$ 15,23; "mais de cinco vezes" em 30 diárias virou "mais de três";
+  o desconto para empatar caiu de 63,2% para 45,6% sobre R$ 45,90). **Quanto custa**: a diária de
+  entrada de Guarulhos passou à Pare Seguro (R$ 15,90, mínimo 2); a Aerovalet a R$ 24,99 desceu no
+  ranking nacional da avulsa. **Uber**: sem a Aerovalet na conta, Moema sem dinâmica cai de 21
+  para 14 diárias. **Fim de ano**: a coberta mais barata das 12 diárias passou ao Aeropark
+  (R$ 298,80). **Vaga coberta**: "Pare Seguro e Aerovalet vão em direções opostas" caiu.
+
+### Corrigido de passagem
+
+- Guia do aeroporto (pt): a linha da Aerovalet na tabela dizia "Valet" com os preços da
+  descoberta; a Dica mandava quem tem pouco tempo para a Aerovalet "a 2,8 km" (é 4,85 km; o
+  parceiro mais perto é o Aeropark, 1,88 km) e a seção do oficial repetia os 2,8 km.
+- Guia das 5 opções (pt, en, es) e excerpt en do GRU Airport datavam a descoberta do Aeropark em
+  19/10/2026 (data do valet antigo); é 13/11/2026. FAQ do post do Aeropark datava o valet em 13/11.
+- Guia do aeroporto: "deixa o carro com o valetista" e "Aerovalet é um serviço de valet premium"
+  viraram a descrição da unidade (descoberta, coberta com van, Valet Estação Aeromóvel).
+- Post de Curitiba: "em Guarulhos o pátio mais barato fica 3 km mais longe e sequer declara o tempo
+  de traslado" (aberto da rodada de CWB) virou "cerca de 2 km mais longe que o parceiro mais perto,
+  com 10 minutos de van declarados na ficha" (Pare Seguro 3,97 km, Aeropark 1,88 km).
+
+### Verificador e resíduos
+
+Lista de vencidos: as três tabelas velhas e seus múltiplos de 1 a 31, balcões, as diferenças
+derivadas (178,50; 207,00; 267,00; 97,30; 83,30; 323,50; 321,00; 459,50; 66,10; 397,70; 105,00;
+118,30; 16,66; 6,00; 330,00), "Valet Premium" e "28/10/2026" por extenso em pt, en e es. Valores
+que coincidem com tabela válida só passaram depois de lidos em contexto: 19,90 e múltiplos
+(Aeropark descoberta), 26,90 (Aeropark coberta; Estapar Confins), 10,90 e 11,90 (Pare Seguro online
+e balcão de 7 a 14), 83,30 (balcão da Pare Seguro na semana), 218,00 (edifício garagem menos
+coberta da Pare Seguro), 6,90 (degrau 17 para 18 da coberta do Aeropark), 16,90 (Plenty, Congonhas),
+149,00 e 119,00 (Confins), 59,70 (Abbapark). Resíduos justificados: "28/10/2026" da Aerovalet de
+Congonhas (tabela dela, não mudou) e uma frase de histórico explícito no post barato ("na tabela de
+28 de outubro de 2026, esticar a reserva devolvia dinheiro"). A varredura final no banco não acha
+valor exclusivo das tabelas velhas em nenhum campo publicado.
+
+**Armadilha nova**: o post de Curitiba escapou da primeira varredura porque só citava Guarulhos por
+percentual (64%) e diferença (R$ 5,00 por dia), nenhum dos dois na lista de vencidos. Depois da
+primeira migration, varra de novo o acervo inteiro pelo **nome do parceiro** e pela **data da tabela
+velha**, não só pelas cifras.
+
+### Aberto
+
+- Aerovalet com 7 diárias mais barata que 6 nas duas vagas comuns (tabela do parceiro; o texto
+  descreve o degrau, não o esconde).
+- O guia do aeroporto (pt) segue com a tabela de "estacionamentos por distância" com lotes sem
+  ficha (aberto da rodada de 01/12).
+- Confirmar no HTML do build seguinte o carimbo "Preços conferidos no motor de reservas em
+  3 de dezembro de 2026" num post de preço de GRU.
+
 ## O procedimento, para a próxima rodada
 
 > Desde 12/11/2026 o método mora na skill `.claude/skills/frescor-de-preco/SKILL.md`, que cobre

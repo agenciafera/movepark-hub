@@ -360,6 +360,15 @@ próxima rodada" e esta skill no mesmo commit. Mensagem de commit no padrão
 - **Tabela agendada na nativa.** Antes de escrever, olhe `pricing_schedule` com `status =
   'scheduled'` dos parceiros citados: o texto mostra a tabela de hoje, e a rodada seguinte já tem
   data marcada.
+- **O pedido cita uma vaga; o espelho pode ter virado as outras.** Em 03/12/2026 o pedido era o
+  valet do Aeropark e da Aerovalet, e o `pricing_mirror_run` desde a rodada anterior mostrou a
+  coberta e a descoberta da Aerovalet viradas na véspera. Leia o `before`/`after` de **todas** as
+  vagas da praça antes de montar a lista de vencidos, e cubra tudo numa rodada só, porque os
+  mesmos campos comparam as vagas entre si.
+- **Comparação sem cifra escapa da lista de vencidos.** O post de Curitiba citava Guarulhos só por
+  percentual ("a escada devolve 64%") e diferença ("queda de R$ 5,00 por dia"). Depois de aplicar,
+  varra o acervo de novo pelo nome do parceiro e pela data da tabela velha por extenso, em pt, en
+  e es, e não só pelos valores.
 - **Leitura por anon não alcança `company` nem `pricing_mirror_run`.** Use o MCP ou JWT de admin.
 - **`aeropark` casa com `aeroparking`** em `ilike`. Slug exato ou fronteira de palavra.
 - **Tarifa do oficial igual a valor antigo do parceiro** é falso positivo, e fica com a data dela.
