@@ -82,3 +82,28 @@ describe("OperatorDashboard: escopo dos cards", () => {
     expect(screen.getByRole("button", { name: /meta/i })).toBeInTheDocument();
   });
 });
+
+describe("OperatorDashboard: saudação pelo escopo efetivo", () => {
+  it("hub_admin impersonando um parceiro vê o período, não o aviso de sem vínculo", () => {
+    renderWithProviders(<OperatorDashboard />, {
+      auth: mockAuth({
+        // A sessão do hub_admin não tem empresa; a empresa vem da impersonation.
+        session: mockSession("hub_admin"),
+        impersonatedCompanyId: "c1",
+        effectiveRole: "company_operator",
+        effectiveCompanyIds: ["c1"],
+      }),
+      route: "/operator",
+    });
+    expect(screen.queryByText("Você ainda não está vinculado a uma empresa.")).not.toBeInTheDocument();
+    expect(screen.getByText(/Últimos 30 dias, de /)).toBeInTheDocument();
+  });
+
+  it("operador sem empresa nenhuma continua vendo o aviso", () => {
+    renderWithProviders(<OperatorDashboard />, {
+      auth: mockAuth({ session: mockSession("company_operator"), effectiveCompanyIds: [] }),
+      route: "/operator",
+    });
+    expect(screen.getByText("Você ainda não está vinculado a uma empresa.")).toBeInTheDocument();
+  });
+});

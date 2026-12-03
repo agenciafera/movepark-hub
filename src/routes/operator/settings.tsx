@@ -8,7 +8,8 @@ import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/auth/context";
 
 export default function OperatorSettings() {
-  const { session } = useAuth();
+  // Escopo efetivo: o hub_admin impersonando um parceiro não tem empresa na sessão crua.
+  const { session, effectiveCompanyIds } = useAuth();
   const [newBooking, setNewBooking] = React.useState(true);
   const [cancel, setCancel] = React.useState(true);
   const [pendingCheckin, setPendingCheckin] = React.useState(false);
@@ -40,7 +41,7 @@ export default function OperatorSettings() {
                 <Label htmlFor="op-companies">Empresas vinculadas</Label>
                 <Input
                   id="op-companies"
-                  value={session?.companyIds.length ? session.companyIds.length + " empresa(s)" : "Nenhuma"}
+                  value={effectiveCompanyIds.length ? effectiveCompanyIds.length + " empresa(s)" : "Nenhuma"}
                   readOnly
                 />
               </div>

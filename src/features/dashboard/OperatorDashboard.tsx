@@ -455,8 +455,10 @@ export default function OperatorDashboard() {
             {greeting(new Date().getHours())}
             {firstName ? `, ${firstName}` : ""}
           </h1>
+          {/* Escopo efetivo, não o da sessão crua: o hub_admin impersonando um parceiro não tem
+              empresa na sessão, e o aviso de "sem vínculo" aparecia para ele (03/12/2026). */}
           <p className="mt-2 text-body-md text-body">
-            {session?.companyIds.length
+            {effectiveCompanyIds.length
               ? `${label}, de ${formatRangeLabel(range)}.`
               : "Você ainda não está vinculado a uma empresa."}
           </p>
