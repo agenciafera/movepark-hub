@@ -564,6 +564,12 @@ dias com 286 criadas, 137 pagas, 142 expiradas e 7 canceladas.
   `abandoned_hours_ago`. Fica diferente de propósito: o Hub manda também o e-mail, respeita o
   consentimento e só roda das 8h às 21h. As marcações de origem do link do white-label
   (`utm_source=abandoned_order`) não foram copiadas: a comissão por origem lê o `utm_source`, e a
-  compra que veio do site do parceiro mudaria de regra. Nasceu em rascunho "Recuperação de
-  abandono, Nationpark (contínua)", a única unidade vendável pelo Hub que estava sem abandono; as
-  duas que já rodam seguem no segmento de 12 horas até a decisão de trocar.
+  compra que veio do site do parceiro mudaria de regra. Nasceu "Recuperação de abandono,
+  Nationpark (contínua)", a única unidade vendável pelo Hub que estava sem abandono, com o mesmo
+  fluxo das outras duas (WhatsApp `cart_tracking2` na entrada, e-mail em blocos na rodada seguinte).
+  Por ordem do Kallef (03/12/2026, por volta das 18h45), a Nationpark entrou em andamento e a Pare
+  Seguro e a Abbapark trocaram o segmento de 12 horas pelo de viagem por vir. Na troca, 14 pessoas
+  que abandonaram entre 12 horas e 7 dias antes e ainda iam viajar entraram na rodada seguinte (13
+  da Pare Seguro, 1 da Abbapark). O template é o `cart_tracking2`, o mesmo de recuperação de
+  carrinho que já estava aprovado na Meta; o `movepark_abandono_v1`, criado no teste da fase 1, não
+  é usado por nenhuma campanha.
