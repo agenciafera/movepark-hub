@@ -251,9 +251,9 @@ function DetalheDoTemplate({
           <SheetTitle>{ref_?.nome}</SheetTitle>
         </SheetHeader>
         {detalhe.isLoading || !d ? (
-          <Skeleton className="mt-4 h-64 w-full" />
+          <Skeleton className="mx-6 mt-2 h-64" />
         ) : (
-          <div className="mt-4 flex flex-col gap-5 text-body-sm">
+          <div className="flex flex-col gap-5 px-6 pb-6 text-body-sm">
             <p className="text-muted">
               <span className={cn("font-medium", COR_DO_STATUS[d.status] ?? "text-ink")}>{d.status_rotulo}</span>
               {" · "}
