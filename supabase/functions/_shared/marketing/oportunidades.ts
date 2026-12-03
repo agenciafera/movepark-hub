@@ -37,9 +37,16 @@ const FIXAS: Jogada[] = [
   {
     chave: "abandono_recente",
     titulo: "Abandonou o checkout nas últimas 24 horas",
-    porQue: "Começou a reserva e não pagou. Quem volta sozinho volta em poucas horas, então o contato vale hoje.",
+    porQue: "Começou a reserva, não pagou e a viagem ainda não começou. Quem volta sozinho volta em poucas horas, então o contato vale hoje.",
     pedido: "Quero recuperar quem abandonou o checkout nas últimas 24 horas",
-    definition: { match: "all", rules: [{ field: "abandoned_hours_ago", op: "lte", value: 24 }] },
+    // Viagem por vir, como no abandono do white-label: não fala de vaga para quem já está viajando.
+    definition: {
+      match: "all",
+      rules: [
+        { field: "abandoned_hours_ago", op: "lte", value: 24 },
+        { field: "abandoned_days_until_check_in", op: "gte", value: 0 },
+      ],
+    },
   },
   {
     chave: "segunda_compra",

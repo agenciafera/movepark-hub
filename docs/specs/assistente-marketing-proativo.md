@@ -44,6 +44,7 @@ o filtro pega hoje.
 | `next_trip_fare_tier` | Tarifa da próxima viagem | enum (basica, flex, superflex) | Viagem | 6 dos 17 na Básica |
 | `parked_now` | Está com o carro no pátio agora | boolean | Viagem | 48 |
 | `abandoned_hours_ago` | Horas desde o abandono | number | Comportamento | 5 em até 24 h, 29 em até 7 dias |
+| `abandoned_days_until_check_in` | Dias até a entrada do carrinho abandonado | number | Comportamento | em 03/12/2026, 28 dos 42 abandonos de 7 dias ainda iam viajar |
 | `abandoned_amount` | Valor do carrinho abandonado | money | Valor | ticket médio de R$ 190,83 em 30 dias |
 | `destinations` | Aeroportos onde já estacionou | tags (slug do destino) | Preferência | Guarulhos 123, Curitiba 64, Confins 6 |
 | `last_destination` | Aeroporto da última viagem | enum (slug do destino) | Preferência | idem |
@@ -61,8 +62,16 @@ Definições, para não haver dúvida na hora de escrever o SQL:
   `next_trip_fare_tier` é a tarifa dela.
 - **No pátio agora** quer dizer que alguma reserva paga tem `check_in_at <= now() < check_out_at`.
 - **Abandono** é o checkout `expired` mais recente que não tem compra do mesmo contato criada depois
-  dele. Sem um abandono assim, `abandoned_hours_ago` e `abandoned_amount` ficam nulos. O
-  `abandoned` que já existe (checkout começado com viagem por vir) não muda.
+  dele. Sem um abandono assim, `abandoned_hours_ago`, `abandoned_amount` e
+  `abandoned_days_until_check_in` ficam nulos. `abandoned_days_until_check_in` são os dias até o
+  `check_in_at` desse checkout, arredondados para baixo: negativo é viagem que já começou. Entrou
+  em 03/12/2026 (migration `20261211260000`) para o Hub seguir a regra do abandono do white-label,
+  que só chama quem ainda vai viajar.
+- **`abandoned`** é o checkout ainda aberto (`pending` com entrada no futuro), que vence em 30
+  minutos. O rótulo antigo ("viagem ainda por vir") levava a tela e a IA a montar abandono com ele,
+  e em 03/12/2026 ele dava zero nos 42 abandonos da semana. Desde então o rótulo diz "Está com o
+  checkout aberto agora". Para abandono, use `abandoned_hours_ago` com
+  `abandoned_days_until_check_in >= 0`.
 - **Destino** vem de `location.destination_id`. As opções de `destinations` e `last_destination`
   são os destinos com pelo menos uma unidade, lidos do cadastro: aeroporto novo entra sozinho.
 - **`first_channel`** mapeia `booking.origin`: `hub_direct` vira site, `hub_search` vira busca,
@@ -111,7 +120,8 @@ Detalhes:
   (`_shared/marketing/oportunidades.ts`), e a contagem passa pelo mesmo avaliador do preview de
   segmento. Assim o público do cartão e o público do segmento que o botão monta são a mesma
   conta. As jogadas da primeira versão são:
-  - **abandono recente:** `abandoned_hours_ago <= 24`, com o recorte de 7 dias no `por_que`;
+  - **abandono recente:** `abandoned_hours_ago <= 24` e `abandoned_days_until_check_in >= 0`
+    (viagem por vir, desde 03/12/2026), com o recorte de 7 dias no `por_que`;
   - **segunda compra:** `bookings_count = 1`, `days_since_return` entre 1 e 3 e sem viagem marcada;
   - **troca para Flex antes da viagem:** `days_until_next_trip <= 7` e `next_trip_fare_tier = basica`;
   - **feriado com janela abrindo:** a próxima data do calendário cuja janela abre em até 14 dias,

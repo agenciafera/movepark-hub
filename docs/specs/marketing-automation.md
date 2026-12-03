@@ -552,3 +552,18 @@ dias com 286 criadas, 137 pagas, 142 expiradas e 7 canceladas.
   por blocos (card do estacionamento, título, texto, botão para a ficha, texto), montados pelo
   montador novo com o logo do parceiro no topo e a Movepark no rodapé. Envio de teste entregue em
   `kallef@orbitaldev.com.br`. Ver [email-de-campanha-em-blocos.md](./email-de-campanha-em-blocos.md).
+- **Abandono pela regra do white-label (03/12/2026).** O abandono que roda nos sites white-label
+  ("[Pedido] [Whatsapp] Abandono 30min", ligado em 7 sites e lido no banco do legado só para
+  consulta) chama quem tem o último pedido sem pagamento parado há 30 minutos ou mais, criado nos
+  últimos 7 dias, **com a entrada ainda no futuro**, sem pedido pago nos últimos 2 dias, uma vez
+  por pessoa, só por WhatsApp (`cart_tracking2`, pelo n8n). No Hub isso vira o segmento
+  "Abandono com viagem por vir (regra do white-label)": `abandoned_hours_ago <= 168` e
+  `abandoned_days_until_check_in >= 0` (campo novo, ver `assistente-marketing-proativo.md` § 3).
+  O checkout do Hub vence em 30 minutos, então "parado há 30 minutos" é o próprio vencimento; "uma
+  vez por pessoa" é a matrícula única por campanha; "sem compra depois" já está no
+  `abandoned_hours_ago`. Fica diferente de propósito: o Hub manda também o e-mail, respeita o
+  consentimento e só roda das 8h às 21h. As marcações de origem do link do white-label
+  (`utm_source=abandoned_order`) não foram copiadas: a comissão por origem lê o `utm_source`, e a
+  compra que veio do site do parceiro mudaria de regra. Nasceu em rascunho "Recuperação de
+  abandono, Nationpark (contínua)", a única unidade vendável pelo Hub que estava sem abandono; as
+  duas que já rodam seguem no segmento de 12 horas até a decisão de trocar.

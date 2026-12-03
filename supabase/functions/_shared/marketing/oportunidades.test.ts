@@ -21,6 +21,14 @@ Deno.test("em 14/12/2026 o feriado da vez é o Natal", () => {
   assert(feriado.porQue.includes("18/12 a 22/12"));
 });
 
+Deno.test("o abandono recente só pega quem ainda vai viajar, como no white-label", () => {
+  const abandono = jogadasDeHoje("2026-12-03").find((j) => j.chave === "abandono_recente")!;
+  assertEquals(abandono.definition.rules, [
+    { field: "abandoned_hours_ago", op: "lte", value: 24 },
+    { field: "abandoned_days_until_check_in", op: "gte", value: 0 },
+  ]);
+});
+
 Deno.test("toda regra das jogadas usa campo do catálogo do banco", () => {
   const pasta = new URL("../../../migrations/", import.meta.url);
   const arquivos = [...Deno.readDirSync(pasta)].map((f) => f.name).filter((n) => n.endsWith(".sql")).sort();

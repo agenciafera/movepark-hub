@@ -145,10 +145,10 @@ export const SEGMENT_FIELDS: FieldDef[] = [
   },
   {
     key: "abandoned",
-    label: "Tem reserva iniciada e não paga",
+    label: "Está com o checkout aberto agora",
     kind: "boolean",
     group: "Comportamento",
-    hint: "Checkout começado com viagem ainda por vir.",
+    hint: "Começou a reserva há menos de 30 minutos e ainda não pagou. Para quem deixou vencer, use Horas desde o abandono.",
   },
   {
     key: "abandoned_hours_ago",
@@ -156,6 +156,13 @@ export const SEGMENT_FIELDS: FieldDef[] = [
     kind: "number",
     group: "Comportamento",
     hint: "Último checkout vencido sem compra depois dele.",
+  },
+  {
+    key: "abandoned_days_until_check_in",
+    label: "Dias até a entrada do carrinho abandonado",
+    kind: "number",
+    group: "Comportamento",
+    hint: "Negativo: a viagem já começou. 0 ou mais: ainda dá tempo de reservar.",
   },
   {
     key: "vacation_share",
