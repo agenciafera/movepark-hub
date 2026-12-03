@@ -64,15 +64,19 @@ export function CompanySwitcher({ name, detail }: Props) {
         <button
           type="button"
           aria-label="Trocar de conta"
+          // Menu largo no desktop: o bloco inteiro, com nome e detalhe. Só-ícone (tablet ou menu
+          // recolhido): fica o quadrado do prédio, com o nome no title, e o clique abre a mesma
+          // lista. Antes o seletor sumia e trocar de conta exigia expandir o menu.
+          title={name}
           className={cn(
-            "hidden w-full items-center gap-3 rounded-md bg-white/[0.06] p-3 text-left transition-colors hover:bg-white/10",
-            largo && "desktop:flex",
+            "flex w-full items-center justify-center rounded-md bg-white/[0.06] p-1.5 text-left transition-colors hover:bg-white/10",
+            largo && "desktop:justify-start desktop:gap-3 desktop:p-3",
           )}
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-mp-primary/25 text-white/80">
             <Buildings className="h-4 w-4" aria-hidden />
           </span>
-          <span className="min-w-0 flex-1">
+          <span className={cn("hidden min-w-0 flex-1", largo && "desktop:block")}>
             <span className="block truncate text-body-sm font-medium text-white" title={name}>
               {name}
             </span>
@@ -80,11 +84,14 @@ export function CompanySwitcher({ name, detail }: Props) {
               <span className="mt-0.5 block truncate text-caption text-white/55">{detail}</span>
             )}
           </span>
-          <CaretUpDown className="h-4 w-4 shrink-0 text-white/55" aria-hidden />
+          <CaretUpDown
+            className={cn("hidden h-4 w-4 shrink-0 text-white/55", largo && "desktop:block")}
+            aria-hidden
+          />
         </button>
       </PopoverTrigger>
 
-      <PopoverContent align="start" className="w-[300px] p-0">
+      <PopoverContent align="start" side={largo ? "bottom" : "right"} className="w-[300px] p-0">
         <div className="border-b border-hairline p-3">
           <div className="relative">
             <MagnifyingGlass

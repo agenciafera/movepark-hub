@@ -177,6 +177,25 @@ describe("Sidebar: parceiro com mais de uma empresa", () => {
     expect(switchCompany).toHaveBeenCalledWith("c2");
   });
 
+  it("com o menu recolhido, o ícone do prédio abre a mesma lista", async () => {
+    // Antes o seletor sumia no menu só-ícone e trocar de empresa exigia expandir o menu.
+    localStorage.setItem("mp:menu-sanfona:operator", JSON.stringify({ "menu:compacto": true }));
+    mockCompanies();
+    renderWithProviders(<Sidebar variant="operator" brandTitle="Operação" />, {
+      auth: mockAuth({
+        session: sessao(["c1", "c2"]),
+        effectiveCompanyIds: ["c1"],
+        scopedCompanyId: "c1",
+      }),
+      route: "/operator",
+    });
+
+    const gatilho = await screen.findByRole("button", { name: "Trocar de empresa" });
+    expect(gatilho).not.toHaveClass("hidden");
+    await userEvent.click(gatilho);
+    expect(await screen.findByText("Suas empresas")).toBeInTheDocument();
+  });
+
   it("com uma empresa só, não oferece troca", async () => {
     mockCompanies();
     renderWithProviders(<Sidebar variant="operator" brandTitle="Operação" />, {
@@ -309,6 +328,18 @@ describe("Sidebar: recolher só com ícones", () => {
       route: "/manager",
     });
     expect(await screen.findByRole("button", { name: "Expandir menu" })).toBeInTheDocument();
+  });
+
+  it("recolhido, o seletor de conta do manager vira ícone e continua abrindo", async () => {
+    localStorage.setItem(CHAVE, JSON.stringify({ "menu:compacto": true }));
+    renderWithProviders(<Sidebar variant="manager" brandTitle="Backoffice" />, {
+      auth: mockAuth({}),
+      route: "/manager",
+    });
+    const gatilho = await screen.findByRole("button", { name: "Trocar de conta" });
+    expect(gatilho).not.toHaveClass("hidden");
+    await userEvent.click(gatilho);
+    expect(await screen.findByRole("textbox", { name: "Buscar empresa" })).toBeInTheDocument();
   });
 
   it("recolhido, as seções fechadas da sanfona voltam a mostrar os ícones", async () => {
