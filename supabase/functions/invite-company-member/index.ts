@@ -6,7 +6,7 @@
 //
 // POST /functions/v1/invite-company-member
 // Authorization: Bearer <JWT do convidante>
-// { company_id, email, role: "owner"|"manager"|"operator"|"finance" }
+// { company_id, email, role: "owner"|"manager"|"operator"|"operator_amounts"|"finance" }
 // → { ok: true, status: "invited" }
 
 // @ts-expect-error - Deno remote import

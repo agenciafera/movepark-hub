@@ -156,33 +156,58 @@ describe("OperatorBookings · estacionamento sem white-label", () => {
 
 /**
  * Balcão (papel Operação, sem finance:read), 23/11/2026: a lista lê as reservas pela RPC do balcão
- * (sem valor) e a coluna de valor some, porque o servidor não a entrega. Quem tem o escopo
- * financeiro (Dono, Gerente, Financeiro) segue lendo a tabela e vendo a coluna.
+ * (sem valor) e as colunas de valor somem, porque o servidor não as entrega. Quem tem o escopo
+ * financeiro (Dono, Gerente, Financeiro) segue lendo a tabela e vendo as colunas. Operação com
+ * valores (bookings:amounts, 03/12/2026) fica no meio: a RPC devolve o snapshot reduzido às linhas
+ * de vaga, então Diárias fica e Valor pago some.
  */
 describe("OperatorBookings · balcão sem dinheiro", () => {
   beforeEach(() => vi.restoreAllMocks());
+
+  const SO_OPERACAO = (e: string) => e !== "finance:read" && e !== "bookings:amounts";
+  const OPERACAO_COM_VALORES = (e: string) => e !== "finance:read";
 
   const semValor = () => {
     const r = reservaHub("MP-BALCAO") as Extract<UnifiedBookingRow, { source: "hub" }>;
     return {
       ...r,
-      booking: { ...r.booking, total_amount: null, price_breakdown: null, paid_amount: 99.9 },
+      booking: { ...r.booking, total_amount: null, price_breakdown: null },
+    } as unknown as UnifiedBookingRow;
+  };
+  const soDiarias = () => {
+    const r = reservaHub("MP-DIARIAS") as Extract<UnifiedBookingRow, { source: "hub" }>;
+    return {
+      ...r,
+      booking: {
+        ...r.booking,
+        total_amount: null,
+        price_breakdown: { days: 4, line_items: [{ kind: "parking", subtotal: 111.6 }] },
+      },
     } as unknown as UnifiedBookingRow;
   };
 
-  it("pede a lista pelo caminho do balcão e não mostra a coluna de valor", () => {
-    setup({ hasWl: false, rows: [semValor()], hasScope: (e) => e !== "finance:read" });
+  it("Operação pede a lista pelo caminho do balcão e não mostra coluna de valor nenhuma", () => {
+    setup({ hasWl: false, rows: [semValor()], hasScope: SO_OPERACAO });
     const f = vi.mocked(useBookingsPage).mock.calls.at(-1)![0];
     expect(f.counter).toBe(true);
     expect(screen.getByText("MP-BALCAO")).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Diárias" })).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Valor" })).not.toBeInTheDocument();
-    // Só o total pago chega ao balcão (`paid_amount`), para conferir a reserva.
-    expect(screen.getByRole("columnheader", { name: "Valor pago" })).toBeInTheDocument();
-    expect(screen.getByText(/99,90/)).toBeInTheDocument();
+    // A exceção de 24/11 (só o total pago) saiu em 03/12/2026: quem precisa de número tem papel próprio.
+    expect(screen.queryByRole("columnheader", { name: "Valor pago" })).not.toBeInTheDocument();
     // O resto da linha segue: pagamento, estadia e o cliente.
     expect(screen.getByRole("columnheader", { name: "Pagamento" })).toBeInTheDocument();
     expect(screen.getByText("Cliente MP-BALCAO")).toBeInTheDocument();
+  });
+
+  it("Operação com valores: segue no caminho do balcão, vê as diárias e não vê o valor pago", () => {
+    setup({ hasWl: false, rows: [soDiarias()], hasScope: OPERACAO_COM_VALORES });
+    const f = vi.mocked(useBookingsPage).mock.calls.at(-1)![0];
+    expect(f.counter).toBe(true);
+    expect(screen.getByRole("columnheader", { name: "Diárias" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Valor pago" })).not.toBeInTheDocument();
+    expect(screen.getByText(/111,60/)).toBeInTheDocument();
+    expect(screen.getByText("4 × R$ 27,90")).toBeInTheDocument();
   });
 
   it("com finance:read, a lista é a de sempre: tabela e coluna de diárias", () => {

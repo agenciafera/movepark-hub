@@ -5,18 +5,27 @@ export const COMPANY_ROLE_LABEL: Record<CompanyRole, string> = {
   owner: "Dono",
   manager: "Gerente",
   operator: "Operação",
+  operator_amounts: "Operação com valores",
   finance: "Financeiro",
 };
 
 export const COMPANY_ROLE_HINT: Record<CompanyRole, string> = {
   owner: "Acesso total: operação, financeiro, preços e gestão de usuários e chaves.",
   manager: "Tudo operacional, financeiro e catálogo/preços. Não gere usuários nem chaves.",
-  operator: "Reservas, check-in e ocupação. Sem preços, financeiro ou usuários.",
+  operator: "Reservas, check-in e ocupação. Sem valores, preços, financeiro ou usuários.",
+  operator_amounts:
+    "O mesmo que Operação, e vê as diárias de cada reserva (quantas, a diária e a soma). Sem valor pago, plano, comissão ou repasse.",
   finance: "Financeiro e repasses (leitura) e reservas. Sem operação ou catálogo.",
 };
 
 /** Papéis fixos atribuíveis na UI (ADR-005), na ordem de exibição. */
-export const ASSIGNABLE_ROLES: CompanyRole[] = ["owner", "manager", "operator", "finance"];
+export const ASSIGNABLE_ROLES: CompanyRole[] = [
+  "owner",
+  "manager",
+  "operator",
+  "operator_amounts",
+  "finance",
+];
 
 /** Quantos donos a empresa tem. */
 export function ownerCount(members: CompanyMember[]): number {

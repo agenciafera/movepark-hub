@@ -162,8 +162,13 @@ export function unifiedRowView(
 
   const b = row.booking;
   const pb = b.price_breakdown as PriceBreakdownLike | null;
-  // Diária e nota só onde a tela separa diárias de valor pago, e com o snapshot (o balcão não tem).
-  const detalhar = opts.valueMode === "parking" && b.total_amount !== null && b.total_amount !== undefined;
+  // Diária só onde a tela separa diárias de valor pago, e com o snapshot de preço. Operação com
+  // valores (bookings:amounts) recebe o snapshot reduzido às linhas de vaga e SEM total_amount: as
+  // diárias saem do snapshot; a nota do que explica o valor pago precisa do total e fica só para
+  // quem o tem (finance:read). O balcão (Operação) não recebe nem um nem outro: tudo fica nulo.
+  const temTotal = b.total_amount !== null && b.total_amount !== undefined;
+  const temSnapshot = !!pb?.line_items?.length;
+  const detalhar = opts.valueMode === "parking" && (temTotal || temSnapshot);
   const veioDoSite = CHANNEL_ORIGINS.white_label.includes(b.origin ?? "");
   return {
     key: `hub:${b.id}`,
@@ -184,18 +189,20 @@ export function unifiedRowView(
     checkIn: b.check_in_at,
     checkOut: b.check_out_at,
     payment: { method: paymentMethodLabel(b.payments), badge: paymentBadge(b.payments, b.status) },
+    // Sem total nem snapshot (o balcão) não há valor: a tela mostra "-" e a planilha deixa vazio,
+    // nunca 0,00 (a planilha da Pare Seguro saía zerada, 03/12/2026).
     value:
       opts.valueMode === "parking"
-        ? bookingParkingAmount(pb, Number(b.total_amount))
-        : Number(b.total_amount),
+        ? temSnapshot || temTotal
+          ? bookingParkingAmount(pb, Number(b.total_amount ?? 0))
+          : null
+        : temTotal
+          ? Number(b.total_amount)
+          : null,
     status: b.status,
-    // O balcão não lê `total_amount` (vem nulo); a lista dele traz só o total pago em `paid_amount`.
-    paid:
-      b.total_amount !== null && b.total_amount !== undefined
-        ? Number(b.total_amount)
-        : ((b as { paid_amount?: number | null }).paid_amount ?? null),
+    paid: temTotal ? Number(b.total_amount) : null,
     daily: detalhar ? dailyRate(pb) : null,
-    paidNote: detalhar ? paidNote(pb, Number(b.total_amount)) : null,
+    paidNote: detalhar && temTotal ? paidNote(pb, Number(b.total_amount)) : null,
     flightProtection: !!b.fare_extensions?.[0] && !b.fare_extensions[0].actual_check_out_at,
     plate: b.vehicle?.license_plate ?? null,
     phone: b.customer_phone ?? null,

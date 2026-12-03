@@ -377,7 +377,8 @@ function foraDoCardDeDiasAMais(re: RegExp) {
 }
 
 describe("BookingDetailView: balcão sem dinheiro", () => {
-  const SEM_FINANCEIRO = (escopo: string) => escopo !== "finance:read";
+  // Operação pura: sem finance:read e sem bookings:amounts. (Só sem finance:read é Operação com valores.)
+  const SEM_FINANCEIRO = (escopo: string) => escopo !== "finance:read" && escopo !== "bookings:amounts";
   // O que a RPC do balcão devolve: a mesma forma, com os valores nulos e o pagamento sem valor.
   const semValor = (status: string) => ({
     ...booking(status, [
@@ -458,6 +459,25 @@ describe("BookingDetailView: balcão sem dinheiro", () => {
     expect(screen.queryByText(/R\$/)).not.toBeInTheDocument();
     // Cancelada não tem saída para cobrar: o card de dias a mais nem aparece.
     expect(screen.queryByTestId("dias-a-mais")).not.toBeInTheDocument();
+  });
+
+  it("Operação com valores (bookings:amounts, sem finance:read): vê só as diárias, pelo snapshot reduzido", () => {
+    byCodeArgs.mockClear();
+    // O que a RPC do balcão devolve a quem tem o escopo: `days` e as linhas de vaga, nada mais.
+    state.booking = {
+      ...semValor("confirmed"),
+      price_breakdown: { days: 4, line_items: [{ kind: "parking", subtotal: 111.6 }] },
+    };
+    abre("operator", (escopo) => escopo !== "finance:read");
+    expect(byCodeArgs).toHaveBeenCalledWith("MP-7E2482", { counter: true, poll: false });
+    expect(screen.getByText("Valor das diárias")).toBeInTheDocument();
+    expect(screen.getByText(/111,60/)).toBeInTheDocument();
+    expect(screen.getByText("4 × R$ 27,90")).toBeInTheDocument();
+    // Continua sem total, sem comissão e sem o botão de taxas: o escopo é só das diárias.
+    expect(screen.queryByText("Valor total")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("reserva-valores")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("valores-comissao")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Ver taxas/ })).not.toBeInTheDocument();
   });
 
   it("Gerente, Financeiro e Dono (com finance:read) seguem vendo os valores", () => {

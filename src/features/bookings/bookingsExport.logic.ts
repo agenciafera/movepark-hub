@@ -7,9 +7,11 @@
  * Empresa só no Manager. Valor segue a tela: no modo diárias (Operator e, desde 26/11/2026,
  * Manager) saem as diárias, quantas, a diária e o valor pago; no modo total, só o total.
  *
- * "Valor pago" só sai para a equipe Movepark (`showPaid`, 02/12/2026). O parceiro concilia pelas
- * diárias, e o valor pago inclui o que não é dele (tarifa de serviço, extras), o que fazia a
- * planilha divergir do relatório do estacionamento.
+ * A planilha espelha a tela, coluna a coluna, por escopo (03/12/2026): quem tem `finance:read` leva
+ * as diárias e o "Valor pago"; quem tem só `bookings:amounts` (Operação com valores) leva as
+ * diárias, quantas e a diária, e nada de valor pago; o balcão (Operação) não leva coluna de
+ * dinheiro nenhuma. Antes a planilha do balcão saía com "Diárias (R$)" em 0,00 e a quantidade
+ * vazia, porque montava as colunas com uma reserva que o servidor entrega sem preço.
  */
 import { format, isSameDay, subDays } from "date-fns";
 import { BOOKING_STATUS_LABELS } from "@/components/shared/StatusBadge";
@@ -25,8 +27,13 @@ export const EXPORT_MAX_ROWS = 10_000;
 export type ExportOptions = {
   showSource: boolean;
   showCompany: boolean;
-  valueMode: "total" | "parking";
-  /** Coluna "Valor pago (R$)" no modo diárias. Só a equipe Movepark (hub_admin) vê. */
+  /**
+   * "parking": diárias, quantas e a diária (Operator e Manager). "total": só o total (modo
+   * antigo). "none": nenhuma coluna de dinheiro, para quem o servidor não entrega valor (o
+   * balcão, papel Operação): a coluna vazia confunde menos que a coluna zerada.
+   */
+  valueMode: "total" | "parking" | "none";
+  /** Coluna "Valor pago (R$)" no modo diárias: quem lê dinheiro (`finance:read`) e o hub_admin. */
   showPaid: boolean;
 };
 
@@ -54,14 +61,19 @@ export function exportHeaders(o: ExportOptions): string[] {
           "Valor da diária (R$)",
           ...(o.showPaid ? ["Valor pago (R$)"] : []),
         ]
-      : ["Valor (R$)"]),
+      : o.valueMode === "total"
+        ? ["Valor (R$)"]
+        : []),
   ];
 }
 
 const data = (v: string | null) => (v ? formatDateTime(v) : "");
 
 export function exportRow(row: UnifiedBookingRow, o: ExportOptions): Record<string, string> {
-  const v = unifiedRowView(row, { showSource: o.showSource, valueMode: o.valueMode });
+  const v = unifiedRowView(row, {
+    showSource: o.showSource,
+    valueMode: o.valueMode === "none" ? "parking" : o.valueMode,
+  });
   const contato =
     row.source === "wl"
       ? { phone: row.wl.customer_phone, email: row.wl.customer_email, plate: row.wl.license_plate }
@@ -91,7 +103,7 @@ export function exportRow(row: UnifiedBookingRow, o: ExportOptions): Record<stri
     out["Qtd. diárias"] = v.daily ? String(v.daily.days) : "";
     out["Valor da diária (R$)"] = v.daily ? csvMoney(v.daily.perDay) : "";
     if (o.showPaid) out["Valor pago (R$)"] = csvMoney(v.paid);
-  } else {
+  } else if (o.valueMode === "total") {
     out["Valor (R$)"] = csvMoney(v.value);
   }
   return out;

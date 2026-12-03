@@ -213,6 +213,18 @@ RPC `operator_set_booking_status` (escopo `bookings:write` ou `bookings:checkin`
 (`operator_day_agenda`), a contagem do período, o funil e o check-in por QR (§4.6b) seguem o mesmo
 caminho. Quem tem `finance:read` vê e usa tudo como descrito acima.
 
+**Operação com valores (papel `operator_amounts`, 03/12/2026) vê só as diárias.** Pedido da Pare
+Seguro: o balcão deles confere a reserva por quantas diárias, quanto cada uma e a soma, e não pode
+ver valor pago, plano, comissão ou repasse. O papel é o pacote de Operação mais o escopo
+`bookings:amounts`; a pessoa continua no caminho do balcão, mas as RPCs devolvem o `price_breakdown`
+reduzido às linhas de vaga, então a lista mostra a coluna "Diárias" (com "4 × R$ 27,90" embaixo), o
+detalhe mostra "Valor das diárias", e nada mais de dinheiro aparece: sem "Valor pago", sem card de
+Valores, sem comissão, sem botão de taxas. A planilha sai com `Diárias (R$)`, `Qtd. diárias` e
+`Valor da diária (R$)`, sem `Valor pago (R$)`. Para a Operação pura, a lista e a planilha não têm
+coluna de dinheiro nenhuma (até 03/12/2026 a lista mostrava o total pago, e a planilha saía com
+"Diárias (R$)" em 0,00: era a reserva sem preço entrando nas colunas de valor). Ver `permissions.md`,
+"Dinheiro da reserva". O hook é `useSeesBookingAmounts()`.
+
 
 **Rota:** `/operator/bookings`
 
@@ -239,7 +251,9 @@ caminho. Quem tem `finance:read` vê e usa tudo como descrito acima.
 #### Tabela de Reservas
 
 Colunas padrão: `Reserva` · `Criada em` · `Canal` · `Cliente` · `Unidade` · `Tipo de vaga` ·
-`Estadia` · `Pagamento` · `Diárias` · `Valor pago` (total que o cliente pagou, para conferir sem abrir a reserva) · `Status` · `Voucher`. Opcionais: `Placa`, `Telefone`, `E-mail`.
+`Estadia` · `Pagamento` · `Diárias` · `Valor pago` · `Status` · `Voucher`. Opcionais: `Placa`, `Telefone`, `E-mail`.
+Por escopo (03/12/2026): `Valor pago` só com `finance:read`; `Diárias` só com `bookings:amounts`
+(Dono, Gerente, Financeiro e Operação com valores). A Operação pura não vê nenhuma das duas.
 
 - **Tipo de vaga (27/11/2026).** Coluna nova, ligada por padrão, logo depois de Unidade (no Manager,
   de Estacionamento), também para quem já tinha salvo a escolha de colunas. Na reserva do Hub o nome
@@ -256,10 +270,13 @@ Colunas padrão: `Reserva` · `Criada em` · `Canal` · `Cliente` · `Unidade` �
   número com valores diferentes. Embaixo das diárias sai quantas e quanto cada uma ("8 × R$ 18,90");
   no pacote, que não fecha na multiplicação, "29 diárias, média de R$ 12,07". Embaixo do valor pago
   sai o que leva das diárias a ele: "+ plano Flex R$ 12,90", "- cupom R$ 10,00". Tudo sai do
-  `price_breakdown` (`dailyRate`, `paidNote` em `unifiedBookingRow.logic.ts`), então o balcão, que
-  não o recebe, segue vendo só o valor pago; a reserva do site também não tem esse detalhe. O CSV
-  ganha `Qtd. diárias`, `Valor da diária (R$)` e `Valor pago (R$)`. O Manager passou a usar as mesmas
-  duas colunas (antes tinha só `Valor`, o total).
+  `price_breakdown` (`dailyRate`, `paidNote` em `unifiedBookingRow.logic.ts`); a reserva do site não
+  tem esse detalhe. O CSV ganha `Qtd. diárias`, `Valor da diária (R$)` e `Valor pago (R$)`. O Manager
+  passou a usar as mesmas duas colunas (antes tinha só `Valor`, o total). Desde 03/12/2026 a planilha
+  espelha a tela por escopo: `Valor pago (R$)` sai para quem lê dinheiro (`finance:read`; a decisão
+  de 02/12 de dar a coluna só ao hub_admin foi revista, porque o Gerente e o Dono perdiam na planilha
+  o que a tela mostra a eles), as três colunas de diárias saem para quem tem `bookings:amounts`, e o
+  balcão puro não leva coluna de dinheiro (`valueMode: "none"`).
 
 - **Colunas por pessoa (11/11/2026).** O botão **Colunas** liga, desliga e reordena as colunas
   (`Reserva` não sai). A escolha fica **no usuário, no banco** (`profiles.preferences.ui`, chave

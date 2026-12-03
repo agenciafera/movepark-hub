@@ -28,6 +28,7 @@ import { BookingMoneyCard } from "./BookingMoneyCard";
 import { ExtraDaysCard } from "./ExtraDaysCard";
 import { dailyRate, dailyRateLabel } from "./unifiedBookingRow.logic";
 import { useSeesMoney } from "@/auth/useSeesMoney";
+import { useSeesBookingAmounts } from "@/auth/useSeesBookingAmounts";
 import { BookingFeesDialog } from "./BookingFeesDialog";
 import type { FeeBookingLike } from "./bookingFees.logic";
 import { BookingStateBanner } from "./BookingStateBanner";
@@ -43,6 +44,7 @@ import { bookingCustomerName } from "./bookings.logic";
 import {
   buildMoneyBreakdown,
   mainPayment,
+  bookingParkingAmount,
   partnerMoneyView,
   type MoneyPaymentLike,
   type PriceBreakdownLike,
@@ -96,6 +98,10 @@ export function BookingDetailView({
   // Balcão (papel Operação, sem finance:read): o servidor não libera valor de reserva nem de
   // pagamento, então a reserva vem pela RPC do balcão e a tela não mostra dinheiro.
   const seesMoney = useSeesMoney();
+  // Operação com valores (bookings:amounts, 03/12/2026): continua no balcão (sem total, pagamento
+  // com valor ou comissão), mas a RPC devolve o snapshot reduzido às linhas de vaga, e a tela
+  // mostra as diárias.
+  const seesAmounts = useSeesBookingAmounts();
   const counter = audience === "operator" && !seesMoney;
   // Enquanto um PIX gerado pela equipe espera pagamento, a reserva é relida para a janela saber
   // quando ele entrou (26/11/2026).
@@ -237,12 +243,18 @@ export function BookingDetailView({
     (audience === "manager"
       ? effectiveRole === "hub_admin"
       : !counter && !!empresaId && hasScope("finance:read", empresaId));
-  // Quantas diárias e quanto cada uma (26/11/2026), pelo snapshot de preço. O balcão não o recebe.
-  const diaria = counter
-    ? null
-    : dailyRate(
-        (booking as unknown as { price_breakdown?: PriceBreakdownLike | null }).price_breakdown,
-      );
+  // Quantas diárias e quanto cada uma (26/11/2026), pelo snapshot de preço. O balcão não o recebe;
+  // Operação com valores recebe só as linhas de vaga, que é o que a diária precisa.
+  const snapshot =
+    (booking as unknown as { price_breakdown?: PriceBreakdownLike | null }).price_breakdown ?? null;
+  const mostraDiarias = !counter || seesAmounts;
+  const diaria = mostraDiarias ? dailyRate(snapshot) : null;
+  // A soma das diárias para quem só tem o snapshot: sem linhas de vaga não há o que somar.
+  const somaDiarias = counter
+    ? snapshot?.line_items?.length
+      ? bookingParkingAmount(snapshot, 0)
+      : null
+    : null;
   const formaPagamento = paymentMethodLabel(booking.payments, "long");
   const ultimoPagamento = lastPayment(booking.payments);
   const fareTier = (booking as unknown as { fare_tier?: string | null }).fare_tier ?? null;
@@ -395,13 +407,18 @@ export function BookingDetailView({
             <Campo label="Check-in" value={formatDateTime(booking.check_in_at)} />
             <Campo label="Check-out" value={formatDateTime(booking.check_out_at)} />
             {/* O estacionamento vê o valor das diárias (08/10/2026); o total com plano fica na nota de Valores. */}
-            {/* O balcão (sem finance:read) não vê valor nenhum: o servidor nem o entrega. */}
-            {counter ? null : audience === "operator" ? (
+            {/* O balcão (sem finance:read) não vê valor nenhum: o servidor nem o entrega. Operação
+                com valores vê só as diárias, pelo snapshot reduzido. */}
+            {!mostraDiarias ? null : audience === "operator" ? (
               <Campo
                 label="Valor das diárias"
                 value={
                   <>
-                    {formatBRL(partnerMoneyView(money!).parkingCents / 100)}
+                    {counter
+                      ? somaDiarias === null
+                        ? "-"
+                        : formatBRL(somaDiarias)
+                      : formatBRL(partnerMoneyView(money!).parkingCents / 100)}
                     {diaria && (
                       <span className="block text-caption text-muted">{dailyRateLabel(diaria)}</span>
                     )}

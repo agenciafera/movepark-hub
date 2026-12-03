@@ -1,8 +1,8 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { isAssignableRole, normalizeEmail, ROLE_LABEL } from "./logic.ts";
 
-Deno.test("isAssignableRole aceita só os 4 presets", () => {
-  for (const r of ["owner", "manager", "operator", "finance"]) {
+Deno.test("isAssignableRole aceita só os 5 presets", () => {
+  for (const r of ["owner", "manager", "operator", "operator_amounts", "finance"]) {
     assertEquals(isAssignableRole(r), true);
   }
   assertEquals(isAssignableRole("admin"), false);
@@ -19,9 +19,11 @@ Deno.test("normalizeEmail: trim + lowercase; rejeita inválido", () => {
   assertEquals(normalizeEmail(123), null);
 });
 
-Deno.test("ROLE_LABEL cobre os 4 papéis", () => {
+Deno.test("ROLE_LABEL cobre os 5 papéis", () => {
   assertEquals(ROLE_LABEL.owner, "Dono");
   assertEquals(ROLE_LABEL.manager, "Gerente");
   assertEquals(ROLE_LABEL.operator, "Operação");
+  assertEquals(ROLE_LABEL.operator_amounts, "Operação com valores");
   assertEquals(ROLE_LABEL.finance, "Financeiro");
+  assertEquals(isAssignableRole("operator_amounts"), true);
 });

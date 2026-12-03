@@ -1,7 +1,7 @@
 // Lógica pura do convite de membro (E1.7) — sem rede, testável com `deno test`.
 
 /** Papéis fixos atribuíveis (ADR-005). Espelha company_role no banco. */
-export const ASSIGNABLE_ROLES = ["owner", "manager", "operator", "finance"] as const;
+export const ASSIGNABLE_ROLES = ["owner", "manager", "operator", "operator_amounts", "finance"] as const;
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
 
 export function isAssignableRole(v: unknown): v is AssignableRole {
@@ -21,5 +21,6 @@ export const ROLE_LABEL: Record<AssignableRole, string> = {
   owner: "Dono",
   manager: "Gerente",
   operator: "Operação",
+  operator_amounts: "Operação com valores",
   finance: "Financeiro",
 };

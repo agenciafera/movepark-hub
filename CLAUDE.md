@@ -138,9 +138,13 @@ Regras **fixas** do projeto, não sugestões. Se algo conflitar com elas, **siga
 
 - **ADR-005 · Permissões por escopo + papéis fixos (server-authoritative).** O controle de acesso
   dentro de uma empresa fala **uma única língua: o escopo** (a tabela `api_scope`, a mesma da Public
-  API). "A mesma permissão = o mesmo escopo." São **4 papéis fixos** (`company_role`): **Dono**
-  (`owner`, acesso total), **Gerente** (`manager`), **Operação** (`operator`), **Financeiro**
-  (`finance`) — pacotes **seedados** em `company_role_scope`, **sem** construtor de regras na UI. O
+  API). "A mesma permissão = o mesmo escopo." São **5 papéis fixos** (`company_role`): **Dono**
+  (`owner`, acesso total), **Gerente** (`manager`), **Operação** (`operator`), **Operação com
+  valores** (`operator_amounts`, 03/12/2026: Operação + `bookings:amounts`, vê só as diárias da
+  reserva, nunca valor pago, plano ou comissão) e **Financeiro** (`finance`), pacotes **seedados**
+  em `company_role_scope`, **sem** construtor de regras na UI. Variação de acesso a dinheiro vira
+  escopo e papel novo, nunca exceção dentro de um papel existente (a exceção de 24/11/2026, o total
+  pago na lista do balcão, foi desfeita por isso). O
   enforcement é **server-authoritative**: cada `operator_*`/`payout_*`/`company_*` de escrita exige o
   escopo via `member_has_scope(company_id, scope)` (hub_admin e dono → todos), e as escritas diretas
   de `location`/`location_parking_type` carregam o escopo na policy de UPDATE. A UI **espelha** com
@@ -158,7 +162,8 @@ Regras **fixas** do projeto, não sugestões. Se algo conflitar com elas, **siga
   `assignable_to_api_key` não serve para distinguir as categorias.
   Implementado em `supabase/migrations/20260712000000_company_role_add_values.sql` +
   `20260713000000_permission_scopes.sql` + `20260714000000_regate_operator_rpcs.sql` +
-  `20260830000000_api_scope_platform_flag.sql`; ver
+  `20260830000000_api_scope_platform_flag.sql` + `20261211270000`/`20261211270100` (Operação com
+  valores); ver
   [`docs/specs/permissions.md`](docs/specs/permissions.md).
 
 - **ADR-006 · Modelo de identidade (auth.users é a fonte única da credencial).** E-mail e telefone

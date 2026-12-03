@@ -38,6 +38,7 @@ import { useBookingColumns } from "@/features/bookings/useBookingColumns";
 import { columnHeader } from "@/features/bookings/bookingColumns.logic";
 import { BulkAttendanceBar } from "@/features/bookings/BulkAttendanceBar";
 import { useSeesMoney } from "@/auth/useSeesMoney";
+import { useSeesBookingAmounts } from "@/auth/useSeesBookingAmounts";
 import { useWlBookingActions } from "@/features/wl-bookings/api";
 import type { SourceFilter } from "@/features/bookings/unifiedBookingRow.logic";
 import { useBookingsPage, type BookingPageFilters } from "@/features/bookings/api";
@@ -107,9 +108,13 @@ export default function OperatorBookings() {
   const { hasWl } = useHasWl();
   const { scopedCompanyId, effectiveCompanyIds, hasScope, session } = useAuth();
   const companyId = effectiveCompanyIds[0];
-  // Balcão (sem finance:read): a reserva vem pelas RPCs do balcão, sem valor, e a coluna de valor
-  // some da tabela (o servidor só libera `booking`/`payment` a quem tem o escopo).
-  const counter = !useSeesMoney();
+  // Balcão (sem finance:read): a reserva vem pelas RPCs do balcão e o valor pago some da tabela (o
+  // servidor só libera `booking`/`payment` a quem tem o escopo). Operação com valores
+  // (bookings:amounts, 03/12/2026) continua no balcão, mas recebe as diárias dentro do snapshot
+  // reduzido, então a coluna Diárias fica; sem o escopo, ela some também.
+  const seesMoney = useSeesMoney();
+  const seesAmounts = useSeesBookingAmounts();
+  const counter = !seesMoney;
   // Ação em massa (fase 6): quem pode marcar chegada no Hub (bookings:checkin ou :write). No site,
   // vale o que o servidor diz para quem está logado (chave de ações + permissão).
   const canCheckin =
@@ -203,9 +208,12 @@ export default function OperatorBookings() {
               options={{
                 showSource: hasWl,
                 showCompany: false,
-                valueMode: "parking",
-                // O parceiro não recebe "Valor pago" na planilha (02/12/2026); só o hub_admin.
-                showPaid: session?.role === "hub_admin",
+                // A planilha espelha a tela (03/12/2026): diárias para quem lê diárias, "Valor
+                // pago" para quem lê dinheiro, e nenhuma coluna de valor para o balcão. Revê a
+                // decisão de 02/12 (valor pago só para o hub_admin): o Gerente e o Dono perdiam
+                // a coluna que a tela mostra a eles.
+                valueMode: seesAmounts ? "parking" : "none",
+                showPaid: seesMoney || session?.role === "hub_admin",
               }}
               filePrefix="reservas"
               total={isLoading ? undefined : data?.total}
@@ -324,11 +332,9 @@ export default function OperatorBookings() {
         showCompany={false}
         showSource={hasWl}
         valueMode="parking"
-        columns={
-          counter
-            ? colunas.visible.filter((id) => id !== "value")
-            : colunas.visible
-        }
+        columns={colunas.visible.filter(
+          (id) => (id !== "paid" || !counter) && (id !== "value" || seesAmounts),
+        )}
         onRowClick={(b) => navigate(`/operator/bookings/${b.code}`)}
         onWlRowClick={(w) => navigate(`/operator/bookings/site/${w.id}`)}
         selected={canCheckin ? selected : undefined}

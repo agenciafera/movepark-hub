@@ -126,15 +126,30 @@ describe("diária e o que explica o valor pago", () => {
     expect(v.paidNote).toBe("+ plano Superflex R$\u00a024,90 · - cupom R$\u00a010,00");
   });
 
-  it("sem breakdown (balcão) ou no modo total, não há diária nem nota", () => {
+  it("sem breakdown nem total (balcão), nada de valor: nem diária, nem nota, nem pago, nem soma", () => {
     const balcao = comBreakdown(null, 99.9);
     if (balcao.source !== "hub") throw new Error("fixture");
-    Object.assign(balcao.booking, { total_amount: null, paid_amount: 99.9 });
+    Object.assign(balcao.booking, { total_amount: null });
     const b = unifiedRowView(balcao, { showSource: false, valueMode: "parking" });
     expect(b.daily).toBeNull();
     expect(b.paidNote).toBeNull();
+    // A planilha da Pare Seguro saía com 0,00 aqui (03/12/2026): sem valor é nulo, não zero.
+    expect(b.value).toBeNull();
+    expect(b.paid).toBeNull();
     const t = unifiedRowView(hub("hub_search"), { showSource: false, valueMode: "total" });
     expect(t.daily).toBeNull();
+  });
+
+  it("Operação com valores: o snapshot reduzido às diárias, sem total, dá soma e diária, e nada de pago", () => {
+    // O que a RPC do balcão devolve a quem tem bookings:amounts (03/12/2026): só `days` e as linhas de vaga.
+    const reduzido = comBreakdown({ days: 8, line_items: [{ kind: "parking", subtotal: 151.2 }] }, 0);
+    if (reduzido.source !== "hub") throw new Error("fixture");
+    Object.assign(reduzido.booking, { total_amount: null });
+    const v = unifiedRowView(reduzido, { showSource: false, valueMode: "parking" });
+    expect(v.value).toBe(151.2);
+    expect(v.daily).toEqual({ days: 8, perDay: 18.9, exact: true });
+    expect(v.paid).toBeNull();
+    expect(v.paidNote).toBeNull();
   });
 
   it("reserva do site não tem o detalhe das diárias", () => {

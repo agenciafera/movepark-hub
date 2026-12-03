@@ -17,9 +17,12 @@
 --   4. `bookings_list_page`, agora definer, segue recortando por empresa e só soma o dinheiro de
 --      quem tem finance:read.
 --   5. Anon não executa nada disto.
+--   6. Operação com valores (bookings:amounts, 03/12/2026, migration 20261211270100) continua no
+--      caminho do balcão, mas recebe o `price_breakdown` reduzido a `days` e às linhas de vaga.
+--      Operação pura não recebe valor nenhum (a exceção `paid_amount` de 24/11 saiu).
 
 begin;
-select plan(46);
+select plan(58);
 
 -- ── Fixture ────────────────────────────────────────────────────────────────────────────────
 -- Um usuário por papel, na mesma empresa X; um membro da empresa Y (a vizinha); o cliente dono da
@@ -31,7 +34,8 @@ insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-4000-9100-000000000004', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'ldx-financeiro@exemplo.test'),
   ('00000000-0000-4000-9100-000000000005', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'ldx-operacao@exemplo.test'),
   ('00000000-0000-4000-9100-000000000006', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'ldx-cliente@exemplo.test'),
-  ('00000000-0000-4000-9100-000000000007', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'ldx-vizinho@exemplo.test');
+  ('00000000-0000-4000-9100-000000000007', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'ldx-vizinho@exemplo.test'),
+  ('00000000-0000-4000-9100-000000000008', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'ldx-valores@exemplo.test');
 
 insert into public.profiles (id, role) values
   ('00000000-0000-4000-9100-000000000001', 'hub_admin'),
@@ -40,7 +44,8 @@ insert into public.profiles (id, role) values
   ('00000000-0000-4000-9100-000000000004', 'company_operator'),
   ('00000000-0000-4000-9100-000000000005', 'company_operator'),
   ('00000000-0000-4000-9100-000000000006', 'customer'),
-  ('00000000-0000-4000-9100-000000000007', 'company_operator')
+  ('00000000-0000-4000-9100-000000000007', 'company_operator'),
+  ('00000000-0000-4000-9100-000000000008', 'company_operator')
 on conflict (id) do update set role = excluded.role;
 
 insert into public.company (id, name, slug) values
@@ -56,7 +61,8 @@ insert into public.profile_company (profile_id, company_id, role) values
   ('00000000-0000-4000-9100-000000000003', '00000000-0000-4000-9100-0000000000c1', 'manager'),
   ('00000000-0000-4000-9100-000000000004', '00000000-0000-4000-9100-0000000000c1', 'finance'),
   ('00000000-0000-4000-9100-000000000005', '00000000-0000-4000-9100-0000000000c1', 'operator'),
-  ('00000000-0000-4000-9100-000000000007', '00000000-0000-4000-9100-0000000000c2', 'owner');
+  ('00000000-0000-4000-9100-000000000007', '00000000-0000-4000-9100-0000000000c2', 'owner'),
+  ('00000000-0000-4000-9100-000000000008', '00000000-0000-4000-9100-0000000000c1', 'operator_amounts');
 
 -- Reserva da empresa X (do cliente) e da empresa Y (de outro cliente: o próprio vizinho).
 insert into public.booking (id, code, profile_id, location_id, check_in_at, check_out_at, status, customer_name) values
@@ -67,7 +73,7 @@ insert into public.booking (id, code, profile_id, location_id, check_in_at, chec
 
 update public.booking
    set total_amount = 123.45,
-       price_breakdown = '{"days":2,"line_items":[{"kind":"parking","subtotal":100}]}'::jsonb,
+       price_breakdown = '{"days":2,"coupon":{"code":"LDX10"},"line_items":[{"kind":"parking","name":"Vaga Coberta","quantity":2,"unit_price":50,"subtotal":100},{"kind":"fare","name":"Flex","subtotal":33.45},{"kind":"discount","subtotal":-10}]}'::jsonb,
        fare_price_cents = 2345
  where code = 'MP-LDX001';
 
@@ -190,13 +196,21 @@ select is(
   (public.operator_bookings_by_ids(array['00000000-0000-4000-9100-0000000000b1']::uuid[])) -> 0 ->> 'code', 'MP-LDX001',
   'a reserva do balcão traz o código'
 );
+select ok(
+  not ((public.operator_bookings_by_ids(array['00000000-0000-4000-9100-0000000000b1']::uuid[])) -> 0 ? 'paid_amount'),
+  'a lista de Operação não traz mais o total pago (a exceção de 24/11 saiu em 03/12/2026)'
+);
 select is(
-  ((public.operator_bookings_by_ids(array['00000000-0000-4000-9100-0000000000b1']::uuid[])) -> 0 ->> 'paid_amount')::numeric, 123.45,
-  'a lista do balcão traz só o total pago (paid_amount), para conferir a reserva'
+  (public.operator_bookings_by_ids(array['00000000-0000-4000-9100-0000000000b1']::uuid[])) -> 0 -> 'price_breakdown', 'null'::jsonb,
+  'Operação não recebe o snapshot de preço: nem as diárias'
 );
 select is(
   (public.operator_booking_by_code('MP-LDX001') ->> 'paid_amount'), null,
   'o detalhe do balcão segue sem nenhum valor'
+);
+select is(
+  public.amounts_company_ids(), '{}'::uuid[],
+  'Operação não lê diárias de empresa nenhuma'
 );
 select is(
   (select count(*)::int
@@ -299,6 +313,64 @@ select throws_ok(
   'Financeiro (sem bookings:write nem bookings:checkin) não marca a reserva'
 );
 
+-- ── 6. Operação com valores: as diárias, e só elas ──────────────────────────────────────────
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-9100-000000000008","role":"authenticated"}', true);
+select is_empty(
+  $$ select 1 from public.booking where code = 'MP-LDX001' $$,
+  'Operação com valores não lê a reserva pela tabela (não tem finance:read)'
+);
+select is_empty(
+  $$ select 1 from public.payment where booking_id = '00000000-0000-4000-9100-0000000000b1' $$,
+  'Operação com valores não lê o pagamento pela tabela'
+);
+select is(
+  public.amounts_company_ids(), array['00000000-0000-4000-9100-0000000000c1']::uuid[],
+  'Operação com valores lê as diárias da própria empresa'
+);
+select is(
+  jsonb_array_length(public.operator_bookings_by_ids(array['00000000-0000-4000-9100-0000000000b1', '00000000-0000-4000-9100-0000000000b2']::uuid[])), 1,
+  'por ids, Operação com valores recebe só a reserva da própria empresa'
+);
+select is(
+  (public.operator_bookings_by_ids(array['00000000-0000-4000-9100-0000000000b1']::uuid[])) -> 0 -> 'price_breakdown',
+  '{"days":2,"line_items":[{"kind":"parking","name":"Vaga Coberta","quantity":2,"unit_price":50,"subtotal":100}]}'::jsonb,
+  'o snapshot vem reduzido a days e às linhas de vaga: sem plano, sem cupom, sem desconto'
+);
+select is(
+  (public.operator_booking_by_code('MP-LDX001') -> 'price_breakdown' ->> 'days'), '2',
+  'por código, o detalhe traz o mesmo snapshot reduzido'
+);
+select is(
+  (select count(*)::int
+     from jsonb_each(public.operator_bookings_by_ids(array['00000000-0000-4000-9100-0000000000b1']::uuid[]) -> 0) k
+    where k.key in ('total_amount', 'price_by_days', 'fare_price_cents',
+                    'commission_rule_id', 'commission_channel', 'commission_take_rate_bps',
+                    'commission_fee_payer', 'commission_chargeback_bearer',
+                    'commission_installments_max', 'commission_installments_interest_free',
+                    'commission_anticipation_payer')
+      and k.value <> 'null'::jsonb),
+  0,
+  'total, tarifa e comissão seguem nulos para Operação com valores'
+);
+select ok(
+  not ((public.operator_bookings_by_ids(array['00000000-0000-4000-9100-0000000000b1']::uuid[])) -> 0 ? 'paid_amount'),
+  'Operação com valores também não recebe o total pago'
+);
+select is(
+  (select array_agg(k order by k)
+     from jsonb_object_keys(public.operator_bookings_by_ids(array['00000000-0000-4000-9100-0000000000b1']::uuid[]) -> 0 -> 'payments' -> 0) k),
+  array['created_at', 'id', 'installments', 'method', 'paid_at', 'refunded_at', 'status'],
+  'e o pagamento segue só com situação e forma'
+);
+-- Dono e hub_admin também têm o escopo: pelo caminho do balcão receberiam o snapshot reduzido, mas
+-- eles leem a tabela inteira pela RLS e nem passam por aqui. O que importa é a vizinha: o escopo é
+-- por empresa, então o dono da vizinha não lê as diárias da empresa X.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-9100-000000000007","role":"authenticated"}', true);
+select is(
+  public.amounts_company_ids(), array['00000000-0000-4000-9100-0000000000c2']::uuid[],
+  'o dono da vizinha lê diárias só da própria empresa'
+);
+
 -- ── 4. A lista (definer) recorta por empresa e só soma dinheiro de quem tem finance:read ───────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-9100-000000000005","role":"authenticated"}', true);
 select is(
@@ -350,6 +422,7 @@ select is(
        'public.counter_can_open_booking(text)',
        'public.counter_company_ids()',
        'public.finance_company_ids()',
+       'public.amounts_company_ids()',
        'public.counter_booking_json(uuid, boolean)',
        'public.counter_can_see_vehicle(uuid)',
        'public.counter_can_see_booking(uuid)'

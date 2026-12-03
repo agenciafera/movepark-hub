@@ -33,15 +33,19 @@ describe("team.logic", () => {
     expect(canModifyMember(team, "bob")).toBe(true);
   });
 
-  it("rótulos em pt-BR dos 4 papéis fixos", () => {
+  it("rótulos em pt-BR dos 5 papéis fixos", () => {
     expect(COMPANY_ROLE_LABEL.owner).toBe("Dono");
     expect(COMPANY_ROLE_LABEL.manager).toBe("Gerente");
     expect(COMPANY_ROLE_LABEL.operator).toBe("Operação");
+    // Operação com valores (03/12/2026): o balcão que vê as diárias e nada mais.
+    expect(COMPANY_ROLE_LABEL.operator_amounts).toBe("Operação com valores");
+    expect(COMPANY_ROLE_HINT.operator_amounts).toMatch(/diárias/);
+    expect(COMPANY_ROLE_HINT.operator_amounts).toMatch(/Sem valor pago/);
     expect(COMPANY_ROLE_LABEL.finance).toBe("Financeiro");
   });
 
-  it("ASSIGNABLE_ROLES tem os 4 presets e cada um tem rótulo + dica", () => {
-    expect(ASSIGNABLE_ROLES).toEqual(["owner", "manager", "operator", "finance"]);
+  it("ASSIGNABLE_ROLES tem os 5 presets e cada um tem rótulo + dica", () => {
+    expect(ASSIGNABLE_ROLES).toEqual(["owner", "manager", "operator", "operator_amounts", "finance"]);
     for (const r of ASSIGNABLE_ROLES) {
       expect(COMPANY_ROLE_LABEL[r]).toBeTruthy();
       expect(COMPANY_ROLE_HINT[r]).toBeTruthy();

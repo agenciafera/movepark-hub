@@ -18,10 +18,10 @@ describe("useUpdateProfile", () => {
     const patch = tabela("profiles", "patch", { json: [] });
 
     const { result } = renderMutation(() => useUpdateProfile());
-    await result.current.mutateAsync({ id: "u9", full_name: "QA Windup" });
+    await result.current.mutateAsync({ id: "u9", first_name: "QA Windup" });
 
     expect(patch.chamadas[0].url).toContain("id=eq.u9");
-    expect(patch.ultimoBody).toEqual({ full_name: "QA Windup" });
+    expect(patch.ultimoBody).toEqual({ first_name: "QA Windup" });
     expect(patch.ultimoBody).not.toHaveProperty("id");
   });
 
@@ -31,7 +31,7 @@ describe("useUpdateProfile", () => {
     const patch = tabela("profiles", "patch", { json: [] });
 
     const { result } = renderMutation(() => useUpdateProfile());
-    await result.current.mutateAsync({ id: "u9", full_name: "QA" });
+    await result.current.mutateAsync({ id: "u9", first_name: "QA" });
 
     expect(patch.ultimoBody).not.toHaveProperty("role");
   });
@@ -41,7 +41,7 @@ describe("useUpdateProfile", () => {
 
     const { result } = renderMutation(() => useUpdateProfile());
     await expect(
-      result.current.mutateAsync({ id: "u9", full_name: "QA" }),
+      result.current.mutateAsync({ id: "u9", first_name: "QA" }),
     ).rejects.toThrow();
   });
 });

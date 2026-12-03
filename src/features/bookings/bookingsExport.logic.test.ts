@@ -76,7 +76,21 @@ describe("exportação da lista de reservas", () => {
     expect(Object.keys(r)).toEqual(exportHeaders(o));
   });
 
-  it("o parceiro recebe diárias, quantas e a diária, sem o valor pago (02/12/2026)", () => {
+  it("o balcão (papel Operação) não recebe coluna de dinheiro nenhuma: nem zerada (03/12/2026)", () => {
+    const o = { showSource: false, showCompany: false, valueMode: "none" as const, showPaid: false };
+    const h = exportHeaders(o);
+    expect(h).not.toContain("Diárias (R$)");
+    expect(h).not.toContain("Qtd. diárias");
+    expect(h).not.toContain("Valor da diária (R$)");
+    expect(h).not.toContain("Valor pago (R$)");
+    expect(h).not.toContain("Valor (R$)");
+    expect(h).toContain("Tipo de vaga");
+    const r = exportRow(hub, o);
+    expect(Object.keys(r)).toEqual(h);
+    expect(r["Reserva"]).toBe("MP-1");
+  });
+
+  it("Operação com valores recebe diárias, quantas e a diária, sem o valor pago (03/12/2026)", () => {
     const o = { showSource: false, showCompany: false, valueMode: "parking" as const, showPaid: false };
     expect(exportHeaders(o)).not.toContain("Valor pago (R$)");
     expect(exportHeaders(o)).toEqual(expect.arrayContaining(["Diárias (R$)", "Qtd. diárias", "Valor da diária (R$)"]));

@@ -10,17 +10,20 @@ Duas camadas, independentes:
 - **`user_role`** (`hub_admin` / `company_operator` / `customer`) — define a **área** do app
   (`/manager`, `/operator`, consumidor). Inalterada como modelo, mas **a coluna deixou de ser
   gravável pelo próprio usuário** (ver abaixo).
-- **`company_role`** — papel **dentro da empresa** (`profile_company.role`). 4 presets fixos:
+- **`company_role`**: papel **dentro da empresa** (`profile_company.role`). 5 presets fixos:
 
 | Papel (enum) | Rótulo | Resumo |
 |---|---|---|
 | `owner` | Dono | Acesso total: tudo + gerir usuários e chaves + mover dinheiro |
 | `manager` | Gerente | Tudo operacional, financeiro (leitura) e catálogo/preços; **não** gere usuários/chaves nem saca |
-| `operator` | Operação | Reservas, check-in e ocupação. Sem preços, financeiro ou usuários |
+| `operator` | Operação | Reservas, check-in e ocupação. Sem valores, preços, financeiro ou usuários |
+| `operator_amounts` | Operação com valores | O mesmo que Operação, e vê as **diárias** de cada reserva (quantas, a diária e a soma). Sem valor pago, plano, comissão ou repasse |
 | `finance` | Financeiro | Financeiro/repasses (leitura) + reservas (leitura). Sem operação ou catálogo |
 
 > O enum reusa `operator` como "Operação" (sem migração de dados); `manager`/`finance` foram
-> adicionados (migration `20260712000000`). Presets **fixos**: não há construtor de regras na UI.
+> adicionados (migration `20260712000000`) e `operator_amounts` em 03/12/2026 (migration
+> `20261211270000`, a pedido da Pare Seguro: o balcão deles confere a reserva pelas diárias). Presets
+> **fixos**: não há construtor de regras na UI.
 
 > **Fora deste modelo — ações self-service do consumidor.** Operações do próprio usuário sobre a
 > própria conta (ex.: **exclusão da conta**, E0.9) **não** são company-scoped e **não** têm escopo
@@ -138,21 +141,26 @@ empresa, então o mesmo escopo esconde o item do menu, tira a rota do alcance e 
 
 `owner` = catálogo inteiro. Não-Dono:
 
-| Escopo \ Papel | manager | operator | finance |
-|---|:--:|:--:|:--:|
-| `*:read` de catálogo/preço/disp./ocupação/faq | ✔ | ✔ | ✔ |
-| `locations:write` · `parking-types:write` · `pricing:write` | ✔ | – | – |
-| `bookings:read` | ✔ | ✔ | ✔ |
-| `wl-bookings:read` (reservas feitas no site white-label, só leitura) | ✔ | ✔ | ✔ |
-| `bookings:write` · `cancel` · `checkin` | ✔ | ✔ | – |
-| `coupons:*` · `discounts:*` · `addons:*` · `reviews:write` · `webhooks:write` | ✔ | – | – |
-| `reviews:read` | ✔ | ✔ | – |
-| `wps:write` | ✔ | ✔ | – |
-| `finance:read` · `payouts:read` | ✔ | – | ✔ |
-| `payouts:write` | – | – | – |
-| `team:read` | ✔ | ✔ | ✔ |
-| `team:write` · `api-keys:write` | – | – | – |
-| `bookings:recovery` (não concluídas com contato, 12/11/2026) | ✔ | – | – |
+| Escopo \ Papel | manager | operator | operator_amounts | finance |
+|---|:--:|:--:|:--:|:--:|
+| `*:read` de catálogo/preço/disp./ocupação/faq | ✔ | ✔ | ✔ | ✔ |
+| `locations:write` · `parking-types:write` · `pricing:write` | ✔ | - | - | - |
+| `bookings:read` | ✔ | ✔ | ✔ | ✔ |
+| `wl-bookings:read` (reservas feitas no site white-label, só leitura) | ✔ | ✔ | ✔ | ✔ |
+| `bookings:write` · `cancel` · `checkin` | ✔ | ✔ | ✔ | - |
+| `bookings:amounts` (diárias da reserva, 03/12/2026) | ✔ | - | ✔ | ✔ |
+| `coupons:*` · `discounts:*` · `addons:*` · `reviews:write` · `webhooks:write` | ✔ | - | - | - |
+| `reviews:read` | ✔ | ✔ | ✔ | - |
+| `wps:write` | ✔ | ✔ | ✔ | - |
+| `finance:read` · `payouts:read` | ✔ | - | - | ✔ |
+| `payouts:write` | - | - | - | - |
+| `team:read` | ✔ | ✔ | ✔ | ✔ |
+| `team:write` · `api-keys:write` | - | - | - | - |
+| `bookings:recovery` (não concluídas com contato, 12/11/2026) | ✔ | - | - | - |
+
+`operator_amounts` é, por construção, **o pacote de `operator` mais `bookings:amounts`**, e os dois
+são lista fechada (não crescem sozinhos quando nasce escopo novo). O pgTAP `permissions.test.sql`
+confere a igualdade.
 
 `payouts:write` (saque/KYC bancário) é **exclusivo do Dono**.
 
@@ -204,7 +212,9 @@ Três pontos, todos a partir dos helpers `member_has_scope(company_id, scope)` e
 
 > **Exceção (26/11/2026): o balcão vê preço de tabela no card "Dias a mais".** Para cobrar quem sai depois do combinado, a reserva mostra a tabela da estadia e de cada dia a mais (RPC `booking_extra_days_table`, migration `20261208110000`, `hub_admin` ou membro com `bookings:read` na empresa). É preço de TABELA, o mesmo da vitrine: a RPC nunca devolve o que a reserva pagou, comissão ou repasse, e `counter_booking_json` não mudou. Ver `operator-panel.md` §4.2.
 >
-> **Exceção (24/11/2026): o balcão vê o total pago.** A lista de reservas do balcão (`operator_bookings_by_ids` e, no site, `paid_total_cents` de `bookings_list_page`) devolve só o total que o cliente pagou, para conferir a reserva sem abrir o detalhe (migration `20261206170000`). Diárias, comissão, repasse, taxas e o detalhe seguem sem valor.
+> **Exceção revogada (24/11/2026 a 03/12/2026): o balcão via o total pago.** A lista do balcão (`operator_bookings_by_ids`) devolvia `paid_amount`, o total que o cliente pagou, para conferir a reserva (migration `20261206170000`). Saiu em 03/12/2026 (migration `20261211270100`): o valor pago inclui o plano e a tarifa de serviço, que não são do estacionamento, e era o oposto do que a Pare Seguro queria mostrar ao balcão. Quem precisa de número tem papel próprio, abaixo. No site white-label, `paid_total_cents` de `bookings_list_page` segue a regra do `finance:read`.
+>
+> **Operação com valores (03/12/2026): o balcão que vê só as diárias.** O escopo `bookings:amounts` e o papel `operator_amounts` (pacote de Operação + esse escopo) existem para o estacionamento cujo balcão confere a reserva pelas diárias: quantas, quanto cada uma e a soma. A pessoa continua no caminho do balcão (não tem `finance:read`: não lê `booking` nem `payment` pela tabela), mas `counter_booking_json` devolve a ela o `price_breakdown` **reduzido** a `days` e às linhas `kind = 'parking'` (quantidade, unitário, subtotal), para toda reserva de empresa em `amounts_company_ids()`. Plano (`fare`), cupom, extra, `total_amount`, as colunas `commission_*` e o valor do pagamento seguem nulos; para quem não tem o escopo o `price_breakdown` segue nulo inteiro. Dono, Gerente e Financeiro também carregam o escopo (eles já leem tudo com `finance:read`; o escopo só diz à tela que pode mostrar diárias). `assignable_to_api_key = false`: não vai para chave de API nem para tool de MCP. Migrations `20261211270000` (enum) e `20261211270100`; pgTAP `leitura_dinheiro_por_escopo` seção 6 e `permissions`. Origem: a planilha do balcão da Pare Seguro saía com "Diárias (R$)" em 0,00 e a quantidade vazia, porque a tela montava as colunas de valor com a reserva que o servidor entrega sem preço.
 
 Até 23/11/2026 as policies `booking_select` e `payment_select` liberavam toda linha da empresa a
 **qualquer membro** (`current_company_ids()`), e `authenticated` lê a tabela inteira. O papel
@@ -247,8 +257,14 @@ reserva, ou empresa em que a pessoa tem `bookings:read`). O resumo da lista e o 
 
 **No front** o hook `useSeesMoney()` (`src/auth/useSeesMoney.ts`) decide o caminho: com
 `finance:read`, a leitura é a de sempre; sem, os hooks passam `counter: true` e saem pelas RPCs
-acima, e a tela some com o valor (coluna "Diárias" da lista, "Valor das diárias", o card de Valores
-e o de comissão no detalhe). Quem tem o escopo não muda nada.
+acima, e a tela some com o valor pago, o card de Valores e o de comissão no detalhe. Quem tem o
+escopo não muda nada. Um segundo hook, `useSeesBookingAmounts()` (`bookings:amounts`), decide se a
+coluna "Diárias" da lista e o "Valor das diárias" do detalhe aparecem: para Operação com valores
+eles saem do snapshot reduzido que a RPC devolve; para Operação pura somem. **A planilha espelha a
+tela**, coluna a coluna (`ExportOptions.valueMode`: `"parking"` com `showPaid` para quem lê dinheiro,
+`"parking"` sem `showPaid` para quem lê só diárias, `"none"` para o balcão puro, que não leva coluna
+de dinheiro nenhuma). Sem total nem snapshot, `unifiedRowView` devolve `value`, `paid` e `daily`
+nulos: a tela mostra "-" e a planilha deixa vazio, nunca `0,00`.
 
 **Mudou para o balcão (Operação), de propósito:** deixou de ver na lista e no detalhe de reservas o
 valor das diárias, o "Você recebe", a comissão e a taxa do gateway. Segue vendo cliente, placa,
