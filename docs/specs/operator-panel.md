@@ -279,6 +279,14 @@ Colunas padrão: `Reserva` · `Criada em` · `Canal` · `Cliente` · `Unidade` �
 - Export CSV: a mesma consulta da tela, página a página no teto da RPC (`bookings_list_page`
   corta em 200 por chamada), andando pelo total que ela informa. Até 03/12/2026 o export pedia 500,
   recebia 200 e parava: uma lista de 250 reservas saía com 200 na planilha.
+  **Dizer antes, não depois (03/12/2026):** o botão mostra quantas vão sair ("Exportar 250
+  reservas") e fica desligado com zero; acima do teto de 10.000 a decisão vem antes do download,
+  num diálogo com duas saídas (encurtar o período, ou levar as 10.000 mais recentes); o andamento
+  aparece num toast enquanto a planilha é montada; e o nome do arquivo carrega o recorte
+  (`reservas-checkin-30-11-2026-a-06-12-2026.csv`, `reservas-checkin-todas-as-datas-ate-03-12-2026.csv`),
+  porque metadado dentro do CSV quebra importação. Vale igual no Manager (`reservas-rede-compra-…`).
+  Exportação no servidor, sem teto e assíncrona por e-mail, fica para quando uma lista real bater
+  em 10.000 (ver backlog).
 - Click na linha → drawer lateral (ver 4.2.1)
 - Ações inline: confirmar · cancelar (com permissão)
 

@@ -11,7 +11,9 @@
  * diárias, e o valor pago inclui o que não é dele (tarifa de serviço, extras), o que fazia a
  * planilha divergir do relatório do estacionamento.
  */
+import { format, isSameDay, subDays } from "date-fns";
 import { BOOKING_STATUS_LABELS } from "@/components/shared/StatusBadge";
+import type { Range } from "@/features/manager-filters/managerFilters.logic";
 import { formatDateTime } from "@/lib/format";
 import { csvMoney } from "@/lib/csv";
 import { unifiedRowView } from "./unifiedBookingRow.logic";
@@ -93,4 +95,36 @@ export function exportRow(row: UnifiedBookingRow, o: ExportOptions): Record<stri
     out["Valor (R$)"] = csvMoney(v.value);
   }
   return out;
+}
+
+/** O recorte de data da lista, para o nome do arquivo. */
+export type ExportScope = {
+  dateField: "check_in_at" | "created_at";
+  /** `null` é todas as datas. */
+  range: Range | null;
+};
+
+const dmy = (d: Date) => format(d, "dd-MM-yyyy");
+
+/**
+ * Nome do arquivo que se explica sozinho (03/12/2026): quem abre a planilha dias depois precisa
+ * saber de que recorte ela é, e metadado dentro do CSV quebra importação em planilha e BI.
+ *
+ * `reservas-checkin-30-11-2026-a-06-12-2026.csv`, `reservas-rede-compra-03-12-2026.csv` (um dia
+ * só) ou `reservas-checkin-todas-as-datas-ate-03-12-2026.csv` (sem recorte: a data diz quando foi
+ * tirada, porque a lista cresce todo dia).
+ */
+export function exportFileName(prefix: string, scope: ExportScope, now = new Date()): string {
+  const campo = scope.dateField === "check_in_at" ? "checkin" : "compra";
+  if (!scope.range) return `${prefix}-${campo}-todas-as-datas-ate-${dmy(now)}.csv`;
+  const inicio = scope.range.from;
+  const fim = subDays(scope.range.to, 1);
+  const datas = isSameDay(inicio, fim) ? dmy(inicio) : `${dmy(inicio)}-a-${dmy(fim)}`;
+  return `${prefix}-${campo}-${datas}.csv`;
+}
+
+/** Texto do andamento enquanto a planilha é montada página a página. */
+export function exportProgressLabel(fetched: number, total: number): string {
+  const n = (v: number) => v.toLocaleString("pt-BR");
+  return `Montando a planilha: ${n(Math.min(fetched, total))} de ${n(total)} reservas`;
 }

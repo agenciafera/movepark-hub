@@ -180,6 +180,8 @@ export const RPC_PAGE_CAP = 200;
 export async function fetchBookingsForExport(
   filters: Omit<BookingPageFilters, "page" | "pageSize">,
   max: number,
+  /** Andamento, página a página, para a tela mostrar o progresso de uma planilha grande. */
+  onProgress?: (fetched: number, total: number) => void,
 ): Promise<{ total: number; rows: UnifiedBookingRow[] }> {
   const pageSize = RPC_PAGE_CAP;
   const rows: UnifiedBookingRow[] = [];
@@ -188,6 +190,7 @@ export async function fetchBookingsForExport(
     const r = await fetchBookingsPage({ ...filters, page, pageSize });
     total = r.total;
     rows.push(...r.rows);
+    onProgress?.(Math.min(rows.length, max), Math.min(total, max));
     // Acabou quando o offset passou do total, ou quando a RPC não devolveu nada (defesa contra laço
     // infinito se o total mudar entre uma página e outra).
     if ((page + 1) * pageSize >= total || r.rows.length === 0) break;

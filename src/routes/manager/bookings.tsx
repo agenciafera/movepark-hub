@@ -181,6 +181,8 @@ export default function ManagerBookings() {
               filters={filters}
               options={{ showSource: true, showCompany: true, valueMode: "parking", showPaid: true }}
               filePrefix="reservas-rede"
+              total={isLoading ? undefined : data?.total}
+              scope={{ dateField: "created_at", range: term ? null : range }}
             />
             <BookingColumnsPicker
               settings={colunas.settings}

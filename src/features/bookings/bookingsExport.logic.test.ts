@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exportHeaders, exportRow } from "./bookingsExport.logic";
+import { exportFileName, exportHeaders, exportProgressLabel, exportRow } from "./bookingsExport.logic";
 import type { UnifiedBookingRow, WlListRow } from "@/types/domain";
 
 const site: UnifiedBookingRow = {
@@ -86,5 +86,35 @@ describe("exportação da lista de reservas", () => {
     expect(r["Qtd. diárias"]).toBe("4");
     expect(r["Valor da diária (R$)"]).toBe("27,90");
     expect(Object.keys(r)).toEqual(exportHeaders(o));
+  });
+});
+
+describe("exportFileName (o arquivo se explica sozinho, 03/12/2026)", () => {
+  const r = (from: string, to: string) => ({ from: new Date(from), to: new Date(to) });
+  const hoje = new Date(2026, 11, 3, 15, 0);
+
+  it("intervalo de check-in vai com as duas pontas, a final inclusiva", () => {
+    expect(
+      exportFileName("reservas", { dateField: "check_in_at", range: r("2026-11-30T00:00", "2026-12-07T00:00") }),
+    ).toBe("reservas-checkin-30-11-2026-a-06-12-2026.csv");
+  });
+
+  it("um dia só sai uma data; compra vira 'compra'", () => {
+    expect(
+      exportFileName("reservas-rede", { dateField: "created_at", range: r("2026-12-03T00:00", "2026-12-04T00:00") }),
+    ).toBe("reservas-rede-compra-03-12-2026.csv");
+  });
+
+  it("sem recorte, a data de hoje diz quando a planilha foi tirada", () => {
+    expect(exportFileName("reservas", { dateField: "check_in_at", range: null }, hoje)).toBe(
+      "reservas-checkin-todas-as-datas-ate-03-12-2026.csv",
+    );
+  });
+});
+
+describe("exportProgressLabel", () => {
+  it("conta em pt-BR e não passa do total", () => {
+    expect(exportProgressLabel(2400, 12300)).toBe("Montando a planilha: 2.400 de 12.300 reservas");
+    expect(exportProgressLabel(300, 250)).toBe("Montando a planilha: 250 de 250 reservas");
   });
 });

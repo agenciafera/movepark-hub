@@ -208,6 +208,8 @@ export default function OperatorBookings() {
                 showPaid: session?.role === "hub_admin",
               }}
               filePrefix="reservas"
+              total={isLoading ? undefined : data?.total}
+              scope={{ dateField: "check_in_at", range }}
             />
             <BookingColumnsPicker
               settings={colunas.settings}
