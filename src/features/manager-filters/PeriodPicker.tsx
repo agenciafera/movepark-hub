@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import type { PeriodState, PeriodPreset, ComparePreset } from "./managerFilters.logic";
 import {
   COMPARE_OPTIONS,
+  FUTURE_PERIOD_OPTIONS,
   PERIOD_OPTIONS,
   compareLabel,
   formatRangeLabel,
@@ -37,6 +38,11 @@ type Props = {
    * atravessa a tela para a esquerda e cobre a sidebar.
    */
   align?: "start" | "end";
+  /**
+   * Quais atalhos aparecem. "past" (padrão) mede o que aconteceu (dashboards, listas);
+   * "future" programa o que vem (Ocupação): amanhã, próximos 7, 14, 30 dias, mês que vem.
+   */
+  horizon?: "past" | "future";
   className?: string;
 };
 
@@ -88,6 +94,7 @@ export function PeriodPicker({
   allDates,
   id,
   align = "end",
+  horizon = "past",
   className,
 }: Props) {
   const semRecorte = !!allDates?.active;
@@ -115,14 +122,15 @@ export function PeriodPicker({
   }, [anchor]);
 
   const groups = React.useMemo(() => {
+    const options = horizon === "future" ? FUTURE_PERIOD_OPTIONS : PERIOD_OPTIONS;
     const map = new Map<string, typeof PERIOD_OPTIONS>();
-    for (const o of PERIOD_OPTIONS) {
+    for (const o of options) {
       const list = map.get(o.group) ?? [];
       list.push(o);
       map.set(o.group, list);
     }
     return Array.from(map.entries());
-  }, []);
+  }, [horizon]);
 
   function pickPreset(preset: PeriodPreset) {
     setPending(null);

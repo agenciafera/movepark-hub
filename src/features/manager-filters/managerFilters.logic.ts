@@ -42,6 +42,14 @@ export type PeriodPreset =
   | "last90"
   | "thisYear"
   | "lastYear"
+  // Horizonte de futuro (03/12/2026): a Ocupação olha para a frente, quem chega e não quem veio.
+  | "tomorrow"
+  | "nextWeek"
+  | "next7"
+  | "next14"
+  | "next30"
+  | "nextMonth"
+  | "next90"
   | "custom";
 
 export type ComparePreset = "none" | "previous" | "lastYear" | "custom";
@@ -83,6 +91,30 @@ export const PERIOD_OPTIONS: { value: PeriodPreset; label: string; group: string
   { value: "thisYear", label: "Este ano", group: "Ano" },
   { value: "lastYear", label: "Ano passado", group: "Ano" },
   { value: "custom", label: "Personalizado", group: "Ano" },
+];
+
+/**
+ * Opções do horizonte de futuro, para tela que programa em vez de medir (Ocupação). "Hoje",
+ * "Esta semana" e "Este mês" repetem o passado de propósito: são os mesmos nomes nas duas listas.
+ */
+export const FUTURE_PERIOD_OPTIONS: { value: PeriodPreset; label: string; group: string }[] = [
+  { value: "today", label: "Hoje", group: "Dia" },
+  { value: "tomorrow", label: "Amanhã", group: "Dia" },
+  { value: "thisWeek", label: "Esta semana", group: "Semana" },
+  { value: "nextWeek", label: "Semana que vem", group: "Semana" },
+  { value: "next7", label: "Próximos 7 dias", group: "Semana" },
+  { value: "next14", label: "Próximos 14 dias", group: "Semana" },
+  { value: "thisMonth", label: "Este mês", group: "Mês" },
+  { value: "nextMonth", label: "Mês que vem", group: "Mês" },
+  { value: "next30", label: "Próximos 30 dias", group: "Mês" },
+  { value: "next90", label: "Próximos 90 dias", group: "Mês" },
+  { value: "custom", label: "Personalizado", group: "Mês" },
+];
+
+/** Toda opção conhecida, para resolver rótulo e endereço seja qual for o horizonte da tela. */
+export const ALL_PERIOD_OPTIONS = [
+  ...PERIOD_OPTIONS,
+  ...FUTURE_PERIOD_OPTIONS.filter((o) => !PERIOD_OPTIONS.some((p) => p.value === o.value)),
 ];
 
 export const COMPARE_OPTIONS: { value: ComparePreset; label: string }[] = [
@@ -133,6 +165,20 @@ export function resolvePeriod(state: PeriodState, now = new Date()): Range {
       return { from: startOfYear(today), to: addYears(startOfYear(today), 1) };
     case "lastYear":
       return { from: subYears(startOfYear(today), 1), to: startOfYear(today) };
+    case "tomorrow":
+      return { from: addDays(today, 1), to: addDays(today, 2) };
+    case "nextWeek":
+      return { from: addWeeks(week(today), 1), to: addWeeks(week(today), 2) };
+    case "next7":
+      return { from: today, to: addDays(today, 7) };
+    case "next14":
+      return { from: today, to: addDays(today, 14) };
+    case "next30":
+      return { from: today, to: addDays(today, 30) };
+    case "nextMonth":
+      return { from: addMonths(startOfMonth(today), 1), to: addMonths(startOfMonth(today), 2) };
+    case "next90":
+      return { from: today, to: addDays(today, 90) };
     case "custom": {
       const from = parseDay(state.customFrom);
       const to = parseDay(state.customTo);
@@ -188,7 +234,7 @@ export function formatRangeLabel(range: Range): string {
 /** Nome do período escolhido: o rótulo do preset, ou as datas quando é personalizado. */
 export function periodLabel(state: PeriodState, range: Range): string {
   if (state.preset === "custom") return formatRangeLabel(range);
-  return PERIOD_OPTIONS.find((o) => o.value === state.preset)?.label ?? "Período";
+  return ALL_PERIOD_OPTIONS.find((o) => o.value === state.preset)?.label ?? "Período";
 }
 
 /** Nome da comparação, pra sublinha do card ("vs. período anterior"). */
@@ -271,7 +317,7 @@ export function pruneLocations(selected: string[], options: LocationOption[]): s
 /** Chaves do período quando ele mora no endereço da tela (`useUrlFilters`). */
 export type PeriodUrl = { periodo: string; de: string; ate: string };
 
-const PRESETS = new Set<string>(PERIOD_OPTIONS.map((o) => o.value));
+const PRESETS = new Set<string>(ALL_PERIOD_OPTIONS.map((o) => o.value));
 
 /**
  * Período guardado na URL de uma lista (03/12/2026). `periodo` leva o atalho (`today`, `last7`…)

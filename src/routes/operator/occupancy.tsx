@@ -3,8 +3,18 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { subDays } from "date-fns";
+import { PeriodPicker } from "@/features/manager-filters/PeriodPicker";
+import {
+  DEFAULT_PERIOD,
+  periodFromUrl,
+  periodToUrl,
+  resolvePeriod,
+  toDayString,
+  type PeriodState,
+} from "@/features/manager-filters/managerFilters.logic";
+import { useUrlFilters } from "@/lib/useUrlFilters";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { useOperatorLocations } from "@/features/locations/api";
 import {
@@ -21,9 +31,13 @@ import {
 import { useAuth } from "@/auth/context";
 import { useHasWl } from "@/features/companies/useHasWl";
 
-function isoDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
+/**
+ * Período no endereço (03/12/2026), com o seletor do dashboard no lugar dos dois campos de data.
+ * A Ocupação olha para a frente, então os atalhos são de futuro e o padrão é "próximos 14 dias",
+ * os mesmos 14 dias que os campos abriam.
+ */
+const FILTROS = { periodo: "next14", de: "", ate: "" };
+const PADRAO: PeriodState = { ...DEFAULT_PERIOD, preset: "next14", compare: "none" };
 
 export default function OperatorOccupancy() {
   const { effectiveCompanyIds } = useAuth();
@@ -32,13 +46,12 @@ export default function OperatorOccupancy() {
   const { data: locations, isLoading: loadingLocs } = useOperatorLocations(effectiveCompanyIds);
 
   const [locationId, setLocationId] = React.useState<string>("");
-  const today = React.useMemo(() => new Date(), []);
-  const [from, setFrom] = React.useState<string>(() => isoDate(today));
-  const [to, setTo] = React.useState<string>(() => {
-    const d = new Date(today);
-    d.setDate(d.getDate() + 13);
-    return isoDate(d);
-  });
+  const { filters: f, set } = useUrlFilters(FILTROS);
+  const period = React.useMemo(() => periodFromUrl(f) ?? PADRAO, [f]);
+  const range = React.useMemo(() => resolvePeriod(period), [period]);
+  // A RPC e o calendário recebem dia inicial e dia final inclusivos.
+  const from = toDayString(range.from);
+  const to = toDayString(subDays(range.to, 1));
 
   // seleciona a primeira unidade automaticamente
   React.useEffect(() => {
@@ -50,7 +63,7 @@ export default function OperatorOccupancy() {
   const { data: rows, isLoading, error } = useLocationOccupancy(
     locationId || undefined,
     from,
-    to <= from ? undefined : to,
+    to,
   );
   const matrix = React.useMemo(() => buildOccupancyMatrix(rows ?? []), [rows]);
 
@@ -59,7 +72,7 @@ export default function OperatorOccupancy() {
     companyId,
     locationId || undefined,
     from,
-    to <= from ? undefined : to,
+    to,
   );
   const wlByLpt = wl?.byLpt ?? {};
 
@@ -114,24 +127,15 @@ export default function OperatorOccupancy() {
             </select>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="from">De</Label>
-            <Input
-              id="from"
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-              className="h-10 w-40"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="to">Até</Label>
-            <Input
-              id="to"
-              type="date"
-              value={to}
-              min={from}
-              onChange={(e) => setTo(e.target.value)}
-              className="h-10 w-40"
+            <Label htmlFor="occupancy-period">Período</Label>
+            <PeriodPicker
+              id="occupancy-period"
+              value={period}
+              onChange={(p) => set(periodToUrl(p))}
+              showCompare={false}
+              horizon="future"
+              align="start"
+              className="h-10 w-full tablet:w-[230px]"
             />
           </div>
         </CardContent>
@@ -195,7 +199,7 @@ export default function OperatorOccupancy() {
                   </div>
                   <OccupancyCalendar
                     from={from}
-                    to={to <= from ? from : to}
+                    to={to}
                     data={data}
                     onToggle={(date, blocked) => toggleBlock(row.lptId, date, blocked)}
                     disabled={setBlocked.isPending}

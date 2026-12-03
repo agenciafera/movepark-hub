@@ -7,6 +7,7 @@ import {
   type PartnersFilters,
 } from "./partnersFilters.logic";
 import type { PartnerApplication } from "@/types/domain";
+import { DEFAULT_PERIOD } from "@/features/manager-filters/managerFilters.logic";
 
 function app(over: Partial<PartnerApplication> & { id: string }): PartnerApplication {
   const { id, ...rest } = over;
@@ -70,7 +71,24 @@ describe("applyPartnersFilters", () => {
       app({ id: "b", submitted_at: "2026-04-15T10:00:00Z" }),
       app({ id: "c", submitted_at: "2026-05-01T10:00:00Z" }),
     ];
-    const out = applyPartnersFilters(apps, base({ dateFrom: "2026-04-01", dateTo: "2026-04-30" }));
+    const period = {
+      ...DEFAULT_PERIOD,
+      preset: "custom" as const,
+      customFrom: "2026-04-01",
+      customTo: "2026-04-30",
+    };
+    const out = applyPartnersFilters(apps, base({ period }));
+    expect(out.map((a) => a.company_id)).toEqual(["b"]);
+  });
+
+  it("atalho do seletor resolve pelo relógio informado", () => {
+    const apps = [
+      app({ id: "a", submitted_at: "2026-04-08T23:00:00Z" }),
+      app({ id: "b", submitted_at: "2026-04-15T10:00:00Z" }),
+    ];
+    // Quarta, 15/04/2026: "últimos 7 dias" vai de 09/04 a 15/04.
+    const now = new Date(2026, 3, 15, 14, 0);
+    const out = applyPartnersFilters(apps, base({ period: { ...DEFAULT_PERIOD, preset: "last7" } }), now);
     expect(out.map((a) => a.company_id)).toEqual(["b"]);
   });
 
@@ -102,9 +120,11 @@ describe("distinctResponsaveis", () => {
 });
 
 describe("activeAdvancedCount", () => {
-  it("conta cidade, vagas e intervalo de data", () => {
+  it("conta cidade e vagas; a data de criação fica na linha principal e não conta", () => {
     expect(activeAdvancedCount(base())).toBe(0);
     expect(activeAdvancedCount(base({ city: "SP" }))).toBe(1);
-    expect(activeAdvancedCount(base({ city: "SP", minSpots: 10, dateFrom: "2026-04-01" }))).toBe(3);
+    expect(
+      activeAdvancedCount(base({ city: "SP", minSpots: 10, period: { ...DEFAULT_PERIOD, preset: "last7" } })),
+    ).toBe(2);
   });
 });

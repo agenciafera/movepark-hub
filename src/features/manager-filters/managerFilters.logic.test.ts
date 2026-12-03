@@ -234,3 +234,33 @@ describe("periodFromUrl / periodToUrl (período no endereço da lista)", () => {
     expect(periodFromUrl({ periodo: "custom", de: "", ate: "" })).toBeNull();
   });
 });
+
+describe("resolvePeriod · horizonte de futuro (Ocupação)", () => {
+  it("amanhã é um dia só, a partir do 00:00 de amanhã", () => {
+    const r = resolvePeriod(state({ preset: "tomorrow" }), NOW);
+    expect(toDayString(r.from)).toBe("2026-07-16");
+    expect(toDayString(r.to)).toBe("2026-07-17");
+  });
+
+  it("próximos N dias começam hoje e contam hoje", () => {
+    expect(toDayString(resolvePeriod(state({ preset: "next7" }), NOW).to)).toBe("2026-07-22");
+    expect(toDayString(resolvePeriod(state({ preset: "next14" }), NOW).to)).toBe("2026-07-29");
+    expect(toDayString(resolvePeriod(state({ preset: "next30" }), NOW).from)).toBe("2026-07-15");
+    expect(toDayString(resolvePeriod(state({ preset: "next90" }), NOW).to)).toBe("2026-10-13");
+  });
+
+  it("semana que vem e mês que vem são a próxima inteira", () => {
+    const w = resolvePeriod(state({ preset: "nextWeek" }), NOW);
+    expect(toDayString(w.from)).toBe("2026-07-20");
+    expect(toDayString(w.to)).toBe("2026-07-27");
+    const m = resolvePeriod(state({ preset: "nextMonth" }), NOW);
+    expect(toDayString(m.from)).toBe("2026-08-01");
+    expect(toDayString(m.to)).toBe("2026-09-01");
+  });
+
+  it("o rótulo e o endereço conhecem os atalhos de futuro", () => {
+    const p = state({ preset: "next14" });
+    expect(periodLabel(p, resolvePeriod(p, NOW))).toBe("Próximos 14 dias");
+    expect(periodFromUrl({ periodo: "next14", de: "", ate: "" })?.preset).toBe("next14");
+  });
+});

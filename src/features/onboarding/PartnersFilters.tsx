@@ -8,6 +8,12 @@ import {
 } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
+import { PeriodPicker } from "@/features/manager-filters/PeriodPicker";
+import {
+  DEFAULT_PERIOD,
+  periodLabel,
+  resolvePeriod,
+} from "@/features/manager-filters/managerFilters.logic";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { onboardingStatusLabel } from "./status";
@@ -41,11 +47,6 @@ const SORT_OPTIONS: { value: PartnersSort; label: string }[] = [
   { value: "spots_desc", label: "Mais vagas" },
   { value: "name_asc", label: "Nome (A-Z)" },
 ];
-
-function fmtBR(d: string): string {
-  const [y, m, day] = d.split("-");
-  return `${day}/${m}/${y}`;
-}
 
 function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
@@ -122,6 +123,22 @@ export function PartnersFilters({ apps, filters, onChange, resultCount }: Props)
           </SelectContent>
         </Select>
 
+        {/* Data de criação na linha principal (03/12/2026): o mesmo seletor do dashboard, com
+            atalho de um clique, no lugar dos dois campos de data escondidos em "Filtros". */}
+        <PeriodPicker
+          id="partners-period"
+          value={filters.period ?? DEFAULT_PERIOD}
+          onChange={(p) => onChange({ period: p })}
+          showCompare={false}
+          allDates={{
+            active: !filters.period,
+            label: "Todas as datas",
+            hint: "Data de criação",
+            onPick: () => onChange({ period: null }),
+          }}
+          className="w-auto min-w-[13rem]"
+        />
+
         <Popover>
           <PopoverTrigger asChild>
             <Button variant="outline" size="sm" className="h-11 gap-2">
@@ -130,27 +147,6 @@ export function PartnersFilters({ apps, filters, onChange, resultCount }: Props)
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-80 space-y-4">
-            <div className="space-y-1.5">
-              <Label>Data de criação</Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  type="date"
-                  aria-label="De"
-                  className="h-10 min-w-0 flex-1 px-3 text-body-sm"
-                  value={filters.dateFrom ?? ""}
-                  onChange={(e) => onChange({ dateFrom: e.target.value || null })}
-                />
-                <span className="shrink-0 text-caption text-muted">até</span>
-                <Input
-                  type="date"
-                  aria-label="Até"
-                  className="h-10 min-w-0 flex-1 px-3 text-body-sm"
-                  value={filters.dateTo ?? ""}
-                  onChange={(e) => onChange({ dateTo: e.target.value || null })}
-                />
-              </div>
-            </div>
-
             <div className="space-y-1.5">
               <Label htmlFor="filtro-cidade">Cidade ou UF</Label>
               <Input
@@ -182,7 +178,7 @@ export function PartnersFilters({ apps, filters, onChange, resultCount }: Props)
                 variant="ghost"
                 size="sm"
                 className="h-auto self-start px-0"
-                onClick={() => onChange({ city: "", minSpots: null, dateFrom: null, dateTo: null })}
+                onClick={() => onChange({ city: "", minSpots: null })}
               >
                 Limpar filtros avançados
               </Button>
@@ -204,12 +200,10 @@ export function PartnersFilters({ apps, filters, onChange, resultCount }: Props)
             onRemove={() => onChange({ status: "all" })}
           />
         )}
-        {(filters.dateFrom || filters.dateTo) && (
+        {filters.period && (
           <Chip
-            label={`Criação: ${filters.dateFrom ? fmtBR(filters.dateFrom) : "início"} a ${
-              filters.dateTo ? fmtBR(filters.dateTo) : "hoje"
-            }`}
-            onRemove={() => onChange({ dateFrom: null, dateTo: null })}
+            label={`Criação: ${periodLabel(filters.period, resolvePeriod(filters.period)).toLowerCase()}`}
+            onRemove={() => onChange({ period: null })}
           />
         )}
         {filters.city.trim() && (

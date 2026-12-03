@@ -1,4 +1,10 @@
+import { subDays } from "date-fns";
 import type { PartnerApplication } from "@/types/domain";
+import {
+  resolvePeriod,
+  toDayString,
+  type PeriodState,
+} from "@/features/manager-filters/managerFilters.logic";
 
 export type PartnersSort = "recent" | "oldest" | "spots_desc" | "name_asc";
 
@@ -7,8 +13,8 @@ export type PartnersFilters = {
   status: string; // "all" ou onboarding_status
   city: string; // substring (vazio = ignora)
   minSpots: number | null; // vagas mínimas
-  dateFrom: string | null; // ISO date (yyyy-mm-dd) inclusivo
-  dateTo: string | null; // ISO date (yyyy-mm-dd) inclusivo
+  /** Data de criação, pelo seletor de período do Manager (03/12/2026); null = todas as datas. */
+  period: PeriodState | null;
   sort: PartnersSort;
 };
 
@@ -17,8 +23,7 @@ export const emptyPartnersFilters: PartnersFilters = {
   status: "all",
   city: "",
   minSpots: null,
-  dateFrom: null,
-  dateTo: null,
+  period: null,
   sort: "recent",
 };
 
@@ -32,12 +37,12 @@ export function distinctResponsaveis(apps: PartnerApplication[]): string[] {
   return [...set].sort((x, y) => x.localeCompare(y, "pt-BR"));
 }
 
-// Conta filtros "avançados" ativos (os que ficam atrás do botão Filtros).
+// Conta filtros "avançados" ativos (os que ficam atrás do botão Filtros). A data de criação
+// saiu de lá: fica na linha principal, com o seletor de período.
 export function activeAdvancedCount(f: PartnersFilters): number {
   let n = 0;
   if (f.city.trim()) n += 1;
   if (f.minSpots != null) n += 1;
-  if (f.dateFrom || f.dateTo) n += 1;
   return n;
 }
 
@@ -48,8 +53,13 @@ function submittedTime(a: PartnerApplication): number {
 export function applyPartnersFilters(
   apps: PartnerApplication[],
   f: PartnersFilters,
+  now = new Date(),
 ): PartnerApplication[] {
   const city = f.city.trim().toLowerCase();
+  // Dia inicial e final inclusivos (`to` do período é exclusivo), comparados como `yyyy-mm-dd`.
+  const range = f.period ? resolvePeriod(f.period, now) : null;
+  const dateFrom = range ? toDayString(range.from) : null;
+  const dateTo = range ? toDayString(subDays(range.to, 1)) : null;
 
   const filtered = apps.filter((a) => {
     if (f.responsavel !== "all" && a.contact_name !== f.responsavel) return false;
@@ -60,8 +70,8 @@ export function applyPartnersFilters(
       if (!hay.includes(city)) return false;
     }
     if (f.minSpots != null && (a.estimated_spots ?? 0) < f.minSpots) return false;
-    if (f.dateFrom && (!a.submitted_at || a.submitted_at.slice(0, 10) < f.dateFrom)) return false;
-    if (f.dateTo && (!a.submitted_at || a.submitted_at.slice(0, 10) > f.dateTo)) return false;
+    if (dateFrom && (!a.submitted_at || a.submitted_at.slice(0, 10) < dateFrom)) return false;
+    if (dateTo && (!a.submitted_at || a.submitted_at.slice(0, 10) > dateTo)) return false;
     return true;
   });
 

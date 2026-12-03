@@ -62,6 +62,13 @@ const PRESET_PHRASE: Record<Exclude<PeriodPreset, "custom">, string> = {
   last90: "nos últimos 90 dias",
   thisYear: "neste ano",
   lastYear: "no ano passado",
+  tomorrow: "amanhã",
+  nextWeek: "na semana que vem",
+  next7: "nos próximos 7 dias",
+  next14: "nos próximos 14 dias",
+  next30: "nos próximos 30 dias",
+  nextMonth: "no mês que vem",
+  next90: "nos próximos 90 dias",
 };
 
 export function scopeSummary(input: ScopeInput): ScopeSummary {

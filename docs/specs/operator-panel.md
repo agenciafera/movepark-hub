@@ -413,10 +413,16 @@ Campos editáveis:
 
 **Rota:** `/operator/occupancy` (nav "Ocupação"). ✅ implementado — ver [capacity-rules.md](./capacity-rules.md).
 
-Seletor de unidade + intervalo de datas → tabela/heatmap de **vagas reservadas por data**
+Seletor de unidade + período → tabela/heatmap de **vagas reservadas por data**
 (`booked/capacity`, % cheio) por tipo de vaga, via RPC `operator_location_occupancy(location_id,
 from, to)` (`SECURITY DEFINER`, gateada por `profile_company`/`hub_admin`). Reservas `pending`
 seguram a vaga até pagar ou expirar (o cron `expire-pending-bookings` libera abandonadas).
+
+**Período (03/12/2026):** o mesmo `PeriodPicker` do dashboard, no horizonte de **futuro**
+(`horizon="future"`: hoje, amanhã, esta semana, semana que vem, próximos 7, 14, 30 e 90 dias, este
+mês, mês que vem, personalizado), porque a tela programa o que vem e não mede o que passou. Abre em
+"Próximos 14 dias", os mesmos 14 dias que os dois campos "De"/"Até" abriam. Vai no endereço
+(`periodo=next14`, ou `periodo=custom&de=&ate=`). Um dia só ("Hoje") consulta com `from = to`.
 
 ---
 

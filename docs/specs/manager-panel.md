@@ -83,6 +83,14 @@ sozinha, senão um id morto filtraria a tela para zero sem nada marcado explican
 | Mês | Este mês · Mês passado · Últimos 30 dias |
 | Ano | Últimos 90 dias · Este ano · Ano passado · Personalizado |
 
+O mesmo `PeriodPicker` serve fora da barra compartilhada, com estado próprio (03/12/2026): na
+lista de parceiros (`/manager/partners`, data de criação, na linha principal dos filtros, com a
+opção "Todas as datas"), na lista de reservas do Operator (check-in, no endereço) e na Ocupação
+do Operator, que usa o horizonte de **futuro** (`horizon="future"`: amanhã, semana que vem,
+próximos 7, 14, 30 e 90 dias, mês que vem). Dois campos de data soltos ("de" e "até") não
+voltam a aparecer em filtro: o operador preenchia o primeiro, esperava o segundo e achava que a
+tela tinha travado.
+
 A semana começa na **segunda**: o painel lê operação, e a semana de trabalho fecha de segunda
 a domingo. O intervalo é `from` inclusivo e `to` **exclusivo** (`>= from` e `< to`), a mesma
 leitura das RPCs; a UI mostra a ponta final como o dia inclusivo que a pessoa escolheu.
