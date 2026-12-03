@@ -44,6 +44,7 @@ export const marketingKeys = {
   campaignCost: (id: string) => [...marketingKeys.all, "campaign-cost", id] as const,
   costOverview: () => [...marketingKeys.all, "cost-overview"] as const,
   emailModels: () => [...marketingKeys.all, "email-models"] as const,
+  whatsappTemplates: () => [...marketingKeys.all, "whatsapp-templates"] as const,
   emailPreview: (entrada: unknown) => [...marketingKeys.all, "email-preview", entrada] as const,
   rfm: (locationIds?: string[], windowDays?: number) =>
     [...marketingKeys.all, "rfm", locationIds, windowDays] as const,
@@ -490,11 +491,80 @@ export function useSimulateCampaign() {
   });
 }
 
-/** Manda os e-mails da campanha para um endereço da lista interna de teste (§ 7.7). */
+/**
+ * Manda as mensagens da campanha para os contatos internos de teste (§ 7.7): o e-mail para um
+ * endereço da lista e o WhatsApp para um telefone da lista (docs/specs/whatsapp-meta-templates.md).
+ */
 export function useSendCampaignTest() {
   return useMutation({
-    mutationFn: (input: { campaignId: string; para: string }) =>
-      chamarMarketingRun<ResultadoDoTeste>({ campaignId: input.campaignId, acao: "testar", para: input.para }),
+    mutationFn: (input: {
+      campaignId: string;
+      para?: string | null;
+      telefone?: string | null;
+      canal?: "email" | "whatsapp" | "todos";
+    }) =>
+      chamarMarketingRun<ResultadoDoTeste>({
+        campaignId: input.campaignId,
+        acao: "testar",
+        para: input.para ?? null,
+        telefone: input.telefone ?? null,
+        canal: input.canal ?? "todos",
+      }),
+  });
+}
+
+// ─── Templates do WhatsApp (catálogo da Meta) ────────────────────────────────
+
+export type VariavelDoTemplate = { onde: "header" | "body" | "button"; chave: string; botao?: number; exemplo: string | null };
+
+/** Um template do catálogo, como a Edge devolve (espelha listarTemplates de _shared/marketing/whatsapp.ts). */
+export type TemplateDoWhatsApp = {
+  nome: string;
+  idioma: string;
+  status: string;
+  status_rotulo: string;
+  categoria: string;
+  categoria_pedida: string | null;
+  categoria_anterior: string | null;
+  reclassificado: boolean;
+  qualidade: string | null;
+  motivo_da_recusa: string | null;
+  variaveis: VariavelDoTemplate[];
+  exemplo: string;
+  texto: { cabecalho: string | null; corpo: string; rodape: string | null; botoes: string[] };
+  custo_por_mensagem_brl: number;
+  origem: string;
+  sincronizado_em: string | null;
+};
+
+export type ResultadoDaSincronizacao = {
+  total: number;
+  novos: string[];
+  mudaram: Array<{ template: string; campo: "status" | "categoria"; de: string | null; para: string }>;
+  sumiram: string[];
+};
+
+/** O catálogo de templates do WhatsApp, sincronizado com a Meta pela rotina a cada 15 minutos. */
+export function useWhatsAppTemplates(enabled = true) {
+  return useQuery({
+    queryKey: marketingKeys.whatsappTemplates(),
+    enabled,
+    staleTime: 60_000,
+    queryFn: async () =>
+      (await chamarMarketingRun<{ templates: TemplateDoWhatsApp[] }>({ acao: "whatsapp_templates" })).templates ?? [],
+  });
+}
+
+/** Lê a conta da Meta agora e atualiza o catálogo. */
+export function useSyncWhatsAppTemplates() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      chamarMarketingRun<{ templates: TemplateDoWhatsApp[]; sincronizacao: ResultadoDaSincronizacao }>({
+        acao: "whatsapp_templates",
+        sincronizar: true,
+      }),
+    onSuccess: (r) => qc.setQueryData(marketingKeys.whatsappTemplates(), r.templates ?? []),
   });
 }
 
@@ -530,7 +600,13 @@ export type CostOverview = {
     media_por_mensagem_brl: number | null;
     media_por_campanha_brl: number | null;
   };
-  base: { dolar_brl?: number; cotacao_em?: string; email_usd_por_mil?: number; whatsapp_marketing_usd?: number };
+  base: {
+    dolar_brl?: number;
+    cotacao_em?: string;
+    email_usd_por_mil?: number;
+    whatsapp_marketing_usd?: number;
+    whatsapp_utilidade_usd?: number;
+  };
 };
 
 /** Gasto da operação: no mês, no total e em média por mensagem e por campanha. */
@@ -690,6 +766,8 @@ export type DispatchConfig = {
   testRecipient: string;
   /** Lista fechada de quem pode receber o envio de teste. Só muda no banco. */
   testAddresses: string[];
+  /** Lista fechada de telefones do WhatsApp de teste (55 + DDD + número). Só muda pela tela. */
+  testPhones: string[];
   emailFrom: string;
 };
 
@@ -708,6 +786,7 @@ export function useDispatchConfig() {
           "marketing_email_from",
           "marketing_run_audience_cap",
           "marketing_test_addresses",
+          "marketing_test_phones",
         ]);
       if (error) throw error;
       const map = Object.fromEntries((data ?? []).map((r) => [r.key, r.value ?? ""]));
@@ -720,6 +799,10 @@ export function useDispatchConfig() {
           .split(/[,;\s]+/)
           .map((x) => x.trim().toLowerCase())
           .filter(Boolean),
+        testPhones: String(map.marketing_test_phones ?? "")
+          .split(/[,;\s]+/)
+          .map((x) => x.replace(/\D/g, ""))
+          .filter((x) => x.length >= 10),
         emailFrom: map.marketing_email_from ?? "",
       };
     },
@@ -741,13 +824,15 @@ export function useSaveDispatchConfig() {
         patch.dailyCap !== undefined ||
         patch.runCap !== undefined ||
         patch.testRecipient !== undefined ||
-        patch.emailFrom !== undefined
+        patch.emailFrom !== undefined ||
+        patch.testPhones !== undefined
       ) {
         await rpcAuditada("marketing_set_dispatch_config", {
           p_test_recipient: patch.testRecipient ?? null,
           p_daily_cap: patch.dailyCap ?? null,
           p_email_from: patch.emailFrom ?? null,
           p_run_cap: patch.runCap ?? null,
+          p_test_phones: patch.testPhones !== undefined ? patch.testPhones.join(",") : null,
         });
       }
     },

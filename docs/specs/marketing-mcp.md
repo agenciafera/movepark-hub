@@ -147,6 +147,7 @@ entre registros" em `mcp.md`).
 | `marketing_list_email_models` | nada | Modelos de e-mail de campanha (nome, descrição, assunto, pré-texto, blocos). Ver [email-de-campanha-em-blocos.md](./email-de-campanha-em-blocos.md) |
 | `marketing_preview_email` | `subject`, `preheader?`, `blocks` ou `campaign_id` + `node_id` | O e-mail montado pelo montador do envio (`{ channel, subject, body }`, desenhado no chat), com uma pessoa real do estacionamento da campanha, e os problemas dos blocos |
 | `marketing_get_costs` | nada | Gasto com envio: no mês e desde o começo, mensagens, média por campanha e por mensagem, e a base de preço (`marketing_cost_overview`) |
+| `marketing_list_whatsapp_templates` | `status?` | Catálogo de templates do WhatsApp da conta da Meta: status, categoria da Meta (define o custo), categoria anterior quando reclassificado, variáveis com exemplo, mensagem de exemplo, texto por parte e custo por mensagem ([whatsapp-meta-templates.md](./whatsapp-meta-templates.md)) |
 | `marketing_simulate_campaign` | `campaign_id` | Teste de mesa sem gravar nada: estacionamento, quem entra contra o teto por execução, quem recebe o quê, quem fica de fora e por quê, exemplo montado, custo previsto e gasto. Ver [marketing-automation.md](./marketing-automation.md) § 7.6 |
 | `marketing_render_message` | `campaign_id`, `node_id`, `contact_key?` | Assunto e corpo montados para um contato, sem enviar |
 | `marketing_list_leads` | `stage_key?`, `location_ids?`, `search?` | Cartões do quadro |
@@ -180,7 +181,8 @@ leem só `marketing_*` e `booking`, e nunca `wl_booking`.
 | `marketing_create_lead` | `email` ou `phone` ou `contact_key`, `stage_key?`, `location_id?`, `title?`, `value_cents?` | Põe o contato no quadro de leads do consumidor, com origem "assistente" e auditoria |
 | `marketing_save_lead_stages` | `stages[]` (`stage_key?`, `name`, `color?`, `sort_order`) | Edita nome, cor e ordem das etapas e cria etapa nova. Não apaga nem troca `stage_key` |
 | `marketing_set_lead_columns` | `columns[]` | Colunas da lista de leads (as de `LEAD_COLUMNS`), com o nome sempre na frente |
-| `marketing_send_test` | `campaign_id`, `to?`, `contact_key?` | Manda os e-mails da campanha para um endereço da lista fechada `marketing_test_addresses`, com `[Teste]` no assunto. Recusa qualquer outro endereço; não matricula nem conta no teto do dia ([marketing-automation.md](./marketing-automation.md) § 7.7) |
+| `marketing_send_test` | `campaign_id`, `to?`, `phone?`, `channel?`, `contact_key?` | Manda as mensagens da campanha para os contatos internos: o e-mail para um endereço da lista fechada `marketing_test_addresses` (com `[Teste]` no assunto) e o WhatsApp para um telefone da lista fechada `marketing_test_phones` (só pela tela). `channel` escolhe e-mail, WhatsApp ou os dois. Recusa qualquer outro destino; não matricula nem conta no teto do dia ([marketing-automation.md](./marketing-automation.md) § 7.7, [whatsapp-meta-templates.md](./whatsapp-meta-templates.md)) |
+| `marketing_sync_whatsapp_templates` | nada | Lê a conta da Meta e atualiza o catálogo agora (a rotina faz a cada 15 minutos). Devolve total, novos, mudanças de status e de categoria e os que sumiram. Auditado como `whatsapp.sync` |
 
 ### Disparo (`marketing:dispatch`)
 

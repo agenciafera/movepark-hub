@@ -68,6 +68,20 @@ export async function contextoDaCampanha(
   return { parceiro: partnerFrom(locationBrand(linhas[0])), unidades, fotos };
 }
 
+/**
+ * O doc da pessoa com o que vem da campanha: a marca do parceiro, a primeira unidade e a página
+ * dela. Alimenta as marcações {{estacionamento}}, {{unidade}} e {{link_estacionamento}}.
+ */
+export function docDaCampanha(doc: Record<string, unknown>, ctx: ContextoDoEmail): Record<string, unknown> {
+  const u = ctx.unidades[0];
+  return {
+    ...doc,
+    campaign_brand: ctx.parceiro?.name ?? "",
+    campaign_unit: u?.nome ?? "",
+    campaign_unit_url: u?.url ?? "",
+  };
+}
+
 /** Códigos de cupom usados nos blocos do fluxo, em maiúsculas e sem repetir. */
 export function codigosDeCupom(canvas: Canvas): string[] {
   const out: string[] = [];

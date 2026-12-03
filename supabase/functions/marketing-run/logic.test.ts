@@ -8,11 +8,13 @@ Deno.test("lerPedido: campanha e limite", () => {
     campaignId: "c-1",
     limit: 50,
     para: null,
+    telefone: null,
+    canal: "todos",
   });
 });
 
 Deno.test("lerPedido: sem limite usa 100", () => {
-  assertEquals(lerPedido({ campaignId: "c-1" }), { ok: true, acao: "executar", campaignId: "c-1", limit: 100, para: null });
+  assertEquals(lerPedido({ campaignId: "c-1" }), { ok: true, acao: "executar", campaignId: "c-1", limit: 100, para: null, telefone: null, canal: "todos" });
 });
 
 Deno.test("lerPedido: limite que não é número é ignorado", () => {
@@ -22,6 +24,8 @@ Deno.test("lerPedido: limite que não é número é ignorado", () => {
     campaignId: "c-1",
     limit: 100,
     para: null,
+    telefone: null,
+    canal: "todos",
   });
 });
 
@@ -32,6 +36,8 @@ Deno.test("lerPedido: simular e testar com o endereço", () => {
     campaignId: "c-1",
     limit: 100,
     para: null,
+    telefone: null,
+    canal: "todos",
   });
   assertEquals(lerPedido({ campaignId: "c-1", acao: "testar", para: " kallef@orbitaldev.com.br " }), {
     ok: true,
@@ -39,13 +45,15 @@ Deno.test("lerPedido: simular e testar com o endereço", () => {
     campaignId: "c-1",
     limit: 100,
     para: "kallef@orbitaldev.com.br",
+    telefone: null,
+    canal: "todos",
   });
 });
 
 Deno.test("lerPedido: ação desconhecida recusa", () => {
   assertEquals(lerPedido({ campaignId: "c-1", acao: "disparar_tudo" }), {
     ok: false,
-    erro: "acao inválida: use executar, simular, testar, previa ou upload",
+    erro: "acao inválida: use executar, simular, testar, previa, upload ou whatsapp_templates",
   });
 });
 
@@ -83,4 +91,26 @@ Deno.test("lerPedido: prévia não exige campanha e leva o e-mail", () => {
 Deno.test("lerPedido: upload só JPG ou PNG", () => {
   assertEquals(lerPedido({ acao: "upload", tipo: "image/png" }), { ok: true, acao: "upload", tipo: "image/png" });
   assertEquals(lerPedido({ acao: "upload", tipo: "image/gif" }), { ok: false, erro: "a imagem precisa ser JPG ou PNG" });
+});
+
+Deno.test("lerPedido: teste só de WhatsApp para um telefone", () => {
+  assertEquals(lerPedido({ campaignId: "c-1", acao: "testar", canal: "whatsapp", telefone: " 11999999999 " }), {
+    ok: true,
+    acao: "testar",
+    campaignId: "c-1",
+    limit: 100,
+    para: null,
+    telefone: "11999999999",
+    canal: "whatsapp",
+  });
+});
+
+Deno.test("lerPedido: catálogo do WhatsApp, com e sem sincronizar", () => {
+  assertEquals(lerPedido({ acao: "whatsapp_templates" }), { ok: true, acao: "whatsapp_templates", sincronizar: false, status: null });
+  assertEquals(lerPedido({ acao: "whatsapp_templates", sincronizar: true, status: "APPROVED" }), {
+    ok: true,
+    acao: "whatsapp_templates",
+    sincronizar: true,
+    status: "APPROVED",
+  });
 });

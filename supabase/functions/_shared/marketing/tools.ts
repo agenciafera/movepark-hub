@@ -149,6 +149,22 @@ export const MARKETING_TOOLS: MarketingToolDef[] = [
     inputSchema: obj({}),
   },
   {
+    name: "marketing_list_whatsapp_templates",
+    scope: "marketing:read",
+    description:
+      "Templates do WhatsApp da conta da Meta, do catálogo do Hub: status (só aprovado sai), categoria em que a Meta classificou (é ela que define o custo: marketing cerca de R$ 0,35, utilidade e autenticação cerca de R$ 0,04), categoria anterior quando a Meta reclassificou, variáveis (onde ficam e o exemplo), a mensagem de exemplo e o custo por mensagem. No passo de WhatsApp da campanha, use template (nome), header_params, params (corpo) e button_params com as marcações ({{nome}}, {{estacionamento}}, {{unidade}}, {{link_estacionamento}}).",
+    inputSchema: obj({
+      status: { ...S, description: "Filtra pelo status da Meta, como APPROVED ou PENDING. Ausente = todos." },
+    }),
+  },
+  {
+    name: "marketing_sync_whatsapp_templates",
+    scope: "marketing:write",
+    description:
+      "Lê a conta da Meta e atualiza o catálogo de templates do WhatsApp agora (a rotina já faz isso a cada 15 minutos). Devolve quantos há, os novos, os que mudaram de status ou de categoria e os que sumiram.",
+    inputSchema: obj({}),
+  },
+  {
     name: "marketing_simulate_campaign",
     scope: "marketing:read",
     description:
@@ -394,11 +410,13 @@ export const MARKETING_TOOLS: MarketingToolDef[] = [
     name: "marketing_send_test",
     scope: "marketing:write",
     description:
-      "Manda os e-mails da campanha para um endereço interno de teste, com os dados de uma pessoa real do público nas marcações e \"[Teste]\" no assunto. Só aceita os endereços da lista fechada (marketing_get_dispatch_config, test_addresses); qualquer outro é recusado. Não matricula ninguém, não conta no teto do dia e funciona com a chave geral desligada. WhatsApp não tem envio de teste.",
+      "Manda as mensagens da campanha para os contatos internos de teste, com os dados de uma pessoa real do público nas marcações: o e-mail (com \"[Teste]\" no assunto) para um endereço da lista fechada (marketing_get_dispatch_config, test_addresses) e o WhatsApp para um telefone da lista fechada (test_phones). Qualquer outro destino é recusado. O WhatsApp de teste custa como uma mensagem real da categoria do template. Não matricula ninguém, não conta no teto do dia e funciona com a chave geral desligada.",
     inputSchema: obj(
       {
         campaign_id: UUID,
         to: { ...S, description: "Endereço da lista de teste. Ausente = o primeiro da lista." },
+        phone: { ...S, description: "Telefone da lista de teste. Ausente = o primeiro da lista." },
+        channel: { type: "string", enum: ["email", "whatsapp", "todos"], description: "O que testar. Ausente = todos." },
         contact_key: { ...S, description: "Pessoa do público usada de exemplo. Ausente = a primeira." },
       },
       ["campaign_id"],

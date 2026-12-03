@@ -27,6 +27,9 @@ export type Simulacao = {
     node_id: string;
     canal: "email" | "whatsapp";
     titulo: string;
+    /** Do WhatsApp: a categoria do template na Meta (marketing, utilidade, autenticação). */
+    categoria?: string | null;
+    custo_por_mensagem_brl?: number;
     nesta_execucao: number;
     ate_o_fim: number;
     seguradas: Record<string, number>;
@@ -59,6 +62,8 @@ export type Simulacao = {
     body?: string;
     template?: string;
     params?: string[];
+    /** Do WhatsApp: a mensagem como o cliente lê. */
+    texto?: string;
   } | null;
   pessoas: Array<{ nome: string; email: string | null; unidade: string | null; nesta_execucao: string }>;
 };
@@ -69,8 +74,25 @@ export type ResultadoDoTeste = {
   unidade: string | null;
   enviados: Array<{ node_id: string; assunto: string }>;
   falhas: Array<{ node_id: string; erro: string }>;
+  /** O WhatsApp de teste, para um telefone da lista fechada (com os 4 finais). */
+  whatsapp?: {
+    para: string | null;
+    enviados: Array<{ node_id: string; template: string; texto: string }>;
+    falhas: Array<{ node_id: string; erro: string }>;
+  };
   whatsapp_sem_teste: string[];
 };
+
+/** O que o toast do envio de teste diz, de e-mail e de WhatsApp. */
+export function resumoDoTeste(r: ResultadoDoTeste): { ok: boolean; texto: string } {
+  const w = r.whatsapp ?? { para: null, enviados: [], falhas: [] };
+  const falha = r.falhas[0]?.erro ?? w.falhas[0]?.erro ?? null;
+  const partes: string[] = [];
+  if (r.enviados.length > 0) partes.push(`${plural(r.enviados.length, "e-mail", "e-mails")} para ${r.para}`);
+  if (w.enviados.length > 0) partes.push(`${plural(w.enviados.length, "WhatsApp", "WhatsApps")} para o ${w.para}`);
+  if (falha) return { ok: false, texto: partes.length > 0 ? `Saiu ${partes.join(" e ")}, mas falhou: ${falha}` : `Falhou: ${falha}` };
+  return { ok: true, texto: partes.length > 0 ? `Teste enviado: ${partes.join(" e ")}.` : "Nada para testar." };
+}
 
 const CUSTO_ZERO: CustoPrevisto = { email_brl: 0, whatsapp_brl: 0, total_brl: 0 };
 

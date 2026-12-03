@@ -40,7 +40,7 @@ import {
   useSendCampaignTest,
   useSimulateCampaign,
 } from "@/features/marketing/api";
-import { lerSimulacao, plural, reais, type Simulacao } from "@/features/marketing/simulacao.logic";
+import { lerSimulacao, plural, reais, resumoDoTeste, type Simulacao } from "@/features/marketing/simulacao.logic";
 import {
   type CampaignCanvas,
   emptyCanvas,
@@ -87,6 +87,7 @@ export default function ManagerMarketingCampaign() {
   // Teste de mesa mais recente. Some quando algo muda, para ninguém confirmar olhando número velho.
   const [simulacao, setSimulacao] = React.useState<Simulacao | null>(null);
   const [paraTeste, setParaTeste] = React.useState<string>("");
+  const [telefoneTeste, setTelefoneTeste] = React.useState<string>("");
 
   // Carrega o estado local uma vez, quando a campanha chega. Sincronizar a cada render sobrescreveria
   // o que a pessoa está editando a cada refetch em background.
@@ -118,6 +119,11 @@ export default function ManagerMarketingCampaign() {
   const podeDisparar = problemas.length === 0 && Boolean(segmentId) && locationIds.length > 0;
   const testes = config.data?.testAddresses ?? [];
   const destinoDoTeste = paraTeste || testes[0] || "";
+  const telefonesDeTeste = config.data?.testPhones ?? [];
+  const telefoneDoTeste = telefoneTeste || telefonesDeTeste[0] || "";
+  const temEmail = canvas.nodes.some((n) => n.type === "email");
+  const temWhats = canvas.nodes.some((n) => n.type === "whatsapp");
+  const podeTestar = (temEmail && testes.length > 0) || (temWhats && telefonesDeTeste.length > 0);
 
   function gravar(extra?: { status?: "draft" | "paused" }) {
     setSimulacao(null);
@@ -145,12 +151,18 @@ export default function ManagerMarketingCampaign() {
 
   async function mandarTeste() {
     try {
-      const r = await testar.mutateAsync({ campaignId: id, para: destinoDoTeste });
-      if (r.falhas.length > 0) {
-        toast.error(`Falhou o envio de ${plural(r.falhas.length, "e-mail", "e-mails")}: ${r.falhas[0].erro}`);
-      } else {
-        toast.success(`Teste enviado para ${r.para}: ${plural(r.enviados.length, "e-mail", "e-mails")}.`);
-      }
+      const canal = temEmail && testes.length > 0
+        ? (temWhats && telefonesDeTeste.length > 0 ? "todos" : "email")
+        : "whatsapp";
+      const r = await testar.mutateAsync({
+        campaignId: id,
+        para: canal === "whatsapp" ? null : destinoDoTeste,
+        telefone: canal === "email" ? null : telefoneDoTeste,
+        canal,
+      });
+      const resumo = resumoDoTeste(r);
+      if (resumo.ok) toast.success(resumo.texto);
+      else toast.error(resumo.texto);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não deu para enviar o teste.");
     }
@@ -280,23 +292,42 @@ export default function ManagerMarketingCampaign() {
           <SimulacaoDaCampanha
             simulacao={simulacao}
             acoes={
-              testes.length > 0 ? (
+              podeTestar ? (
                 <div className="flex flex-wrap items-end gap-2 rounded-md bg-surface-soft p-3">
-                  <div className="flex min-w-[240px] flex-col gap-1.5">
-                    <Label>Enviar os e-mails desta campanha para</Label>
-                    <Select value={destinoDoTeste} onValueChange={setParaTeste}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {testes.map((t) => (
-                          <SelectItem key={t} value={t}>
-                            {t}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  {temEmail && testes.length > 0 && (
+                    <div className="flex min-w-[240px] flex-col gap-1.5">
+                      <Label>Enviar os e-mails desta campanha para</Label>
+                      <Select value={destinoDoTeste} onValueChange={setParaTeste}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {testes.map((t) => (
+                            <SelectItem key={t} value={t}>
+                              {t}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                  {temWhats && telefonesDeTeste.length > 0 && (
+                    <div className="flex min-w-[200px] flex-col gap-1.5">
+                      <Label>WhatsApp de teste para</Label>
+                      <Select value={telefoneDoTeste} onValueChange={setTelefoneTeste}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {telefonesDeTeste.map((t) => (
+                            <SelectItem key={t} value={t}>
+                              final {t.slice(-4)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
                   <Button
                     variant="outline"
                     size="sm"
@@ -307,8 +338,8 @@ export default function ManagerMarketingCampaign() {
                     {testar.isPending ? "Enviando…" : "Enviar teste"}
                   </Button>
                   <p className="basis-full text-caption-sm text-muted">
-                    Sai com [Teste] no assunto e os dados do exemplo acima. Ninguém entra na campanha e
-                    não conta no teto do dia.
+                    Sai com os dados do exemplo acima ([Teste] no assunto do e-mail). Ninguém entra na
+                    campanha e não conta no teto do dia. O WhatsApp de teste custa como uma mensagem real.
                   </p>
                 </div>
               ) : null

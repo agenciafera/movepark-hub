@@ -268,31 +268,24 @@ describe("Step1Identity", () => {
     expect(screen.getByRole("button", { name: /Continuar/i })).toBeEnabled();
   });
 
-  it("a caixa de ofertas nasce desmarcada", () => {
+  // Regra de 03/12/2026 (whatsapp-meta-templates.md D2): a caixa virou uma linha de aviso e o
+  // aceite de avisos e ofertas é registrado em toda reserva.
+  it("mostra o aviso de ofertas por e-mail e WhatsApp, sem caixa", () => {
     setProfile({ first_name: "Pedro", last_name: "Araujo" });
     renderWithProviders(<Step1Identity {...defaultProps} />, {
       auth: mockAuth({ session: mockSession("customer", { email: "pedro@ex.com" }) }),
     });
-    expect(screen.getByRole("checkbox", { name: /Quero receber ofertas/i })).not.toBeChecked();
+    expect(screen.getByTestId("aviso-ofertas")).toHaveTextContent(/e-mail e WhatsApp/);
+    expect(screen.queryByRole("checkbox", { name: /ofertas/i })).toBeNull();
   });
 
-  it("marcada, a caixa registra o opt-in da reserva ao continuar", async () => {
+  it("registra o aceite da reserva ao continuar", async () => {
     setProfile({ first_name: "Pedro", last_name: "Araujo" });
     renderWithProviders(<Step1Identity {...defaultProps} />, {
       auth: mockAuth({ session: mockSession("customer", { email: "pedro@ex.com", phone: "+5511987727182" }) }),
     });
-    await userEvent.click(screen.getByRole("checkbox", { name: /Quero receber ofertas/i }));
     await userEvent.click(screen.getByRole("button", { name: /Continuar/i }));
     await waitFor(() => expect(registrarOptIn).toHaveBeenCalledWith({ bookingCode: "MP-TEST1" }));
-  });
-
-  it("desmarcada, nada é registrado", async () => {
-    setProfile({ first_name: "Pedro", last_name: "Araujo" });
-    renderWithProviders(<Step1Identity {...defaultProps} />, {
-      auth: mockAuth({ session: mockSession("customer", { email: "pedro@ex.com", phone: "+5511987727182" }) }),
-    });
-    await userEvent.click(screen.getByRole("button", { name: /Continuar/i }));
     await waitFor(() => expect(defaultProps.onNext).toHaveBeenCalled());
-    expect(registrarOptIn).not.toHaveBeenCalled();
   });
 });

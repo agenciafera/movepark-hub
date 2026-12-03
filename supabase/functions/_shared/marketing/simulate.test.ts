@@ -128,7 +128,7 @@ Deno.test("mascara e-mail e nome", () => {
   assertEquals(nomeCurto(""), "Sem nome");
 });
 
-function bancoDoTeste(d: DadosDaSimulacao) {
+function bancoDoTeste(d: DadosDaSimulacao, extra: { telefones?: string; catalogo?: unknown[] } = {}) {
   const auditoria: unknown[] = [];
   return {
     auditoria,
@@ -144,7 +144,14 @@ function bancoDoTeste(d: DadosDaSimulacao) {
       for (const m of ["select", "in", "is", "eq"]) q[m] = () => q;
       q.then = (ok: (v: unknown) => void) =>
         ok({
-          data: t === "app_setting" ? [{ key: "marketing_email_from", value: "Movepark <ofertas@movepark.co>" }] : [],
+          data: t === "app_setting"
+            ? [
+              { key: "marketing_email_from", value: "Movepark <ofertas@movepark.co>" },
+              { key: "marketing_test_phones", value: extra.telefones ?? "" },
+            ]
+            : t === "whatsapp_template"
+            ? (extra.catalogo ?? [])
+            : [],
           error: null,
         });
       return q;
@@ -220,4 +227,92 @@ Deno.test("exemplo do e-mail vem montado pelo montador, com o parceiro no topo",
   const s = montarSimulacao(dados(), { ctx: { parceiro: { name: "Pare Seguro", logo: null }, unidades: [], fotos: [] } });
   assert(String(s.exemplo?.body).includes("<!doctype html>"));
   assert(String(s.exemplo?.body).includes("Pare Seguro"));
+});
+
+// ── WhatsApp ──────────────────────────────────────────────────────────────────
+import { variaveisDoTemplate } from "./whatsapp.ts";
+
+const COMPONENTES_ABANDONO = [
+  { type: "HEADER", format: "TEXT", text: "Ei {{1}}, tudo certo?", example: { header_text: ["Pedro"] } },
+  { type: "BODY", text: "Você começou uma reserva na *{{1}}*: {{2}}", example: { body_text: [["Meta Park", "https://x"]] } },
+];
+const TEMPLATE_ABANDONO = {
+  name: "cart_tracking2",
+  language: "pt_BR",
+  status: "APPROVED",
+  category: "UTILITY",
+  components: COMPONENTES_ABANDONO,
+  variables: variaveisDoTemplate(COMPONENTES_ABANDONO),
+};
+const FLUXO_WHATS: Canvas = {
+  nodes: [
+    { id: "t", type: "trigger", data: { modo: "continua" } },
+    {
+      id: "wa",
+      type: "whatsapp",
+      data: { template: "cart_tracking2", header_params: ["{{nome}}"], params: ["{{estacionamento}}", "{{link_estacionamento}}"] },
+    },
+    { id: "x", type: "exit" },
+  ],
+  edges: [{ from: "t", to: "wa" }, { from: "wa", to: "x" }],
+};
+
+Deno.test("WhatsApp de teste vai só para o telefone da lista e manda cabeçalho e corpo", async () => {
+  const db = bancoDoTeste(dados({ canvas: FLUXO_WHATS }), { telefones: "5541999997182", catalogo: [TEMPLATE_ABANDONO] });
+  const envios: Array<Record<string, unknown>> = [];
+  const r = await enviarTeste(db, "camp", {
+    canal: "whatsapp",
+    actor: ator,
+    deps: {
+      sendEmail: () => Promise.resolve({ ok: true }),
+      sendWhatsAppTemplate: (a) => (envios.push(a as unknown as Record<string, unknown>), Promise.resolve({ ok: true, wamid: "w" })),
+      siteUrl: () => "",
+    },
+  });
+  assertEquals(envios.length, 1);
+  assertEquals(envios[0].to, "5541999997182");
+  assertEquals(envios[0].template, "cart_tracking2");
+  assertEquals(envios[0].headerParams, ["Pessoa"]);
+  assertEquals(r.whatsapp.para, "final 7182");
+  assertEquals(r.whatsapp.enviados[0].texto.startsWith("Ei Pessoa, tudo certo?"), true);
+  assertEquals(r.enviados, []);
+});
+
+Deno.test("WhatsApp de teste recusa telefone fora da lista", async () => {
+  const db = bancoDoTeste(dados({ canvas: FLUXO_WHATS }), { telefones: "5541999997182", catalogo: [TEMPLATE_ABANDONO] });
+  const enviados: unknown[] = [];
+  const e = await assertRejects(
+    () =>
+      enviarTeste(db, "camp", {
+        canal: "whatsapp",
+        telefone: "11988887777",
+        actor: ator,
+        deps: {
+          sendEmail: () => Promise.resolve({ ok: true }),
+          sendWhatsAppTemplate: (a) => (enviados.push(a), Promise.resolve({ ok: true })),
+          siteUrl: () => "",
+        },
+      }),
+    RunError,
+  );
+  assertEquals(e.status, 403);
+  assertEquals(enviados, []);
+});
+
+Deno.test("teste de mesa: WhatsApp de utilidade custa a tabela de utilidade e template pausado bloqueia", () => {
+  const comWhats = dados({
+    canvas: FLUXO_WHATS,
+    contacts: [pessoa(1, { phone: "11999990001", whatsapp_consent: true })],
+    eligible_total: 1,
+  });
+  const ok = montarSimulacao(comWhats, { catalogoWhats: [TEMPLATE_ABANDONO] });
+  assertEquals(ok.pode_executar, true);
+  assertEquals(ok.mensagens.nesta_execucao.whatsapp, 1);
+  assertEquals(ok.custo.nesta_execucao.whatsapp_brl, 0.03802);
+  assertEquals(ok.envios[0].categoria, "utilidade");
+  assertEquals(ok.exemplo?.channel, "whatsapp");
+
+  const pausado = montarSimulacao(comWhats, { catalogoWhats: [{ ...TEMPLATE_ABANDONO, status: "PAUSED" }] });
+  assertEquals(pausado.pode_executar, false);
+  assertEquals(pausado.bloqueios.some((b) => b.includes("pausado")), true);
 });

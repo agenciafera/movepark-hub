@@ -12,6 +12,8 @@ export type BaseDeCusto = {
   whatsapp_marketing_usd: number;
   /** Meta, Brasil: dólar por mensagem de utilidade entregue. */
   whatsapp_utilidade_usd: number;
+  /** Meta, Brasil: dólar por mensagem de autenticação entregue. */
+  whatsapp_autenticacao_usd: number;
   dolar_brl: number;
   /** AAAA-MM-DD da cotação. */
   cotacao_em: string;
@@ -25,6 +27,7 @@ export const BASE_PADRAO: BaseDeCusto = {
   email_usd_por_mil: 0.1,
   whatsapp_marketing_usd: 0.0625,
   whatsapp_utilidade_usd: 0.0068,
+  whatsapp_autenticacao_usd: 0.0068,
   dolar_brl: 5.5912,
   cotacao_em: "2026-12-02",
 };
@@ -51,6 +54,7 @@ export function lerBaseDeCusto(valor: unknown): BaseDeCusto {
     email_usd_por_mil: positivo(bruto.email_usd_por_mil, BASE_PADRAO.email_usd_por_mil),
     whatsapp_marketing_usd: positivo(bruto.whatsapp_marketing_usd, BASE_PADRAO.whatsapp_marketing_usd),
     whatsapp_utilidade_usd: positivo(bruto.whatsapp_utilidade_usd, BASE_PADRAO.whatsapp_utilidade_usd),
+    whatsapp_autenticacao_usd: positivo(bruto.whatsapp_autenticacao_usd, BASE_PADRAO.whatsapp_autenticacao_usd),
     dolar_brl: positivo(bruto.dolar_brl, BASE_PADRAO.dolar_brl) || BASE_PADRAO.dolar_brl,
     cotacao_em: typeof bruto.cotacao_em === "string" ? bruto.cotacao_em : BASE_PADRAO.cotacao_em,
     ...(typeof bruto.fonte_email === "string" ? { fonte_email: bruto.fonte_email } : {}),
@@ -63,22 +67,37 @@ const seis = (v: number) => Math.round(v * 1e6) / 1e6;
 
 /**
  * Custo de uma mensagem em reais, com seis casas (o e-mail custa frações de centavo).
- * WhatsApp de campanha é sempre categoria marketing: é a mais cara e a que a Meta cobra de
- * mensagem promocional, então a previsão nunca fica abaixo do real.
+ * O WhatsApp custa pela categoria em que a Meta classificou o template (catálogo
+ * `whatsapp_template`). Sem categoria conhecida conta como marketing, a mais cara, para a previsão
+ * nunca ficar abaixo do real.
  */
-export function custoPorMensagem(canal: "email" | "whatsapp", base: BaseDeCusto): number {
-  const usd = canal === "email" ? base.email_usd_por_mil / 1000 : base.whatsapp_marketing_usd;
+export function custoPorMensagem(
+  canal: "email" | "whatsapp",
+  base: BaseDeCusto,
+  categoria: "marketing" | "utilidade" | "autenticacao" = "marketing",
+): number {
+  if (canal === "email") return seis((base.email_usd_por_mil / 1000) * base.dolar_brl);
+  const usd = categoria === "utilidade"
+    ? base.whatsapp_utilidade_usd
+    : categoria === "autenticacao"
+    ? base.whatsapp_autenticacao_usd
+    : base.whatsapp_marketing_usd;
   return seis(usd * base.dolar_brl);
 }
 
 export type CustoPrevisto = { email_brl: number; whatsapp_brl: number; total_brl: number };
 
+/**
+ * `whatsappBrl` é o custo do WhatsApp já somado por categoria (cada passo tem o seu template); sem
+ * ele, conta tudo como marketing.
+ */
 export function custoPrevisto(
   contagem: { email: number; whatsapp: number },
   base: BaseDeCusto,
+  whatsappBrl?: number,
 ): CustoPrevisto {
   const email = seis(contagem.email * custoPorMensagem("email", base));
-  const whatsapp = seis(contagem.whatsapp * custoPorMensagem("whatsapp", base));
+  const whatsapp = seis(whatsappBrl ?? contagem.whatsapp * custoPorMensagem("whatsapp", base));
   return { email_brl: email, whatsapp_brl: whatsapp, total_brl: seis(email + whatsapp) };
 }
 

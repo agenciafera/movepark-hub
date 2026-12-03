@@ -54,7 +54,8 @@ export default function PreferencesPage() {
     setCurrency(p.currency ?? "BRL");
     setEmailConfirmation(p.notifications?.email_confirmation ?? true);
     setEmailReminder(p.notifications?.email_reminder ?? true);
-    setEmailOffers(p.notifications?.email_offers ?? false);
+    // Nasce ligado (regra de 03/12/2026): quem reserva recebe avisos e ofertas até desligar aqui.
+    setEmailOffers(p.notifications?.email_offers ?? true);
     setDirty(false);
   }, [profileQ.data]);
 
@@ -180,7 +181,7 @@ export default function PreferencesPage() {
             <div>
               <div className="text-body-md text-ink">Ofertas e promoções</div>
               <div className="text-body-sm text-muted">
-                Cupons, novidades e descontos eventuais.
+                Cupons, novidades e descontos por e-mail e WhatsApp. Desligue para parar de receber.
               </div>
             </div>
             <Switch checked={emailOffers} onCheckedChange={dirtyOn(setEmailOffers)} />

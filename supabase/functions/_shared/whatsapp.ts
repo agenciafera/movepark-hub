@@ -75,13 +75,48 @@ export function toWhatsAppNumber(phone: string | null | undefined): string | nul
   return digits.length >= 12 ? digits : null;
 }
 
+/** O botão de URL com variável, pelo índice dele no template (o primeiro botão é o 0). */
+export interface ButtonParams {
+  index: number;
+  params: string[];
+}
+
 export interface SendTemplateArgs {
   to: string;
   template: string;
   bodyParams?: string[];
   /** Parâmetros do botão Url (copy-code) — obrigatório nos templates de autenticação. */
   urlButtonParams?: string[];
+  /** Variáveis do cabeçalho de texto, na ordem ({{1}}, {{2}}...). */
+  headerParams?: string[];
+  /** Botões de URL com variável, cada um no seu índice. */
+  buttonParams?: ButtonParams[];
+  /** Idioma do template (o da Meta, como pt_BR). Ausente = o padrão da config. */
+  language?: string;
   config?: WhatsAppConfig | null;
+}
+
+/**
+ * Componentes de um template com cabeçalho, corpo e botões. É o que o envio de campanha usa: cada
+ * template da Meta declara onde estão as variáveis, e a mensagem precisa mandar todas, senão a
+ * Meta recusa (131008).
+ */
+export function buildTemplateComponents(p: {
+  headerParams?: string[];
+  bodyParams?: string[];
+  buttonParams?: ButtonParams[];
+}): Array<Record<string, unknown>> {
+  const comps: Array<Record<string, unknown>> = [];
+  const texto = (text: string) => ({ type: "text", text });
+  if (p.headerParams && p.headerParams.length > 0) {
+    comps.push({ type: "header", parameters: p.headerParams.map(texto) });
+  }
+  comps.push(...buildBodyComponents(p.bodyParams ?? []));
+  for (const b of [...(p.buttonParams ?? [])].sort((x, y) => x.index - y.index)) {
+    if (b.params.length === 0) continue;
+    comps.push({ type: "button", sub_type: "url", index: String(b.index), parameters: b.params.map(texto) });
+  }
+  return comps;
 }
 
 /** Envia uma mensagem de template. Nunca lança — devolve {ok}. */
@@ -90,8 +125,11 @@ export async function sendWhatsAppTemplate({
   template,
   bodyParams = [],
   urlButtonParams = [],
+  headerParams,
+  buttonParams,
+  language,
   config,
-}: SendTemplateArgs): Promise<{ ok: boolean; error?: string }> {
+}: SendTemplateArgs): Promise<{ ok: boolean; error?: string; wamid?: string }> {
   // @ts-expect-error - Deno env
   const cfg = config ?? whatsappConfigFromEnv((k: string) => Deno.env.get(k));
   if (!cfg) {
@@ -123,8 +161,10 @@ export async function sendWhatsAppTemplate({
           type: "template",
           template: {
             name: template,
-            language: { code: cfg.language },
-            components: buildComponents(bodyParams, urlButtonParams),
+            language: { code: language || cfg.language },
+            components: headerParams || buttonParams
+              ? buildTemplateComponents({ headerParams, bodyParams, buttonParams })
+              : buildComponents(bodyParams, urlButtonParams),
           },
         }),
       },
@@ -134,7 +174,10 @@ export async function sendWhatsAppTemplate({
       console.error("[whatsapp] envio falhou:", res.status, body);
       return { ok: false, error: `meta ${res.status}: ${body}` };
     }
-    return { ok: true };
+    // O id da mensagem (wamid) é o que liga o aviso de entrega da Meta à mensagem do Hub.
+    const resposta = (await res.json().catch(() => null)) as { messages?: Array<{ id?: string }> } | null;
+    const wamid = resposta?.messages?.[0]?.id;
+    return wamid ? { ok: true, wamid } : { ok: true };
   } catch (e) {
     console.error("[whatsapp] erro de rede:", e);
     return { ok: false, error: e instanceof Error ? e.message : "erro" };

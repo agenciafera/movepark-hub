@@ -62,7 +62,6 @@ export function Step1Identity({
   // Bloco passageiro (reserva pra outra pessoa) → só nome e telefone; ele não paga.
   const [forOther, setForOther] = React.useState(!!(passengerFirstName || passengerLastName));
   // Oferta é opt-in: nasce desmarcada (Política de Privacidade v3, consentimento).
-  const [querOfertas, setQuerOfertas] = React.useState(false);
   const [flight, setFlight] = React.useState(flightNumber ?? "");
   const [otherFirstName, setOtherFirstName] = React.useState(passengerFirstName ?? "");
   const [otherLastName, setOtherLastName] = React.useState(passengerLastName ?? "");
@@ -175,12 +174,13 @@ export function Step1Identity({
 
       // Registra o aceite explícito dos Termos (server-authoritative, RFN005/LGPD) antes de avançar.
       await acceptTerms.mutateAsync({ booking_code: bookingCode });
-      if (querOfertas) {
-        try {
-          await registrarOptIn.mutateAsync({ bookingCode });
-        } catch {
-          // não bloqueia o checkout
-        }
+      // Aceite de avisos e ofertas por e-mail e WhatsApp, informado na linha abaixo do formulário
+      // (regra de 03/12/2026, docs/specs/whatsapp-meta-templates.md D2). Quem já pediu para sair
+      // continua fora: o banco não reverte a escolha.
+      try {
+        await registrarOptIn.mutateAsync({ bookingCode });
+      } catch {
+        // não bloqueia o checkout
       }
       onNext();
     } catch (err) {
@@ -249,7 +249,7 @@ export function Step1Identity({
             aria-describedby="id-phone-help"
           />
           <span id="id-phone-help" className="text-caption-sm text-muted">
-            Pra avisar sobre a sua reserva.
+            Pra avisar sobre a sua reserva, também pelo WhatsApp.
           </span>
         </div>
 
@@ -281,17 +281,10 @@ export function Step1Identity({
           <span className="text-body-md text-ink">A reserva é para outra pessoa</span>
         </label>
 
-        <label className="flex cursor-pointer items-start gap-3">
-          <input
-            type="checkbox"
-            checked={querOfertas}
-            onChange={(e) => setQuerOfertas(e.target.checked)}
-            className="mt-1 h-4 w-4 rounded border-hairline accent-mp-indigo"
-          />
-          <span className="text-body-md text-ink">
-            Quero receber ofertas da Movepark por e-mail e WhatsApp. Dá para sair quando quiser.
-          </span>
-        </label>
+        <p className="text-caption-sm text-muted" data-testid="aviso-ofertas">
+          Você recebe avisos e ofertas da Movepark por e-mail e WhatsApp. Dá para sair quando quiser,
+          na sua conta.
+        </p>
       </div>
 
       {forOther && (

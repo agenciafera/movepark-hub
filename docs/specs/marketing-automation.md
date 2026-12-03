@@ -72,20 +72,23 @@ pulava o e-mail. Ver § 11.
 
 Ferramenta de disparo em massa que nasce ligada manda e-mail para cliente real no primeiro teste.
 
-### 1.5 Consentimento de oferta tem origem (02/12/2026)
+### 1.5 Consentimento de oferta tem origem (02/12/2026, mudou em 03/12/2026)
 
-A Política de Privacidade v3 diz que oferta por e-mail ou WhatsApp exige consentimento. Cada
-contato guarda de onde veio o sim (`consent_source`) e quando (`consent_at`):
+**Desde 03/12/2026 (decisão do Kallef, [whatsapp-meta-templates.md](./whatsapp-meta-templates.md)
+D1 e D2):** toda a base tem e-mail e WhatsApp aceitos (opt-in da ferramenta antiga, migration
+`20261211200000`) e o cliente novo também nasce aceito, informado por uma linha no checkout. A
+Política de Privacidade v4 dá como base o legítimo interesse (art. 7º, IX), com saída na conta e no
+link de descadastro. Cada contato guarda de onde veio o sim (`consent_source`) e quando
+(`consent_at`):
 
 | Origem | Como chega |
 |---|---|
-| `opt-in na ferramenta de marketing anterior (...)` | os 781 contatos de 02/12/2026, confirmados pelo Kallef (migration `20261210200000`) |
-| `checkout` | a caixa "Quero receber ofertas da Movepark por e-mail e WhatsApp", desmarcada por padrão no passo 1, liga e-mail e WhatsApp (RPC `marketing_registrar_opt_in`, só na própria reserva) |
-| `conta` | o switch "Ofertas e promoções" da conta; desligar tira o e-mail (gatilho `profiles_sync_offer_preference`) |
+| `opt-in na ferramenta de marketing anterior, e-mail e WhatsApp (...)` | os 855 contatos de 03/12/2026 (migration `20261211200000`; os 781 de 02/12 vinham da `20261210200000`, só com e-mail) |
+| `aviso no checkout (regra de 03/12/2026)` | padrão do contato novo (`email_consent` e `whatsapp_consent` com `default true`) e o registro de toda reserva no passo 1 (RPC `marketing_registrar_opt_in`, que não reverte quem já pediu para sair) |
+| `conta` / `conta (desligou ofertas)` | o botão "Ofertas e promoções" da conta, que nasce ligado; desligar tira e-mail e WhatsApp, religar devolve os dois (gatilho `profiles_sync_offer_preference`) |
 
-Contato novo nasce **sem** consentimento de e-mail (`email_consent default false`): a sincronização
-que cria o contato a partir da reserva nunca informa o campo, então sem a caixa ninguém recebe
-oferta. O WhatsApp de marketing só sai para quem marcou a caixa.
+Descadastro (`unsubscribed_at`) e supressão continuam valendo como antes. De 02/12 a 03/12/2026 o
+contato novo nascia sem consentimento e só entrava pela caixa "Quero receber ofertas", que saiu.
 
 ---
 

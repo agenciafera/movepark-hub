@@ -92,6 +92,7 @@ const GRUPOS: Record<string, Grupo> = {
   marketing_create_lead: "gravacao",
   marketing_save_lead_stages: "gravacao",
   marketing_set_lead_columns: "gravacao",
+  marketing_sync_whatsapp_templates: "gravacao",
 };
 
 export function grupoDaTool(nome: string): Grupo {
@@ -164,6 +165,16 @@ const ROTULOS: Record<string, [string, string, string]> = {
   marketing_save_email_model: ["Salvando o modelo…", "Salvou o modelo", "Não conseguiu salvar o modelo"],
   marketing_delete_email_model: ["Apagando o modelo…", "Apagou o modelo", "Não conseguiu apagar o modelo"],
   marketing_get_costs: ["Somando o gasto…", "Somou o gasto", "Não conseguiu somar o gasto"],
+  marketing_list_whatsapp_templates: [
+    "Lendo os templates do WhatsApp…",
+    "Leu os templates do WhatsApp",
+    "Não conseguiu ler os templates do WhatsApp",
+  ],
+  marketing_sync_whatsapp_templates: [
+    "Atualizando os templates da Meta…",
+    "Atualizou os templates da Meta",
+    "Não conseguiu ler a conta da Meta",
+  ],
   marketing_sync_contacts: [
     "Atualizando os contatos…",
     "Atualizou os contatos",

@@ -113,6 +113,11 @@ export function renderMergeTags(
     total_gasto: BRL.format(Number(doc.total_spent ?? 0)),
     dias_sem_comprar: doc.days_since_last == null ? "" : String(doc.days_since_last),
     carro: String(doc.vehicle_model ?? ""),
+    // Da campanha, não da pessoa: a marca do parceiro, a unidade e a página dela no site
+    // (docDaCampanha, em email-dados.ts). É o que o WhatsApp de abandono cita.
+    estacionamento: String(doc.campaign_brand ?? ""),
+    unidade: String(doc.campaign_unit ?? ""),
+    link_estacionamento: String(doc.campaign_unit_url ?? ""),
   };
 
   let vazio = false;

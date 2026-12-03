@@ -2,6 +2,8 @@ import { assertEquals } from "jsr:@std/assert";
 import {
   buildBodyComponents,
   buildComponents,
+  buildTemplateComponents,
+  sendWhatsAppTemplate,
   toWhatsAppNumber,
   whatsappConfigFromEnv,
 } from "./whatsapp.ts";
@@ -47,4 +49,47 @@ Deno.test("buildComponents: com param de botão → body + botão url no índice
     { type: "body", parameters: [{ type: "text", text: "123456" }] },
     { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: "123456" }] },
   ]);
+});
+
+Deno.test("buildTemplateComponents: cabeçalho, corpo e botão no índice certo", () => {
+  assertEquals(
+    buildTemplateComponents({
+      headerParams: ["Ana"],
+      bodyParams: ["Pare Seguro", "https://movepark.co/x"],
+      buttonParams: [{ index: 1, params: ["cupom"] }, { index: 0, params: [] }],
+    }),
+    [
+      { type: "header", parameters: [{ type: "text", text: "Ana" }] },
+      {
+        type: "body",
+        parameters: [{ type: "text", text: "Pare Seguro" }, { type: "text", text: "https://movepark.co/x" }],
+      },
+      { type: "button", sub_type: "url", index: "1", parameters: [{ type: "text", text: "cupom" }] },
+    ],
+  );
+});
+
+Deno.test("sendWhatsAppTemplate: manda cabeçalho e idioma do template e devolve o wamid", async () => {
+  const original = globalThis.fetch;
+  let corpo: Record<string, unknown> = {};
+  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+    corpo = JSON.parse(String(init.body));
+    return new Response(JSON.stringify({ messages: [{ id: "wamid.ABC" }] }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const r = await sendWhatsAppTemplate({
+      to: "11999999999",
+      template: "cart_tracking2",
+      headerParams: ["Ana"],
+      bodyParams: ["Pare Seguro", "https://movepark.co/x"],
+      language: "pt_BR",
+      config: { phoneNumberId: "1", accessToken: "t", apiVersion: "v21.0", language: "en_US" },
+    });
+    assertEquals(r, { ok: true, wamid: "wamid.ABC" });
+    const t = corpo.template as Record<string, unknown>;
+    assertEquals(t.language, { code: "pt_BR" });
+    assertEquals((t.components as unknown[]).length, 2);
+  } finally {
+    globalThis.fetch = original;
+  }
 });

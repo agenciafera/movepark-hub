@@ -285,6 +285,34 @@ function PainelDeDisparo() {
             Lista fechada: o envio de teste da campanha só vai para estes endereços.
           </p>
         </div>
+
+        <div className="flex flex-col gap-1.5 tablet:col-span-2">
+          <Label htmlFor="telefones-teste">Telefones do WhatsApp de teste</Label>
+          <Input
+            id="telefones-teste"
+            key={(config.data?.testPhones ?? []).join(",")}
+            defaultValue={(config.data?.testPhones ?? []).join(", ")}
+            placeholder="11999999999, 41988887777"
+            onBlur={(e) => {
+              const valor = e.target.value
+                .split(/[,;\n]/)
+                .map((t) => t.replace(/\D/g, ""))
+                .filter(Boolean);
+              if (valor.join(",") === (config.data?.testPhones ?? []).join(",")) return;
+              salvar.mutate(
+                { testPhones: valor },
+                {
+                  onSuccess: () => toast.success("Telefones de teste salvos."),
+                  onError: (err) => toast.error(err instanceof Error ? err.message : "Falhou."),
+                },
+              );
+            }}
+          />
+          <p className="text-caption-sm text-muted">
+            Lista fechada, até 5 números com DDD: o WhatsApp de teste só vai para eles. O assistente não
+            muda esta lista.
+          </p>
+        </div>
       </div>
 
       {linhaDoGasto(custos.data) && (
@@ -294,6 +322,7 @@ function PainelDeDisparo() {
             <p className="text-caption-sm text-muted">
               Custo estimado com e-mail a US$ {String(custos.data.base.email_usd_por_mil ?? 0.1).replace(".", ",")} por
               mil, WhatsApp de marketing a US$ {String(custos.data.base.whatsapp_marketing_usd ?? 0.0625).replace(".", ",")}{" "}
+              e de utilidade a US$ {String(custos.data.base.whatsapp_utilidade_usd ?? 0.0068).replace(".", ",")}{" "}
               por mensagem entregue e dólar a R$ {String(custos.data.base.dolar_brl ?? "").replace(".", ",")} em{" "}
               {dataDaCotacao(custos.data.base.cotacao_em)}.
             </p>

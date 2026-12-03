@@ -16,6 +16,11 @@
 //                     e-mail das unidades. Não grava nada (docs/specs/email-de-campanha-em-blocos.md).
 // upload            → { tipo: "image/jpeg" | "image/png" }: URL assinada para subir a imagem no
 //                     bucket público marketing-media, e a URL pública que vai no bloco.
+// whatsapp_templates → { sincronizar?: boolean, status?: "APPROVED" | ... }: o catálogo de templates
+//                     do WhatsApp (status, categoria, variáveis, exemplo, custo); com sincronizar,
+//                     lê a conta da Meta antes (docs/specs/whatsapp-meta-templates.md).
+// testar             também aceita `telefone` (lista fechada marketing_test_phones) e `canal`
+//                     ("email", "whatsapp" ou "todos", o padrão).
 //
 // Quem pode chamar: hub_admin (JWT do painel). É ferramenta de disparo em massa, então a trava é
 // explícita e não depende só de `verify_jwt`.
@@ -24,12 +29,16 @@
 // (chave no Vault, conferida por `marketing_run_expected_key`) e corpo vazio, a cada 15 minutos das
 // 8h às 21h. Roda toda campanha em andamento e toda agendada que chegou na hora, uma rodada cada,
 // com o ator "servidor". Com a chave geral desligada não roda nada: senão cada passagem gravaria
-// uma mensagem segurada por pessoa. Spec: docs/specs/marketing-automation.md § 7.2.
+// uma mensagem segurada por pessoa. Antes das campanhas, a rotina sincroniza o catálogo de templates
+// do WhatsApp com a Meta, mesmo com a chave desligada: o envio sempre lê o status atual.
+// Spec: docs/specs/marketing-automation.md § 7.2.
 
 // @ts-expect-error - Deno remote import
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { type Actor, runCampaign, RunError } from "../_shared/marketing/run.ts";
 import { enviarTeste, previaDoEmail, simularCampanha } from "../_shared/marketing/simulate.ts";
+import { lerBaseDeCusto } from "../_shared/marketing/custo.ts";
+import { listarTemplates, sincronizarTemplates } from "../_shared/marketing/whatsapp.ts";
 import { deveRodarNaRotina, lerPedido } from "./logic.ts";
 
 const corsHeaders = {
@@ -50,9 +59,17 @@ type Sb = any;
 
 /** Uma rodada de cada campanha que a rotina deve rodar. Erro numa não para as outras. */
 async function rodarRotina(admin: Sb) {
+  let catalogo: unknown = null;
+  try {
+    catalogo = await sincronizarTemplates(admin);
+  } catch (e) {
+    console.error("[marketing-run] sincronização dos templates do WhatsApp falhou:", e instanceof Error ? e.message : e);
+  }
   const { data: chave } = await admin
     .from("app_setting").select("value").eq("key", "marketing_dispatch_enabled").maybeSingle();
-  if (String(chave?.value ?? "").toLowerCase() !== "true") return { rodou: 0, motivo: "chave geral desligada" };
+  if (String(chave?.value ?? "").toLowerCase() !== "true") {
+    return { rodou: 0, motivo: "chave geral desligada", catalogo };
+  }
 
   const { data: campanhas } = await admin
     .from("marketing_campaign")
@@ -72,7 +89,7 @@ async function rodarRotina(admin: Sb) {
       resultados.push({ campanha: c.name, erro });
     }
   }
-  return { rodou: resultados.length, resultados };
+  return { rodou: resultados.length, resultados, catalogo };
 }
 
 // @ts-expect-error - Deno global
@@ -135,9 +152,20 @@ Deno.serve(async (req: Request) => {
       const { data: pub } = admin.storage.from("marketing-media").getPublicUrl(path);
       return json({ path, token: data.token, url: pub.publicUrl });
     }
+    if (pedido.acao === "whatsapp_templates") {
+      const sincronizacao = pedido.sincronizar ? await sincronizarTemplates(admin) : null;
+      const { data: base } = await admin.rpc("marketing_cost_basis");
+      const templates = await listarTemplates(admin, { status: pedido.status, base: lerBaseDeCusto(base) });
+      return json({ templates, sincronizacao });
+    }
     if (pedido.acao === "simular") return json(await simularCampanha(admin, pedido.campaignId, ator));
     if (pedido.acao === "testar") {
-      return json(await enviarTeste(admin, pedido.campaignId, { para: pedido.para, actor: ator }));
+      return json(await enviarTeste(admin, pedido.campaignId, {
+        para: pedido.para,
+        telefone: pedido.telefone,
+        canal: pedido.canal,
+        actor: ator,
+      }));
     }
     const r = await runCampaign(admin, pedido.campaignId, { limit: pedido.limit, actor: ator });
     return json(r);

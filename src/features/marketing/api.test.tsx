@@ -16,6 +16,7 @@ import {
   useDeleteEmailModel,
   useSaveEmailModel,
   useSendCampaignTest,
+  useSyncWhatsAppTemplates,
   useUploadMarketingImage,
   useSimulateCampaign,
   useSyncContacts,
@@ -270,8 +271,47 @@ describe("useSendCampaignTest", () => {
 
     const r = await result.current.mutateAsync({ campaignId: "camp-1", para: "kallef@orbitaldev.com.br" });
 
-    expect(chamada.ultimoBody).toEqual({ campaignId: "camp-1", acao: "testar", para: "kallef@orbitaldev.com.br" });
+    expect(chamada.ultimoBody).toEqual({
+      campaignId: "camp-1",
+      acao: "testar",
+      para: "kallef@orbitaldev.com.br",
+      telefone: null,
+      canal: "todos",
+    });
     expect(r.enviados).toHaveLength(1);
+  });
+
+  it("manda o telefone e o canal do WhatsApp de teste", async () => {
+    const chamada = edge("marketing-run", {
+      json: { para: "", enviados: [], falhas: [], whatsapp: { para: "final 7182", enviados: [], falhas: [] } },
+    });
+    const { result } = renderMutation(() => useSendCampaignTest());
+    await result.current.mutateAsync({ campaignId: "camp-1", telefone: "5541999997182", canal: "whatsapp" });
+    expect(chamada.ultimoBody).toEqual({
+      campaignId: "camp-1",
+      acao: "testar",
+      para: null,
+      telefone: "5541999997182",
+      canal: "whatsapp",
+    });
+  });
+});
+
+describe("useSyncWhatsAppTemplates", () => {
+  it("pede o catálogo com sincronizar e devolve o resumo", async () => {
+    const chamada = edge("marketing-run", {
+      json: { templates: [], sincronizacao: { total: 20, novos: [], mudaram: [], sumiram: [] } },
+    });
+    const { result } = renderMutation(() => useSyncWhatsAppTemplates());
+    const r = await result.current.mutateAsync();
+    expect(chamada.ultimoBody).toEqual({ acao: "whatsapp_templates", sincronizar: true });
+    expect(r.sincronizacao.total).toBe(20);
+  });
+
+  it("deixa a recusa da Meta chegar à tela", async () => {
+    edge("marketing-run", { status: 500, json: { error: "A Meta recusou: token inválido" } });
+    const { result } = renderMutation(() => useSyncWhatsAppTemplates());
+    await expect(result.current.mutateAsync()).rejects.toThrow("A Meta recusou: token inválido");
   });
 });
 
@@ -343,6 +383,7 @@ describe("useSaveDispatchConfig", () => {
       p_daily_cap: 500,
       p_email_from: null,
       p_run_cap: null,
+      p_test_phones: null,
     });
   });
 
@@ -357,7 +398,15 @@ describe("useSaveDispatchConfig", () => {
       p_daily_cap: null,
       p_email_from: null,
       p_run_cap: 30,
+      p_test_phones: null,
     });
+  });
+
+  it("telefones de teste vão como p_test_phones, separados por vírgula", async () => {
+    const chamada = rpc("marketing_set_dispatch_config", { json: {} });
+    const { result } = renderMutation(() => useSaveDispatchConfig());
+    await result.current.mutateAsync({ testPhones: ["5541999997182", "5511988887777"] });
+    expect(chamada.ultimoBody).toMatchObject({ p_test_phones: "5541999997182,5511988887777" });
   });
 });
 

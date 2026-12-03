@@ -1,6 +1,8 @@
 # WhatsApp da Automação integrado à Meta
 
-> **Status:** fase 0 em implementação desde 03/12/2026; fases 1 e 2 planejadas.
+> **Status:** fase 0 no ar em 03/12/2026 (catálogo, envio com cabeçalho e variáveis, custo por
+> categoria, teste para lista fechada, consentimento padrão, Política de Privacidade v4); fases 1 e
+> 2 planejadas.
 > Regras do projeto que valem aqui: ADR-007 (o catálogo de provedores e o layout moram no código;
 > o banco guarda conteúdo e config), ADR-012 (toda capacidade da tela nasce com a ferramenta de IA)
 > e o padrão do assistente da Automação (a IA propõe, a pessoa confirma num cartão o que é
@@ -151,9 +153,10 @@ o passo de WhatsApp.
   número) com o token e a versão das Edges. Erro da Meta vira mensagem em português com o código.
 - `_shared/whatsapp.ts`: `sendWhatsAppTemplate` ganha `headerParams`, `buttonParams` por índice,
   `language` por chamada e devolve o `wamid`.
-- Edge `whatsapp-templates` (JWT do hub_admin): `sincronizar`, `listar`, e na fase 1 `salvar`,
-  `enviar`, `duplicar`, `excluir`, `saude`. A sincronização roda também por pg_cron com a chave de
-  cron, como o disparo.
+- Edge `marketing-run` (JWT do hub_admin), ação `whatsapp_templates` (`{ sincronizar?, status? }`):
+  o catálogo, com a leitura da Meta antes quando pedido. A rotina de campanhas (pg_cron a cada 15
+  minutos) sincroniza antes de rodar as campanhas, mesmo com a chave geral desligada. Na fase 1 a
+  gestão (`salvar`, `enviar`, `duplicar`, `excluir`, `saude`) entra na mesma Edge.
 - O registro das ferramentas de marketing (`_shared/marketing/tools.ts` e `handlers.ts`) chama o
   mesmo código, então tela e agente usam o mesmo caminho.
 

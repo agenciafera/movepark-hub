@@ -27,8 +27,20 @@ import {
   type ContextoDoEmail,
   contextoDaCampanha,
   cuponsInvalidos,
+  docDaCampanha,
   montarEmailDoNo,
 } from "./email-dados.ts";
+import { sendWhatsAppTemplate as sendWhatsAppReal, toWhatsAppNumber } from "../whatsapp.ts";
+import {
+  catalogoDoCanvas,
+  categoriaDaMeta,
+  lerNoWhatsApp,
+  montarWhatsApp,
+  problemasDoWhatsApp,
+  ROTULO_DA_CATEGORIA,
+  type TemplateDoCatalogo,
+  templateDoNo,
+} from "./whatsapp.ts";
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -86,6 +98,9 @@ export type LinhaDeEnvio = {
   node_id: string;
   canal: "email" | "whatsapp";
   titulo: string;
+  /** Do WhatsApp: a categoria do template na Meta, que define o custo. */
+  categoria?: string | null;
+  custo_por_mensagem_brl?: number;
   nesta_execucao: number;
   ate_o_fim: number;
   seguradas: Record<string, number>;
@@ -144,6 +159,8 @@ export type Simulacao = {
     body?: string;
     template?: string;
     params?: string[];
+    /** Do WhatsApp: a mensagem como o cliente lê. */
+    texto?: string;
   } | null;
   pessoas: PessoaNaSimulacao[];
 };
@@ -182,7 +199,7 @@ type Pessoa = PessoaDoBanco & { nova: boolean };
 /** Monta o teste de mesa a partir do que o banco devolveu. Função pura: é o que o deno test cobre. */
 export function montarSimulacao(
   d: DadosDaSimulacao,
-  extra: { ctx?: ContextoDoEmail; cuponsInvalidos?: string[] } = {},
+  extra: { ctx?: ContextoDoEmail; cuponsInvalidos?: string[]; catalogoWhats?: TemplateDoCatalogo[] } = {},
 ): Simulacao {
   const ctx = extra.ctx ?? CONTEXTO_VAZIO;
   const canvas = (d.canvas ?? { nodes: [], edges: [] }) as Canvas;
@@ -209,6 +226,15 @@ export function montarSimulacao(
     );
   }
   for (const p of validateCanvas(canvas)) bloqueios.push(`Fluxo: ${p.message}`);
+  const catalogo = extra.catalogoWhats ?? null;
+  if (catalogo) for (const p of problemasDoWhatsApp(canvas, catalogo)) bloqueios.push(p);
+  const tplDoNo = (node: CanvasNode) => (catalogo ? templateDoNo(lerNoWhatsApp(node), catalogo) : null);
+  const categoriaDoNo = (node: CanvasNode) => {
+    const t = tplDoNo(node);
+    return t ? categoriaDaMeta(t.category) : "marketing" as const;
+  };
+  const custoDoNo = (node: CanvasNode) =>
+    custoPorMensagem(node.type === "email" ? "email" : "whatsapp", base, categoriaDoNo(node));
   for (const c of extra.cuponsInvalidos ?? []) {
     bloqueios.push(`O cupom ${c} não existe, está inativo ou venceu.`);
   }
@@ -237,6 +263,10 @@ export function montarSimulacao(
         node_id: node.id,
         canal: node.type as "email" | "whatsapp",
         titulo: tituloDoNo(node),
+        ...(node.type === "whatsapp"
+          ? { categoria: tplDoNo(node) ? ROTULO_DA_CATEGORIA[categoriaDoNo(node)] : null }
+          : {}),
+        custo_por_mensagem_brl: custoDoNo(node),
         nesta_execucao: 0,
         ate_o_fim: 0,
         seguradas: {},
@@ -260,11 +290,12 @@ export function montarSimulacao(
   };
 
   const nesta = { email: 0, whatsapp: 0 };
+  let whatsNestaBrl = 0;
   const pessoas: PessoaNaSimulacao[] = [];
   let exemplo: Simulacao["exemplo"] = null;
 
   for (const p of processados) {
-    const doc = (p.doc ?? {}) as Record<string, unknown>;
+    const doc = docDaCampanha((p.doc ?? {}) as Record<string, unknown>, ctx);
     const passo = nextStep(canvas, p.nova ? null : (p.current_node_id ?? null), doc);
     let oQue = "Termina o fluxo";
     if (passo.kind === "wait") {
@@ -277,8 +308,11 @@ export function montarSimulacao(
         saidasContadas += 1;
         l.nesta_execucao += 1;
         nesta[l.canal] += 1;
+        if (l.canal === "whatsapp") whatsNestaBrl += custoDoNo(node);
         // O exemplo sai do montador do envio: o que o admin vê é o que o cliente recebe.
         const montado = node.type === "email" ? montarEmailDoNo(node, doc, ctx, `${siteUrlReal()}/descadastro`) : null;
+        const tpl = node.type === "whatsapp" ? tplDoNo(node) : null;
+        const whats = tpl ? montarWhatsApp(node, doc, tpl) : null;
         oQue = montado ? `E-mail: ${montado.subject}` : `WhatsApp: ${String(node.data?.template ?? "")}`;
         if (!exemplo) {
           exemplo = montado
@@ -294,9 +328,12 @@ export function montarSimulacao(
               unidade: p.location_name ?? null,
               channel: "whatsapp",
               template: String(node.data?.template ?? ""),
-              params: Array.isArray(node.data?.params)
+              params: whats
+                ? [...whats.headerParams, ...whats.bodyParams]
+                : Array.isArray(node.data?.params)
                 ? (node.data?.params as string[]).map((x) => renderMergeTags(String(x), doc))
                 : [],
+              ...(whats ? { texto: whats.texto } : {}),
             };
         }
       } else {
@@ -318,8 +355,9 @@ export function montarSimulacao(
   // Até o fim do fluxo: todo novo que entra e todo vencido, cada um pelo caminho inteiro, contando
   // só o que passaria por consentimento, supressão e endereço.
   const ateOFim = { email: 0, whatsapp: 0 };
+  let whatsAteOFimBrl = 0;
   for (const p of [...(d.due ?? []).map((x) => ({ ...x, nova: false })), ...novosQueEntram] as Pessoa[]) {
-    const doc = (p.doc ?? {}) as Record<string, unknown>;
+    const doc = docDaCampanha((p.doc ?? {}) as Record<string, unknown>, ctx);
     for (const node of enviosDoCaminho(canvas, p.nova ? null : (p.current_node_id ?? null), doc)) {
       const canal = node.type as "email" | "whatsapp";
       const dec = decideSend({
@@ -333,11 +371,12 @@ export function montarSimulacao(
       if (dec.status !== "queued") continue;
       linha(node).ate_o_fim += 1;
       ateOFim[canal] += 1;
+      if (canal === "whatsapp") whatsAteOFimBrl += custoDoNo(node);
     }
   }
 
-  const custoNesta = custoPrevisto(nesta, base);
-  const custoAteOFim = custoPrevisto(ateOFim, base);
+  const custoNesta = custoPrevisto(nesta, base, whatsNestaBrl);
+  const custoAteOFim = custoPrevisto(ateOFim, base, whatsAteOFimBrl);
   const gastoTotal = Number(d.spent?.custo_brl ?? 0) || 0;
   const gastoMsgs = Number(d.spent?.mensagens ?? 0) || 0;
 
@@ -362,9 +401,6 @@ export function montarSimulacao(
   }
   if (modo === "continua") {
     avisos.push("Campanha contínua: com ela em andamento e a chave ligada, a rotina roda sozinha a cada 15 minutos, das 8h às 21h, e pega quem entrar no segmento.");
-  }
-  if ([...linhas.values()].some((l) => l.canal === "whatsapp")) {
-    avisos.push("O envio de teste só manda e-mail. Confira o modelo de WhatsApp aprovado na Meta.");
   }
 
   // "Até o fim" só aparece quando o fluxo ainda tem envio depois desta execução.
@@ -407,7 +443,14 @@ export function montarSimulacao(
     custo: {
       nesta_execucao: custoNesta,
       ate_o_fim: custoAteOFim,
-      por_mensagem: { email_brl: custoPorMensagem("email", base), whatsapp_brl: custoPorMensagem("whatsapp", base) },
+      por_mensagem: {
+        email_brl: custoPorMensagem("email", base),
+        // O do primeiro passo de WhatsApp do fluxo; cada linha de envio traz o seu.
+        whatsapp_brl: (() => {
+          const n = canvas.nodes.find((x) => x.type === "whatsapp");
+          return n ? custoDoNo(n) : custoPorMensagem("whatsapp", base);
+        })(),
+      },
       resumo: resumoDoCusto,
       base,
     },
@@ -443,8 +486,10 @@ export async function simularCampanha(admin: Db, campaignId: string, actor?: Act
   const d = await dadosDoBanco(admin, campaignId);
   const locs = (d.scope?.locations ?? []).map((l) => l.id);
   const ctx = d.scope?.problem ? CONTEXTO_VAZIO : await contextoDaCampanha(admin, locs);
-  const invalidos = await cuponsInvalidos(admin, codigosDeCupom((d.canvas ?? { nodes: [], edges: [] }) as Canvas));
-  const sim = montarSimulacao(d, { ctx, cuponsInvalidos: invalidos });
+  const canvasDaCampanha = (d.canvas ?? { nodes: [], edges: [] }) as Canvas;
+  const invalidos = await cuponsInvalidos(admin, codigosDeCupom(canvasDaCampanha));
+  const catalogoWhats = await catalogoDoCanvas(admin, canvasDaCampanha);
+  const sim = montarSimulacao(d, { ctx, cuponsInvalidos: invalidos, catalogoWhats });
   if (actor) {
     const { error } = await admin.rpc("marketing_audit_write", {
       p_actor: actorJson(actor),
@@ -467,82 +512,150 @@ export async function simularCampanha(admin: Db, campaignId: string, actor?: Act
 }
 
 export type ResultadoDoTeste = {
+  /** O e-mail que recebeu o teste (vazio quando o teste foi só de WhatsApp). */
   para: string;
   contato_de_exemplo: string | null;
   unidade: string | null;
   enviados: Array<{ node_id: string; assunto: string }>;
   falhas: Array<{ node_id: string; erro: string }>;
+  /** O WhatsApp de teste: para qual telefone (com os 4 finais) e o que saiu. */
+  whatsapp: {
+    para: string | null;
+    enviados: Array<{ node_id: string; template: string; texto: string }>;
+    falhas: Array<{ node_id: string; erro: string }>;
+  };
+  /** Mantido para quem lia o formato antigo: sempre vazio, o WhatsApp agora tem teste. */
   whatsapp_sem_teste: string[];
 };
 
-type DepsDoTeste = { sendEmail: typeof sendEmailReal; siteUrl: typeof siteUrlReal };
+type DepsDoTeste = {
+  sendEmail: typeof sendEmailReal;
+  sendWhatsAppTemplate: typeof sendWhatsAppReal;
+  siteUrl: typeof siteUrlReal;
+};
+
+const finais = (tel: string) => `final ${tel.replace(/\D/g, "").slice(-4)}`;
+
+/** Lista fechada de telefones de teste, em app_setting.marketing_test_phones (só pela tela). */
+export function lerTelefonesDeTeste(valor: unknown): string[] {
+  return String(valor ?? "")
+    .split(/[,;\n]/)
+    .map((t) => toWhatsAppNumber(t))
+    .filter((t): t is string => Boolean(t));
+}
 
 /**
- * Manda as mensagens de e-mail da campanha para um endereço da lista fechada
- * (app_setting.marketing_test_addresses), com os dados de uma pessoa real do público para as
- * etiquetas saírem preenchidas. Não matricula, não grava marketing_message, não conta no teto do
- * dia e independe da chave geral: o destino é sempre interno. O link de descadastro vai sem token,
- * para um clique no teste não descadastrar o cliente usado de exemplo.
+ * Manda as mensagens da campanha para os contatos internos de teste, com os dados de uma pessoa
+ * real do público para as etiquetas saírem preenchidas: o e-mail para um endereço da lista fechada
+ * (app_setting.marketing_test_addresses) e o WhatsApp para um telefone da lista fechada
+ * (app_setting.marketing_test_phones). Não matricula, não grava marketing_message, não conta no
+ * teto do dia e funciona com a chave geral desligada. `canal` escolhe o que testar.
  */
 export async function enviarTeste(
   admin: Db,
   campaignId: string,
-  opts: { para?: string | null; contactKey?: string | null; actor: Actor; deps?: Partial<DepsDoTeste> },
+  opts: {
+    para?: string | null;
+    telefone?: string | null;
+    canal?: "email" | "whatsapp" | "todos" | null;
+    contactKey?: string | null;
+    actor: Actor;
+    deps?: Partial<DepsDoTeste>;
+  },
 ): Promise<ResultadoDoTeste> {
   const deps: DepsDoTeste = {
     sendEmail: opts.deps?.sendEmail ?? sendEmailReal,
+    sendWhatsAppTemplate: opts.deps?.sendWhatsAppTemplate ?? sendWhatsAppReal,
     siteUrl: opts.deps?.siteUrl ?? siteUrlReal,
   };
+  const canal = opts.canal ?? "todos";
   const d = await dadosDoBanco(admin, campaignId);
-  const lista = (d.dispatch?.test_addresses ?? []).map((x) => x.toLowerCase());
-  if (lista.length === 0) throw new RunError(409, "Não há endereço de teste configurado.");
-  const para = String(opts.para ?? lista[0]).trim().toLowerCase();
-  if (!lista.includes(para)) {
-    throw new RunError(
-      403,
-      `O envio de teste só vai para os endereços internos da lista (${lista.join(", ")}).`,
-    );
-  }
   if (d.scope?.problem) throw new RunError(409, d.scope.problem);
 
   const canvas = (d.canvas ?? { nodes: [], edges: [] }) as Canvas;
   const pessoas = [...(d.contacts ?? []), ...(d.due ?? [])];
-  // O exemplo é alguém que receberia o e-mail de verdade: o teste mostra a mensagem como sai.
+  // O exemplo é alguém que receberia a mensagem de verdade: o teste mostra a mensagem como sai.
   const pessoa = (opts.contactKey ? pessoas.find((p) => p.contact_key === opts.contactKey) : null) ??
     pessoas.find((p) => p.email && p.email_consent && !p.email_suppressed) ??
+    pessoas.find((p) => p.phone && p.whatsapp_consent && !p.whatsapp_suppressed) ??
     pessoas[0] ?? null;
-  const doc = (pessoa?.doc ?? {}) as Record<string, unknown>;
   const ctx = await contextoDaCampanha(admin, (d.scope?.locations ?? []).map((l) => l.id));
+  const doc = docDaCampanha((pessoa?.doc ?? {}) as Record<string, unknown>, ctx);
 
   let nos = enviosDoCaminho(canvas, null, doc);
-  if (!nos.some((n) => n.type === "email")) nos = canvas.nodes.filter((n) => n.type === "email");
-  const emails = nos.filter((n) => n.type === "email").slice(0, 5);
-  const whatsapps = canvas.nodes.filter((n) => n.type === "whatsapp").map((n) => String(n.data?.template ?? ""));
-  if (emails.length === 0) throw new RunError(400, "A campanha não tem e-mail para testar.");
+  if (!nos.some((n) => n.type === "email")) nos = [...nos, ...canvas.nodes.filter((n) => n.type === "email")];
+  const emails = canal === "whatsapp" ? [] : nos.filter((n) => n.type === "email").slice(0, 5);
+  const whatsapps = canal === "email" ? [] : canvas.nodes.filter((n) => n.type === "whatsapp").slice(0, 3);
+  if (emails.length === 0 && whatsapps.length === 0) {
+    throw new RunError(400, canal === "whatsapp" ? "A campanha não tem WhatsApp para testar." : "A campanha não tem mensagem para testar.");
+  }
 
   const { data: settings } = await admin
     .from("app_setting")
     .select("key, value")
-    .in("key", ["marketing_email_from", "marketing_email_reply_to", "partner_email_from", "support_inbox"]);
+    .in("key", [
+      "marketing_email_from",
+      "marketing_email_reply_to",
+      "partner_email_from",
+      "support_inbox",
+      "marketing_test_phones",
+    ]);
   const cfg: Record<string, string> = Object.fromEntries(
     (settings ?? []).map((r: { key: string; value: string }) => [r.key, r.value ?? ""]),
   );
-  const from = (cfg.marketing_email_from || cfg.partner_email_from || "").trim();
-  const replyTo = (cfg.marketing_email_reply_to || cfg.support_inbox || "").trim() || undefined;
 
+  // ── E-mail ────────────────────────────────────────────────────────────────
+  let para = "";
   const enviados: ResultadoDoTeste["enviados"] = [];
   const falhas: ResultadoDoTeste["falhas"] = [];
-  for (const node of emails) {
-    const montado = montarEmailDoNo(node, doc, ctx, `${deps.siteUrl()}/descadastro`);
-    const res = await deps.sendEmail({
-      from,
-      to: para,
-      replyTo,
-      subject: `[Teste] ${montado.subject}`,
-      html: montado.html,
-    });
-    if (res.ok) enviados.push({ node_id: node.id, assunto: montado.subject });
-    else falhas.push({ node_id: node.id, erro: res.error ?? "falha no envio" });
+  if (emails.length > 0) {
+    const lista = (d.dispatch?.test_addresses ?? []).map((x) => x.toLowerCase());
+    if (lista.length === 0) throw new RunError(409, "Não há endereço de teste configurado.");
+    para = String(opts.para ?? lista[0]).trim().toLowerCase();
+    if (!lista.includes(para)) {
+      throw new RunError(403, `O envio de teste só vai para os endereços internos da lista (${lista.join(", ")}).`);
+    }
+    const from = (cfg.marketing_email_from || cfg.partner_email_from || "").trim();
+    const replyTo = (cfg.marketing_email_reply_to || cfg.support_inbox || "").trim() || undefined;
+    for (const node of emails) {
+      const montado = montarEmailDoNo(node, doc, ctx, `${deps.siteUrl()}/descadastro`);
+      const res = await deps.sendEmail({ from, to: para, replyTo, subject: `[Teste] ${montado.subject}`, html: montado.html });
+      if (res.ok) enviados.push({ node_id: node.id, assunto: montado.subject });
+      else falhas.push({ node_id: node.id, erro: res.error ?? "falha no envio" });
+    }
+  }
+
+  // ── WhatsApp ──────────────────────────────────────────────────────────────
+  const whatsapp: ResultadoDoTeste["whatsapp"] = { para: null, enviados: [], falhas: [] };
+  if (whatsapps.length > 0) {
+    const telefones = lerTelefonesDeTeste(cfg.marketing_test_phones);
+    if (telefones.length === 0) throw new RunError(409, "Não há telefone de teste configurado.");
+    const tel = opts.telefone ? toWhatsAppNumber(opts.telefone) : telefones[0];
+    if (!tel || !telefones.includes(tel)) {
+      throw new RunError(403, `O WhatsApp de teste só vai para os telefones internos da lista (${telefones.map(finais).join(", ")}).`);
+    }
+    whatsapp.para = finais(tel);
+    const catalogo = await catalogoDoCanvas(admin, canvas);
+    const problemas = problemasDoWhatsApp({ nodes: whatsapps, edges: [] }, catalogo);
+    for (const node of whatsapps) {
+      const tpl = templateDoNo(lerNoWhatsApp(node), catalogo);
+      const problema = problemas.find((p) => p.includes(` ${lerNoWhatsApp(node).template} `));
+      if (!tpl || problema) {
+        whatsapp.falhas.push({ node_id: node.id, erro: problema ?? "Passo de WhatsApp sem template." });
+        continue;
+      }
+      const m = montarWhatsApp(node, doc, tpl);
+      const res = await deps.sendWhatsAppTemplate({
+        to: tel,
+        template: m.template,
+        headerParams: m.headerParams,
+        bodyParams: m.bodyParams,
+        buttonParams: m.buttonParams,
+        language: m.language,
+      });
+      if (res.ok) whatsapp.enviados.push({ node_id: node.id, template: m.template, texto: m.texto });
+      else whatsapp.falhas.push({ node_id: node.id, erro: res.error ?? "falha no envio" });
+    }
   }
 
   const resultado: ResultadoDoTeste = {
@@ -551,7 +664,8 @@ export async function enviarTeste(
     unidade: pessoa?.location_name ?? null,
     enviados,
     falhas,
-    whatsapp_sem_teste: whatsapps,
+    whatsapp,
+    whatsapp_sem_teste: [],
   };
   const { error } = await admin.rpc("marketing_audit_write", {
     p_actor: actorJson(opts.actor),

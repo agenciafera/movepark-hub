@@ -12,7 +12,17 @@ import { type Canvas, renderMergeTags } from "./engine.ts";
 import { type Actor, actorJson, runCampaign } from "./run.ts";
 import { enviarTeste, previaDoEmail, simularCampanha } from "./simulate.ts";
 import { hostsDeImagem, validarBlocos } from "./email-blocos.ts";
-import { contextoDaCampanha, montarEmailDoNo } from "./email-dados.ts";
+import { contextoDaCampanha, docDaCampanha, montarEmailDoNo } from "./email-dados.ts";
+import { lerBaseDeCusto } from "./custo.ts";
+import {
+  catalogoDoCanvas,
+  lerNoWhatsApp,
+  listarTemplates,
+  montarWhatsApp,
+  problemasDoWhatsApp,
+  sincronizarTemplates,
+  templateDoNo,
+} from "./whatsapp.ts";
 import { siteUrl } from "../email.ts";
 import { calendario, hojeEmBrasilia } from "./calendario.ts";
 import { oportunidadesDeHoje } from "./oportunidades.ts";
@@ -25,6 +35,7 @@ export type MarketingDeps = {
   run?: typeof runCampaign;
   simular?: typeof simularCampanha;
   testar?: typeof enviarTeste;
+  sincronizarWhats?: typeof sincronizarTemplates;
 };
 
 export const MARKETING_HANDLED = [
@@ -36,6 +47,7 @@ export const MARKETING_HANDLED = [
   "marketing_get_opportunities", "marketing_get_breakdown", "marketing_get_trend",
   "marketing_get_calendar", "marketing_measure_campaign", "marketing_simulate_campaign",
   "marketing_list_email_models", "marketing_preview_email", "marketing_get_costs",
+  "marketing_list_whatsapp_templates", "marketing_sync_whatsapp_templates",
   "marketing_save_segment", "marketing_delete_segment", "marketing_save_campaign",
   "marketing_set_campaign_status", "marketing_move_lead", "marketing_save_coupon",
   "marketing_set_coupon_active", "marketing_set_dispatch_config", "marketing_send_test", "marketing_save_email_model", "marketing_delete_email_model",
@@ -342,6 +354,17 @@ export async function callMarketing(
     case "marketing_get_costs":
       return await rpc(db, "marketing_cost_overview");
 
+    case "marketing_list_whatsapp_templates": {
+      const base = lerBaseDeCusto(await rpc(db, "marketing_cost_basis"));
+      return { templates: await listarTemplates(db, { status: txt(a.status), base }) };
+    }
+
+    case "marketing_sync_whatsapp_templates": {
+      const r = await (deps.sincronizarWhats ?? sincronizarTemplates)(db);
+      await audit(db, actor, "whatsapp.sync", "whatsapp_template", null, null, r);
+      return r;
+    }
+
     case "marketing_simulate_campaign":
       return await (deps.simular ?? simularCampanha)(db, String(a.campaign_id), actor);
 
@@ -376,18 +399,35 @@ export async function callMarketing(
           .maybeSingle();
         doc = (data?.doc ?? {}) as Record<string, unknown>;
       }
+      const ctx = await contextoDaCampanha(db, locsDaCampanha);
       if (node.type === "email") {
-        const ctx = await contextoDaCampanha(db, locsDaCampanha);
         const montado = montarEmailDoNo(node, doc, ctx, `${siteUrl()}/descadastro`);
         return { channel: "email", contact_key: chave, subject: montado.subject, body: montado.html };
       }
+      // O WhatsApp sai do template do catálogo, com cabeçalho, corpo e rodapé: o que o cliente lê.
+      const catalogo = await catalogoDoCanvas(db, { nodes: [node], edges: [] });
+      const tpl = templateDoNo(lerNoWhatsApp(node), catalogo);
+      const docCampanha = docDaCampanha(doc, ctx);
+      if (!tpl) {
+        return {
+          channel: "whatsapp",
+          contact_key: chave,
+          template: String(node.data?.template ?? ""),
+          params: Array.isArray(node.data?.params)
+            ? (node.data?.params as string[]).map((p) => renderMergeTags(String(p), docCampanha))
+            : [],
+          problemas: problemasDoWhatsApp({ nodes: [node], edges: [] }, catalogo),
+        };
+      }
+      const w = montarWhatsApp(node, docCampanha, tpl);
       return {
         channel: "whatsapp",
         contact_key: chave,
-        template: String(node.data?.template ?? ""),
-        params: Array.isArray(node.data?.params)
-          ? (node.data?.params as string[]).map((p) => renderMergeTags(String(p), doc))
-          : [],
+        template: w.template,
+        categoria: w.categoria,
+        params: [...w.headerParams, ...w.bodyParams],
+        body: w.texto,
+        problemas: problemasDoWhatsApp({ nodes: [node], edges: [] }, catalogo),
       };
     }
 
@@ -688,6 +728,8 @@ export async function callMarketing(
     case "marketing_send_test":
       return await (deps.testar ?? enviarTeste)(db, String(a.campaign_id), {
         para: txt(a.to),
+        telefone: txt(a.phone),
+        canal: a.channel === "email" || a.channel === "whatsapp" ? a.channel : "todos",
         contactKey: txt(a.contact_key),
         actor,
       });

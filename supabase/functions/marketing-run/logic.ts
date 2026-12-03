@@ -1,12 +1,21 @@
 // Leitura do pedido da Edge marketing-run, separada para ter teste sem subir Supabase.
 // O motor em si mora em _shared/marketing/run.ts.
 
-export type Acao = "executar" | "simular" | "testar" | "previa" | "upload";
+export type Acao = "executar" | "simular" | "testar" | "previa" | "upload" | "whatsapp_templates";
 
 export type EmailDaPrevia = { subject: string; preheader: string | null; blocks: unknown };
 
 export type Pedido =
-  | { ok: true; acao: "executar" | "simular" | "testar"; campaignId: string; limit: number; para: string | null }
+  | {
+    ok: true;
+    acao: "executar" | "simular" | "testar";
+    campaignId: string;
+    limit: number;
+    para: string | null;
+    telefone: string | null;
+    canal: "email" | "whatsapp" | "todos";
+  }
+  | { ok: true; acao: "whatsapp_templates"; sincronizar: boolean; status: string | null }
   | { ok: true; acao: "previa"; campaignId: string | null; locationIds: string[] | null; email: EmailDaPrevia }
   | { ok: true; acao: "upload"; tipo: "image/jpeg" | "image/png" }
   | { ok: false; erro: string };
@@ -20,6 +29,14 @@ export type Pedido =
 export function lerPedido(body: unknown): Pedido {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const acao = b.acao === undefined ? "executar" : b.acao;
+  if (acao === "whatsapp_templates") {
+    return {
+      ok: true,
+      acao,
+      sincronizar: b.sincronizar === true,
+      status: typeof b.status === "string" && b.status.trim() ? b.status.trim() : null,
+    };
+  }
   if (acao === "upload") {
     return b.tipo === "image/jpeg" || b.tipo === "image/png"
       ? { ok: true, acao, tipo: b.tipo }
@@ -42,11 +59,13 @@ export function lerPedido(body: unknown): Pedido {
   const campaignId = String(b.campaignId ?? "").trim();
   if (!campaignId) return { ok: false, erro: "campaignId obrigatório" };
   if (acao !== "executar" && acao !== "simular" && acao !== "testar") {
-    return { ok: false, erro: "acao inválida: use executar, simular, testar, previa ou upload" };
+    return { ok: false, erro: "acao inválida: use executar, simular, testar, previa, upload ou whatsapp_templates" };
   }
   const limit = typeof b.limit === "number" ? b.limit : 100;
   const para = typeof b.para === "string" && b.para.trim() ? b.para.trim() : null;
-  return { ok: true, acao, campaignId, limit, para };
+  const telefone = typeof b.telefone === "string" && b.telefone.trim() ? b.telefone.trim() : null;
+  const canal = b.canal === "email" || b.canal === "whatsapp" ? b.canal : "todos";
+  return { ok: true, acao, campaignId, limit, para, telefone, canal };
 }
 
 /**

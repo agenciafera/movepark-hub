@@ -14,8 +14,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PassoDeWhatsApp } from "./PassoDeWhatsApp";
+import type { DadosDoPasso } from "./whatsapp.logic";
 import { EditorDeEmail } from "./EditorDeEmail";
 import { type Bloco, textoDoHtmlAntigo } from "./emailBlocos.logic";
 import {
@@ -485,32 +486,7 @@ function Inspetor({
       )}
 
       {node.type === "whatsapp" && (
-        <>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="no-template">Template aprovado</Label>
-            <Input
-              id="no-template"
-              value={String(node.data?.template ?? "")}
-              onChange={(e) => set({ template: e.target.value })}
-              placeholder="nome_do_template"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="no-params">Parâmetros do corpo (um por linha)</Label>
-            <Textarea
-              id="no-params"
-              rows={4}
-              value={(Array.isArray(node.data?.params) ? node.data.params : []).join("\n")}
-              onChange={(e) =>
-                set({ params: e.target.value.split("\n").filter((l) => l.trim() !== "") })
-              }
-              placeholder="{{nome}}"
-            />
-          </div>
-          <p className="text-caption-sm text-muted">
-            A Meta só entrega template aprovado, e só para quem deu opt-in de WhatsApp.
-          </p>
-        </>
+        <PassoDeWhatsApp data={(node.data ?? {}) as DadosDoPasso} onChange={(patch) => set(patch)} />
       )}
 
       {node.type === "wait" && (

@@ -9,7 +9,8 @@ import { sendEmail as sendEmailReal, siteUrl as siteUrlReal } from "../email.ts"
 import { sendWhatsAppTemplate as sendWhatsAppReal } from "../whatsapp.ts";
 import { validateCanvas } from "./canvas.ts";
 import { custoPorMensagem, lerBaseDeCusto } from "./custo.ts";
-import { codigosDeCupom, contextoDaCampanha, cuponsInvalidos, montarEmailDoNo } from "./email-dados.ts";
+import { codigosDeCupom, contextoDaCampanha, cuponsInvalidos, docDaCampanha, montarEmailDoNo } from "./email-dados.ts";
+import { catalogoDoCanvas, lerNoWhatsApp, montarWhatsApp, problemasDoWhatsApp, templateDoNo } from "./whatsapp.ts";
 import {
   advancesAfterDelivery,
   type Canvas,
@@ -119,6 +120,11 @@ export async function runCampaign(
   if (invalidos.length > 0) {
     throw new RunError(400, `O cupom ${invalidos.join(", ")} não existe, está inativo ou venceu.`);
   }
+  // Template de WhatsApp fora da conta, não aprovado ou com variável sem valor trava a execução: a
+  // Meta recusaria cada mensagem (docs/specs/whatsapp-meta-templates.md § 4).
+  const catalogoWhats = await catalogoDoCanvas(admin, canvas);
+  const problemasWhats = problemasDoWhatsApp(canvas, catalogoWhats);
+  if (problemasWhats.length > 0) throw new RunError(400, problemasWhats.join(" "));
   // Logo do parceiro, card e fotos das unidades da campanha, lidos uma vez por execução.
   const ctxDoEmail = await contextoDaCampanha(admin, (campaign.location_ids as string[] | null) ?? null);
 
@@ -210,7 +216,8 @@ export async function runCampaign(
   for (const row of (due ?? []) as Array<Record<string, unknown>>) {
     const enrollmentId = String(row.enrollment_id);
     const contactId = String(row.contact_id);
-    const doc = (row.doc ?? {}) as Record<string, unknown>;
+    // A marca, a unidade e a página dela entram no doc para as marcações da mensagem.
+    const doc = docDaCampanha((row.doc ?? {}) as Record<string, unknown>, ctxDoEmail);
     stats.processed += 1;
 
     const passo = nextStep(canvas, (row.current_node_id as string | null) ?? null, doc);
@@ -250,9 +257,13 @@ export async function runCampaign(
     const montado = canal === "email"
       ? montarEmailDoNo(node, doc, ctxDoEmail, `${deps.siteUrl()}/descadastro?t=${token}`)
       : null;
+    const tplWhats = canal === "whatsapp" ? templateDoNo(lerNoWhatsApp(node), catalogoWhats) : null;
+    const whats = tplWhats ? montarWhatsApp(node, doc, tplWhats) : null;
     const assunto = montado?.subject ?? null;
-    const corpo = montado ? montado.html : renderMergeTags(String(node.data?.preview ?? ""), doc);
-    const template = canal === "whatsapp" ? String(node.data?.template ?? "") : null;
+    const corpo = montado
+      ? montado.html
+      : (whats?.texto ?? renderMergeTags(String(node.data?.preview ?? ""), doc));
+    const template = canal === "whatsapp" ? (whats?.template ?? String(node.data?.template ?? "")) : null;
     // O destino real do ensaio. Guardado na própria linha para a tela não mentir sobre
     // para onde a mensagem foi.
     const destinoReal =
@@ -280,6 +291,7 @@ export async function runCampaign(
     if (decisao.status === "queued") {
       let ok = false;
       let erro: string | undefined;
+      let wamid: string | undefined;
       if (canal === "email") {
         const res = await deps.sendEmail({
           from,
@@ -295,12 +307,14 @@ export async function runCampaign(
         const res = await deps.sendWhatsAppTemplate({
           to: destinoReal,
           template: template ?? "",
-          bodyParams: Array.isArray(node.data?.params)
-            ? (node.data?.params as string[]).map((p) => renderMergeTags(String(p), doc))
-            : [],
+          headerParams: whats?.headerParams ?? [],
+          bodyParams: whats?.bodyParams ?? [],
+          buttonParams: whats?.buttonParams ?? [],
+          language: whats?.language,
         });
         ok = res.ok;
         erro = res.error;
+        wamid = res.wamid;
       }
       await admin
         .from("marketing_message")
@@ -308,8 +322,11 @@ export async function runCampaign(
           status: ok ? "sent" : "failed",
           sent_at: ok ? new Date().toISOString() : null,
           error: ok ? null : (erro ?? "falha no envio"),
-          // Custo do momento do envio: o gasto passado não muda quando a base for atualizada.
-          cost_brl: ok ? custoPorMensagem(canal, baseDeCusto) : null,
+          // Custo do momento do envio: o gasto passado não muda quando a base for atualizada. O
+          // WhatsApp custa pela categoria do template na Meta.
+          cost_brl: ok ? custoPorMensagem(canal, baseDeCusto, whats?.categoria) : null,
+          // O id da Meta liga o aviso de entrega (fase 2) a esta mensagem.
+          ...(wamid ? { provider_id: wamid } : {}),
         })
         .eq("id", msg?.id);
       if (ok) {
