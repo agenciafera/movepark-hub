@@ -1,7 +1,16 @@
 # E-mail de campanha em blocos, com modelos e prévia (E3.1, 02/12/2026)
 
-Status: **desenho aprovado em 02/12/2026, fase 1 a implementar.** A fase 2 (imagem gerada por IA)
-ganha spec própria quando a fase 1 estiver no ar.
+Status: **fase 1 no ar em 02/12/2026.** Montador `_shared/marketing/email-blocos.ts`, contexto
+`_shared/marketing/email-dados.ts`, migration `20261211120000_marketing_email_model.sql` (modelos,
+bucket `marketing-media`, três modelos prontos), Edge `marketing-run` com `previa` e `upload`, tools
+`marketing_list_email_models`, `marketing_preview_email` e `marketing_save_email_model`, editor
+`src/features/marketing/EditorDeEmail.tsx`, página `/manager/marketing/modelos` (cenário Windup
+`manager-marketing-modelos`) e o agente no beast-bots (PR #16). As duas campanhas de abandono saem em
+blocos desde 02/12. A fase 2 (imagem gerada por IA) ganha spec própria.
+
+Diferença do desenho: o carimbo da migration é `20261211120000` (o `...110000` foi usado por outra
+frente). No modelo solto, sem campanha, o card do estacionamento não aparece na prévia, porque ainda
+não há unidade; na campanha ele sai com a foto e o logo.
 
 Relacionadas: [marketing-automation.md](./marketing-automation.md) (motor, travas, simulação),
 [marketing-mcp.md](./marketing-mcp.md) (tools), [assistente-marketing.md](./assistente-marketing.md)

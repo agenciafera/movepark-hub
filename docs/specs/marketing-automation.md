@@ -545,3 +545,7 @@ dias com 286 criadas, 137 pagas, 142 expiradas e 7 canceladas.
   Abbapark: ninguém no segmento. As duas seguem em andamento, e a rotina roda a cada 15 minutos,
   das 8h às 21h. Antes de executar, conferi que nenhum dos três tinha pago depois do abandono (o
   filtro já exclui quem comprou depois).
+- **E-mail em blocos (02/12/2026, à noite).** As duas campanhas de abandono trocaram o HTML solto
+  por blocos (card do estacionamento, título, texto, botão para a ficha, texto), montados pelo
+  montador novo com o logo do parceiro no topo e a Movepark no rodapé. Envio de teste entregue em
+  `kallef@orbitaldev.com.br`. Ver [email-de-campanha-em-blocos.md](./email-de-campanha-em-blocos.md).
