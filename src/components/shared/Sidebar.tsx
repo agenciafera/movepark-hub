@@ -2,7 +2,14 @@ import * as React from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { abrirStudio } from "@/features/studio/api";
-import { ArrowSquareOut, Buildings, CaretRight, ShieldWarning } from "@phosphor-icons/react";
+import {
+  ArrowSquareOut,
+  Buildings,
+  CaretDoubleLeft,
+  CaretDoubleRight,
+  CaretRight,
+  ShieldWarning,
+} from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/auth/context";
 import { usePendingPartnerCount } from "@/features/onboarding/managerApi";
@@ -11,7 +18,15 @@ import { contarNaoLidas, juntarPaginas } from "@/features/inbox/inbox.logic";
 import { filterSectionsByScopes } from "./Sidebar.logic";
 import { managerSections, operatorSections, type Item, type Section } from "./nav-items";
 import { secaoAtiva } from "./menuAtivo";
-import { chaveGrupo, chaveSecao, estaAberto, useMenuSanfona } from "./menuSanfona";
+import {
+  CHAVE_COMPACTO,
+  MenuLargoContext,
+  chaveGrupo,
+  chaveSecao,
+  estaAberto,
+  useMenuLargo,
+  useMenuSanfona,
+} from "./menuSanfona";
 import { Monogram, Wordmark } from "./Brand";
 import { useCompany } from "@/features/companies/api";
 import { useNetworkSize } from "@/features/locations/api";
@@ -31,6 +46,7 @@ function NavRow({
   nested?: boolean;
   end?: boolean;
 }) {
+  const largo = useMenuLargo();
   // Item externo não navega: abre outra aba. Mesmo desenho da linha, para não parecer
   // outra coisa, e um `title` que avisa o destino antes do clique.
   if (item.externo) {
@@ -50,8 +66,13 @@ function NavRow({
         className="relative flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left text-body-sm font-medium text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white"
       >
         <item.icon className="h-4 w-4 shrink-0" />
-        <span className="hidden desktop:inline">{item.label}</span>
-        <ArrowSquareOut className="ml-auto hidden h-3.5 w-3.5 shrink-0 opacity-50 desktop:inline" />
+        <span className={cn("hidden", largo && "desktop:inline")}>{item.label}</span>
+        <ArrowSquareOut
+          className={cn(
+            "ml-auto hidden h-3.5 w-3.5 shrink-0 opacity-50",
+            largo && "desktop:inline",
+          )}
+        />
       </button>
     );
   }
@@ -70,7 +91,7 @@ function NavRow({
           isActive && "bg-mp-primary font-semibold text-white",
           // Subitem recua e afina só no desktop. No tablet a sidebar é só-ícone e o recuo
           // empurraria o ícone para fora do centro da coluna.
-          nested && "desktop:pl-9 desktop:text-caption",
+          largo && nested && "desktop:pl-9 desktop:text-caption",
         )
       }
       // No tablet o rótulo fica escondido: o title vira o tooltip do ícone.
@@ -84,14 +105,24 @@ function NavRow({
       <item.icon className="h-4 w-4 shrink-0" />
       {/* tablet (só-ícone): contador no canto do ícone */}
       {badge > 0 && (
-        <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[10px] font-semibold leading-none text-mp-navy desktop:hidden">
+        <span
+          className={cn(
+            "absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[10px] font-semibold leading-none text-mp-navy",
+            largo && "desktop:hidden",
+          )}
+        >
           {badge > 9 ? "9+" : badge}
         </span>
       )}
-      <span className="hidden desktop:inline">{item.label}</span>
+      <span className={cn("hidden", largo && "desktop:inline")}>{item.label}</span>
       {/* desktop: pílula com o número depois do rótulo */}
       {badge > 0 && (
-        <span className="ml-auto hidden h-5 min-w-5 items-center justify-center rounded-full bg-white/15 px-2 text-caption-sm font-bold text-white desktop:inline-flex">
+        <span
+          className={cn(
+            "ml-auto hidden h-5 min-w-5 items-center justify-center rounded-full bg-white/15 px-2 text-caption-sm font-bold text-white",
+            largo && "desktop:inline-flex",
+          )}
+        >
           {badge > 99 ? "99+" : badge}
         </span>
       )}
@@ -110,6 +141,7 @@ function NavRow({
  * justamente onde ela está.
  */
 function NavGroup({ item, variant }: { item: Item; variant: string }) {
+  const largo = useMenuLargo();
   const { pathname } = useLocation();
   const filhos = item.children ?? [];
   const temFilhoAtivo = filhos.some((filho) => secaoAtiva(pathname, filho.to));
@@ -139,11 +171,12 @@ function NavGroup({ item, variant }: { item: Item; variant: string }) {
         )}
       >
         <item.icon className="h-4 w-4 shrink-0" />
-        <span className="hidden desktop:inline">{item.label}</span>
+        <span className={cn("hidden", largo && "desktop:inline")}>{item.label}</span>
         <CaretRight
           aria-hidden
           className={cn(
-            "ml-auto hidden h-3 w-3 transition-transform desktop:block",
+            "ml-auto hidden h-3 w-3 transition-transform",
+            largo && "desktop:block",
             aberto && "rotate-90",
           )}
         />
@@ -194,6 +227,7 @@ function NavSection({
   variant: string;
   badgeDe: (to: string) => number;
 }) {
+  const largo = useMenuLargo();
   const { pathname } = useLocation();
   const { estado, definir } = useMenuSanfona(variant);
   const chave = section.title ? chaveSecao(section.title) : null;
@@ -223,7 +257,10 @@ function NavSection({
             onClick={() => definir(chave, !aberto)}
             aria-expanded={aberto}
             aria-controls={idItens}
-            className="group hidden items-center rounded-sm px-3 pb-2 text-left text-[11px] font-bold uppercase tracking-[0.4px] text-white/40 transition-colors hover:text-white/70 desktop:flex"
+            className={cn(
+              "group hidden items-center rounded-sm px-3 pb-2 text-left text-[11px] font-bold uppercase tracking-[0.4px] text-white/40 transition-colors hover:text-white/70",
+              largo && "desktop:flex",
+            )}
           >
             <span className="flex-1">{section.title}</span>
             <CaretRight
@@ -232,14 +269,17 @@ function NavSection({
             />
           </button>
           {index > 0 && (
-            <span aria-hidden className="mx-auto mb-1 h-px w-6 bg-white/10 desktop:hidden" />
+            <span
+              aria-hidden
+              className={cn("mx-auto mb-1 h-px w-6 bg-white/10", largo && "desktop:hidden")}
+            />
           )}
         </>
       )}
       <div
         id={idItens}
         data-recolhida={aberto ? undefined : "true"}
-        className={cn("flex flex-col gap-0.5", !aberto && "desktop:hidden")}
+        className={cn("flex flex-col gap-0.5", largo && !aberto && "desktop:hidden")}
       >
         {section.items.map((item) =>
           item.children?.length ? (
@@ -309,78 +349,119 @@ export function Sidebar({
   // Parceiro em mais de uma empresa: o bloco de contexto vira o seletor (13/10/2026).
   const companySwitch = useCompanySwitch();
 
-  return (
-    <aside className="hidden h-full w-[76px] shrink-0 flex-col gap-6 overflow-y-auto bg-mp-navy px-3 py-6 tablet:flex tablet:rounded-lg desktop:w-72 desktop:px-4">
-      <div className="hidden px-2 desktop:block">
-        <Wordmark height={20} className="brightness-0 invert" />
-        {brandTitle && (
-          <div className="mt-1.5 text-caption font-medium text-white/45">{brandTitle}</div>
-        )}
-      </div>
-      <div className="flex justify-center desktop:hidden">
-        <Monogram size={28} className="brightness-0 invert" />
-      </div>
+  // Menu só com ícones no desktop (03/12/2026). Fica gravado junto das seções da sanfona.
+  const { estado, definir } = useMenuSanfona(variant);
+  const largo = !estaAberto(estado, CHAVE_COMPACTO, false);
 
-      {/* Contexto: de quem é a conta que está na tela. No manager ele também
+  return (
+    <MenuLargoContext.Provider value={largo}>
+      <aside
+        data-menu={largo ? "largo" : "compacto"}
+        className={cn(
+          "hidden h-full w-[76px] shrink-0 flex-col gap-6 overflow-y-auto bg-mp-navy px-3 py-6 tablet:flex tablet:rounded-lg",
+          largo && "desktop:w-72 desktop:px-4",
+        )}
+      >
+        <div className={cn("hidden px-2", largo && "desktop:block")}>
+          <Wordmark height={20} className="brightness-0 invert" />
+          {brandTitle && (
+            <div className="mt-1.5 text-caption font-medium text-white/45">{brandTitle}</div>
+          )}
+        </div>
+        <div className={cn("flex justify-center", largo && "desktop:hidden")}>
+          <Monogram size={28} className="brightness-0 invert" />
+        </div>
+
+        {/* Contexto: de quem é a conta que está na tela. No manager ele também
           troca de conta, que é o que o bloco sugere ao nomear a conta. No
           parceiro, só troca quando ele tem mais de uma empresa. */}
-      {variant === "manager" ? (
-        <CompanySwitcher name={contextName} detail={contextDetail} />
-      ) : companySwitch.enabled ? (
-        <OperatorCompanySwitcher name={contextName} />
-      ) : (
-        <div className="hidden items-center gap-3 rounded-md bg-white/[0.06] p-3 desktop:flex">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-mp-primary/25 text-white/80">
-            <Buildings className="h-4 w-4" aria-hidden />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span
-              className="block truncate text-body-sm font-medium text-white"
-              title={contextName}
-            >
-              {contextName}
-            </span>
-          </span>
-        </div>
-      )}
-
-      <nav className="flex flex-1 flex-col gap-6">
-        {sections.map((section, index) => (
-          <NavSection
-            key={section.title ?? index}
-            section={section}
-            index={index}
-            variant={variant}
-            badgeDe={(to) =>
-              to === "/manager/partners" ? newLeads : to === "/manager/conversas" ? naoLidas : 0
-            }
-          />
-        ))}
-      </nav>
-
-      {/* Impersonation mora aqui, no rodapé da sidebar, e não numa faixa acima do
-          conteúdo: a faixa empurrava a página toda pra baixo em toda tela. */}
-      {impersonating && (
-        <div className="hidden rounded-md bg-mp-red/15 p-4 ring-1 ring-inset ring-mp-red/30 desktop:block">
-          <div className="flex items-center gap-2">
-            <ShieldWarning className="h-4 w-4 shrink-0 text-mp-red" aria-hidden />
-            <span className="text-caption font-bold text-white">Modo operador</span>
-          </div>
-          <p className="mt-2 text-caption leading-relaxed text-white/60">
-            Você está vendo o painel como {company.data?.name ?? "a empresa"}.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              stopImpersonation();
-              navigate("/manager", { replace: true });
-            }}
-            className="mt-3 h-9 w-full rounded-sm bg-white/10 text-caption font-semibold text-white transition-colors hover:bg-white/20"
+        {variant === "manager" ? (
+          <CompanySwitcher name={contextName} detail={contextDetail} />
+        ) : companySwitch.enabled ? (
+          <OperatorCompanySwitcher name={contextName} />
+        ) : (
+          <div
+            className={cn(
+              "hidden items-center gap-3 rounded-md bg-white/[0.06] p-3",
+              largo && "desktop:flex",
+            )}
           >
-            Sair do modo
-          </button>
-        </div>
-      )}
-    </aside>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-mp-primary/25 text-white/80">
+              <Buildings className="h-4 w-4" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span
+                className="block truncate text-body-sm font-medium text-white"
+                title={contextName}
+              >
+                {contextName}
+              </span>
+            </span>
+          </div>
+        )}
+
+        <nav className="flex flex-1 flex-col gap-6">
+          {sections.map((section, index) => (
+            <NavSection
+              key={section.title ?? index}
+              section={section}
+              index={index}
+              variant={variant}
+              badgeDe={(to) =>
+                to === "/manager/partners" ? newLeads : to === "/manager/conversas" ? naoLidas : 0
+              }
+            />
+          ))}
+        </nav>
+
+        {/* Impersonation mora aqui, no rodapé da sidebar, e não numa faixa acima do
+          conteúdo: a faixa empurrava a página toda pra baixo em toda tela. */}
+        {impersonating && (
+          <div
+            className={cn(
+              "hidden rounded-md bg-mp-red/15 p-4 ring-1 ring-inset ring-mp-red/30",
+              largo && "desktop:block",
+            )}
+          >
+            <div className="flex items-center gap-2">
+              <ShieldWarning className="h-4 w-4 shrink-0 text-mp-red" aria-hidden />
+              <span className="text-caption font-bold text-white">Modo operador</span>
+            </div>
+            <p className="mt-2 text-caption leading-relaxed text-white/60">
+              Você está vendo o painel como {company.data?.name ?? "a empresa"}.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                stopImpersonation();
+                navigate("/manager", { replace: true });
+              }}
+              className="mt-3 h-9 w-full rounded-sm bg-white/10 text-caption font-semibold text-white transition-colors hover:bg-white/20"
+            >
+              Sair do modo
+            </button>
+          </div>
+        )}
+
+        {/* Recolher e expandir só existe no desktop: no tablet o menu já é só-ícone. */}
+        <button
+          type="button"
+          onClick={() => definir(CHAVE_COMPACTO, largo)}
+          aria-label={largo ? "Recolher menu" : "Expandir menu"}
+          title={largo ? "Recolher menu" : "Expandir menu"}
+          className={cn(
+            "hidden items-center gap-3 rounded-sm px-3 py-2.5 text-body-sm font-medium text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white desktop:flex",
+            !largo && "justify-center",
+          )}
+        >
+          {largo ? (
+            <CaretDoubleLeft className="h-4 w-4 shrink-0" aria-hidden />
+          ) : (
+            <CaretDoubleRight className="h-4 w-4 shrink-0" aria-hidden />
+          )}
+          {largo && <span>Recolher menu</span>}
+        </button>
+      </aside>
+    </MenuLargoContext.Provider>
   );
 }

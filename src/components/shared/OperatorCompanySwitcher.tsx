@@ -4,6 +4,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCompanySwitch } from "@/features/companies/useCompanySwitch";
 import { cn } from "@/lib/utils";
+import { useMenuLargo } from "./menuSanfona";
 
 /**
  * Bloco de contexto da sidebar do parceiro quando ele é membro de mais de uma empresa
@@ -17,13 +18,18 @@ export function OperatorCompanySwitcher({ name }: { name: string }) {
   const [open, setOpen] = React.useState(false);
   const { count, activeId, options, isLoading, select } = useCompanySwitch();
 
+  const largo = useMenuLargo();
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
           aria-label="Trocar de empresa"
-          className="hidden w-full items-center gap-3 rounded-md bg-white/[0.06] p-3 text-left transition-colors hover:bg-white/10 desktop:flex"
+          className={cn(
+            "hidden w-full items-center gap-3 rounded-md bg-white/[0.06] p-3 text-left transition-colors hover:bg-white/10",
+            largo && "desktop:flex",
+          )}
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-mp-primary/25 text-white/80">
             <Buildings className="h-4 w-4" aria-hidden />

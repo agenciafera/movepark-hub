@@ -99,3 +99,14 @@ export function useMenuSanfona(variant: string) {
   );
   return { estado, definir };
 }
+
+/** Chave da preferência "menu só com ícones" (desktop). Mora no mesmo registro das seções. */
+export const CHAVE_COMPACTO = "menu:compacto";
+
+/**
+ * `true` quando o menu está largo (rótulos à vista). No desktop o menu pode ser recolhido só
+ * para ícones; aí toda classe `desktop:` do menu sai de cena e ele fica igual ao do tablet.
+ * Componentes dentro da sidebar (seletores de conta) leem daqui para seguir o mesmo modo.
+ */
+export const MenuLargoContext = React.createContext(true);
+export const useMenuLargo = () => React.useContext(MenuLargoContext);

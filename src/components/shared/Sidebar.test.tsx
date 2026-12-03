@@ -275,3 +275,54 @@ describe("Sidebar: seções em sanfona", () => {
     });
   });
 });
+
+/** Menu inteiro só com ícones no desktop (03/12/2026), com a escolha guardada no navegador. */
+describe("Sidebar: recolher só com ícones", () => {
+  const CHAVE = "mp:menu-sanfona:manager";
+
+  it("recolhe e expande pelo botão do rodapé, gravando a escolha", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Sidebar variant="manager" brandTitle="Backoffice" />, {
+      auth: mockAuth({}),
+      route: "/manager",
+    });
+    const aside = (await screen.findByRole("button", { name: "Recolher menu" })).closest("aside")!;
+    expect(aside).toHaveAttribute("data-menu", "largo");
+    expect(aside).toHaveClass("desktop:w-72");
+
+    await user.click(screen.getByRole("button", { name: "Recolher menu" }));
+    expect(aside).toHaveAttribute("data-menu", "compacto");
+    expect(aside).not.toHaveClass("desktop:w-72");
+    // Rótulo do item some no desktop: só o ícone (com o nome no title) fica.
+    expect(screen.getByText("Reservas")).not.toHaveClass("desktop:inline");
+    expect(JSON.parse(localStorage.getItem(CHAVE)!)).toMatchObject({ "menu:compacto": true });
+
+    await user.click(screen.getByRole("button", { name: "Expandir menu" }));
+    expect(aside).toHaveAttribute("data-menu", "largo");
+    expect(JSON.parse(localStorage.getItem(CHAVE)!)).toMatchObject({ "menu:compacto": false });
+  });
+
+  it("abre já recolhido quando essa foi a última escolha", async () => {
+    localStorage.setItem(CHAVE, JSON.stringify({ "menu:compacto": true }));
+    renderWithProviders(<Sidebar variant="manager" brandTitle="Backoffice" />, {
+      auth: mockAuth({}),
+      route: "/manager",
+    });
+    expect(await screen.findByRole("button", { name: "Expandir menu" })).toBeInTheDocument();
+  });
+
+  it("recolhido, as seções fechadas da sanfona voltam a mostrar os ícones", async () => {
+    // Sem título à vista não haveria como reabrir a seção.
+    localStorage.setItem(
+      CHAVE,
+      JSON.stringify({ "menu:compacto": true, "secao:Financeiro": false }),
+    );
+    renderWithProviders(<Sidebar variant="manager" brandTitle="Backoffice" />, {
+      auth: mockAuth({}),
+      route: "/manager",
+    });
+    const titulo = await screen.findByRole("button", { name: "Financeiro" });
+    const itens = document.getElementById(titulo.getAttribute("aria-controls")!);
+    expect(itens).not.toHaveClass("desktop:hidden");
+  });
+});

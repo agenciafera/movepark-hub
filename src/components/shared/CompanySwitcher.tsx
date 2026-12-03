@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/auth/context";
 import { useCompanies } from "@/features/companies/api";
 import { cn } from "@/lib/utils";
+import { useMenuLargo } from "./menuSanfona";
 
 type Props = {
   /** Nome mostrado no gatilho: a empresa em escopo, ou a rede toda. */
@@ -55,13 +56,18 @@ export function CompanySwitcher({ name, detail }: Props) {
     navigate("/manager", { replace: true });
   }
 
+  const largo = useMenuLargo();
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
           aria-label="Trocar de conta"
-          className="hidden w-full items-center gap-3 rounded-md bg-white/[0.06] p-3 text-left transition-colors hover:bg-white/10 desktop:flex"
+          className={cn(
+            "hidden w-full items-center gap-3 rounded-md bg-white/[0.06] p-3 text-left transition-colors hover:bg-white/10",
+            largo && "desktop:flex",
+          )}
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-mp-primary/25 text-white/80">
             <Buildings className="h-4 w-4" aria-hidden />
