@@ -218,3 +218,30 @@ Deno.test("etapa com cor fora do formato é recusada antes de gravar", async () 
     "#rrggbb",
   );
 });
+
+// Regressão de 03/12/2026: salvar só o fluxo de uma campanha pela IA apagava o segmento dela.
+Deno.test("save_campaign sem segment_id mantém o segmento da campanha", async () => {
+  const chamadas: Chamada[] = [];
+  const db = {
+    rpc: (fn: string, args: Record<string, unknown> = {}) => {
+      chamadas.push({ fn, args });
+      return Promise.resolve({ data: fn === "marketing_save_campaign" ? "c-1" : null, error: null });
+    },
+    from: (t: string) => {
+      const q: Record<string, unknown> = {};
+      for (const m of ["select", "eq", "is"]) q[m] = () => q;
+      q.maybeSingle = () =>
+        Promise.resolve({
+          data: t === "marketing_campaign" ? { segment_id: "seg-1", canvas: { nodes: [], edges: [] } } : null,
+          error: null,
+        });
+      return q;
+    },
+  };
+  await callMarketing(db, ator, "marketing_save_campaign", { campaign_id: "c-1", name: "Abandono", canvas: { nodes: [], edges: [] } }, semAviso);
+  assertEquals(chamadas[0].args.p_segment_id, "seg-1");
+
+  chamadas.length = 0;
+  await callMarketing(db, ator, "marketing_save_campaign", { campaign_id: "c-1", name: "Abandono", segment_id: null }, semAviso);
+  assertEquals(chamadas[0].args.p_segment_id, null, "segment_id null explícito continua limpando");
+});

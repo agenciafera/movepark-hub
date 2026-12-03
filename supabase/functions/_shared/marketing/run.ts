@@ -234,7 +234,7 @@ export async function runCampaign(
     const node = passo.node;
     const canal = node.type as "email" | "whatsapp";
     const endereco = canal === "email" ? (row.email as string) : (row.phone as string);
-    const decisao = decideSend({
+    let decisao = decideSend({
       channel: canal,
       address: endereco,
       consent: canal === "email" ? Boolean(row.email_consent) : Boolean(row.whatsapp_consent),
@@ -264,6 +264,11 @@ export async function runCampaign(
       ? montado.html
       : (whats?.texto ?? renderMergeTags(String(node.data?.preview ?? ""), doc));
     const template = canal === "whatsapp" ? (whats?.template ?? String(node.data?.template ?? "")) : null;
+    // Variável vazia para esta pessoa: a Meta recusaria (131008). Não manda e diz o motivo.
+    if (decisao.status === "queued" && whats && whats.vazias.length > 0) {
+      // Fica de fora como supressão: segurar faria a pessoa travar neste passo para sempre.
+      decisao = { status: "suppressed", reason: `sem valor para ${whats.vazias.join(", ")}` };
+    }
     // O destino real do ensaio. Guardado na própria linha para a tela não mentir sobre
     // para onde a mensagem foi.
     const destinoReal =

@@ -504,10 +504,22 @@ export async function callMarketing(
       return { ok: true };
 
     case "marketing_save_campaign": {
+      // Sem segment_id no pedido, a campanha que já existe mantém o segmento. A função do banco grava
+      // o que vier, e um fluxo salvo pela IA sem o campo apagava o público (03/12/2026: as duas
+      // campanhas de abandono ficaram sem segmento até o teste de mesa acusar).
+      let segmento = txt(a.segment_id);
+      if (a.campaign_id && !("segment_id" in a)) {
+        const { data: atual, error } = await db.from("marketing_campaign")
+          .select("segment_id")
+          .eq("id", String(a.campaign_id))
+          .maybeSingle();
+        if (error) throw error;
+        segmento = (atual?.segment_id as string | null | undefined) ?? null;
+      }
       const id = (await rpc(db, "marketing_save_campaign", {
         p_campaign_id: txt(a.campaign_id),
         p_name: String(a.name ?? ""),
-        p_segment_id: txt(a.segment_id),
+        p_segment_id: segmento,
         p_location_ids: ids(a.location_ids),
         p_canvas: a.canvas ?? null,
         p_send_cap: num(a.send_cap),

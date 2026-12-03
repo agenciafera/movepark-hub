@@ -278,7 +278,7 @@ export function montarSimulacao(
 
   const decidir = (p: Pessoa, node: CanvasNode) => {
     const canal = node.type as "email" | "whatsapp";
-    return decideSend({
+    const dec = decideSend({
       channel: canal,
       address: canal === "email" ? p.email : p.phone,
       consent: canal === "email" ? Boolean(p.email_consent) : Boolean(p.whatsapp_consent),
@@ -287,6 +287,13 @@ export function montarSimulacao(
       dispatchEnabled: true,
       capRemaining: restanteHoje - saidasContadas,
     });
+    // Variável vazia para esta pessoa fica de fora, igual ao envio (run.ts).
+    const tpl = canal === "whatsapp" && dec.status === "queued" ? tplDoNo(node) : null;
+    if (tpl) {
+      const m = montarWhatsApp(node, docDaCampanha((p.doc ?? {}) as Record<string, unknown>, ctx), tpl);
+      if (m.vazias.length > 0) return { status: "suppressed" as const, reason: `sem valor para ${m.vazias.join(", ")}` };
+    }
+    return dec;
   };
 
   const nesta = { email: 0, whatsapp: 0 };
@@ -580,7 +587,8 @@ export async function enviarTeste(
     pessoas.find((p) => p.phone && p.whatsapp_consent && !p.whatsapp_suppressed) ??
     pessoas[0] ?? null;
   const ctx = await contextoDaCampanha(admin, (d.scope?.locations ?? []).map((l) => l.id));
-  const doc = docDaCampanha((pessoa?.doc ?? {}) as Record<string, unknown>, ctx);
+  // Sem ninguém no público agora, o teste usa uma pessoa de exemplo: variável vazia a Meta recusa.
+  const doc = docDaCampanha((pessoa?.doc ?? DOC_EXEMPLO) as Record<string, unknown>, ctx);
 
   let nos = enviosDoCaminho(canvas, null, doc);
   if (!nos.some((n) => n.type === "email")) nos = [...nos, ...canvas.nodes.filter((n) => n.type === "email")];
@@ -645,6 +653,10 @@ export async function enviarTeste(
         continue;
       }
       const m = montarWhatsApp(node, doc, tpl);
+      if (m.vazias.length > 0) {
+        whatsapp.falhas.push({ node_id: node.id, erro: `Sem valor para ${m.vazias.join(", ")}.` });
+        continue;
+      }
       const res = await deps.sendWhatsAppTemplate({
         to: tel,
         template: m.template,

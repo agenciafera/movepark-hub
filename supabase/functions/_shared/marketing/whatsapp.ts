@@ -206,7 +206,12 @@ export type WhatsAppMontado = {
   /** A mensagem como o cliente lê: cabeçalho, corpo e rodapé com os valores. */
   texto: string;
   categoria: CategoriaWhats;
+  /** Variáveis que ficaram vazias para esta pessoa: a Meta recusa texto vazio (131008). */
+  vazias: string[];
 };
+
+/** Nome vazio vira "viajante": a Meta não aceita variável em branco e "Ei , tudo certo?" não sai. */
+export const NOME_PADRAO = "viajante";
 
 function substituir(texto: string, vars: Variavel[], valores: string[]): string {
   return texto.replace(VARIAVEL, (todo, chave: string) => {
@@ -219,8 +224,14 @@ function substituir(texto: string, vars: Variavel[], valores: string[]): string 
 export function montarWhatsApp(node: CanvasNode, doc: Record<string, unknown>, tpl: TemplateDoCatalogo): WhatsAppMontado {
   const no = lerNoWhatsApp(node);
   const ordens = ordensDasVariaveis(tpl.variables);
-  const valor = (v: Variavel, i: number) => renderMergeTags(valoresDoNo(no, v, ordens[i]), doc);
+  const valor = (v: Variavel, i: number) => {
+    const bruto = valoresDoNo(no, v, ordens[i]);
+    const pronto = renderMergeTags(bruto, doc).trim();
+    if (!pronto && /\{\{\s*(primeiro_)?nome\s*\}\}/i.test(bruto)) return NOME_PADRAO;
+    return pronto;
+  };
   const valores = tpl.variables.map(valor);
+  const vazias = tpl.variables.filter((_v, i) => !valores[i]).map((v) => `${ROTULO_DO_LUGAR[v.onde]} {{${v.chave}}}`);
   const doLugar = (onde: Variavel["onde"], indice?: number) =>
     tpl.variables
       .map((v, i) => ({ v, valor: valores[i] }))
@@ -256,6 +267,7 @@ export function montarWhatsApp(node: CanvasNode, doc: Record<string, unknown>, t
     buttonParams,
     texto: partes.join("\n\n"),
     categoria: categoriaDaMeta(tpl.category),
+    vazias,
   };
 }
 

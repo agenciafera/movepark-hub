@@ -42,7 +42,7 @@ const BLOCOS = {
 const FLUXO = {
   type: "object",
   description:
-    'Fluxo da campanha: {"nodes":[{"id","type","data"}],"edges":[{"from","to","branch"?}]}. type: trigger (data.modo: "continua" pega quem entrar no segmento enquanto a campanha estiver ligada e roda sozinha a cada 15 minutos das 8h às 21h com a chave geral ligada; "unica", o padrão, pega quem está no segmento agora e fecha), email (data.subject, data.preheader e data.blocks, no formato de marketing_preview_email; data.body com HTML é o formato antigo, não use), whatsapp (data.template, data.params), wait (data.hours), condition (data.field, data.op, data.value; arestas com branch "yes"/"no"), exit.',
+    'Fluxo da campanha: {"nodes":[{"id","type","data"}],"edges":[{"from","to","branch"?}]}. type: trigger (data.modo: "continua" pega quem entrar no segmento enquanto a campanha estiver ligada e roda sozinha a cada 15 minutos das 8h às 21h com a chave geral ligada; "unica", o padrão, pega quem está no segmento agora e fecha), email (data.subject, data.preheader e data.blocks, no formato de marketing_preview_email; data.body com HTML é o formato antigo, não use), whatsapp (data.template com o nome de um template aprovado de marketing_list_whatsapp_templates, data.header_params, data.params do corpo e data.button_params por índice do botão, um valor por variável, com marcações como {{nome}}, {{estacionamento}} e {{link_estacionamento}}), wait (data.hours), condition (data.field, data.op, data.value; arestas com branch "yes"/"no"), exit.',
 };
 
 export const MARKETING_TOOLS: MarketingToolDef[] = [

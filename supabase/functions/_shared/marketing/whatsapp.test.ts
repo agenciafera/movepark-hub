@@ -170,3 +170,10 @@ Deno.test("sincronizarTemplates: grava o catálogo, conta mudanças e marca o qu
   assertEquals((linha.variables as unknown[]).length, 3);
   assertEquals((gravados.updates[0].valores as Record<string, unknown>).status, "DELETED");
 });
+
+Deno.test("montarWhatsApp: nome vazio vira viajante e outra variável vazia é apontada", () => {
+  const m = montarWhatsApp(NO_ABANDONO, { display_name: "", campaign_brand: "Pare Seguro" }, tpl());
+  assertEquals(m.headerParams, ["viajante"]);
+  assertEquals(m.texto.startsWith("Ei viajante, tudo certo?"), true);
+  assertEquals(m.vazias, ["corpo {{2}}"]);
+});

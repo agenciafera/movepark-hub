@@ -250,7 +250,8 @@ const FLUXO_WHATS: Canvas = {
     {
       id: "wa",
       type: "whatsapp",
-      data: { template: "cart_tracking2", header_params: ["{{nome}}"], params: ["{{estacionamento}}", "{{link_estacionamento}}"] },
+      // Valores fixos no corpo: o banco falso não devolve unidade, e a marca e o link vêm dela.
+      data: { template: "cart_tracking2", header_params: ["{{nome}}"], params: ["Pare Seguro", "https://movepark.co/x"] },
     },
     { id: "x", type: "exit" },
   ],
@@ -315,4 +316,39 @@ Deno.test("teste de mesa: WhatsApp de utilidade custa a tabela de utilidade e te
   const pausado = montarSimulacao(comWhats, { catalogoWhats: [{ ...TEMPLATE_ABANDONO, status: "PAUSED" }] });
   assertEquals(pausado.pode_executar, false);
   assertEquals(pausado.bloqueios.some((b) => b.includes("pausado")), true);
+});
+
+Deno.test("WhatsApp de teste sem ninguém no público usa a pessoa de exemplo, nunca variável vazia", async () => {
+  const db = bancoDoTeste(dados({ canvas: FLUXO_WHATS, contacts: [], due: [], eligible_total: 0 }), {
+    telefones: "5541999997182",
+    catalogo: [TEMPLATE_ABANDONO],
+  });
+  const envios: Array<Record<string, unknown>> = [];
+  const r = await enviarTeste(db, "camp", {
+    canal: "whatsapp",
+    actor: ator,
+    deps: {
+      sendEmail: () => Promise.resolve({ ok: true }),
+      sendWhatsAppTemplate: (a) => (envios.push(a as unknown as Record<string, unknown>), Promise.resolve({ ok: true })),
+      siteUrl: () => "",
+    },
+  });
+  assertEquals(envios[0].headerParams, ["Maria"]);
+  assertEquals(r.whatsapp.enviados.length, 1);
+});
+
+Deno.test("teste de mesa: variável vazia para a pessoa fica de fora com o motivo", () => {
+  const fluxo: Canvas = {
+    ...FLUXO_WHATS,
+    nodes: FLUXO_WHATS.nodes.map((n) =>
+      n.id === "wa" ? { ...n, data: { ...n.data, params: ["{{estacionamento}}", "https://movepark.co/x"] } } : n
+    ),
+  };
+  // Sem unidade no contexto, {{estacionamento}} sai vazio.
+  const s = montarSimulacao(
+    dados({ canvas: fluxo, contacts: [pessoa(1, { phone: "11999990001", whatsapp_consent: true })], eligible_total: 1 }),
+    { catalogoWhats: [TEMPLATE_ABANDONO] },
+  );
+  assertEquals(s.mensagens.nesta_execucao.whatsapp, 0);
+  assertEquals(s.envios[0].seguradas, { "sem valor para corpo {{1}}": 1 });
 });
