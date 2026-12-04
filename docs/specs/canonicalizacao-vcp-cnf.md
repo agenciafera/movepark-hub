@@ -136,6 +136,14 @@ cabeça, e esse vermelho fica por decisão: trocar a frase-chave pela cabeça de
 **O preço dos 11 lotes mapeados envelhece sem aviso**: entra na passada de frescor seguinte
 (a partir de 27/12/2026) junto da FAQ de destino.
 
+**Auditado no mesmo dia.** O corpo novo foi conferido linha a linha: as 13 linhas da tabela de preço
+contra o `researched_*` de 27/11 e o motor (BePark R$ 45,00, R$ 135,00, R$ 200,00 e R$ 400,00, este
+igual de 14 a 30 diárias), as distâncias contra o PostGIS, o bloco de fato contra o
+`lint:bloco-fato` e os oito links internos contra posts publicados. Saíram só dois ajustes
+(`20261211320100`): "a Bandeira Park" virou "o Bandeira Park", como no resto do texto, e a frase que
+punha as quatro cobertas de 30 diárias "a menos de R$ 50,00 um do outro" passou a dizer "numa faixa
+de R$ 50,00", porque de R$ 350,00 a R$ 400,00 a diferença é exatamente essa.
+
 **Um sinal a acompanhar.** Na semana de 24/11 a 02/12 a praça caiu para 29,2 na cabeça (30
 impressões), e a dona de proximidade segurou 12,5 no celular. A janela é curta demais para dizer
 se é queda ou ruído.
