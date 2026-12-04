@@ -88,6 +88,57 @@ uma frase-chave enfraquecida para agradar a métrica.
 O slug da dona de proximidade carrega o typo "aeoroporto" desde o WordPress. Fica: slug publicado
 nunca muda, e o histórico mora nele.
 
+### A dona da cabeça de Confins (04/12/2026)
+
+O trio acima cobre preço, barato e proximidade. A consulta de cabeça, "estacionamento aeroporto
+confins", não tinha dona declarada, e três URLs da Movepark dividiam a primeira página dela. Search
+Console, Brasil, 02 a 29/11/2026 (a consulta inteira: 848 impressões, posição 18,3):
+
+| URL | "estacionamento aeroporto confins" | "estacionamento confins" |
+| --- | --- | --- |
+| `/blog/guia-completo-dos-estacionamentos-proximos-ao-aeoroporto-de-confins/` (dona de proximidade) | **401 impressões, posição 12,7** (celular 378 em 12,4, computador 22 em 13,6) | 9, posição 25,4 |
+| `/estacionamentos/aeroporto-confins` (praça) | 170, posição 16,3 (celular 17,7, computador **14,7**) | 63, posição 14,3 |
+| `/estacionamentos/aeroporto-confins/bepark` (ficha) | 157, posição 14,4 | 74, posição 15,8 |
+| `/blog/top-3-estacionamentos-do-aeroporto-de-confins/` | 76, posição 57,7 | 21, posição 45,4 |
+| `/blog/guia-completo-estacionamento-aeroporto-confins/` | nenhuma (voltou a 200 em 24/11) | nenhuma |
+
+**A praça é a dona da cabeça.** É a única das três cujo title e H1 são a cabeça exata
+("Estacionamento Aeroporto Confins, Belo Horizonte"), é a melhor no computador e é o desenho de
+Congonhas, Curitiba e, desde 03/12, Guarulhos. A dona de proximidade recebe mais impressão, mas
+recebe pelo slug e pelo histórico: o título e o H1 dela são de proximidade desde 08/09, e ela
+segue dona dessa intenção. A ficha da BePark fica com a marca ("be park confins", posição 4,9).
+
+O que mudou para o sinal parar de se dividir (migration `20261211320000_cnf_uma_url_por_cabeca.sql`,
+com trava de md5; nenhum post saiu do ar):
+
+| Página | Mudança |
+| --- | --- |
+| Dona de proximidade | O único link do corpo para a praça dizia "página do aeroporto de Confins na Movepark" e passou a levar a cabeça: "página de [estacionamento no aeroporto de Confins]". Os links que chegam nela já usavam âncora de proximidade e ficaram |
+| `guia-completo-estacionamento-aeroporto-confins` | O meta_title abria com a cabeça exata ("Estacionamento aeroporto Confins: 12 pátios, preços de todos, tabelas 2026") e o H1 com "estacionamento no aeroporto de Confins". Viraram "Guia dos 12 estacionamentos de Confins: tabelas, van e cobertura" e "Guia dos 12 estacionamentos de Confins: preço, van e cobertura de cada um". A description perdeu junto um "a partir de R$ 13,33/dia (BePark 30 dias)" que não saiu do motor e um "Reserve online" que a BePark, externa, não oferece pela Movepark. O link de contexto para a praça com a cabeça na âncora já tinha entrado em 03/12 (`20261211290000`, Conteúdo 117) |
+| Ficha da BePark | Nada. O H1 "BePark - Estacionamento Aeroporto Confins" é o nome canônico de toda ficha ([url-estacionamentos.md](./url-estacionamentos.md)), e trocar o molde mexeria em todas as praças. A ficha não linka a praça por decisão de produto (`cascaDaFicha.logic.ts`) |
+
+O guia republicado em 24/11 era o risco maior: o slug carrega a cabeça e, em quatro dias de
+outubro, ele levou 944 impressões dela na posição 11,5 ([ataque-cnf-bepark.md](./ataque-cnf-bepark.md)).
+Saiu da cabeça antes de o Google voltar a mostrá-lo nela.
+
+**Aberto: o corpo desse guia não foi auditado.** São 51 mil caracteres publicados em 24/11 que
+contradizem o resto da praça: a abertura fala em "20+ pátios" e o título em 12, cita pátios que não
+estão no mapa de Confins (Go2Park, SKY Park, uma "Garageinn CNF climatizada"), traz "estatísticas
+de roubo" e um "histórico de sinistros" sem fonte, e a primeira frase ainda abre com
+"Estacionamento no aeroporto de Confins custa a partir de R$ 25,00", número que não é o das donas
+(R$ 20,00). Precisa passar pela auditoria da skill `blogpost-seo-geo` contra as fichas, ou voltar a
+301 para a praça (`BLOG_RETIRED_TO_DESTINATION`), decisão que é de quem o republicou.
+
+**Um sinal a acompanhar.** Na semana de 24/11 a 02/12 a praça caiu para 29,2 na cabeça (30
+impressões), e a dona de proximidade segurou 12,5 no celular. A janela é curta demais para dizer
+se é queda ou ruído.
+
+**Como medir:** na linha semanal da seção 5 de
+[rotina-semanal-busca-e-ia.md](./rotina-semanal-busca-e-ia.md), a coluna CNF (16,5 em 23/11) e, na
+consulta por página, a praça subindo e a dona de proximidade saindo da cabeça. Como em Guarulhos, o
+Google leva de duas a quatro semanas para reler título e link; a primeira leitura que vale é a de
+28/12/2026, e o acompanhamento vai até 04/01/2027.
+
 ## As demais donas por intenção (VCP)
 
 | Intenção | Página dona |
