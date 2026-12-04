@@ -112,6 +112,16 @@ describe("entrega do WhatsApp na campanha", () => {
     expect(estadoDaMensagem({ channel: "email", status: "suppressed" })).toBe("Bloqueada");
   });
 
+  it("no e-mail, a SES diz se chegou ou voltou e o pixel diz se foi aberto", () => {
+    expect(estadoDaMensagem({ channel: "email", status: "sent", delivered_at: "x", opened_at: "y" })).toBe("Aberto");
+    expect(estadoDaMensagem({ channel: "email", status: "sent", delivered_at: "x" })).toBe("Entregue");
+    expect(estadoDaMensagem({ channel: "email", status: "sent", provider_status: "bounced" })).toBe("Devolvido");
+    expect(estadoDaMensagem({ channel: "email", status: "sent", provider_status: "complaint", opened_at: "y" })).toBe(
+      "Marcado como spam",
+    );
+    expect(estadoDaMensagem({ channel: "email", status: "sent" })).toBe("Enviada");
+  });
+
   it("resume quantos chegaram e quantos leram, e some sem WhatsApp", () => {
     expect(linhaDaEntrega({ whatsapp: 10, whatsapp_entregues: 8, whatsapp_lidas: 5 })).toBe("8 de 10 chegaram, 5 lidas");
     expect(linhaDaEntrega({ whatsapp: 1, whatsapp_entregues: 1, whatsapp_lidas: 1 })).toBe("1 de 1 chegou, 1 lida");

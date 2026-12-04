@@ -4866,6 +4866,61 @@ export type Database = {
           },
         ]
       }
+      marketing_link: {
+        Row: {
+          campaign_id: string
+          click_count: number
+          code: string
+          created_at: string
+          first_clicked_at: string | null
+          id: string
+          last_clicked_at: string | null
+          message_id: string
+          position: number
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          click_count?: number
+          code: string
+          created_at?: string
+          first_clicked_at?: string | null
+          id?: string
+          last_clicked_at?: string | null
+          message_id: string
+          position?: number
+          url: string
+        }
+        Update: {
+          campaign_id?: string
+          click_count?: number
+          code?: string
+          created_at?: string
+          first_clicked_at?: string | null
+          id?: string
+          last_clicked_at?: string | null
+          message_id?: string
+          position?: number
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketing_link_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_campaign"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketing_link_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_message"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       marketing_message: {
         Row: {
           billable: boolean | null
@@ -4880,6 +4935,8 @@ export type Database = {
           error: string | null
           id: string
           node_id: string | null
+          open_count: number
+          opened_at: string | null
           pricing_category: string | null
           provider_id: string | null
           provider_status: string | null
@@ -4889,6 +4946,7 @@ export type Database = {
           subject: string | null
           template_name: string | null
           to_address: string | null
+          track_code: string | null
         }
         ComputedFields: never
         Insert: {
@@ -4904,6 +4962,8 @@ export type Database = {
           error?: string | null
           id?: string
           node_id?: string | null
+          open_count?: number
+          opened_at?: string | null
           pricing_category?: string | null
           provider_id?: string | null
           provider_status?: string | null
@@ -4913,6 +4973,7 @@ export type Database = {
           subject?: string | null
           template_name?: string | null
           to_address?: string | null
+          track_code?: string | null
         }
         Update: {
           billable?: boolean | null
@@ -4927,6 +4988,8 @@ export type Database = {
           error?: string | null
           id?: string
           node_id?: string | null
+          open_count?: number
+          opened_at?: string | null
           pricing_category?: string | null
           provider_id?: string | null
           provider_status?: string | null
@@ -4936,6 +4999,7 @@ export type Database = {
           subject?: string | null
           template_name?: string | null
           to_address?: string | null
+          track_code?: string | null
         }
         Relationships: [
           {
@@ -10978,7 +11042,7 @@ export type Database = {
           doc: Json
         }[]
       }
-      marketing_campaign_result: {
+      marketing_campaign_results: {
         Args: { p_campaign_id: string; p_window_days?: number }
         Returns: Json
       }
@@ -11175,12 +11239,20 @@ export type Database = {
           vehicle_model: string
         }[]
       }
+      marketing_link_click: {
+        Args: { p_code: string; p_count?: boolean }
+        Returns: string
+      }
       marketing_login_address: {
         Args: { p_profile_id: string }
         Returns: {
           email: string
           phone: string
         }[]
+      }
+      marketing_message_open: {
+        Args: { p_code: string; p_count?: boolean }
+        Returns: boolean
       }
       marketing_move_lead: {
         Args: { p_lead_id: string; p_sort_order?: number; p_stage_id: string }

@@ -877,6 +877,10 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
+    // Link e pixel das mensagens de campanha: respondem em qualquer host, antes de qualquer 301.
+    const rastreio = await rastreioDeCampanha(request, env, url);
+    if (rastreio) return rastreio;
+
     // Antes de tudo: no `www` e no domínio antigo não há o que servir, só para onde apontar.
     const alias = await redirecionaAlias(url, env);
     if (alias) return alias;
@@ -885,6 +889,70 @@ export default {
     return applyIndexPolicy(await serve(request, env), url);
   },
 };
+
+/**
+ * Link e pixel das mensagens de campanha (docs/specs/marketing-resultado-da-campanha.md § 4 e § 5).
+ *
+ * `/r/<código>` conta o clique e leva para a URL gravada no banco com a mensagem; `/o/<código>` é a
+ * imagem invisível do e-mail e marca a abertura. O destino vem só do banco: código desconhecido ou
+ * banco fora do ar vão para a home, e nenhuma URL da requisição vira destino.
+ */
+const ROTA_DE_RASTREIO = /^\/([ro])\/([A-Za-z0-9]{10})\/?$/;
+
+/**
+ * Quem abre o link sem ninguém clicar: a prévia do WhatsApp e das redes, o leitor de link do e-mail
+ * corporativo, buscador e cliente HTTP de script. O proxy de imagem do Gmail e do Yahoo fica de fora
+ * de propósito: ele só busca a imagem quando a pessoa abre o e-mail.
+ */
+const USER_AGENT_DE_ROBO =
+  /bot\b|bot\/|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|skypeuri|discord|slack|linkedin|embedly|pinterest|vkshare|curl\/|wget|python-requests|go-http-client|okhttp|axios|headless|lighthouse|proofpoint|mimecast|barracuda|safelinks|scanner/i;
+
+/** Sem user agent também é robô: navegador de verdade sempre manda. */
+export function ehRobo(userAgent: string | null): boolean {
+  const ua = (userAgent ?? "").trim();
+  return !ua || USER_AGENT_DE_ROBO.test(ua);
+}
+
+/** GIF transparente de 1x1. */
+const PIXEL = Uint8Array.from(atob("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"), (c) => c.charCodeAt(0));
+
+async function rpcDoRastreio(env: Env, fn: string, args: Record<string, unknown>): Promise<unknown> {
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return null;
+  try {
+    const res = await fetch(new URL(`/rest/v1/rpc/${fn}`, env.SUPABASE_URL), {
+      method: "POST",
+      headers: {
+        apikey: env.SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${env.SUPABASE_ANON_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(args),
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function rastreioDeCampanha(request: Request, env: Env, url: URL): Promise<Response | null> {
+  const rota = ROTA_DE_RASTREIO.exec(url.pathname);
+  if (!rota) return null;
+  const [, tipo, codigo] = rota;
+  const conta = request.method === "GET" && !ehRobo(request.headers.get("User-Agent"));
+  const semCache = { "Cache-Control": "no-store, max-age=0", "X-Robots-Tag": "noindex, nofollow" };
+
+  if (tipo === "o") {
+    if (conta) await rpcDoRastreio(env, "marketing_message_open", { p_code: codigo, p_count: true });
+    return new Response(PIXEL, { status: 200, headers: { ...semCache, "Content-Type": "image/gif" } });
+  }
+
+  const destino = await rpcDoRastreio(env, "marketing_link_click", { p_code: codigo, p_count: conta });
+  // Só http(s) e sem quebra de linha: cabeçalho com \r\n faria o Response lançar exceção.
+  const alvo =
+    typeof destino === "string" && /^https?:\/\/[^\r\n]+$/i.test(destino) ? destino : `${url.origin}/`;
+  return new Response(null, { status: 302, headers: { ...semCache, Location: alvo } });
+}
 
 /**
  * Todos os 301 de endereço, na ordem em que precisam rodar, e a barra final POR ÚLTIMO.

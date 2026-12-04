@@ -27,6 +27,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CampaignCanvasEditor } from "@/features/marketing/CampaignCanvasEditor";
 import { EscolhaDoEstacionamento } from "@/features/marketing/EscolhaDoEstacionamento";
+import { ResultadoDaCampanha } from "@/features/marketing/ResultadoDaCampanha";
+import { cliquesDaMensagem } from "@/features/marketing/resultado.logic";
 import { SimulacaoDaCampanha } from "@/features/marketing/SimulacaoDaCampanha";
 import {
   useCampaign,
@@ -81,6 +83,8 @@ export default function ManagerMarketingCampaign() {
   // Teste de mesa mais recente. Some quando algo muda, para ninguém confirmar olhando número velho.
   const [simulacao, setSimulacao] = React.useState<Simulacao | null>(null);
   const [paraTeste, setParaTeste] = React.useState<string>("");
+  // Campanha que já mandou abre no Resultado; a que ainda não mandou, no Fluxo.
+  const [aba, setAba] = React.useState<string | null>(null);
   const [telefoneTeste, setTelefoneTeste] = React.useState<string>("");
 
   // Carrega o estado local uma vez, quando a campanha chega. Sincronizar a cada render sobrescreveria
@@ -342,12 +346,20 @@ export default function ManagerMarketingCampaign() {
         </Panel>
       )}
 
-      <Tabs defaultValue="fluxo">
+      <Tabs
+        value={aba ?? ((gasto.data?.mensagens ?? 0) > 0 ? "resultado" : "fluxo")}
+        onValueChange={setAba}
+      >
         <TabsList>
+          <TabsTrigger value="resultado">Resultado</TabsTrigger>
           <TabsTrigger value="fluxo">Fluxo</TabsTrigger>
           <TabsTrigger value="publico">Público</TabsTrigger>
           <TabsTrigger value="mensagens">Mensagens</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="resultado" className="mt-4">
+          <ResultadoDaCampanha campaignId={id} />
+        </TabsContent>
 
         <TabsContent value="fluxo" className="mt-4">
           <CampaignCanvasEditor
@@ -469,6 +481,7 @@ export default function ManagerMarketingCampaign() {
                       <TableHead>Para</TableHead>
                       <TableHead>Assunto</TableHead>
                       <TableHead>Estado</TableHead>
+                      <TableHead className="text-right">Cliques</TableHead>
                       <TableHead>Motivo</TableHead>
                       <TableHead>Quando</TableHead>
                     </TableRow>
@@ -482,6 +495,9 @@ export default function ManagerMarketingCampaign() {
                         <TableCell>{m.to_address || "-"}</TableCell>
                         <TableCell className="max-w-[280px] truncate">{m.subject || "-"}</TableCell>
                         <TableCell>{estadoDaMensagem(m)}</TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {m.status === "sent" ? cliquesDaMensagem(m) : "-"}
+                        </TableCell>
                         <TableCell className="max-w-[260px] truncate text-muted">
                           {m.error || "-"}
                         </TableCell>

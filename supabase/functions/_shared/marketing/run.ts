@@ -10,7 +10,15 @@ import { sendWhatsAppTemplate as sendWhatsAppReal } from "../whatsapp.ts";
 import { validateCanvas } from "./canvas.ts";
 import { custoPorMensagem, lerBaseDeCusto } from "./custo.ts";
 import { codigosDeCupom, contextoDaCampanha, cuponsInvalidos, docDaCampanha, montarEmailDoNo } from "./email-dados.ts";
-import { catalogoDoCanvas, lerNoWhatsApp, montarWhatsApp, problemasDoWhatsApp, templateDoNo } from "./whatsapp.ts";
+import { type LinkRastreado, rastrearEmail, rastrearWhatsApp } from "./rastreio.ts";
+import {
+  catalogoDoCanvas,
+  lerNoWhatsApp,
+  montarWhatsApp,
+  problemasDoWhatsApp,
+  templateDoNo,
+  type WhatsAppMontado,
+} from "./whatsapp.ts";
 import {
   advancesAfterDelivery,
   type Canvas,
@@ -75,6 +83,59 @@ export function cabecalhosDeDescadastro(supabaseUrl: string, token: string): Rec
     "List-Unsubscribe": `<${supabaseUrl.replace(/\/+$/, "")}/functions/v1/marketing-unsubscribe?t=${token}&c=email>`,
     "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
   };
+}
+
+type Rastreio = {
+  corpo: string;
+  whats: WhatsAppMontado | null;
+  links: LinkRastreado[];
+  trackCode: string | null;
+};
+
+/** Corpo e parâmetros com os links rastreados e, no e-mail, o pixel de abertura. */
+export function prepararRastreio(
+  canal: "email" | "whatsapp",
+  corpo: string,
+  whats: WhatsAppMontado | null,
+  base: string,
+  codigo?: () => string,
+): Rastreio {
+  if (!base) return { corpo, whats, links: [], trackCode: null };
+  if (canal === "email") {
+    const r = rastrearEmail(corpo, base, codigo);
+    return { corpo: r.html, whats, links: r.links, trackCode: r.trackCode };
+  }
+  if (!whats) return { corpo, whats, links: [], trackCode: null };
+  const r = rastrearWhatsApp(whats, base, codigo);
+  return { corpo: r.montado.texto, whats: r.montado, links: r.links, trackCode: null };
+}
+
+/**
+ * Grava os links rastreados da mensagem. Devolve se a mensagem pode sair rastreada: sem links não há
+ * o que gravar; sem a mensagem gravada ou com erro na gravação, o envio usa os links normais.
+ */
+export async function gravarLinks(
+  admin: Db,
+  campaignId: string,
+  messageId: string | null,
+  links: LinkRastreado[],
+): Promise<boolean> {
+  if (!messageId) return false;
+  if (links.length === 0) return true;
+  const { error } = await admin.from("marketing_link").insert(
+    links.map((l) => ({
+      code: l.code,
+      url: l.url,
+      position: l.position,
+      message_id: messageId,
+      campaign_id: campaignId,
+    })),
+  );
+  if (error) {
+    console.warn("[marketing] links rastreados não gravados; a mensagem sai com os links normais:", error.message);
+    return false;
+  }
+  return true;
 }
 
 export function actorJson(actor: Actor): Record<string, unknown> {
@@ -274,6 +335,12 @@ export async function runCampaign(
     const destinoReal =
       canal === "email" && testRecipient ? testRecipient : String(endereco ?? "");
 
+    // Rastreio só no que vai sair: o link passa por movepark.co/r/<código> e o e-mail leva o pixel
+    // de abertura (marketing-resultado-da-campanha.md § 4 e § 5).
+    const rastreio = decisao.status === "queued"
+      ? prepararRastreio(canal, corpo, whats, deps.siteUrl())
+      : { corpo, whats, links: [] as LinkRastreado[], trackCode: null as string | null };
+
     const { data: msg } = await admin
       .from("marketing_message")
       .insert({
@@ -285,17 +352,27 @@ export async function runCampaign(
         status: decisao.status,
         to_address: destinoReal,
         subject: assunto,
-        body: corpo,
+        body: rastreio.corpo,
         template_name: template,
         error: decisao.reason ?? null,
+        ...(rastreio.trackCode ? { track_code: rastreio.trackCode } : {}),
       })
       .select("id")
       .single();
+
+    // Sem os links gravados o /r/ não teria para onde levar: a mensagem sai com os links normais.
+    const rastreada = await gravarLinks(admin, campaignId, msg?.id ?? null, rastreio.links);
+    const corpoDoEnvio = rastreada ? rastreio.corpo : corpo;
+    const whatsDoEnvio = rastreada ? rastreio.whats : whats;
+    if (!rastreada && msg?.id && (rastreio.trackCode || rastreio.links.length > 0)) {
+      await admin.from("marketing_message").update({ body: corpo, track_code: null }).eq("id", msg.id);
+    }
 
     let resultado: DeliveryOutcome;
     if (decisao.status === "queued") {
       let ok = false;
       let erro: string | undefined;
+      // O id do provedor: wamid da Meta no WhatsApp, id da SES no e-mail.
       let wamid: string | undefined;
       if (canal === "email") {
         const res = await deps.sendEmail({
@@ -303,21 +380,23 @@ export async function runCampaign(
           to: destinoReal,
           replyTo,
           subject: assunto ?? "Movepark",
-          html: corpo,
+          html: corpoDoEnvio,
           headers: cabecalhosDeDescadastro(deps.supabaseUrl(), token),
         });
         ok = res.ok;
         erro = res.error;
+        // O id da SES liga o aviso de entrega (email_event) a esta mensagem.
+        wamid = res.providerId;
       } else {
         const res = await deps.sendWhatsAppTemplate({
           to: destinoReal,
           template: template ?? "",
-          headerParams: whats?.headerParams ?? [],
-          bodyParams: whats?.bodyParams ?? [],
-          buttonParams: whats?.buttonParams ?? [],
-          language: whats?.language,
-          headerNames: whats?.headerNames,
-          bodyNames: whats?.bodyNames,
+          headerParams: whatsDoEnvio?.headerParams ?? [],
+          bodyParams: whatsDoEnvio?.bodyParams ?? [],
+          buttonParams: whatsDoEnvio?.buttonParams ?? [],
+          language: whatsDoEnvio?.language,
+          headerNames: whatsDoEnvio?.headerNames,
+          bodyNames: whatsDoEnvio?.bodyNames,
         });
         ok = res.ok;
         erro = res.error;
@@ -332,7 +411,7 @@ export async function runCampaign(
           // Custo do momento do envio: o gasto passado não muda quando a base for atualizada. O
           // WhatsApp custa pela categoria do template na Meta.
           cost_brl: ok ? custoPorMensagem(canal, baseDeCusto, whats?.categoria) : null,
-          // O id da Meta liga o aviso de entrega (fase 2) a esta mensagem.
+          // O id do provedor liga o aviso de entrega (Meta ou SES) a esta mensagem.
           ...(wamid ? { provider_id: wamid } : {}),
         })
         .eq("id", msg?.id);

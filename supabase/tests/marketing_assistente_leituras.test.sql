@@ -1,10 +1,10 @@
 -- pgTAP: leituras agregadas do assistente de marketing (oportunidades, distribuição, tendência e
--- resultado de campanha). Migration 20261209110000_marketing_assistente_leituras.
+-- resultado de campanha, que saiu em 03/12/2026). Migration 20261209110000_marketing_assistente_leituras.
 -- Spec: docs/specs/assistente-marketing-proativo.md § 4.
 --   node scripts/pgtap-vivo.mjs supabase/tests/marketing_assistente_leituras.test.sql
 
 begin;
-select plan(14);
+select plan(10);
 
 -- As leituras travam em marketing_can_manage(). A Edge chama com a chave de serviço, e é assim que
 -- o teste se apresenta (mesmo recurso do marketing_mcp_base.test.sql).
@@ -100,22 +100,12 @@ select ok((select sum((p ->> 'abandonos')::int) >= 1
                   (select array[loc] from la_ctx)) -> 'serie') p),
           'a tendência conta o checkout vencido como abandono');
 
--- ── Resultado de campanha ──────────────────────────────────────────────────
-select is((public.marketing_campaign_result(
-            (select id from public.marketing_campaign where slug = 'la-teste'), 30) -> 'antes' ->> 'reservas')::int,
-          1, 'reservas pagas nos 30 dias antes da entrada');
-select is((public.marketing_campaign_result(
-            (select id from public.marketing_campaign where slug = 'la-teste'), 30) -> 'depois' ->> 'reservas')::int,
-          1, 'reservas pagas nos 30 dias depois da entrada');
-select is((public.marketing_campaign_result(
-            (select id from public.marketing_campaign where slug = 'la-teste'), 30) ->> 'mensagens_enviadas')::int,
-          1, 'mensagens enviadas da campanha');
+-- O resultado de campanha saiu daqui em 03/12/2026: a função antiga deu lugar a
+-- marketing_campaign_results, coberta por marketing_resultado_da_campanha.test.sql.
 
 -- ── Acesso ─────────────────────────────────────────────────────────────────
 select ok(not has_function_privilege('authenticated', 'public.marketing_breakdown(text, jsonb, uuid[])', 'execute'),
           'cliente logado não executa a distribuição');
-select ok(not has_function_privilege('anon', 'public.marketing_campaign_result(uuid, integer)', 'execute'),
-          'anônimo não executa o resultado de campanha');
 
 select * from finish();
 rollback;

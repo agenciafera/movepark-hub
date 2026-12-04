@@ -114,9 +114,23 @@ const STATUS_DA_MENSAGEM: Record<string, string> = {
 };
 
 /** O estado de uma mensagem da campanha. No WhatsApp, o aviso da Meta diz se chegou e se foi lida. */
-export function estadoDaMensagem(m: { channel: string; status: string; delivered_at?: string | null; read_at?: string | null }): string {
+export function estadoDaMensagem(m: {
+  channel: string;
+  status: string;
+  delivered_at?: string | null;
+  read_at?: string | null;
+  opened_at?: string | null;
+  provider_status?: string | null;
+}): string {
   if (m.channel === "whatsapp" && m.status === "sent") {
     if (m.read_at) return "Lida";
+    if (m.delivered_at) return "Entregue";
+  }
+  // E-mail: a SES diz se chegou ou voltou; o pixel diz se foi aberto (estimativa).
+  if (m.channel === "email" && m.status === "sent") {
+    if (m.provider_status === "bounced") return "Devolvido";
+    if (m.provider_status === "complaint") return "Marcado como spam";
+    if (m.opened_at) return "Aberto";
     if (m.delivered_at) return "Entregue";
   }
   return STATUS_DA_MENSAGEM[m.status] ?? m.status;

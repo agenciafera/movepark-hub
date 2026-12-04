@@ -130,8 +130,17 @@ export async function composeRawEmail(args: SendArgs): Promise<string> {
   return (info.message as Buffer).toString("utf-8");
 }
 
-/** Envia um e-mail via SMTP. Nunca lança; retorna {ok}. */
-export async function sendEmail(args: SendArgs): Promise<{ ok: boolean; error?: string }> {
+/**
+ * O id que a SES devolve na resposta do SMTP ("250 Ok <id>"). É o mesmo `mail.messageId` do aviso
+ * de entrega, então liga o `email_event` à mensagem de campanha (marketing-resultado-da-campanha.md § 6).
+ */
+export function idDaSes(resposta: string | undefined | null): string | undefined {
+  const m = /^250\s+Ok\s+(\S+)/i.exec(String(resposta ?? "").trim());
+  return m ? m[1] : undefined;
+}
+
+/** Envia um e-mail via SMTP. Nunca lança; retorna {ok} e, no envio de um destinatário, o id da SES. */
+export async function sendEmail(args: SendArgs): Promise<{ ok: boolean; error?: string; providerId?: string }> {
   // Um envio por destinatário: um endereço que falha não derruba os outros, e quem chama conta
   // os entregues um a um (resumo diário do parceiro).
   const destinos = (Array.isArray(args.to) ? args.to : [args.to]).map((d) => d.trim()).filter(Boolean);
@@ -159,8 +168,9 @@ export async function sendEmail(args: SendArgs): Promise<{ ok: boolean; error?: 
     auth: { user: username, pass: password },
   });
   try {
-    await transport.sendMail(mailOptions({ ...args, to: destinos[0] }));
-    return { ok: true };
+    const info = await transport.sendMail(mailOptions({ ...args, to: destinos[0] }));
+    const providerId = idDaSes((info as { response?: string } | undefined)?.response);
+    return providerId ? { ok: true, providerId } : { ok: true };
   } catch (e) {
     console.error("[smtp] erro:", e);
     return { ok: false, error: String(e) };

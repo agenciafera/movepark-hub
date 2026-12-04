@@ -316,7 +316,7 @@ export const MARKETING_TOOLS: MarketingToolDef[] = [
     name: "marketing_measure_campaign",
     scope: "marketing:read",
     description:
-      "Resultado de uma campanha: quantas pessoas entraram, mensagens enviadas, e reservas pagas e receita dessas pessoas nos N dias depois da entrada contra os N dias antes (padrão 30). É comparação, não prova: não há grupo de controle.",
+      "Resultado de uma campanha, igual à aba Resultado da tela. Engajamento (pessoas alcançadas, enviadas, entregues, abertas, clicaram, cliques, falharam, pendentes; no total e por canal; abertura de e-mail é estimativa, no WhatsApp é a lida) e reservas pagas pelo último toque: reserva paga da mesma empresa até window_days dias depois da mensagem (padrão 7, até 90), contando só a última campanha que tocou a pessoa. Traz receita, conversão (só janelas fechadas), clicaram e reservaram, receita com sinal (clicou ou usou o cupom da campanha), custo, desconto do cupom e saldo. Sem grupo de controle: é correlação, não prova.",
     inputSchema: obj({ campaign_id: UUID, window_days: INT }, ["campaign_id"]),
   },
   // ── Gravação ───────────────────────────────────────────────────────────────

@@ -144,12 +144,17 @@ Deno.test("calendário não consulta o banco e traz a janela", async () => {
   assertEquals(typeof r.datas[0]?.janela_de, "string");
 });
 
-Deno.test("resultado da campanha usa 30 dias por padrão", async () => {
-  const db = bancoFalso({ marketing_campaign_result: { executada: false } });
+Deno.test("resultado da campanha é o mesmo da tela, com janela de 7 dias por padrão", async () => {
+  const db = bancoFalso({ marketing_campaign_results: { resultado: {} } });
   await callMarketing(db, ator, "marketing_measure_campaign", { campaign_id: "c-1" }, semAviso);
   assertEquals(db.chamadas[0], {
-    fn: "marketing_campaign_result",
-    args: { p_campaign_id: "c-1", p_window_days: 30 },
+    fn: "marketing_campaign_results",
+    args: { p_campaign_id: "c-1", p_window_days: 7 },
+  });
+  await callMarketing(db, ator, "marketing_measure_campaign", { campaign_id: "c-1", window_days: 14 }, semAviso);
+  assertEquals(db.chamadas[1], {
+    fn: "marketing_campaign_results",
+    args: { p_campaign_id: "c-1", p_window_days: 14 },
   });
 });
 

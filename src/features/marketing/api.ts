@@ -22,6 +22,7 @@ import type { CampaignCanvas } from "./canvas.logic";
 import type { ResultadoDoTeste, Simulacao } from "./simulacao.logic";
 import type { Bloco } from "./emailBlocos.logic";
 import type { ModeloDeWhatsApp } from "./whatsappTemplates.logic";
+import { lerResultado, type ResultadoDaCampanha } from "./resultado.logic";
 
 export const marketingKeys = {
   all: ["marketing"] as const,
@@ -43,6 +44,7 @@ export const marketingKeys = {
   messages: (campaignId: string) => [...marketingKeys.all, "messages", campaignId] as const,
   dispatchConfig: () => [...marketingKeys.all, "dispatch-config"] as const,
   campaignCost: (id: string) => [...marketingKeys.all, "campaign-cost", id] as const,
+  campaignResults: (id: string) => [...marketingKeys.all, "campaign-results", id] as const,
   costOverview: () => [...marketingKeys.all, "cost-overview"] as const,
   emailModels: () => [...marketingKeys.all, "email-models"] as const,
   whatsappTemplates: () => [...marketingKeys.all, "whatsapp-templates"] as const,
@@ -671,6 +673,21 @@ export type CampaignCost = {
   whatsapp_falharam_na_meta?: number;
 };
 
+/**
+ * Aba Resultado: entrega, abertura, clique e reservas pagas pelo último toque em 7 dias. A mesma
+ * função da tool marketing_measure_campaign (docs/specs/marketing-resultado-da-campanha.md).
+ */
+export function useCampaignResults(campaignId: string) {
+  return useQuery({
+    queryKey: marketingKeys.campaignResults(campaignId),
+    enabled: Boolean(campaignId),
+    staleTime: 30_000,
+    queryFn: async (): Promise<ResultadoDaCampanha | null> =>
+      // Função de 20261211310000, fora do database.ts: mesma chamada sem tipo das RPCs auditadas.
+      lerResultado(await rpcAuditada("marketing_campaign_results", { p_campaign_id: campaignId, p_window_days: 7 })),
+  });
+}
+
 /** Quanto a campanha já gastou: soma do custo gravado em cada envio. */
 export function useCampaignCost(campaignId: string) {
   return useQuery({
@@ -842,7 +859,10 @@ export type MensagemDaCampanha = {
   created_at: string;
   delivered_at: string | null;
   read_at: string | null;
+  opened_at: string | null;
   provider_status: string | null;
+  /** Links rastreados da mensagem, com os cliques de cada um. */
+  marketing_link: Array<{ click_count: number | null }> | null;
 };
 
 export function useCampaignMessages(campaignId: string) {
@@ -851,10 +871,11 @@ export function useCampaignMessages(campaignId: string) {
     enabled: Boolean(campaignId),
     staleTime: 15_000,
     queryFn: async () => {
-      // delivered_at, read_at e provider_status são de 20261211250000, fora do database.ts (regenerar
-      // os tipos hoje reescreve o arquivo inteiro com outro gerador): a leitura vai sem tipo.
+      // delivered_at, read_at e provider_status são de 20261211250000; opened_at e marketing_link de
+      // 20261211310000. Fora do database.ts (regenerar os tipos hoje reescreve o arquivo inteiro com
+      // outro gerador): a leitura vai sem tipo.
       const colunas: string =
-        "id, channel, status, to_address, subject, error, sent_at, created_at, delivered_at, read_at, provider_status";
+        "id, channel, status, to_address, subject, error, sent_at, created_at, delivered_at, read_at, opened_at, provider_status, marketing_link(click_count)";
       const { data, error } = await supabase
         .from("marketing_message")
         .select(colunas)

@@ -157,7 +157,7 @@ entre registros" em `mcp.md`).
 | `marketing_get_breakdown` | `dimension`, `definition?`, `location_ids?` | A base de compradores, ou um segmento, dividida por aeroporto, tarifa, canal, origem do tráfego, pagamento, faixa de ticket ou dia da semana da entrada |
 | `marketing_get_trend` | `granularity?`, `from?`, `to?`, `location_ids?` | Compras, abandonos e receita por dia ou semana, até 20 períodos |
 | `marketing_get_calendar` | `days?` | Feriados nacionais e férias com a janela de envio (de 7 a 3 dias antes), calculados em código |
-| `marketing_measure_campaign` | `campaign_id`, `window_days?` | Reservas pagas e receita de quem entrou na campanha, N dias depois contra N dias antes. Comparação, não prova |
+| `marketing_measure_campaign` | `campaign_id`, `window_days?` (padrão 7, até 90) | Envio (alcançadas, entregues, abertas, clicaram, falharam, por canal) e reservas pagas da mesma empresa atribuídas pelo último toque na janela: receita, conversão de quem já passou da janela, clicaram e reservaram, custo e saldo. Sem grupo de controle. Ver [marketing-resultado-da-campanha.md](./marketing-resultado-da-campanha.md) |
 
 **Reserva do white-label fica de fora de toda leitura.** O contrato diz que o cliente do
 white-label é dado do parceiro ([reservas-wl-no-hub.md](./reservas-wl-no-hub.md) § 3.4). As tools

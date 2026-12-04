@@ -2,6 +2,7 @@ import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert";
 import { decodeBase64 } from "jsr:@std/encoding/base64";
 import {
   composeRawEmail,
+  idDaSes,
   pdfAttachment,
   siteUrl,
   tplApprovalInvite,
@@ -38,6 +39,15 @@ import {
 } from "./email.ts";
 import { DEFAULT_SITE_URL } from "./site.ts";
 import type { VoucherBooking } from "./voucher/fields.ts";
+
+Deno.test("idDaSes lê o id da resposta do SMTP da SES e ignora o resto", () => {
+  assertEquals(
+    idDaSes("250 Ok 0103019a2b3c4d5e-6f7a8b9c-0d1e-2f3a-4b5c-6d7e8f9a0b1c-000000"),
+    "0103019a2b3c4d5e-6f7a8b9c-0d1e-2f3a-4b5c-6d7e8f9a0b1c-000000",
+  );
+  assertEquals(idDaSes("250 2.0.0 OK queued"), undefined);
+  assertEquals(idDaSes(undefined), undefined);
+});
 
 Deno.test("siteUrl remove barra(s) final(is)", () => {
   Deno.env.set("PUBLIC_SITE_URL", "https://movepark.co//");

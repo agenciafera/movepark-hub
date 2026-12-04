@@ -108,7 +108,7 @@ aceitam `location_ids` para recortar por unidade.
 | `marketing_get_breakdown` | `dimension` (aeroporto, tarifa, canal, origem_trafego, pagamento, faixa_ticket, dia_semana_entrada), `definition` opcional, `location_ids` | `[{ valor, rotulo, pessoas, percentual }]` e o total | barras horizontais com quantidade e percentual |
 | `marketing_get_trend` | `granularity` (dia ou semana), `from`, `to`, `location_ids` | série com `compras`, `abandonos` e `receita` por período | gráfico de linha |
 | `marketing_get_calendar` | `days` (padrão 90) | datas com `nome`, `data`, `tipo` (feriado ou ferias), `janela_de` e `janela_ate` (de 7 a 3 dias antes) e `abre_em_dias` | linha do tempo |
-| `marketing_measure_campaign` | `campaign_id`, `window_days` (padrão 30) | `matriculados`, `mensagens_enviadas` (`marketing_message` enviada), reservas pagas e receita dos matriculados nos N dias depois da entrada e nos N dias antes, e a variação | barras de antes e depois, com a frase fixa "comparação, não prova: a ferramenta não tem grupo de controle" |
+| `marketing_measure_campaign` | `campaign_id`, `window_days` (padrão 7 desde 03/12/2026) | `engajamento` (entregues, abertas, clicaram, por canal) e `resultado` (reservas pagas atribuídas pelo último toque, receita, conversão, custo e saldo), com `regra` e `aviso`. A comparação de antes e depois saiu em 03/12/2026; ver [marketing-resultado-da-campanha.md](./marketing-resultado-da-campanha.md) | o placar da aba Resultado, com o aviso fixo de que não há grupo de controle |
 
 Detalhes:
 

@@ -547,10 +547,11 @@ export async function callMarketing(
       return { hoje, datas: calendario(hoje, num(a.days) ?? 90) };
     }
 
+    // A mesma função da aba Resultado da tela (marketing-resultado-da-campanha.md § 9).
     case "marketing_measure_campaign":
-      return await rpc(db, "marketing_campaign_result", {
+      return await rpc(db, "marketing_campaign_results", {
         p_campaign_id: String(a.campaign_id),
-        p_window_days: num(a.window_days) ?? 30,
+        p_window_days: num(a.window_days) ?? 7,
       });
 
     // ── Gravação ─────────────────────────────────────────────────────────────

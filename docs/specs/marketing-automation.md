@@ -91,7 +91,8 @@ Ferramenta de disparo em massa que nasce ligada manda e-mail para cliente real n
 D1 e D2):** toda a base tem e-mail e WhatsApp aceitos (opt-in da ferramenta antiga, migration
 `20261211200000`) e o cliente novo também nasce aceito, informado por uma linha no checkout. A
 Política de Privacidade v4 dá como base o legítimo interesse (art. 7º, IX), com saída na conta e no
-link de descadastro. Cada contato guarda de onde veio o sim (`consent_source`) e quando
+link de descadastro. A v5 (também de 03/12/2026) acrescenta que a Movepark mede entrega, abertura e
+clique dessas mensagens ([marketing-resultado-da-campanha.md](./marketing-resultado-da-campanha.md)). Cada contato guarda de onde veio o sim (`consent_source`) e quando
 (`consent_at`):
 
 | Origem | Como chega |
@@ -427,6 +428,15 @@ Leituras: `marketing_campaign_cost` (gasto, mensagens e média por mensagem da c
 `marketing_cost_overview` (mês, total, média por campanha e por mensagem). A previsão sai na
 simulação, no cartão de execução do assistente e na aba Mensagens; o gasto da operação, no painel de
 disparo da lista de campanhas. Para atualizar a cotação ou o preço, troque o JSON da base.
+
+### 7.9 Resultado da campanha (03/12/2026)
+
+A aba **Resultado** da campanha mostra entrega, abertura, clique e as reservas pagas atribuídas pelo
+último toque em 7 dias, com receita, conversão, custo e saldo. O link de cada mensagem passa por
+`movepark.co/r/<código>` (conta o clique e leva para a mesma página), o e-mail leva um pixel em
+`movepark.co/o/<código>` e a entrega do e-mail vem do aviso da SES pelo id da mensagem
+(`provider_id`). A leitura é `marketing_campaign_results`, que substituiu a comparação de antes e
+depois. Tudo em [marketing-resultado-da-campanha.md](./marketing-resultado-da-campanha.md).
 
 ### 7.4 Descadastro
 

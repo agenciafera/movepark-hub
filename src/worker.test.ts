@@ -4,6 +4,7 @@ import path from "node:path";
 import worker, {
   ROTAS_PRIVADAS,
   __resetCachesDoWorker,
+  ehRobo,
   ehRotaDeApp,
   ehRotaPrivada,
   normalizaBarraFinal,
@@ -1459,5 +1460,103 @@ describe("destino de estacionamento inexistente", () => {
     stubDestinos([]);
     const res = await worker.fetch(req("/estacionamentos/destino-que-nao-existe-xyz"), envDestino());
     expect(res.headers.get("Cache-Control")).toBe("no-store");
+  });
+});
+
+/** Link e pixel das mensagens de campanha (docs/specs/marketing-resultado-da-campanha.md § 4 e § 5). */
+describe("rastreio das mensagens de campanha", () => {
+  const NAVEGADOR =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
+  const envComBanco = () => ({ ...makeEnv({}), SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "anon" });
+
+  function stubRastreio(resposta: unknown, status = 200) {
+    const chamadas: Array<{ fn: string; body: unknown }> = [];
+    const spy = vi.fn(async (input: unknown, init?: RequestInit) => {
+      const alvo = input instanceof Request ? input.url : String(input);
+      const fn = alvo.split("/rest/v1/rpc/")[1];
+      if (!fn) throw new Error(`fetch inesperado no teste: ${alvo}`);
+      chamadas.push({ fn, body: JSON.parse(String(init?.body ?? "{}")) });
+      return new Response(JSON.stringify(resposta), { status, headers: { "Content-Type": "application/json" } });
+    });
+    vi.stubGlobal("fetch", spy);
+    return chamadas;
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("clique de gente conta e leva para a URL gravada", async () => {
+    const chamadas = stubRastreio("https://movepark.co/estacionamentos/aeroporto-curitiba/abbapark");
+    const res = await worker.fetch(req("/r/AbCdEfGh12", { "User-Agent": NAVEGADOR }, "movepark.co"), envComBanco());
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("https://movepark.co/estacionamentos/aeroporto-curitiba/abbapark");
+    expect(res.headers.get("Cache-Control")).toContain("no-store");
+    expect(res.headers.get("X-Robots-Tag")).toContain("noindex");
+    expect(chamadas).toEqual([{ fn: "marketing_link_click", body: { p_code: "AbCdEfGh12", p_count: true } }]);
+  });
+
+  it("a prévia do WhatsApp é redirecionada sem contar", async () => {
+    const chamadas = stubRastreio("https://movepark.co/x");
+    const res = await worker.fetch(req("/r/AbCdEfGh12", { "User-Agent": "WhatsApp/2.23.20.0 A" }, "movepark.co"), envComBanco());
+    expect(res.headers.get("Location")).toBe("https://movepark.co/x");
+    expect(chamadas[0]?.body).toEqual({ p_code: "AbCdEfGh12", p_count: false });
+  });
+
+  it("código desconhecido ou banco fora do ar vão para a home", async () => {
+    stubRastreio(null);
+    const desconhecido = await worker.fetch(req("/r/AbCdEfGh12", { "User-Agent": NAVEGADOR }, "movepark.co"), envComBanco());
+    expect(desconhecido.headers.get("Location")).toBe("https://movepark.co/");
+    stubRastreio({ message: "erro" }, 500);
+    const fora = await worker.fetch(req("/r/AbCdEfGh12", { "User-Agent": NAVEGADOR }, "movepark.co"), envComBanco());
+    expect(fora.status).toBe(302);
+    expect(fora.headers.get("Location")).toBe("https://movepark.co/");
+  });
+
+  it("destino que não é http(s) nunca vira redirecionamento", async () => {
+    stubRastreio("javascript:alert(1)");
+    const res = await worker.fetch(req("/r/AbCdEfGh12", { "User-Agent": NAVEGADOR }, "movepark.co"), envComBanco());
+    expect(res.headers.get("Location")).toBe("https://movepark.co/");
+  });
+
+  it("destino com quebra de linha vai para a home em vez de derrubar a resposta", async () => {
+    stubRastreio("https://movepark.co/a\r\nSet-Cookie: x=1");
+    const res = await worker.fetch(req("/r/AbCdEfGh12", { "User-Agent": NAVEGADOR }, "movepark.co"), envComBanco());
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("https://movepark.co/");
+  });
+
+  it("o pixel marca a abertura e devolve o GIF sem cache", async () => {
+    const chamadas = stubRastreio(true);
+    const res = await worker.fetch(
+      req("/o/AbCdEfGh12", { "User-Agent": "Mozilla/5.0 (via ggpht.com GoogleImageProxy)" }, "movepark.co"),
+      envComBanco(),
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("image/gif");
+    expect(res.headers.get("Cache-Control")).toContain("no-store");
+    expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(30);
+    expect(chamadas).toEqual([{ fn: "marketing_message_open", body: { p_code: "AbCdEfGh12", p_count: true } }]);
+  });
+
+  it("robô no pixel não chama o banco", async () => {
+    const chamadas = stubRastreio(true);
+    const res = await worker.fetch(req("/o/AbCdEfGh12", {}, "movepark.co"), envComBanco());
+    expect(res.status).toBe(200);
+    expect(chamadas).toEqual([]);
+  });
+
+  it("caminho parecido que não é código segue para o site", async () => {
+    stubRastreio("https://a.com");
+    const res = await worker.fetch(req("/r/curto", { "User-Agent": NAVEGADOR }, "movepark.co"), envComBanco());
+    expect(res.headers.get("Content-Type")).toContain("text/html");
+  });
+
+  it("reconhece robô pelo user agent e trata ausência como robô", () => {
+    expect(ehRobo("WhatsApp/2.23.20.0 A")).toBe(true);
+    expect(ehRobo("facebookexternalhit/1.1")).toBe(true);
+    expect(ehRobo("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)")).toBe(true);
+    expect(ehRobo("")).toBe(true);
+    expect(ehRobo(null)).toBe(true);
+    expect(ehRobo(NAVEGADOR)).toBe(false);
+    expect(ehRobo("Mozilla/5.0 (Windows NT 5.1; rv:11.0) Gecko Firefox/11.0 (via ggpht.com GoogleImageProxy)")).toBe(false);
   });
 });
