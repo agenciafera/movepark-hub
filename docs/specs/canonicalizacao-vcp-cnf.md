@@ -121,13 +121,20 @@ O guia republicado em 24/11 era o risco maior: o slug carrega a cabeça e, em qu
 outubro, ele levou 944 impressões dela na posição 11,5 ([ataque-cnf-bepark.md](./ataque-cnf-bepark.md)).
 Saiu da cabeça antes de o Google voltar a mostrá-lo nela.
 
-**Aberto: o corpo desse guia não foi auditado.** São 51 mil caracteres publicados em 24/11 que
-contradizem o resto da praça: a abertura fala em "20+ pátios" e o título em 12, cita pátios que não
-estão no mapa de Confins (Go2Park, SKY Park, uma "Garageinn CNF climatizada"), traz "estatísticas
-de roubo" e um "histórico de sinistros" sem fonte, e a primeira frase ainda abre com
-"Estacionamento no aeroporto de Confins custa a partir de R$ 25,00", número que não é o das donas
-(R$ 20,00). Precisa passar pela auditoria da skill `blogpost-seo-geo` contra as fichas, ou voltar a
-301 para a praça (`BLOG_RETIRED_TO_DESTINATION`), decisão que é de quem o republicou.
+**Corpo reescrito em 04/12/2026.** O texto de 24/11 (51 mil caracteres) contradizia o resto da
+praça: falava em "20+ pátios", citava pátios que não estão no mapa de Confins (SKY Park, uma
+"Garageinn CNF climatizada"), trazia "estatísticas de roubo" e "histórico de sinistros" sem fonte,
+abria com um preço que não era o das donas, mostrava 24 âncoras `<a name>` cruas na tela e tinha
+zero imagem no corpo (as quatro do repo eram placeholders de 3 KB). Foi reescrito do zero pela skill
+`blogpost-seo-geo` contra as fichas: os 12 pátios do mapa (o BePark, único parceiro, com preço do
+motor; os 11 lotes mapeados com o `researched_*` de 27/11) mais o oficial do BH Airport, conferido
+no site em 04/12, em tabelas de preço, nota do Google e distância do PostGIS. Quatro imagens novas
+do Higgsfield. A frase-chave do texto é "estacionamentos de Confins", fora da cabeça; o title
+continua sem ela (o `meta_title` encurtou para "Os 12 estacionamentos de Confins: preço, nota e
+distância", 57 caracteres). O analisador acusa "frase-chave no slug" porque o slug congelado é a
+cabeça, e esse vermelho fica por decisão: trocar a frase-chave pela cabeça desfaria esta seção.
+**O preço dos 11 lotes mapeados envelhece sem aviso**: entra na passada de frescor seguinte
+(a partir de 27/12/2026) junto da FAQ de destino.
 
 **Um sinal a acompanhar.** Na semana de 24/11 a 02/12 a praça caiu para 29,2 na cabeça (30
 impressões), e a dona de proximidade segurou 12,5 no celular. A janela é curta demais para dizer
