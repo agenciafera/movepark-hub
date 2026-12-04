@@ -592,4 +592,7 @@ dias com 286 criadas, 137 pagas, 142 expiradas e 7 canceladas.
   telefone verificado (§ 1.1). Corrigido na `20261211300000`. Por ordem do Kallef, as matrículas
   dessas 12 voltaram para o começo do fluxo (marca `rechamada` no `meta`) quando a pessoa ainda
   estava na regra: 11 voltaram (10 da Pare Seguro, 1 da Abbapark) e 1 ficou de fora porque a
-  viagem já tinha começado. As 11 receberam: 3 por WhatsApp e 8 por e-mail.
+  viagem já tinha começado. As 11 receberam: 3 por WhatsApp e 8 por e-mail. Em seguida, também por
+  ordem dele, voltaram as barradas pela regra de consentimento anterior à de 03/12 que ainda estavam
+  na regra: 4 da Pare Seguro, que receberam WhatsApp e e-mail. As outras duas ficaram de fora (uma
+  com a viagem já começada, outra que deixou de aparecer como abandono recente).
