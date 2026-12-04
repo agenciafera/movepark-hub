@@ -4,7 +4,7 @@
 --   node scripts/pgtap-vivo.mjs supabase/tests/marketing_resultado_da_campanha.test.sql
 
 begin;
-select plan(24);
+select plan(26);
 
 -- ── Preparo ──────────────────────────────────────────────────────────────────
 -- Duas unidades de empresas diferentes. Campanhas A e B da empresa 1, campanha C da empresa 2.
@@ -44,7 +44,7 @@ begin
   end loop;
 end $$;
 
--- Toques. rc1: A há 3 dias (clicou). rc2: A há 10 dias. rc3: A há 3 dias e B há 1 dia.
+-- Toques. rc1: B há 5 dias e A há 3 dias (clicou). rc2: A há 10 dias. rc3: A há 3 dias e B há 1 dia.
 -- rc4: A há 2 dias, comprou com o cupom da campanha sem clicar. Um e-mail de A falhou.
 insert into public.marketing_message (id, campaign_id, contact_id, node_id, channel, status, to_address,
                                       sent_at, cost_brl, provider_id, track_code)
@@ -55,6 +55,7 @@ from (values
   ('camp_a', 'rc2@ex.com', 'sent', interval '-10 days', 0.01, 'ses-rc-2', null),
   ('camp_a', 'rc3@ex.com', 'sent', interval '-3 days', 0.01, null, null),
   ('camp_b', 'rc3@ex.com', 'sent', interval '-1 day', 0.01, null, null),
+  ('camp_b', 'rc1@ex.com', 'sent', interval '-5 days', 0.01, null, null),
   ('camp_a', 'rc4@ex.com', 'sent', interval '-2 days', 0.01, null, null),
   ('camp_a', 'rc4@ex.com', 'failed', interval '-2 days', null, null, null),
   ('camp_c', 'rc2@ex.com', 'sent', interval '-1 day', 0.01, null, null)
@@ -142,7 +143,19 @@ select is((select r -> 'engajamento' ->> 'abertas' from rc_res)::int, 1, 'uma ab
 select is((select r -> 'engajamento' ->> 'falharam' from rc_res)::int, 1, 'uma falhou');
 
 select is((select (public.marketing_campaign_results((select v from rc where k = 'camp_b')) -> 'resultado' ->> 'reservas_atribuidas')::int),
-  1, 'B leva rc3, que tocou por último');
+  1, 'B leva rc3, que tocou por último (rc1 tocou B antes de A, então fica com A)');
+
+-- Migration 20261211310200: a conversão aparece quando a PRIMEIRA pessoa passa da janela.
+create temp table rc_b as
+  select public.marketing_campaign_results((select v from rc where k = 'camp_b')) as r;
+select ok((select (r ->> 'conversao_sai_em')::timestamptz between now() + interval '2 days' - interval '1 minute'
+                                                         and now() + interval '2 days' + interval '1 minute'
+           from rc_b),
+  'conversão de B sai quando fecha a janela de rc1 (5 dias atrás + 7), não a do envio mais recente');
+select ok((select (r ->> 'janela_aberta_ate')::timestamptz between now() + interval '6 days' - interval '1 minute'
+                                                          and now() + interval '6 days' + interval '1 minute'
+           from rc_b),
+  'janela_aberta_ate continua sendo o fim da janela do envio mais recente');
 
 -- ── 4. Permissões ───────────────────────────────────────────────────────────
 select ok(not has_function_privilege('anon', 'public.marketing_campaign_results(uuid, integer)', 'execute')

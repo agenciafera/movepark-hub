@@ -18,6 +18,8 @@ export type Engajamento = {
 export type ResultadoDaCampanha = {
   janela_dias: number;
   janela_aberta_ate: string | null;
+  /** Quando a primeira pessoa passa da janela e a conversão começa a aparecer. */
+  conversao_sai_em: string | null;
   engajamento: Engajamento & {
     por_canal: Partial<Record<"email" | "whatsapp", Partial<Engajamento>>>;
   };
@@ -56,7 +58,9 @@ export function deDe(parte: number, total: number): string {
 export function textoDaConversao(r: ResultadoDaCampanha): string {
   const fechadas = n(r.resultado.pessoas_com_janela_fechada);
   if (fechadas > 0) return deDe(n(r.resultado.pessoas_que_reservaram), fechadas);
-  if (r.janela_aberta_ate) return `Sai em ${dataCurta(r.janela_aberta_ate)}`;
+  // A conversão aparece quando a primeira pessoa passa da janela, não quando o último envio passa.
+  const saiEm = r.conversao_sai_em ?? r.janela_aberta_ate;
+  if (saiEm) return `Sai em ${dataCurta(saiEm)}`;
   return "Sem envio";
 }
 
@@ -106,6 +110,7 @@ export function lerResultado(bruto: unknown): ResultadoDaCampanha | null {
   return {
     janela_dias: n(b.janela_dias) || 7,
     janela_aberta_ate: typeof b.janela_aberta_ate === "string" ? b.janela_aberta_ate : null,
+    conversao_sai_em: typeof b.conversao_sai_em === "string" ? b.conversao_sai_em : null,
     engajamento: {
       ...eng(e),
       por_canal: {

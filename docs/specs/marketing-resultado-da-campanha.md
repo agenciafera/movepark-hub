@@ -114,6 +114,7 @@ Números devolvidos:
 | `desconto_cupom_brl` | desconto dado pelos cupons da campanha nas reservas atribuídas |
 | `saldo_brl` | `receita_com_sinal - custo_brl - desconto_cupom_brl` |
 | `janela_aberta_ate` | quando fecha a janela do envio mais recente |
+| `conversao_sai_em` | quando a primeira pessoa passa da janela (o menor "último envio para a pessoa" + N dias), que é quando `conversao` deixa de ser nula. É a data do "Sai em" da tela; nula quando já há janela fechada. Migration `20261211310200` (antes a tela usava `janela_aberta_ate` e dizia uma data mais tarde que a real) |
 
 O engajamento sai junto: alcançadas (pessoas), enviadas, entregues, abertas, clicaram, cliques,
 falharam, puladas, fora por bloqueio ou supressão e pendentes, no total e por canal.

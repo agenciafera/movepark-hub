@@ -72,6 +72,11 @@ describe("resultado da campanha", () => {
     expect(textoDaConversao(fechada)).toBe("3 de 20 (15%)");
   });
 
+  it("a data da conversão é a da primeira pessoa a passar da janela, não a do último envio", () => {
+    const r = lerResultado({ ...BRUTO, conversao_sai_em: "2026-12-09T20:12:17Z" })!;
+    expect(textoDaConversao(r)).toBe("Sai em 09/12");
+  });
+
   it("abertura separa e-mail (estimativa) de WhatsApp (lida) quando a campanha usa os dois", () => {
     expect(aberturaPorCanal(lerResultado(BRUTO)!)).toBe(
       "e-mail 60% (estimativa), WhatsApp 30% lidas",
