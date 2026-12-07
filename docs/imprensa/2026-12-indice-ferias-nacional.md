@@ -2,6 +2,8 @@
 
 > **Atividade:** [Conteúdo 71](https://app.clickup.com/t/17tn9e9gfhf) · **Spec:** [`docs/specs/plano-autoridade-backlinks.md`](../specs/plano-autoridade-backlinks.md) (§5.4) · **Página-fonte:** [movepark.co/blog/preco-estacionamento-aeroporto-ferias](https://movepark.co/blog/preco-estacionamento-aeroporto-ferias/)
 >
+> **Estado em 07/12/2026:** nada foi enviado. Guarulhos passou para a tabela de 01/12/2026 (diária R$ 83,00, 12 diárias R$ 502,00, 30 diárias R$ 528,00), que a página-fonte já usa desde 03/12; a nota, o gancho regional e a seção 4 foram trocados. A ordem por 30 diárias não mudou. Antes do envio de 10/12 (semana aprovada na rotina), reconferir Galeão, Cuiabá e Brasília na fonte (seção 4) e definir o porta-voz.
+>
 > **Estado em 24/11/2026:** a página-fonte está no ar e a nota está pronta, com os números de 24/11. Faltam duas coisas, as duas de quem envia: definir o porta-voz e a frase dele (seção 2.3) e enviar (seção 3). O prazo original da atividade era meados de novembro; a janela que sobra é de 25/11 a 12/12, antes de as redações fecharem as pautas de Natal. A pauta de Confins segue separada na [Conteúdo 56](2026-11-ferias-confins.md).
 
 ## 1. O que esta pauta entrega
@@ -41,8 +43,8 @@ O mês mais caro é o de Cuiabá: o estacionamento oficial cobra R$ 80,00 por di
 diárias somam R$ 2.400,00. Em seguida vêm Salvador (R$ 2.250,00), Fortaleza e Belém (R$ 2.100,00 cada).
 O mais barato é o Econômico do Terminal 1 do Galeão, no Rio, onde a tabela fecha o mês em R$ 400,00.
 
-**O que encarece é a falta de pacote.** Guarulhos tem uma das diárias de balcão mais altas da lista,
-R$ 79,00, mas a tabela trava o preço por faixa de dias, e o mês sai por R$ 505,00. Brasília cobra
+**O que encarece é a falta de pacote.** Guarulhos tem a diária de balcão mais alta da lista,
+R$ 83,00, mas a tabela trava o preço por faixa de dias, e o mês sai por R$ 528,00. Brasília cobra
 R$ 66,00 a diária no Bolsão B, sem pacote, e o mês chega a R$ 1.980,00. Os aeroportos que cobram a
 diária cheia todo dia (Cuiabá, Salvador, Fortaleza, Belém, Brasília e Confins) chegam a R$ 1.800,00 ou mais no
 mês; os que têm faixa para estadia longa (Galeão, Natal, Guarulhos, Florianópolis e Vitória) ficam entre
@@ -61,12 +63,12 @@ R$ 400,00 e R$ 670,00.
 | Viracopos (VCP) | Bolsão F | R$ 31,00 | R$ 372,00 | R$ 930,00 |
 | Vitória (VIX) | Standard | R$ 75,00 | R$ 500,00 | R$ 670,00 |
 | Florianópolis (FLN) | Standard | R$ 55,00 | R$ 420,00 | R$ 550,00 |
-| Guarulhos (GRU) | Standard | R$ 79,00 | R$ 480,00 | R$ 505,00 |
+| Guarulhos (GRU) | Standard | R$ 83,00 | R$ 502,00 | R$ 528,00 |
 | Natal (NAT) | Standard | R$ 55,00 | R$ 400,00 | R$ 450,00 |
 | Galeão (GIG) | Econômico Terminal 1 | R$ 79,00 | R$ 372,00 | R$ 400,00 |
 
-Fonte: tabela publicada pela concessionária ou pela operadora oficial, consultada em 24/11/2026. Em
-Recife, Fortaleza e Porto Alegre, a tabela não está publicada, e o valor é o de balcão que a Estapar
+Fonte: tabela publicada pela concessionária ou pela operadora oficial, consultada em 24/11/2026; em
+Guarulhos, a tabela de valores do GRU Airport de 01/12/2026. Em Recife, Fortaleza e Porto Alegre, a tabela não está publicada, e o valor é o de balcão que a Estapar
 informa no simulador de reserva no mesmo dia. Onde a tabela só publica a diária, o total é a diária
 vezes o número de dias. Ordenado pelo total de 30 diárias.
 
@@ -98,8 +100,8 @@ Precisa de uma pessoa real da Movepark, com nome e cargo, que aprove a frase. Su
 
 ### 2.4 Ganchos regionais (para a mensagem de cada praça)
 
-- **São Paulo e Guarulhos:** Guarulhos tem diária de R$ 79,00, mas o mês sai por R$ 505,00 no Standard.
-  A tabela do oficial não traz data na página (só o nome do arquivo, de dezembro de 2025).
+- **São Paulo e Guarulhos:** Guarulhos tem diária de R$ 83,00, mas o mês sai por R$ 528,00 no Standard,
+  pela tabela de valores do GRU Airport de 1º de dezembro de 2026.
 - **Campinas:** Viracopos tem a menor diária oficial da lista (R$ 31,00 no Bolsão F), mas sem pacote:
   o mês sai por R$ 930,00, mais que o dobro do Galeão.
 - **Curitiba:** o Afonso Pena não publica tabela de balcão; a Indigo mostra só "a partir de" com tarifa
@@ -152,7 +154,7 @@ Precisa de uma pessoa real da Movepark, com nome e cargo, que aprove a frase. Su
 ## 4. Antes de enviar (se passar de 05/12)
 
 1. Conferir de novo, na página oficial, os quatro números do título e do lead: Galeão (R$ 400,00),
-   Cuiabá (R$ 2.400,00), Guarulhos (R$ 505,00) e Brasília (R$ 1.980,00).
+   Cuiabá (R$ 2.400,00), Guarulhos (R$ 528,00, tabela de 01/12/2026) e Brasília (R$ 1.980,00).
 2. Se algum mudou, corrigir **primeiro o post** (por migration ou `execute_sql` com trava de md5 do
    `body_md`) e só depois a nota, trocando a data da consulta nos dois.
 3. Passar a nota pela skill `revisar-texto` depois da troca e procurar travessão.
@@ -229,7 +231,7 @@ antes de enviar: número de WhatsApp de redação muda.
 
 | Aeroporto | Fonte primária consultada em 24/11/2026 |
 | --- | --- |
-| Guarulhos | gru.com.br, página de estacionamento (tabela em imagem com data de arquivo 03/12/2025); operadora Indigo |
+| Guarulhos | gru.com.br, tabela de valores do GRU Airport de 01/12/2026, que substituiu a de 03/12/2025 lida em 24/11; operadora Indigo |
 | Galeão | riogaleao.com, página de estacionamento; operadora Estapar |
 | Viracopos | viracopos.com, página de estacionamento; reserva no Zul+ da Estapar |
 | Confins | bh-airport.com.br/pt-BR/parking |

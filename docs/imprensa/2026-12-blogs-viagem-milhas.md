@@ -2,6 +2,8 @@
 
 > **Atividade:** [Conteúdo 72](https://app.clickup.com/t/17tn9e9gfhh) · **Spec:** [`docs/specs/plano-autoridade-backlinks.md`](../specs/plano-autoridade-backlinks.md) (§5.4) · **Lista e status:** [`docs/specs/dados/blogs-viagem-milhas-2026-11-30.csv`](../specs/dados/blogs-viagem-milhas-2026-11-30.csv)
 >
+> **Estado em 07/12/2026:** o lote programado saiu em 02/12 (os 9 estão em Enviados). Nenhum blog respondeu até 07/12. O lote 3 (Pontos pra Voar, Let's Fly Away, Estevam Pelo Mundo, Alta Renda e Cumbicão) está rascunhado e espera aprovação; a proposta A passou a usar Guarulhos na tabela de 01/12 (R$ 83,00 a diária, R$ 528,00 o mês), como a página-fonte. Lembrete único no mesmo fio: lote 1 a partir de 08/12, lote 2 a partir de 09/12.
+>
 > **Estado em 01/12/2026:** primeiro lote enviado pelo Gmail de trabalho do Diego: Melhores Destinos, Aeroflap, 360meridianos e Esse Mundo é Nosso. O do Viaje na Viagem voltou, porque o endereço publicado no site não existe (seção 4.1). O segundo lote (Dicas de Viagem, Fui Ser Viajante, Quero Viajar Mais, Mala de Aventuras e Tô Pensando em Viajar) está programado para 02/12 às 08:00. Faltam 10 da lista, dois deles sem e-mail (AEROIN e Grupo Dicas). O link que vier entra em `docs/specs/dados/backlinks-controle.csv`.
 
 ## 1. O que a gente oferece
@@ -16,7 +18,7 @@ Nada é pago. O blog ganha conteúdo útil para o leitor dele, e o link é o cr�
 
 Regras que valem para toda mensagem:
 
-- **Só número que a página-fonte publica**, com a data da consulta (24/11/2026 no índice).
+- **Só número que a página-fonte publica**, com a data da consulta (24/11/2026 no índice; Guarulhos na tabela de 01/12/2026, que a página passou a usar em 03/12).
 - **Nada de promessa de transação** (ADR-009): sem "vaga garantida", sem cupom, sem "o mais barato".
 - **Aerovalet e Aeropark ficam fora**: estão saindo do Hub. Lote mapeado sem contrato também (ADR-010).
 - **Nunca oferecer dinheiro, permuta ou publi.** Se o blog responder com tabela de preço, agradecer e registrar `status = cobra` na planilha. Compra é com a seção 4 da spec, pelo WhitePress, e não por aqui.
@@ -86,10 +88,11 @@ Uma mensagem por blog, assinada por uma pessoa com nome. A primeira frase cita o
 > Sou [nome], da Movepark, plataforma de reserva de estacionamento perto de aeroporto. Li o seu post
 > "[título do post]" e acho que um levantamento nosso pode ajudar a atualizar ele.
 >
-> Em 24 de novembro consultamos a tabela do estacionamento oficial de 25 aeroportos, sempre na página da
-> concessionária. Deixar o carro 30 dias vai de R$ 400,00 no Galeão a R$ 2.400,00 em Cuiabá. Guarulhos
-> tem diária de R$ 79,00, mas o mês sai por R$ 505,00 porque a tabela tem pacote. E em 14 dos 25 aeroportos
-> a tabela de balcão não aparece na página oficial.
+> Consultamos a tabela do estacionamento oficial de 25 aeroportos, sempre na página da concessionária
+> (em 24 de novembro; Guarulhos, na tabela nova de 1º de dezembro). Deixar o carro 30 dias vai de
+> R$ 400,00 no Galeão a R$ 2.400,00 em Cuiabá. Guarulhos tem a diária mais alta, R$ 83,00, mas o mês sai
+> por R$ 528,00 porque a tabela tem pacote. E em 14 dos 25 aeroportos a tabela de balcão não aparece na
+> página oficial.
 >
 > A tabela é livre para usar. Só pedimos o crédito com link para a página do levantamento, onde estão o
 > método e a fonte de cada número: https://movepark.co/blog/preco-estacionamento-aeroporto-ferias/
@@ -170,11 +173,11 @@ calculadora, com data."
 | 01/12/2026 | Aeroflap | A (notícia, gancho no Piso Econômico de Salvador) | enviado ao e-mail comercial, pedindo encaminhamento à redação |
 | 01/12/2026 | 360meridianos | B (Confins) | enviado |
 | 01/12/2026 | Esse Mundo é Nosso | B (Guarulhos) | enviado. A conta já recebeu deles mídia kit (2020) e proposta de publieditorial (2023), então a resposta pode vir com preço |
-| 02/12/2026, 08:00 | Dicas de Viagem | A + B (post das 13 opções em Guarulhos) | programado no Gmail |
-| 02/12/2026, 08:00 | Fui Ser Viajante | A (gancho no Galeão, guia do Santos Dumont) | programado no Gmail |
-| 02/12/2026, 08:00 | Quero Viajar Mais | B (post de aluguel de carro em Guarulhos) | programado no Gmail |
-| 02/12/2026, 08:00 | Mala de Aventuras | A + B (post de estacionamento em Guarulhos) | programado no Gmail. A conta já tinha contato com eles |
-| 02/12/2026, 08:00 | Tô Pensando em Viajar | A + B (post de estacionamento em Guarulhos) | programado no Gmail |
+| 02/12/2026, 08:00 | Dicas de Viagem | A + B (post das 13 opções em Guarulhos) | programado no Gmail; saiu em 02/12 |
+| 02/12/2026, 08:00 | Fui Ser Viajante | A (gancho no Galeão, guia do Santos Dumont) | programado no Gmail; saiu em 02/12 |
+| 02/12/2026, 08:00 | Quero Viajar Mais | B (post de aluguel de carro em Guarulhos) | programado no Gmail; saiu em 02/12 |
+| 02/12/2026, 08:00 | Mala de Aventuras | A + B (post de estacionamento em Guarulhos) | programado no Gmail; saiu em 02/12. A conta já tinha contato com eles |
+| 02/12/2026, 08:00 | Tô Pensando em Viajar | A + B (post de estacionamento em Guarulhos) | programado no Gmail; saiu em 02/12 |
 
 O segundo lote saiu pelo "Programar envio" do Gmail, com o horário de Brasília: fica na pasta
 Programados até a hora e pode ser cancelado lá. O Grupo Dicas, oitavo da lista, só tem Instagram e
