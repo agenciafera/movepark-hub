@@ -2,14 +2,16 @@
 -- Busca geral (telefone, e-mail, reserva, pedido do site, nome), vínculo da conversa e privilégios.
 
 begin;
-select plan(19);
+select plan(20);
 
 do $$
 declare v_company uuid; v_a uuid; v_b uuid; v_c uuid;
 begin
   select id into v_company from public.company order by created_at limit 1;
-  insert into public.wl_booking(company_id, wl_order_id, wl_order_number, status, customer_name, customer_email, customer_phone)
-    values (v_company, -910001, '991207-0001', 'confirmed', 'Cliente Teste Inbox', 'Inbox.Teste@Exemplo.com', '+55 (11) 97777-0001')
+  insert into public.wl_booking(company_id, wl_order_id, wl_order_number, status, customer_name, customer_email, customer_phone,
+                                total_cents, paid_total_cents)
+    values (v_company, -910001, '991207-0001', 'confirmed', 'Cliente Teste Inbox', 'Inbox.Teste@Exemplo.com', '+55 (11) 97777-0001',
+            18000, 17000)
     returning id into v_a;
   -- O mesmo número de pedido em outra reserva (o número do site se repete entre empresas).
   insert into public.wl_booking(company_id, wl_order_id, wl_order_number, status, customer_name, customer_email, customer_phone)
@@ -63,6 +65,11 @@ select is(public.inbox_thread_link_add('t-inbox', 'reserva', 'MP-ZZZZZZ', 'equip
 select is((select count(*)::int from jsonb_array_elements(public.inbox_thread_customer('t-inbox', null) -> 'reservas') r
             where r ->> 'id' in (current_setting('test.a'), current_setting('test.c'))),
   2, 'a conversa traz as reservas do e-mail e da reserva vinculada');
+
+select is((select (r -> 'detalhes' ->> 'pago')::numeric
+             from jsonb_array_elements(public.inbox_thread_customer('t-inbox', null) -> 'reservas') r
+            where r ->> 'id' = current_setting('test.a')),
+  170.00::numeric, 'a reserva traz o que foi pago, em reais');
 
 -- ── desfazer ────────────────────────────────────────────────────────────────
 select ok(public.inbox_thread_link_remove('t-inbox',

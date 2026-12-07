@@ -81,6 +81,12 @@ telefone do WhatsApp, então a equipe não via nada.
   e-mail, pelo telefone; **Vincular esta** liga uma reserva só. O X ao lado do vínculo desfaz.
 - **Detalhes** abre a reserva num popup (as ações, para a do Hub; o resumo, para a do site) e
   **Abrir** leva à tela da reserva em outra aba.
+- **O que ajuda a decidir** (07/12/2026): a lista mostra plano, total, pago (com a forma) e
+  estorno, e até quando a reserva cancela grátis; o popup abre isso linha a linha (diárias,
+  plano, serviços, cupom, juros, pela mesma conta da tela da reserva), os benefícios que o plano
+  dá e os que não dá, e placa, veículo, passageiros, voo, entrada e saída no pátio, proteção de
+  voo já usada e, na do site, a presença marcada. Vem no campo `detalhes` de
+  `inbox_booking_rows` (`20261211380000`); a conta está em `resumoDaReserva`.
 - Até 07/12/2026 a conversa usava `inbox_bookings_for_phone` (só Hub, só telefone), apagada pela
   `20261211360000`.
 
@@ -126,7 +132,8 @@ ligado, sem grant para `anon`/`authenticated`), índices de telefone e e-mail em
 `inbox_thread_link_add` e `inbox_thread_link_remove`, todas só `service_role` (a `mia-inbox`
 confere `hub_admin` antes). `20261211360000` apaga `inbox_bookings_for_phone`;
 `20261211370000` impede a pista automática de trocar a origem de um vínculo. pgTAP
-`inbox_cliente.test.sql` (19).
+`inbox_cliente.test.sql` (20). `20261211380000` acrescenta o campo `detalhes` (dinheiro,
+plano, benefícios, carro e pátio) às reservas da conversa.
 
 ## Código
 

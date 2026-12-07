@@ -6,6 +6,8 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
+import type { PriceBreakdownLike } from "@/features/bookings/bookingMoney.logic";
+import type { FareBenefitKey } from "@/lib/fares";
 
 /**
  * Caixa de entrada das conversas da Mia.
@@ -74,6 +76,45 @@ export type ReservaDaConversa = {
   por_telefone: boolean;
   por_email: boolean;
   por_vinculo: boolean;
+  /** O que ajuda o atendente a decidir: dinheiro, plano, benefícios, carro e pátio. Ausente em backend antigo. */
+  detalhes?: DetalhesDaReserva | null;
+};
+
+/** Item gravado pelo espelho do site do parceiro. */
+export type ItemDoSite = {
+  product_name?: string | null;
+  product_slug?: string | null;
+  quantity: number;
+  unit_price: number;
+  is_spot?: boolean;
+};
+
+/**
+ * Montado pela `inbox_booking_rows`. Valores em reais. Hub: `price_breakdown` e pagamentos (a
+ * compra e o que foi pago depois, como troca de data e upgrade). Site: itens, total e pago.
+ */
+export type DetalhesDaReserva = {
+  total?: number | null;
+  pago?: number | null;
+  estornado?: number | null;
+  /** Hub: "pix" ou "card". Site: o nome do meio de pagamento como o site grava. */
+  forma?: string | null;
+  parcelas?: number | null;
+  cobrado_na_compra?: number | null;
+  price_breakdown?: PriceBreakdownLike | null;
+  itens?: ItemDoSite[] | null;
+  beneficios?: Partial<Record<FareBenefitKey, boolean>> | null;
+  cancelar_ate?: string | null;
+  placa?: string | null;
+  veiculo?: string | null;
+  passageiros?: number | null;
+  pcd?: boolean | null;
+  voo?: string | null;
+  entrou_em?: string | null;
+  saiu_em?: string | null;
+  protecao_usada?: number | null;
+  /** Só no site: "compareceu", "no_show" ou "pendente". */
+  presenca?: string | null;
 };
 
 /** O elo guardado entre a conversa e um cadastro: reserva, e-mail ou outro telefone. */

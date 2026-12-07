@@ -1,3 +1,7 @@
+import { buildMoneyBreakdown } from "@/features/bookings/bookingMoney.logic";
+import { attendanceLabel, wlPaymentMethodLabel } from "@/features/wl-bookings/wlBooking.logic";
+import { FARE_BENEFIT_LABELS, FARE_TIER_LABEL, type FareTier } from "@/lib/fares";
+import { formatDateTime } from "@/lib/format";
 import type { ClienteAchado, ReservaDaConversa, VinculoDaConversa } from "./api";
 
 /**
@@ -96,5 +100,114 @@ export function acoesDaReserva(e: EntradaDasAcoes) {
     estornar: e.hubAdmin && e.temEstornavel,
     protecaoDeVoo: e.protecaoDeVoo && (e.status === "confirmed" || e.status === "checked_in"),
     voucher: e.voucher,
+  };
+}
+
+export type ResumoDaReserva = {
+  /** Plano do Hub (Básica, Flex, Superflex). A reserva do site não tem plano. */
+  plano: string | null;
+  /** O que foi vendido, linha a linha, com desconto e juros. */
+  linhas: { rotulo: string; valor: number }[];
+  total: number | null;
+  pago: number | null;
+  /** Só quando houve estorno. */
+  estornado: number | null;
+  forma: string | null;
+  /** O prazo do cancelamento grátis, enquanto a reserva ainda pode ser cancelada. */
+  cancelamento: { texto: string; tom: "ok" | "aviso" } | null;
+  beneficios: { rotulo: string; tem: boolean }[];
+  fatos: { rotulo: string; valor: string }[];
+};
+
+const ATIVA = ["pending", "confirmed"];
+
+function formaDoPagamento(r: ReservaDaConversa): string | null {
+  const d = r.detalhes;
+  if (!d?.forma) return null;
+  if (r.tipo === "site") return wlPaymentMethodLabel(d.forma);
+  if (d.forma === "pix") return "PIX";
+  if (d.forma === "card") return d.parcelas && d.parcelas > 1 ? `Cartão em ${d.parcelas}x` : "Cartão à vista";
+  return d.forma;
+}
+
+/**
+ * Tudo que ajuda o atendente a decidir, numa reserva da conversa: quanto custou e quanto foi pago,
+ * o plano e o que ele dá, até quando cancela grátis, o carro e se já entrou no pátio. As linhas
+ * de dinheiro do Hub saem da mesma conta da tela da reserva (`buildMoneyBreakdown`).
+ */
+export function resumoDaReserva(r: ReservaDaConversa, agora = new Date()): ResumoDaReserva {
+  const d = r.detalhes ?? {};
+  const total = d.total ?? null;
+  const pago = d.pago ?? null;
+  const linhas: ResumoDaReserva["linhas"] = [];
+
+  if (r.tipo === "hub" && total != null) {
+    for (const l of buildMoneyBreakdown(d.price_breakdown ?? null, total, null).customer.lines) {
+      linhas.push({ rotulo: l.label, valor: l.cents / 100 });
+    }
+    const juros = Math.round(((d.cobrado_na_compra ?? 0) - total) * 100) / 100;
+    if (juros > 0) linhas.push({ rotulo: "Juros do parcelamento", valor: juros });
+  }
+  if (r.tipo === "site") {
+    let soma = 0;
+    for (const it of d.itens ?? []) {
+      const valor = it.unit_price * it.quantity;
+      soma += valor;
+      const nome = it.product_name ?? it.product_slug ?? "Item";
+      linhas.push({ rotulo: it.quantity > 1 ? `${nome} × ${it.quantity}` : nome, valor });
+    }
+    const diferenca = Math.round(((pago ?? total ?? soma) - soma) * 100) / 100;
+    if (linhas.length && diferenca !== 0) {
+      linhas.push({ rotulo: diferenca < 0 ? "Desconto no site" : "Acréscimo no site", valor: diferenca });
+    }
+  }
+
+  let cancelamento: ResumoDaReserva["cancelamento"] = null;
+  if (r.tipo === "hub" && ATIVA.includes(r.status)) {
+    if (d.cancelar_ate) {
+      cancelamento =
+        new Date(d.cancelar_ate).getTime() > agora.getTime()
+          ? { texto: `Cancela grátis até ${formatDateTime(d.cancelar_ate)}`, tom: "ok" }
+          : { texto: `O cancelamento grátis acabou em ${formatDateTime(d.cancelar_ate)}`, tom: "aviso" };
+    } else if (d.beneficios) {
+      cancelamento = { texto: "O plano não tem cancelamento grátis", tom: "aviso" };
+    }
+  }
+
+  const beneficios =
+    r.tipo === "hub" && d.beneficios
+      ? FARE_BENEFIT_LABELS.filter((b) => b.key !== "email_confirmation").map((b) => ({
+          rotulo: b.label,
+          tem: d.beneficios?.[b.key] === true,
+        }))
+      : [];
+
+  const fatos: ResumoDaReserva["fatos"] = [];
+  const fato = (rotulo: string, valor: string | null | undefined) => {
+    if (valor) fatos.push({ rotulo, valor });
+  };
+  fato("Placa", d.placa);
+  fato("Veículo", d.veiculo);
+  fato("Passageiros", d.passageiros ? String(d.passageiros) : null);
+  fato("PCD", d.pcd ? "Sim" : null);
+  fato("Voo", d.voo);
+  if (r.tipo === "hub") {
+    fato("Entrada", d.entrou_em ? formatDateTime(d.entrou_em) : ATIVA.includes(r.status) ? "Ainda não entrou" : null);
+    fato("Saída", d.saiu_em ? formatDateTime(d.saiu_em) : null);
+    fato("Proteção de voo", d.protecao_usada ? `Usada ${d.protecao_usada === 1 ? "1 vez" : `${d.protecao_usada} vezes`}` : null);
+  } else {
+    fato("Presença", d.presenca ? attendanceLabel(d.presenca) : null);
+  }
+
+  return {
+    plano: r.tipo === "hub" && r.fare_tier ? (FARE_TIER_LABEL[r.fare_tier as FareTier] ?? r.fare_tier) : null,
+    linhas,
+    total,
+    pago,
+    estornado: d.estornado && d.estornado > 0 ? d.estornado : null,
+    forma: formaDoPagamento(r),
+    cancelamento,
+    beneficios,
+    fatos,
   };
 }

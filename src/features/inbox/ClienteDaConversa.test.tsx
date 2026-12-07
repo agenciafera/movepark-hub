@@ -66,4 +66,25 @@ describe("cliente da conversa", () => {
     fireEvent.click(screen.getByRole("button", { name: /Buscar cliente/ }));
     expect(screen.getByText("Digite pelo menos 3 letras.")).toBeTruthy();
   });
+
+  it("mostra valores na lista e o resumo para decidir no detalhe", () => {
+    const comValores: ReservaDaConversa = {
+      ...site,
+      detalhes: {
+        total: 183.6,
+        pago: 183.6,
+        forma: "Cartão de crédito - Pagarme V5",
+        itens: [{ product_name: "Vaga avulsa", quantity: 1, unit_price: 183.6 }],
+        placa: "ABC-1D23",
+      },
+    };
+    renderWithProviders(
+      <ClienteDaConversa threadId="t1" reservas={[comValores]} vinculos={[]} codigoDoChamado={null} />,
+    );
+    expect(screen.getByTestId("linha-de-valores").textContent).toMatch(/Total R\$\s?183,60 · Pago R\$\s?183,60 \(Cartão de crédito\)/);
+    fireEvent.click(screen.getByRole("button", { name: "Detalhes" }));
+    const resumo = screen.getByTestId("resumo-para-decidir");
+    expect(resumo.textContent).toContain("Vaga avulsa");
+    expect(resumo.textContent).toContain("ABC-1D23");
+  });
 });

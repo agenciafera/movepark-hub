@@ -8,6 +8,7 @@ import {
   ordenarReservas,
   origemDaReserva,
   reservaEmFoco,
+  resumoDaReserva,
   rotuloDoVinculo,
   vinculoDaReserva,
   vinculoDoCliente,
@@ -134,5 +135,106 @@ describe("cliente da conversa", () => {
     expect(vinculoDoCliente(c)).toEqual({ tipo: "email", valor: "f@x.com" });
     expect(vinculoDoCliente({ ...c, email: null })).toEqual({ tipo: "telefone", valor: "+5519997430240" });
     expect(vinculoDoCliente({ ...c, email: null, telefone: null })).toBeNull();
+  });
+});
+
+describe("resumoDaReserva", () => {
+  const agora = new Date("2026-12-07T12:00:00Z");
+  const hub = (over: Partial<NonNullable<ReservaDaConversa["detalhes"]>> = {}, status = "confirmed") =>
+    r("MP-BE8913", 0, {
+      status,
+      detalhes: {
+        total: 100.1,
+        pago: 100.1,
+        estornado: 0,
+        forma: "card",
+        parcelas: 3,
+        cobrado_na_compra: 104,
+        price_breakdown: {
+          days: 8,
+          line_items: [
+            { kind: "parking", name: "uncovered", quantity: 1, subtotal: 87.2 },
+            { kind: "fare", name: "Flex", tier: "flex", quantity: 1, subtotal: 12.9 },
+          ],
+        },
+        beneficios: { free_cancellation: true, date_change: true, flight_delay_protection: false },
+        cancelar_ate: "2026-12-08T09:30:00Z",
+        placa: "RMS-7F97",
+        passageiros: 2,
+        entrou_em: null,
+        ...over,
+      },
+    });
+
+  it("o Hub mostra diárias, plano e juros, com a conta da tela da reserva", () => {
+    const x = resumoDaReserva(hub(), agora);
+    expect(x.plano).toBe("Flex");
+    expect(x.linhas).toEqual([
+      { rotulo: "Estacionamento (8 diárias)", valor: 87.2 },
+      { rotulo: "Plano Flex", valor: 12.9 },
+      { rotulo: "Juros do parcelamento", valor: 3.9 },
+    ]);
+    expect(x.forma).toBe("Cartão em 3x");
+    expect(x.estornado).toBeNull();
+  });
+
+  it("estorno aparece só quando houve", () => {
+    expect(resumoDaReserva(hub({ estornado: 305.3 }), agora).estornado).toBe(305.3);
+  });
+
+  it("diz até quando cancela grátis, e avisa quando o prazo acabou", () => {
+    expect(resumoDaReserva(hub(), agora).cancelamento?.tom).toBe("ok");
+    const fora = resumoDaReserva(hub({ cancelar_ate: "2026-12-07T09:30:00Z" }), agora).cancelamento;
+    expect(fora?.tom).toBe("aviso");
+    expect(fora?.texto).toMatch(/acabou/);
+    expect(resumoDaReserva(hub({ cancelar_ate: null }), agora).cancelamento?.texto).toBe(
+      "O plano não tem cancelamento grátis",
+    );
+    expect(resumoDaReserva(hub({}, "cancelled"), agora).cancelamento).toBeNull();
+  });
+
+  it("lista o que o plano dá e o que não dá", () => {
+    const b = resumoDaReserva(hub(), agora).beneficios;
+    expect(b).toContainEqual({ rotulo: "Alteração de data/horário", tem: true });
+    expect(b).toContainEqual({ rotulo: "Proteção de voo: atraso ou cancelamento", tem: false });
+    expect(b.some((x) => x.rotulo === "Confirmação por e-mail")).toBe(false);
+  });
+
+  it("traz placa, passageiros e se o carro já entrou", () => {
+    const f = resumoDaReserva(hub(), agora).fatos;
+    expect(f).toContainEqual({ rotulo: "Placa", valor: "RMS-7F97" });
+    expect(f).toContainEqual({ rotulo: "Passageiros", valor: "2" });
+    expect(f).toContainEqual({ rotulo: "Entrada", valor: "Ainda não entrou" });
+  });
+
+  it("a do site mostra os itens, o desconto e a forma de pagamento, sem plano", () => {
+    const x = resumoDaReserva(
+      r("261129-0013", 0, {
+        tipo: "site",
+        fare_tier: null,
+        detalhes: {
+          total: 183.6,
+          pago: 170,
+          forma: "Cartão de crédito - Pagarme V5",
+          itens: [{ product_name: "Vaga avulsa", quantity: 1, unit_price: 183.6 }],
+          presenca: "compareceu",
+        },
+      }),
+      agora,
+    );
+    expect(x.plano).toBeNull();
+    expect(x.linhas).toEqual([
+      { rotulo: "Vaga avulsa", valor: 183.6 },
+      { rotulo: "Desconto no site", valor: -13.6 },
+    ]);
+    expect(x.forma).toBe("Cartão de crédito");
+    expect(x.beneficios).toEqual([]);
+    expect(x.fatos).toContainEqual({ rotulo: "Presença", valor: "Compareceu" });
+  });
+
+  it("backend antigo, sem detalhes, não quebra", () => {
+    const x = resumoDaReserva(r("MP-AAA111"), agora);
+    expect(x.linhas).toEqual([]);
+    expect(x.total).toBeNull();
   });
 });

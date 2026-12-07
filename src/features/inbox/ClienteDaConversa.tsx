@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
-import { ArrowSquareOut, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { ArrowSquareOut, Check, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { useAuth } from "@/auth/context";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -30,7 +30,7 @@ import { RefundPaymentDialog } from "@/features/bookings/RefundPaymentDialog";
 import { canRefundPayment, isLastLiveBookingPayment } from "@/features/bookings/refundPayment.logic";
 import { upgradeTargets } from "@/features/bookings/staffChange.logic";
 import { wlBookingStatusLabel, wlBookingStatusTone } from "@/features/wl-bookings/wlBooking.logic";
-import { formatDateTime } from "@/lib/format";
+import { formatBRL, formatDateTime } from "@/lib/format";
 import type { BookingStatus } from "@/types/domain";
 import {
   useBuscarCliente,
@@ -49,6 +49,7 @@ import {
   ordenarReservas,
   origemDaReserva,
   reservaEmFoco,
+  resumoDaReserva,
   rotuloDoVinculo,
   vinculoDaReserva,
   vinculoDoCliente,
@@ -152,6 +153,7 @@ export function ClienteDaConversa({
                 </span>
                 {origemDaReserva(r) && <span className="text-muted"> · {origemDaReserva(r)}</span>}
               </p>
+              <LinhaDeValores r={r} />
               <div className="flex gap-1.5">
                 <Button size="sm" variant="secondary" onClick={() => setDetalhe(r)}>
                   Detalhes
@@ -182,12 +184,120 @@ export function ClienteDaConversa({
               </DialogDescription>
             )}
           </DialogHeader>
+          {detalhe && <ResumoParaDecidir r={detalhe} />}
           {detalhe?.tipo === "hub" && <AcoesDaReserva key={detalhe.code} code={detalhe.code} />}
           {detalhe?.tipo === "site" && <ResumoDaReservaDoSite r={detalhe} />}
         </DialogContent>
       </Dialog>
 
       <BuscaDeCliente threadId={threadId} aberto={buscando} onFechar={() => setBuscando(false)} />
+    </div>
+  );
+}
+
+/** Na lista: plano, total, pago e o prazo de cancelamento, numa olhada. */
+function LinhaDeValores({ r }: { r: ReservaDaConversa }) {
+  const x = resumoDaReserva(r);
+  const partes = [
+    x.plano ? `Plano ${x.plano}` : null,
+    x.total != null ? `Total ${formatBRL(x.total)}` : null,
+    x.pago != null ? `Pago ${formatBRL(x.pago)}${x.forma ? ` (${x.forma})` : ""}` : null,
+  ].filter(Boolean);
+  if (!partes.length && !x.estornado && !x.cancelamento) return null;
+  return (
+    <p className="text-caption text-body" data-testid="linha-de-valores">
+      {partes.join(" · ")}
+      {x.estornado ? <span className="text-error"> · Estornado {formatBRL(x.estornado)}</span> : null}
+      {x.cancelamento ? (
+        <>
+          <br />
+          <span className={x.cancelamento.tom === "ok" ? "text-success" : "text-warning"}>
+            {x.cancelamento.texto}
+          </span>
+        </>
+      ) : null}
+    </p>
+  );
+}
+
+/**
+ * No popup: o que ajuda o atendente a decidir. Dinheiro linha a linha, o que o plano dá e o que
+ * não dá, o prazo do cancelamento grátis, o carro e o pátio.
+ */
+function ResumoParaDecidir({ r }: { r: ReservaDaConversa }) {
+  const x = resumoDaReserva(r);
+  return (
+    <div className="flex flex-col gap-3 text-body-sm" data-testid="resumo-para-decidir">
+      {x.cancelamento && (
+        <p
+          className={`rounded-md px-2.5 py-1.5 ${
+            x.cancelamento.tom === "ok" ? "bg-success/10 text-success" : "bg-warning/10 text-warning"
+          }`}
+        >
+          {x.cancelamento.texto}
+        </p>
+      )}
+
+      {(x.linhas.length > 0 || x.total != null) && (
+        <dl className="flex flex-col gap-1 rounded-md border border-hairline p-2.5">
+          {x.linhas.map((l, i) => (
+            <div key={i} className="flex justify-between gap-4">
+              <dt className="text-muted">{l.rotulo}</dt>
+              <dd className="tabular-nums text-ink">{formatBRL(l.valor)}</dd>
+            </div>
+          ))}
+          {x.total != null && (
+            <div className="flex justify-between gap-4 border-t border-hairline pt-1 font-semibold">
+              <dt className="text-ink">Total</dt>
+              <dd className="tabular-nums text-ink">{formatBRL(x.total)}</dd>
+            </div>
+          )}
+          {x.pago != null && (
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Pago{x.forma ? ` (${x.forma})` : ""}</dt>
+              <dd className="tabular-nums text-ink">{formatBRL(x.pago)}</dd>
+            </div>
+          )}
+          {x.estornado ? (
+            <div className="flex justify-between gap-4 text-error">
+              <dt>Estornado</dt>
+              <dd className="tabular-nums">{formatBRL(x.estornado)}</dd>
+            </div>
+          ) : null}
+        </dl>
+      )}
+
+      {x.plano && (
+        <div className="flex flex-col gap-1">
+          <p className="font-semibold text-ink">Plano {x.plano}</p>
+          <ul className="grid grid-cols-1 gap-x-3 gap-y-0.5 tablet:grid-cols-2" aria-label="Benefícios do plano">
+            {x.beneficios.map((b) => (
+              <li
+                key={b.rotulo}
+                className={`flex items-center gap-1.5 text-caption ${b.tem ? "text-ink" : "text-muted line-through"}`}
+              >
+                {b.tem ? (
+                  <Check size={14} className="shrink-0 text-success" aria-label="tem" />
+                ) : (
+                  <X size={14} className="shrink-0" aria-label="não tem" />
+                )}
+                {b.rotulo}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {x.fatos.length > 0 && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          {x.fatos.map((f) => (
+            <React.Fragment key={f.rotulo}>
+              <dt className="text-muted">{f.rotulo}</dt>
+              <dd className="text-ink">{f.valor}</dd>
+            </React.Fragment>
+          ))}
+        </dl>
+      )}
     </div>
   );
 }
