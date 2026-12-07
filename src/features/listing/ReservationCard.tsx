@@ -12,6 +12,9 @@ import {
 } from "@/components/ui/tooltip";
 import { DateRangePicker } from "@/features/search/DateRangePicker";
 import { useAuth } from "@/auth/context";
+import { WhatsappMark } from "@/components/shared/SocialMarks";
+import { useZonaDeCta } from "@/features/support/zonaDeCta";
+import { linkDoWhatsappDoSite, mensagemDoCard } from "@/features/support/whatsappDoSite";
 import { formatBRL, formatDuration } from "@/lib/format";
 import { originFromSrc } from "@/lib/bookingOrigin";
 import { trackEcommerce } from "@/lib/analytics";
@@ -135,6 +138,10 @@ export function ReservationCard({
   const [resumePending, setResumePending] = React.useState(false);
   const hydratedRef = React.useRef(false);
   const autoSubmittedRef = React.useRef(false);
+
+  // A região do CTA é zona que a bolinha do WhatsApp não cobre (ver zonaDeCta.ts).
+  const ctaRef = React.useRef<HTMLDivElement>(null);
+  useZonaDeCta(ctaRef);
 
   const [openTooltip, setOpenTooltip] = React.useState<FareTier | null>(null);
   const [from, setFrom] = React.useState<Date | null>(initialFrom);
@@ -701,6 +708,7 @@ export function ReservationCard({
             viajando junto: sem elas o cliente recomeça a seleção do outro lado. Enquanto as
             datas não estão escolhidas o botão fica travado, para o link nunca sair pela metade.
             A URL base vem pronta do servidor, com a marcação de afiliado. */}
+        <div ref={ctaRef}>
         {caps.hubCheckout ? (
           <Button
             className="mt-4 w-full"
@@ -756,6 +764,23 @@ export function ReservationCard({
             </div>
           </div>
         )}
+
+        {/* O contato mora onde a dúvida nasce. É o que deixa a bolinha flutuante ceder a
+            vez ao botão de reservar: quem precisa falar com a Movepark tem o link aqui,
+            discreto, abaixo do que a reserva promete. Só na unidade que fecha pelo Hub: na
+            externa o atendimento é do estacionamento (ADR-009). */}
+        {caps.hubCheckout && (
+          <a
+            href={linkDoWhatsappDoSite(mensagemDoCard(listing.location.name))}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 flex items-center justify-center gap-1.5 text-body-sm text-muted underline-offset-2 hover:text-ink hover:underline"
+          >
+            <WhatsappMark className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="text-balance">Dúvida? Fale com a Movepark no WhatsApp</span>
+          </a>
+        )}
+        </div>
       </div>
     </TooltipProvider>
   );

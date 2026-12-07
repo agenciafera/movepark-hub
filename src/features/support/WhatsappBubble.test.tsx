@@ -1,8 +1,18 @@
-import { describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/utils";
 import { WHATSAPP_SUPORTE } from "@/lib/suporte";
 import { WhatsappBubble } from "./WhatsappBubble";
+import { ATRIBUTO_CTA_RESERVA } from "./zonaDeCta";
+import { useIsMobile } from "@/hooks/useMediaQuery";
+
+vi.mock("@/hooks/useMediaQuery", () => ({ useIsMobile: vi.fn(() => false) }));
+
+afterEach(() => {
+  document.documentElement.removeAttribute(ATRIBUTO_CTA_RESERVA);
+  vi.mocked(useIsMobile).mockReturnValue(false);
+  vi.useRealTimers();
+});
 
 describe("WhatsappBubble", () => {
   /**
@@ -147,5 +157,68 @@ describe("WhatsappBubble", () => {
     renderWithProviders(<WhatsappBubble />);
 
     expect(screen.getByRole("link").className).toContain("[[data-canal-parceiro]_&]:hidden");
+  });
+
+  /**
+   * 07/12/2026: a pílula ficava em cima do "Reservar agora" na hora da decisão
+   * (Clarity e relato do time). Enquanto um CTA de reserva está na tela, o <html>
+   * leva `data-cta-reserva` e a bolinha cede a vez.
+   */
+  describe("cede a vez ao botão de reservar", () => {
+    it("no desktop encolhe e vai para o canto esquerdo", () => {
+      document.documentElement.setAttribute(ATRIBUTO_CTA_RESERVA, "");
+      renderWithProviders(<WhatsappBubble />);
+      const link = screen.getByRole("link");
+
+      expect(link.className).toContain("left-4");
+      expect(link.className).not.toContain("right-4");
+      expect(link).toHaveAttribute("data-compacta");
+      // A promessa continua no DOM (acessível), só não abre a pílula.
+      expect(screen.getByText("Reserva rápida").parentElement?.className).not.toContain(
+        "tablet:flex",
+      );
+    });
+
+    it("no celular some: o card já traz o contato", () => {
+      vi.mocked(useIsMobile).mockReturnValue(true);
+      document.documentElement.setAttribute(ATRIBUTO_CTA_RESERVA, "");
+      renderWithProviders(<WhatsappBubble />);
+
+      expect(screen.getByRole("link", { hidden: true }).className).toContain("invisible");
+    });
+
+    it("volta ao canto direito quando o CTA sai da tela", async () => {
+      document.documentElement.setAttribute(ATRIBUTO_CTA_RESERVA, "");
+      renderWithProviders(<WhatsappBubble />);
+      expect(screen.getByRole("link").className).toContain("left-4");
+
+      await act(async () => {
+        document.documentElement.removeAttribute(ATRIBUTO_CTA_RESERVA);
+        // O MutationObserver entrega no microtask seguinte.
+        await Promise.resolve();
+      });
+      expect(screen.getByRole("link").className).toContain("right-4");
+    });
+  });
+
+  /** Peça grande que insiste cansa: depois de lida, a promessa recolhe. */
+  describe("encolhe depois de lida", () => {
+    it("nasce aberta e recolhe após o tempo de leitura; o mouse reabre", () => {
+      vi.useFakeTimers();
+      renderWithProviders(<WhatsappBubble />);
+      const link = screen.getByRole("link");
+      expect(link).not.toHaveAttribute("data-compacta");
+
+      act(() => {
+        vi.advanceTimersByTime(8000);
+      });
+      expect(link).toHaveAttribute("data-compacta");
+
+      fireEvent.mouseEnter(link);
+      expect(link).not.toHaveAttribute("data-compacta");
+
+      fireEvent.mouseLeave(link);
+      expect(link).toHaveAttribute("data-compacta");
+    });
   });
 });

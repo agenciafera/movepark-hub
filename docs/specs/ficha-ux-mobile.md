@@ -39,6 +39,28 @@ A folha em tela cheia é escolhida por JS (`useIsMobile`, abaixo do breakpoint `
 para bater com o HTML do SSG, então o primeiro render no celular ainda monta o popover fechado;
 como o painel só abre no toque, ninguém vê a troca.
 
+## A bolinha do WhatsApp cede a vez ao botão de reservar (07/12/2026)
+
+A pílula fixa do WhatsApp ficava em cima do "Reservar agora" na hora da decisão, no desktop
+(sobre o card lateral) e no celular (sobre o botão de largura total). Três camadas resolvem, e
+nenhuma depende de a bolinha saber em que página está:
+
+1. **Zona de CTA** (`src/features/support/zonaDeCta.ts`). Quem tem um botão de reservar marca a
+   região com `useZonaDeCta(ref)`; um `IntersectionObserver` mantém `data-cta-reserva` no `<html>`
+   enquanto qualquer zona está na tela (contador, porque a ficha monta dois cards). A bolinha lê a
+   marca por `MutationObserver`: no desktop vai para o canto esquerdo e encolhe; no celular some
+   (`invisible`), porque ali o CTA ocupa a largura toda. Mesmo desenho de `--sticky-bar-space`.
+2. **Compacta depois de lida** (`WhatsappBubble.tsx`). A promessa "Reserva rápida em menos de
+   1min" fica aberta por 8 s ou até o primeiro rolar além de 240 px; depois a pílula vira só o
+   mascote com a marca. Mouse ou foco reabrem.
+3. **Contato dentro do card** (`ReservationCard.tsx`). Uma linha discreta "Dúvida? Fale com a
+   Movepark no WhatsApp" abaixo do selo, com a unidade já no texto da mensagem
+   (`mensagemDoCard`). Só na unidade que fecha pelo Hub (ADR-009): na externa o atendimento é do
+   estacionamento. A bolinha pode sumir sem tirar o canal de ninguém.
+
+A barra fixa do celular (`ListingStickyBar`) não é zona: a bolinha já sobe por
+`--sticky-bar-space` e não cobre o botão dela.
+
 ## O que ficou de fora (e por quê)
 
 - **Checkout como convidado** (hipótese 3, esforço médio): guest checkout é v2 e exige decisão de
@@ -53,5 +75,7 @@ como o painel só abre no toque, ninguém vê a troca.
 `DateRangePicker.mobile.test.tsx` (folha, Aplicar sempre ativo, dica), `useMediaQuery.test.ts`,
 `ListingTrustBar.test.tsx` (abre a explicação, link do cancelamento), `TerminalDistances.test.tsx`
 (diálogo, trajeto), `terminalDistances.logic.test.ts`, `ListingStickyBar.test.tsx` (diárias),
-`reservation.logic.test.ts` (`loginGatePath` com datas). Conferido no browser em 375x812 em
+`reservation.logic.test.ts` (`loginGatePath` com datas), `zonaDeCta.test.ts` (marca, contador,
+desmontar), `WhatsappBubble.test.tsx` (esquerda e compacta no desktop, some no celular, reabre no
+hover), `ReservationCard.test.tsx` (contato só na unidade do Hub). Conferido no browser em 375x812 em
 07/12/2026.

@@ -157,3 +157,31 @@ describe("ReservationCard: passageiros e PCD ficam só no checkout", () => {
     expect(screen.queryByText(/vaga acessível pcd/i)).not.toBeInTheDocument();
   });
 });
+
+/* 07/12/2026: o contato mora no card, abaixo do que a reserva promete. É o que deixa a
+   bolinha flutuante ceder a vez ao botão de reservar sem tirar o WhatsApp do caminho. */
+describe("ReservationCard: contato da Movepark dentro do card", () => {
+  it("unidade do Hub traz o link do WhatsApp com a unidade na mensagem", () => {
+    renderWithProviders(<ReservationCard listing={listing} initialFrom={from} initialTo={to} />, {
+      auth: mockAuth({ session: null }),
+      route: "/p/aeropark/unidade-1/coberto",
+    });
+    const link = screen.getByRole("link", { name: /Fale com a Movepark no WhatsApp/ });
+    const texto = decodeURIComponent(new URL(link.getAttribute("href")!).searchParams.get("text")!);
+    expect(texto).toContain("Unidade 1");
+    expect(link).toHaveAttribute("target", "_blank");
+  });
+
+  it("unidade externa não traz o contato: o atendimento é do estacionamento", () => {
+    const externa = {
+      ...(listing as Record<string, unknown>),
+      location: { id: "loc-1", slug: "unidade-1", name: "Unidade 1", checkout_mode: "external" },
+      external_checkout_url: "https://parceiro.example/reservar",
+    } as never;
+    renderWithProviders(<ReservationCard listing={externa} initialFrom={from} initialTo={to} />, {
+      auth: mockAuth({ session: null }),
+      route: "/p/aeropark/unidade-1/coberto",
+    });
+    expect(screen.queryByRole("link", { name: /Fale com a Movepark no WhatsApp/ })).toBeNull();
+  });
+});
