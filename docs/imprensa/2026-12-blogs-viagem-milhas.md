@@ -2,7 +2,7 @@
 
 > **Atividade:** [Conteúdo 72](https://app.clickup.com/t/17tn9e9gfhh) · **Spec:** [`docs/specs/plano-autoridade-backlinks.md`](../specs/plano-autoridade-backlinks.md) (§5.4) · **Lista e status:** [`docs/specs/dados/blogs-viagem-milhas-2026-11-30.csv`](../specs/dados/blogs-viagem-milhas-2026-11-30.csv)
 >
-> **Estado em 07/12/2026:** o lote programado saiu em 02/12 (os 9 estão em Enviados). Nenhum blog respondeu até 07/12. O lote 3 (Pontos pra Voar, Let's Fly Away, Estevam Pelo Mundo, Alta Renda e Cumbicão) está rascunhado e espera aprovação; a proposta A passou a usar Guarulhos na tabela de 01/12 (R$ 83,00 a diária, R$ 528,00 o mês), como a página-fonte. Lembrete único no mesmo fio: lote 1 a partir de 08/12, lote 2 a partir de 09/12.
+> **Estado em 07/12/2026:** o lote programado saiu em 02/12 (os 9 estão em Enviados). Nenhum blog respondeu até 07/12. O lote 3 saiu em 07/12, aprovado pelo Diego: Pontos pra Voar, Let's Fly Away, Estevam Pelo Mundo e Cumbicão entregues; o do Alta Renda voltou (seção 4.1). A proposta A passou a usar Guarulhos na tabela de 01/12 (R$ 83,00 a diária, R$ 528,00 o mês), como a página-fonte. Lembrete único no mesmo fio: lote 1 a partir de 08/12, lote 2 a partir de 09/12, lote 3 a partir de 14/12, cada um com aprovação.
 >
 > **Estado em 01/12/2026:** primeiro lote enviado pelo Gmail de trabalho do Diego: Melhores Destinos, Aeroflap, 360meridianos e Esse Mundo é Nosso. O do Viaje na Viagem voltou, porque o endereço publicado no site não existe (seção 4.1). O segundo lote (Dicas de Viagem, Fui Ser Viajante, Quero Viajar Mais, Mala de Aventuras e Tô Pensando em Viajar) está programado para 02/12 às 08:00. Faltam 10 da lista, dois deles sem e-mail (AEROIN e Grupo Dicas). O link que vier entra em `docs/specs/dados/backlinks-controle.csv`.
 
@@ -178,6 +178,11 @@ calculadora, com data."
 | 02/12/2026, 08:00 | Quero Viajar Mais | B (post de aluguel de carro em Guarulhos) | programado no Gmail; saiu em 02/12 |
 | 02/12/2026, 08:00 | Mala de Aventuras | A + B (post de estacionamento em Guarulhos) | programado no Gmail; saiu em 02/12. A conta já tinha contato com eles |
 | 02/12/2026, 08:00 | Tô Pensando em Viajar | A + B (post de estacionamento em Guarulhos) | programado no Gmail; saiu em 02/12 |
+| 07/12/2026 | Pontos pra Voar | A (notícia, gancho no valet com lounge de Congonhas) | enviado |
+| 07/12/2026 | Let's Fly Away | C (pauta conjunta: quanto custa chegar ao aeroporto) | enviado |
+| 07/12/2026 | Estevam Pelo Mundo | B (post de 2017 sobre ir de carro para Guarulhos) | enviado |
+| 07/12/2026 | Alta Renda Blog | A (notícia, gancho no Valet Porto de Congonhas) | **voltou**: `contato@altarendablog.com.br` recusa e-mail de fora (554 5.7.1 Relay access denied). Procurar outro canal (formulário ou rede social) |
+| 07/12/2026 | Cumbicão | B + ficha da Garageinn de Viracopos (post de 2022) | enviado |
 
 O segundo lote saiu pelo "Programar envio" do Gmail, com o horário de Brasília: fica na pasta
 Programados até a hora e pode ser cancelado lá. O Grupo Dicas, oitavo da lista, só tem Instagram e
