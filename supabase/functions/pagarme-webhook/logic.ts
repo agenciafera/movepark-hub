@@ -130,6 +130,28 @@ export function parseWebhookEvent(body: unknown): ParsedEvent {
   };
 }
 
+/**
+ * Quanto já foi estornado da cobrança, num `charge.partial_canceled`, em reais.
+ *
+ * O valor é o `canceled_amount`: o total devolvido daquela cobrança, segundo a Pagar.me, somando
+ * todos os estornos parciais. O `amount` é o valor da COBRANÇA, e até 07/12/2026 era ele que se
+ * gravava: um estorno de R$ 3,90 de troca de datas virava "estornado R$ 301,40" (MP-BE8913).
+ * Com isso o cancelamento seguinte achava que não restava nada a devolver, não estornava o resto,
+ * e o `reconcile-confirmations` reconfirmava a reserva cancelada. Sem `canceled_amount` válido,
+ * devolve null e quem chama mantém o que já estava gravado (a Edge que pediu o estorno grava o
+ * valor certo na hora). Nunca diminui o que já estava gravado.
+ */
+export function refundedAmountFromPartial(
+  data: Record<string, unknown> | null | undefined,
+  atual: number | null | undefined,
+): number | null {
+  const cents = Number((data ?? {}).canceled_amount);
+  if (!Number.isFinite(cents) || cents <= 0) return null;
+  const reais = Math.round(cents) / 100;
+  const jaGravado = Number(atual ?? 0);
+  return Number.isFinite(jaGravado) && jaGravado > reais ? jaGravado : reais;
+}
+
 /** Meio do gateway → `payment.method`. Desconhecido = null (não casa com nada). */
 export function paymentMethodFromGateway(raw: string | null | undefined): "card" | "pix" | null {
   if (raw === "credit_card") return "card";

@@ -37,6 +37,7 @@ import {
   parseRecipientEvent,
   parseTransferEvent,
   parseWebhookEvent,
+  refundedAmountFromPartial,
   resolvePayment,
   transferStatusToWithdrawalStatus,
   verifyBasicAuth,
@@ -392,21 +393,22 @@ Deno.serve(async (req: Request) => {
   // mapeamento genérico por status.
   const intent = webhookIntentFromType(ev.type);
 
-  // Estorno PARCIAL (defensivo — feito no painel da Pagar.me): registra o valor no payment, NÃO
-  // cancela nem muda o status pago (a aplicação só emite estorno total).
+  // Estorno PARCIAL (troca de datas mais barata, estorno avulso, painel da Pagar.me): registra o
+  // total devolvido no payment, NÃO cancela nem muda o status pago. O valor é o `canceled_amount`
+  // da cobrança, nunca o `amount` (ver `refundedAmountFromPartial`).
   if (intent === "partial_refund") {
     const rawData = ((body as Record<string, unknown>).data ?? {}) as Record<string, unknown>;
-    const cents = Number(rawData.amount);
     const { data: pay } = await admin
       .from("payment")
-      .select("refunded_at")
+      .select("refunded_at, refunded_amount")
       .eq("id", payment.id)
       .maybeSingle();
+    const estornado = refundedAmountFromPartial(rawData, pay?.refunded_amount);
     await admin
       .from("payment")
       .update({
         refunded_at: pay?.refunded_at ?? new Date().toISOString(),
-        refunded_amount: Number.isFinite(cents) && cents > 0 ? cents / 100 : null,
+        ...(estornado == null ? {} : { refunded_amount: estornado }),
       })
       .eq("id", payment.id);
     await markProcessed(admin, ev.eventId);

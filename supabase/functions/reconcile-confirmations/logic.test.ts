@@ -4,6 +4,7 @@ import {
   confirmationCutoffIso,
   CUTOFF_MINUTES,
   decidirAcao,
+  motivoParaPular,
 } from "./logic.ts";
 
 Deno.test("chave do Vault ausente recusa, mesmo com header", () => {
@@ -54,4 +55,12 @@ Deno.test("desfecho desconhecido NÃO estorna", () => {
   for (const o of [null, undefined, "", "already_confirmed", "needs_review", "NEEDS_REFUND"]) {
     assertEquals(decidirAcao(o, "ch_1", "ch_2").tipo, "nada", `"${o}" não pode estornar`);
   }
+});
+
+Deno.test("não reconfirma reserva cancelada pelo cliente ou pela equipe (MP-BE8913)", () => {
+  const fila = new Set<string>();
+  assertEquals(motivoParaPular("p1", "b1", fila, new Set(["b1"])), "cancelada_de_proposito");
+  assertEquals(motivoParaPular("p1", "b2", fila, new Set(["b1"])), null);
+  assertEquals(motivoParaPular("p1", "b1", new Set(["p1"]), new Set()), "fila_manual");
+  assertEquals(motivoParaPular("p1", null, fila, new Set()), null);
 });

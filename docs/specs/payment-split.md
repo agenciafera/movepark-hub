@@ -677,6 +677,23 @@ enquanto o recebedor está em `affiliation` (KYC em análise) — só aceita alt
 Por isso a cadência que vale é a enviada **no create**; recebedor criado com o default errado precisa
 ser corrigido quando virar `active`.
 
+## Estorno parcial: o valor é o `canceled_amount` (07/12/2026)
+
+No `charge.partial_canceled` o `pagarme-webhook` gravava em `payment.refunded_amount` o `amount`
+da cobrança, não o que voltou. Toda troca de datas mais barata deixava o pagamento "todo
+estornado" no banco. Na MP-BE8913 (R$ 301,40 pagos, R$ 3,90 devolvidos) a corrente foi: o
+cancelamento da cliente calculou que não restava nada a devolver e não estornou os R$ 297,50; o
+pagamento ficou `paid` sem `refund_reason`; e o `reconcile-confirmations`, vendo pagamento pago em
+reserva cancelada, reconfirmou a reserva duas vezes.
+
+- O webhook grava o `canceled_amount` (total devolvido da cobrança, somando os parciais), nunca
+  diminui o que já estava gravado e, sem o campo, não sobrescreve (`refundedAmountFromPartial`).
+- O `reconcile-confirmations` não reavalia reserva com `booking_modification` do tipo `cancel`
+  (cancelada pelo cliente ou pela equipe; a expiração automática não grava esse tipo). O pagamento
+  que sobrar fica no log para a equipe (`motivoParaPular`).
+- `20261211390000` devolveu o valor certo aos quatro pagamentos afetados (MP-3A8F64, MP-00BB0B,
+  MP-8F9590, MP-BE8913), lido do último `charge.partial_canceled` do rastro.
+
 ## Tarifa de flexibilidade como receita Movepark (E2.8)
 
 A **Tarifa** (Básica/Flex/Superflex — ver [fares.md](./fares.md)) é **receita de serviço da Movepark**,

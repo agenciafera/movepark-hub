@@ -62,3 +62,25 @@ export function decidirAcao(
   }
   return { tipo: "nada" };
 }
+
+/**
+ * Por que NÃO reavaliar um pagamento, ou null para seguir. Esta rotina existe para o webhook
+ * `paid` perdido; reserva que alguém cancelou de propósito não é esse caso.
+ *
+ * - `fila_manual`: a devolução está na fila manual, o pagamento fica `paid` de propósito.
+ * - `cancelada_de_proposito`: o cliente ou a equipe cancelou (há `booking_modification` do tipo
+ *   `cancel`; a expiração automática não grava esse tipo). Em 06/12/2026 a MP-BE8913 foi
+ *   cancelada pela cliente, o estorno não saiu porque o banco dizia que a compra já estava
+ *   estornada, e esta rotina reconfirmou a reserva duas vezes. Reconfirmar reserva cancelada
+ *   pelo cliente nunca é certo; o pagamento que sobrar vira caso para a equipe.
+ */
+export function motivoParaPular(
+  paymentId: string,
+  bookingId: string | null,
+  naFilaManual: Set<string>,
+  canceladasDePropósito: Set<string>,
+): "fila_manual" | "cancelada_de_proposito" | null {
+  if (naFilaManual.has(paymentId)) return "fila_manual";
+  if (bookingId && canceladasDePropósito.has(bookingId)) return "cancelada_de_proposito";
+  return null;
+}

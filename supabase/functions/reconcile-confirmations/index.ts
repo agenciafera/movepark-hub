@@ -13,7 +13,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getGateway, GatewayConfigError } from "../_shared/payments/index.ts";
 import { executeRefund, partnerRecipientMissing, persistPartnerBalance } from "../_shared/payments/refund.ts";
 import { loadGatewaySettings } from "../_shared/payments/settings.ts";
-import { autorizado, BATCH_LIMIT, confirmationCutoffIso, decidirAcao } from "./logic.ts";
+import { autorizado, BATCH_LIMIT, confirmationCutoffIso, decidirAcao, motivoParaPular } from "./logic.ts";
 import { generateAndStoreVoucher } from "../_shared/voucher/pdf.ts";
 import { notifyBookingConfirmed, sendBookingConfirmationEmail } from "../_shared/booking-confirmation.ts";
 import { sendPurchase } from "../_shared/ga4.ts";
@@ -77,13 +77,26 @@ Deno.serve(async (req: Request) => {
     .eq("status", "pending");
   const naFila = new Set((filaManual ?? []).map((r: { payment_id: string }) => r.payment_id));
 
+  // Reserva cancelada pelo cliente ou pela equipe não é webhook perdido (ver `motivoParaPular`).
+  const ids = [...new Set((payments ?? []).map((p: { booking_id: string | null }) => p.booking_id).filter(Boolean))];
+  const { data: cancelamentos } = ids.length
+    ? await admin.from("booking_modification").select("booking_id").eq("type", "cancel").in("booking_id", ids)
+    : { data: [] };
+  const canceladas = new Set((cancelamentos ?? []).map((r: { booking_id: string }) => r.booking_id));
+
   const site = siteUrl();
   const settings = await loadGatewaySettings(admin);
   let confirmed = 0;
   let refunded = 0;
 
   for (const p of payments ?? []) {
-    if (naFila.has(p.id)) continue; // devolução pendente na fila manual: não é para reconfirmar
+    const pular = motivoParaPular(p.id, p.booking_id, naFila, canceladas);
+    if (pular === "cancelada_de_proposito") {
+      // Pagamento pago numa reserva que o cliente ou a equipe cancelou: o estorno não saiu.
+      // Não reconfirma; deixa no log para a equipe devolver o que faltou.
+      console.error("[reconcile-confirmations] pago em reserva cancelada de propósito, sem reconfirmar:", p.booking_id, p.id);
+    }
+    if (pular) continue;
     try {
       const { data: cr } = await admin.rpc("confirm_or_refund_booking", {
         p_booking_id: p.booking_id,

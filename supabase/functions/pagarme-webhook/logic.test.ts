@@ -1,5 +1,6 @@
 import { assertEquals } from "jsr:@std/assert";
 import {
+  refundedAmountFromPartial,
   decidePaymentStatus,
   isProductionKey,
   type MatchedPayment,
@@ -503,4 +504,21 @@ Deno.test("paymentMethodFromGateway e orphanNeedsAlert", () => {
   assertEquals(paymentMethodFromGateway(null), null);
   assertEquals(orphanNeedsAlert("paid"), true);
   for (const i of [null, "refund", "cancel", "chargeback", "partial_refund"] as const) assertEquals(orphanNeedsAlert(i), false);
+});
+
+Deno.test("estorno parcial grava o canceled_amount, não o valor da cobrança (MP-BE8913)", () => {
+  // Payload real de 04/12/2026: cobrança de R$ 301,40, estorno de R$ 3,90 da troca de datas.
+  const data = { amount: 30140, canceled_amount: 390, paid_amount: 30140 };
+  assertEquals(refundedAmountFromPartial(data, 3.9), 3.9);
+  assertEquals(refundedAmountFromPartial(data, null), 3.9);
+});
+
+Deno.test("estorno parcial: o canceled_amount é o total, somando os parciais", () => {
+  assertEquals(refundedAmountFromPartial({ amount: 30140, canceled_amount: 1290 }, 3.9), 12.9);
+});
+
+Deno.test("estorno parcial sem canceled_amount não sobrescreve, e nunca diminui o gravado", () => {
+  assertEquals(refundedAmountFromPartial({ amount: 30140 }, 3.9), null);
+  assertEquals(refundedAmountFromPartial({ amount: 30140, canceled_amount: 0 }, null), null);
+  assertEquals(refundedAmountFromPartial({ canceled_amount: 390 }, 12.9), 12.9);
 });
