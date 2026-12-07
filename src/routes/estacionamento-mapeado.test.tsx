@@ -86,7 +86,8 @@ describe("Página do lote mapeado (E0.17-e · ADR-010)", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Talentos Park" })).toBeInTheDocument();
     expect(screen.getByText("Sem reserva online")).toBeInTheDocument();
-    expect(screen.getByText(/R\. Projetada, 169/)).toBeInTheDocument();
+    // No resumo e na resposta de "Onde fica?": o endereço é fato do lote nos dois lugares.
+    expect(screen.getAllByText(/R\. Projetada, 169/).length).toBeGreaterThan(0);
     expect(screen.getByText(/1 km do Recife \(REC\)/)).toBeInTheDocument();
     // Preço declarado como ausente, não omitido: quem chega da busca precisa saber que a
     // falta de preço é da oferta, e não da página.
@@ -103,7 +104,9 @@ describe("Página do lote mapeado (E0.17-e · ADR-010)", () => {
   it("não tem NENHUM caminho de reserva: sem botão de reservar, sem data, sem preço", () => {
     render();
 
-    expect(screen.queryByRole("button", { name: /reservar agora|reserve|fazer reserva/i })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /reservar agora|reserve|fazer reserva/i }),
+    ).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByLabelText(/check-?in|check-?out|data/i)).toBeNull();
     expect(document.querySelectorAll('input[type="date"]')).toHaveLength(0);
@@ -257,24 +260,63 @@ describe("Página do lote mapeado (E0.17-e · ADR-010)", () => {
     render();
 
     expect(
-      screen.getByRole("heading", { name: /Perguntas frequentes sobre estacionar perto do Recife/ }),
+      screen.getByRole("heading", {
+        name: /Perguntas frequentes sobre estacionar perto do Recife/,
+      }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Os parceiros credenciados levam até o terminal."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Os parceiros credenciados levam até o terminal.")).toBeInTheDocument();
 
     await waitFor(() => {
-      const blocos = [...document.querySelectorAll('script[type="application/ld+json"]')].map(
-        (s) => JSON.parse(s.textContent ?? "{}"),
+      const blocos = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) =>
+        JSON.parse(s.textContent ?? "{}"),
       );
       const faqPage = blocos.find((b) => b["@type"] === "FAQPage");
-      expect(faqPage?.mainEntity?.[0]?.name).toBe("Tem traslado no Recife?");
+      // Um FAQPage só (ADR-002): primeiro as perguntas do lote, depois as do aeroporto,
+      // na ordem em que a tela mostra.
+      expect(blocos.filter((b) => b["@type"] === "FAQPage")).toHaveLength(1);
+      expect(faqPage?.mainEntity?.map((q: { name: string }) => q.name)).toEqual([
+        "Quanto custa o estacionamento Talentos Park?",
+        "Onde fica o estacionamento Talentos Park?",
+        "Dá para reservar o estacionamento Talentos Park pela Movepark?",
+        "Tem traslado no Recife?",
+      ]);
     });
   });
 
   it("sem FAQ do destino, a seção não existe", () => {
     render();
     expect(screen.queryByRole("heading", { name: /Perguntas frequentes/ })).toBeNull();
+  });
+
+  /**
+   * Comparação com a xpark (ClickUp 17tn9ea7a0m, 07/12/2026): as 17 perguntas da ficha do
+   * Bandeira Park eram todas do aeroporto, e o título não trazia o aeroporto junto da marca.
+   */
+  it("tem título de consulta de marca, resumo do lote e perguntas do próprio lote", async () => {
+    render();
+
+    await waitFor(() => expect(document.title).toBe("Talentos Park Recife: endereço | Movepark"));
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Talentos Park em resumo" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Como chegar ao estacionamento Talentos Park?" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Perguntas sobre o estacionamento Talentos Park" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Onde fica o estacionamento Talentos Park?")).toBeInTheDocument();
+    // Sem vizinho com reserva, a resposta não manda a pessoa para parceiro que não existe.
+    expect(document.body).not.toHaveTextContent(/veja os estacionamentos parceiros/);
+  });
+
+  it("a razão social não entra no título", async () => {
+    loaderData.mockReturnValue({
+      destination: dest({ short_name: "Guarulhos (GRU)", seo_label: "Aeroporto Guarulhos (GRU)" }),
+      prospect: prospect({ name: "Airport Park (Supera Park Estacionamento Ltda)" }),
+    });
+    render();
+    await waitFor(() => expect(document.title).toBe("Airport Park Guarulhos: endereço | Movepark"));
   });
 });
 
@@ -313,7 +355,11 @@ describe("preço pesquisado e leia também na ficha do lote", () => {
     expect(linha).toBeInTheDocument();
     // A data vive num <time>, com o ISO no atributo: é ela que dá lastro ao número.
     expect(linha.querySelector("time")).toHaveAttribute("datetime", "2026-09-08T00:00:00Z");
-    expect(screen.getByText(/R\$\s?18,49/)).toBeInTheDocument();
+    // Na tabela (total e por diária da 1 diária) e na resposta de "Quanto custa?".
+    expect(screen.getAllByText(/R\$\s?18,49/).length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("table", { name: /Preço total da estadia em Talentos Park/ }),
+    ).toBeInTheDocument();
     // A frase que se contradizia não pode sobrar na mesma tela.
     expect(screen.queryByText(/Preço: não informado/)).not.toBeInTheDocument();
     // E continua dizendo que não é reserva pela Movepark (ADR-010).
@@ -357,8 +403,16 @@ describe("preço pesquisado e leia também na ficha do lote", () => {
       destination: dest(),
       prospect: prospect({ public_slug: "bandeira-park" }),
       posts: [
-        { slug: "estacionamento-coberto-em-viracopos", title: "Estacionamento coberto", excerpt: null },
-        { slug: "bandeira-park-viracopos", title: "Bandeira Park Viracopos", excerpt: "O preço real." },
+        {
+          slug: "estacionamento-coberto-em-viracopos",
+          title: "Estacionamento coberto",
+          excerpt: null,
+        },
+        {
+          slug: "bandeira-park-viracopos",
+          title: "Bandeira Park Viracopos",
+          excerpt: "O preço real.",
+        },
       ],
     });
 

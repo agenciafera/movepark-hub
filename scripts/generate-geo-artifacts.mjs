@@ -30,6 +30,12 @@ import { fraseTraslado } from "./traslado.mjs";
 import { resumoCurto } from "./resumo-curto.mjs";
 import { respostaMaisBarato } from "../src/lib/resposta-mais-barato.mjs";
 import {
+  aberturaDoLoteMapeado,
+  perguntasDoLoteMapeado,
+  sujeitoDoLote,
+  tituloDoLoteMapeado,
+} from "../src/lib/ficha-lote-mapeado.mjs";
+import {
   fraseMenorPorDia,
   ganchoPorDia,
   ganchosMenorPorDia,
@@ -269,6 +275,10 @@ for (let i = 0; i < destinations.length; i += 6) {
             p.researched_monthly_brl,
           ].map((v) => (v == null ? null : Number(v))),
           researched_at: p.researched_at ?? null,
+          // Para o gêmeo da ficha dizer o mesmo que a página (ficha-lote-mapeado.mjs).
+          address: p.address ?? null,
+          google_rating: p.google_rating == null ? null : Number(p.google_rating),
+          google_rating_count: Number(p.google_rating_count ?? 0),
         })),
       );
     }),
@@ -1421,32 +1431,102 @@ for (const dest of destinosComPreco) {
 }
 
 // ---------------------------------------------------------------------------
-// estacionamentos/<destino>/<lote>.md — gêmeo do lote mapeado (ADR-010: sem
-// preço por ausência de dado, e o texto diz isso com todas as letras).
+// estacionamentos/<destino>/<lote>.md: gêmeo do lote mapeado (ADR-010).
+//
+// Até 07/12/2026 dizia que "o preço se confirma na cotação com o próprio estacionamento",
+// enquanto a página mostrava a tabela pesquisada com a data: a mesma consulta respondida com
+// duas coisas. Agora título, abertura e perguntas do lote saem de `ficha-lote-mapeado.mjs`, o
+// mesmo módulo da página, e a tabela usa as mesmas quatro durações.
 // ---------------------------------------------------------------------------
+/** O nome sem a razão social, como `nomeDeExibicaoDoLote` em loteMapeado.logic.ts. */
+const nomeDoLote = (nome) =>
+  nome
+    .trim()
+    .replace(/\s*\([^)]*\b(ltda|s\.?\/?a\.?|me|epp|eireli)\.?\s*\)\s*$/i, "")
+    .trim() || nome.trim();
+/** O lugar junto da marca, como `lugarDaMarca` em src/lib/seo.ts. */
+const lugarDoDestino = (d) => {
+  const lugar = rotuloPrimario(d);
+  return lugar.replace(/^aeroporto\s+(de\s+|do\s+|da\s+)?/i, "").trim() || lugar;
+};
+const DURACOES_PESQUISADAS = [
+  [1, "1 diária"],
+  [7, "7 diárias"],
+  [15, "15 diárias"],
+  [30, "30 diárias"],
+];
+const destinosComReserva = new Set(
+  destinosComPreco.filter((x) => unidadesCarro(x).length > 0).map((x) => x.slug),
+);
+
 let lotesMd = 0;
 for (const d of destinations) {
   const cards = prospectsPorDestino.get(d.slug) ?? [];
   if (cards.length === 0) continue;
-  const nome = (d.short_name ?? d.name).replace(/\s*\([^)]*\)\s*$/, "").trim();
+  const referencia = d.short_name ?? d.name;
+  const lugar = lugarDoDestino(d);
   for (const m of cards) {
     // `pubSlug`, não `d.slug`: o slug do banco e o da URL divergem em alguns destinos
     // (`aeroporto-de-viracopos` contra `aeroporto-viracopos`), e o gêmeo escrito no slug do
     // banco ficava num caminho que ninguém pede, caindo no llms.txt igual ao da unidade.
     const urlFicha = `${SITE_URL}${cDestino(d)}/${m.slug}`;
-    const distancia =
-      m.distance_km != null ? ` a ${m.distance_km.toFixed(1).replace(".", ",")} km` : "";
+    const nome = nomeDoLote(m.shortName);
+    const distanciaTexto =
+      m.distance_km != null ? fmtDistancia(Math.round(m.distance_km * 1000)) : null;
+    const linhasPreco = DURACOES_PESQUISADAS.map(([days, label], i) => {
+      const total = m.researched[i];
+      return total != null && total > 0 ? { days, label, total, perDay: total / days } : null;
+    }).filter(Boolean);
+    // A RPC já devolve nulo quando a pesquisa passou da validade (90 dias).
+    const preco =
+      m.researched_at && linhasPreco.length > 0
+        ? { linhas: linhasPreco, researchedAt: m.researched_at }
+        : null;
+    const temAvaliacoes = m.google_rating != null && m.google_rating_count > 0;
+    const perguntas = perguntasDoLoteMapeado({
+      nome,
+      endereco: m.address,
+      distanciaTexto,
+      referencia,
+      preco,
+      temReservaNoDestino: destinosComReserva.has(d.slug),
+    });
+    const resumo = [
+      m.address && `- Endereço: ${m.address}`,
+      distanciaTexto && `- Distância: ${distanciaTexto} do ${referencia}, em linha reta`,
+      temAvaliacoes &&
+        `- Nota no Google: ${m.google_rating.toFixed(1).replace(".", ",")} de 5, em ${m.google_rating_count.toLocaleString("pt-BR")} avaliações`,
+      "- Reserva: direto com o estacionamento. Ainda não vende pela Movepark.",
+    ].filter(Boolean);
+    const tabela = preco
+      ? [
+          "| Diárias | Total | Por diária |",
+          "| --- | --- | --- |",
+          ...preco.linhas.map((l) => `| ${l.label} | ${brl(l.total)} | ${brl(l.perDay)} |`),
+          "",
+          `Preço pesquisado por nós em ${preco.researchedAt.slice(0, 10).split("-").reverse().join("/")}, no canal do próprio estacionamento. Não é reserva pela Movepark.`,
+        ]
+      : ["Preço: não informado. Este estacionamento ainda não publica tarifas na Movepark."];
     const linhas = [
       "---",
-      `title: "${m.name} perto de ${nome} | Movepark"`,
+      `title: ${fm(tituloDoLoteMapeado({ marca: nome, lugar, temPreco: preco != null, temAvaliacoes }))}`,
+      // A mesma description da página (`buildMetaDescription` em estacionamento-mapeado.tsx):
+      // nome com a palavra-chave, o destino, a distância e o preço pesquisado com a data.
       `description: ${fm(
         metaDescricao({
-          keyword: `${m.name}, perto de ${comCodigo(d, nome)}`,
-          extra:
-            m.distance_km != null
-              ? `a ${fmtDistancia(Math.round(m.distance_km * 1000))} do terminal`
-              : null,
-          price: null,
+          keyword: `${/^estacionamentos?\b/i.test(nome) ? nome : `Estacionamento ${nome}`}, ${referencia}`,
+          extra: distanciaTexto ? `a ${distanciaTexto} do terminal, em ${d.city}` : d.city,
+          price: preco
+            ? (() => {
+                const l = preco.linhas[0];
+                const data = preco.researchedAt.slice(0, 10).split("-").reverse().join("/");
+                const periodo = l.days === 1 ? "a diária" : `em ${l.days} diárias`;
+                return [
+                  `Preço no site do estacionamento, conferido em ${data}: ${brl(l.total)} ${periodo}.`,
+                  `${brl(l.total)} ${periodo} no site do estacionamento (${data}).`,
+                ];
+              })()
+            : null,
           cta: "consultar",
         }),
       )}`,
@@ -1454,12 +1534,23 @@ for (const d of destinations) {
       `updated: ${hoje}`,
       "---",
       "",
-      `# ${m.name}`,
+      `# ${nome}`,
       "",
-      `O ${m.name} é um estacionamento mapeado pela Movepark perto de ${nome}${distancia}. Ele ainda não vende reserva online por aqui, então o preço se confirma na cotação com o próprio estacionamento; a ficha traz endereço, mapa e a nota do Google.`,
+      aberturaDoLoteMapeado({ nome, distanciaTexto, referencia, preco }),
       "",
+      `## ${nome} em resumo`,
+      "",
+      ...resumo,
+      "",
+      "### Quanto custa?",
+      "",
+      ...tabela,
+      "",
+      `## Perguntas sobre ${sujeitoDoLote(nome)}`,
+      "",
+      ...perguntas.flatMap((p) => [`### ${p.question}`, "", p.answer, ""]),
       `Ficha completa: ${urlFicha}`,
-      `Estacionamentos com reserva online e preço na hora em ${nome}: ${SITE_URL}${cDestino(d)}`,
+      `Estacionamentos com reserva online e preço na hora em ${referencia}: ${SITE_URL}${cDestino(d)}`,
       "",
     ];
     const dir = path.join(DIST, "estacionamentos", pubSlug(d));

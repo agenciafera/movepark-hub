@@ -394,6 +394,11 @@ Em aberto, por decisão:
   Aeroporto de Guarulhos?", que usava o nome interno da unidade), a resposta de tipos de vaga
   perdeu o preço de catálogo (`base_price`, que ignorava o mínimo) e o travessão, e a de
   endereço perdeu fuso horário e coordenadas (`get-faq/marca.ts`).
+- ✅ **Ficha de lote mapeado com resumo, perguntas do lote e título de marca** (07/12/2026):
+  "Bandeira Park Viracopos: preço, endereço e avaliações", bloco "<marca> em resumo" com a tabela
+  pesquisada, e três perguntas do próprio lote no `FAQPage`. O gêmeo Markdown, que negava o preço
+  que a página mostrava, passou a sair do mesmo módulo. Ver
+  [lote-mapeado-vitrine.md](./lote-mapeado-vitrine.md#resumo-perguntas-do-lote-e-título-de-marca-07122026).
 - Perguntas próprias por unidade: 9 das 11 fichas de parceiro já têm de 4 a 12 cadastradas.
   A Pare Seguro não tem nenhuma além das automáticas; a Aerovalet Guarulhos está saindo do Hub.
 - Estrelas com a nota de reserva da Movepark, quando o volume sustentar.

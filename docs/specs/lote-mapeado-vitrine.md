@@ -337,13 +337,48 @@ aqui vê onde pode.
 - Montado no loader (`vizinhosDoLote.logic.ts`) a partir do `destination_price_index`
   (single-flight, uma chamada no build inteiro) e dos cards do destino, que o loader já lia.
 
+### Resumo, perguntas do lote e título de marca (07/12/2026)
+
+Atividade do ClickUp "Revisar a Single de Estacionamento pra deixar otimizado pra SEO e GEO"
+(`17tn9ea7a0m`). Na consulta "virapark", a ficha da xpark sai como "Virapark Viracopos: preço,
+endereço e traslado" e responde logo de cara quanto custa e onde fica. A ficha do Bandeira Park
+tinha os mesmos dados (preço pesquisado, endereço, distância do PostGIS e nota do Google), mas
+espalhados, com o título "Estacionamento Bandeira Park, em Campinas" e com 17 perguntas, todas do
+aeroporto. O que mudou:
+
+- **`<title>` no formato da consulta de marca**, o mesmo da ficha do parceiro:
+  "<marca> <lugar>: preço, endereço e avaliações | Movepark". "preço" só entra com preço
+  pesquisado em dia, "avaliações" só com nota do Google; o lugar não se repete quando a marca já o
+  traz ("MultiPark Viracopos"). Sem traslado no título porque a tabela não guarda esse fato.
+- **Abertura answer-first**: onde fica, a que distância (em linha reta) e de quem é a reserva,
+  com a data da tabela.
+- **"<marca> em resumo"**: endereço, distância, nota no Google, comodidades (quando o campo tiver
+  algo) e "Reserva: direto com o estacionamento". Embaixo, "Quanto custa?" em tabela (diárias,
+  total, por diária) com a origem e a data. Sem preço, a frase "Preço: não informado" continua.
+- **Perguntas do próprio lote**, antes das do aeroporto: "Quanto custa o estacionamento X?",
+  "Onde fica o estacionamento X?" e "Dá para reservar o estacionamento X pela Movepark?". Só fato
+  que a página já mostra. Entram no mesmo `FAQPage` das perguntas do aeroporto (um só por página,
+  ADR-002) e não ganham `/faq/<slug>`, porque não são linha do banco. A resposta de reserva só
+  manda a pessoa para os parceiros quando o destino tem unidade vendável. A nota do Google fica
+  fora das perguntas, pela mesma regra que a tira do JSON-LD.
+- O H2 do mapa virou "Como chegar ao estacionamento X?", a pergunta que o Google mostra na SERP
+  da marca.
+- **O gêmeo Markdown dizia o contrário da página** ("o preço se confirma na cotação"). Título,
+  abertura e perguntas agora saem de [`src/lib/ficha-lote-mapeado.mjs`](../../src/lib/ficha-lote-mapeado.mjs),
+  lido pela página e pelo `generate-geo-artifacts.mjs`, e a description do gêmeo é a da página.
+
+O que segue faltando para igualar a xpark é **dado, não template**: comodidades, traslado e
+descrição estão vazios nos lotes mapeados (os 12 de Viracopos, em 07/12/2026). A ficha já
+renderiza `amenities` e `description` quando o painel `/manager/lotes-mapeados` os preencher.
+Traslado e horário pedem coluna nova, nullable, e só entram pela regra de crescimento do ADR-010.
+
 ### Notas de implementação
 
 - **Colisão de slug entre as duas tabelas é possível e precisa ser impedida na origem.** Resolver `location` primeiro na rota, e garantir unicidade cruzada na hora de gerar o slug do prospect (checar contra `location.slug` antes de gravar).
 - **Teste de componente é entregável:** renderizar a single de um `prospect_location` e afirmar que não existe nenhum elemento com ação de reserva na árvore. É o que impede alguém de reintroduzir o botão numa refatoração de layout.
 - O "me avise quando abrir" grava **evento em GA4/Posthog**, não em tabela nova. É instrumentação, não mecanismo. Vira tabela se provar valor.
 - Mapa estático do Google é licenciado para exibição; foto do Places **não pode ser cacheada nem re-hospedada**. Não confundir os dois.
-- **Nada de FAQ da unidade nesta página:** `faq.location_id` aponta para `location` e não existe para prospect. É por desenho, não é falta. Desde ago/2026 a página mostra o **FAQ do aeroporto** (escopo `destination`, via loader + `get-faq`): traslado, segurança e gabarito são fato do destino e não prometem transação deste lote. A `global` fica fora, porque fala de reserva pela Movepark.
+- **Nada de FAQ da unidade do banco nesta página:** `faq.location_id` aponta para `location` e não existe para prospect. É por desenho, não é falta. Desde 07/12/2026 a página tem três perguntas do lote geradas na renderização (ver acima), como as automáticas da `get-faq` para a unidade parceira. Desde ago/2026 a página mostra o **FAQ do aeroporto** (escopo `destination`, via loader + `get-faq`): traslado, segurança e gabarito são fato do destino e não prometem transação deste lote. A `global` fica fora, porque fala de reserva pela Movepark.
 - Se `converted_at` não for nulo: **301 para a `location` que nasceu dela.** A URL antiga é justamente a que tinha ranking, e é o motivo de todo este épico existir.
 
 ---

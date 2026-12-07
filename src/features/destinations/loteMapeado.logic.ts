@@ -12,11 +12,7 @@
 
 /** Minúsculas e sem acento, para a comparação não depender de como o nome foi digitado. */
 function normalizar(s: string) {
-  return s
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "");
+  return s.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
 
 /**
@@ -49,10 +45,11 @@ export function nomeDoLoteParaTitulo(name: string) {
   return comecaComEstacionamento(limpo) ? limpo : `Estacionamento ${limpo}`;
 }
 
-/** Título completo da ficha, o mesmo do `<title>` e do `og:title`. */
-export function tituloLoteMapeado(name: string, city: string) {
-  return `${nomeDoLoteParaTitulo(name)}, em ${city} | Movepark`;
-}
+/*
+ * O `<title>` da ficha saiu daqui em 07/12/2026: passou ao formato da consulta de marca
+ * ("Bandeira Park Viracopos: preço, endereço e avaliações") e mora em
+ * `src/lib/ficha-lote-mapeado.mjs`, que o gêmeo Markdown também lê.
+ */
 
 /**
  * Âncora do link contextual da ficha do lote para a página do destino (Conteúdo 64).

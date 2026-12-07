@@ -4,7 +4,6 @@ import {
   ancoraParaODestino,
   comecaComEstacionamento,
   nomeDoLoteParaTitulo,
-  tituloLoteMapeado,
 } from "./loteMapeado.logic";
 
 describe("nomeDoLoteParaTitulo", () => {
@@ -40,20 +39,6 @@ describe("nomeDoLoteParaTitulo", () => {
   it("ignora espaço sobrando nas pontas", () => {
     expect(nomeDoLoteParaTitulo("  Talentos Park  ")).toBe("Estacionamento Talentos Park");
     expect(nomeDoLoteParaTitulo("  Estacionamento Bambuzal ")).toBe("Estacionamento Bambuzal");
-  });
-});
-
-describe("tituloLoteMapeado", () => {
-  it("monta o título inteiro sem duplicar", () => {
-    expect(tituloLoteMapeado("Estacionamento Bambuzal", "Salvador")).toBe(
-      "Estacionamento Bambuzal, em Salvador | Movepark",
-    );
-  });
-
-  it("monta o título inteiro com o prefixo quando ele falta", () => {
-    expect(tituloLoteMapeado("Talentos Park", "Recife")).toBe(
-      "Estacionamento Talentos Park, em Recife | Movepark",
-    );
   });
 });
 
@@ -95,11 +80,5 @@ describe("nomeDeExibicaoDoLote", () => {
     ]) {
       expect(nomeDeExibicaoDoLote(nome)).toBe(nome);
     }
-  });
-
-  it("o título também sai sem a razão social", () => {
-    expect(tituloLoteMapeado("Airport Park (Supera Park Estacionamento Ltda)", "Guarulhos")).toBe(
-      "Estacionamento Airport Park, em Guarulhos | Movepark",
-    );
   });
 });

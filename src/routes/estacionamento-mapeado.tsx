@@ -16,17 +16,33 @@ import {
   ancoraParaODestino,
   nomeDeExibicaoDoLote,
   nomeDoLoteParaTitulo,
-  tituloLoteMapeado,
 } from "@/features/destinations/loteMapeado.logic";
+import {
+  aberturaDoLoteMapeado,
+  perguntasDoLoteMapeado,
+  sujeitoDoLote,
+  tituloDoLoteMapeado,
+} from "@/lib/ficha-lote-mapeado.mjs";
 import {
   ganchoDoPrecoPesquisado,
   precoPesquisado,
   postsDoLote,
 } from "@/features/destinations/loteMapeadoPreco.logic";
-import { buildMetaDescription, proximityAnchorLabel, vizinhosHeading } from "@/lib/seo";
+import {
+  buildMetaDescription,
+  lugarDaMarca,
+  proximityAnchorLabel,
+  vizinhosHeading,
+} from "@/lib/seo";
 import { VizinhosDoLoteBlock } from "@/features/destinations/VizinhosDoLote";
 import type { VizinhosDoLote } from "@/features/destinations/vizinhosDoLote.logic";
-import { NO, breadcrumbSchema, faqSchema, parkingFacilitySchema, webPageSchema } from "@/lib/jsonld";
+import {
+  NO,
+  breadcrumbSchema,
+  faqSchema,
+  parkingFacilitySchema,
+  webPageSchema,
+} from "@/lib/jsonld";
 import { serializarJsonLd } from "@/lib/jsonld-seguro";
 import { formatBRL, formatDate, formatDistance } from "@/lib/format";
 import { trackEvent } from "@/lib/analytics";
@@ -95,7 +111,45 @@ export default function EstacionamentoMapeadoPage() {
 
   // O nome sem a razão social: é o que a pessoa busca e o que cabe na SERP.
   const nome = nomeDeExibicaoDoLote(prospect.name);
-  const title = tituloLoteMapeado(prospect.name, destination.city);
+  const referencia = prospect.reference_name ?? destinationLabel;
+  // O snapshot do loader, e não `prospect.google_rating`: é o mesmo dado do bloco de
+  // avaliações, e some junto quando o hub_admin desliga o bloco daquele lote.
+  const google = data.google ?? null;
+  const temAvaliacoes = google?.rating != null && google.user_rating_count > 0;
+  // "<marca> <lugar>: preço, endereço e avaliações", o formato da consulta de marca (o mesmo da
+  // ficha do parceiro e da xpark). Até 07/12/2026 era "Estacionamento Bandeira Park, em
+  // Campinas", sem o aeroporto que a pessoa digita junto da marca.
+  const title = tituloDoLoteMapeado({
+    marca: nome,
+    lugar: lugarDaMarca({ destination, locationName: destination.name }),
+    temPreco: preco != null,
+    temAvaliacoes,
+  });
+  const abertura = aberturaDoLoteMapeado({ nome, distanciaTexto: distancia, referencia, preco });
+  // As perguntas do próprio lote (preço, endereço, reserva), antes das do aeroporto. Até
+  // 07/12/2026 as 17 perguntas da ficha eram todas do destino, e a consulta "quanto custa o
+  // bandeira park" não tinha par pergunta e resposta nesta página. Fato que a página já mostra,
+  // nunca promessa (ADR-009/ADR-010). Ver src/lib/ficha-lote-mapeado.mjs.
+  const perguntasDoLote: FaqCombinedItem[] = perguntasDoLoteMapeado({
+    nome,
+    endereco: prospect.address,
+    distanciaTexto: distancia,
+    referencia,
+    preco,
+    temReservaNoDestino: (data.vizinhos?.comReserva.length ?? 0) > 0,
+  }).map((p, i) => ({
+    id: `lote-${p.chave}`,
+    scope: "auto",
+    location_id: null,
+    destination_id: null,
+    question: p.question,
+    answer: p.answer,
+    sort_order: i,
+    category: null,
+    slug: null,
+  }));
+  // Um único FAQPage com as duas camadas, idêntico ao que a tela mostra (ADR-002).
+  const faqDaPagina = [...perguntasDoLote, ...faqItems];
   // Lote mapeado não tem tabela transacional (ADR-010), então a description nunca diz "a
   // partir de" nem promete reserva. O que ela leva é o preço PESQUISADO que a página já mostra,
   // dizendo de onde ele vem e com a data; sem ele, a prova é a distância medida no banco. O CTA
@@ -148,14 +202,13 @@ export default function EstacionamentoMapeadoPage() {
             ]),
           )}
         </script>
-        {/* Um único FAQPage, idêntico ao visível (ADR-002): só o FAQ do aeroporto. */}
-        {faqItems.length > 0 && (
-          <script type="application/ld+json">
-            {serializarJsonLd(
-              faqSchema(faqItems.map((f) => ({ question: f.question, answer: f.answer }))),
-            )}
-          </script>
-        )}
+        {/* Um único FAQPage, idêntico ao visível (ADR-002): as perguntas do lote e as do
+            aeroporto, na ordem da tela. */}
+        <script type="application/ld+json">
+          {serializarJsonLd(
+            faqSchema(faqDaPagina.map((f) => ({ question: f.question, answer: f.answer }))),
+          )}
+        </script>
       </Helmet>
 
       <article className="mx-auto w-full max-w-3xl px-4 py-8 tablet:py-12">
@@ -192,10 +245,9 @@ export default function EstacionamentoMapeadoPage() {
               Sem reserva online
             </span>
           </p>
-          <p className="text-pretty text-body-md text-muted">
-            Mapeamos este estacionamento perto do {destinationLabel}. Ainda não dá para reservar
-            pela Movepark.
-          </p>
+          {/* Answer-first: onde fica, a que distância e de quem é a reserva, antes de qualquer
+              bloco. É a frase que buscador e IA citam. */}
+          <p className="text-pretty text-body-md text-muted">{abertura}</p>
           {/* Link contextual de autoridade (Conteúdo 64): a ficha que recebe link externo
               escoa para a página do destino com o termo de cabeça na âncora. Fica no topo do
               corpo, e não no rodapé, porque link editorial pesa mais que link de navegação.
@@ -214,50 +266,129 @@ export default function EstacionamentoMapeadoPage() {
           )}
         </header>
 
-        <section className="mt-8 flex flex-col gap-2">
-          {prospect.address && (
-            <p className="flex items-start gap-1.5 text-body-md text-body">
-              <MapPin aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-muted" />
-              {prospect.address}
-            </p>
-          )}
-          {distancia && (
-            <p className="text-body-md text-body">
-              {distancia} do {prospect.reference_name ?? destinationLabel}
-            </p>
-          )}
+        {/* "<marca> em resumo": os fatos do lote num bloco só, como a ficha do parceiro e a
+            xpark. Só o que o banco sabe; traslado, vaga coberta e horário não entram porque
+            ninguém verificou (ADR-010, regra de crescimento). */}
+        <section className="mt-8 space-y-6" id="resumo" aria-labelledby="resumo-titulo">
+          <h2 id="resumo-titulo" className="text-balance text-display-md text-ink">
+            {nome} em resumo
+          </h2>
+          <dl className="grid grid-cols-1 gap-x-8 gap-y-4 tablet:grid-cols-2">
+            {prospect.address && (
+              <div className="space-y-0.5" data-fato="endereco">
+                <dt className="text-caption-sm text-muted">Endereço</dt>
+                <dd className="flex items-start gap-1.5 text-pretty text-body-md text-ink">
+                  <MapPin aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-muted" />
+                  {prospect.address}
+                </dd>
+              </div>
+            )}
+            {distancia && (
+              <div className="space-y-0.5" data-fato="distancia">
+                <dt className="text-caption-sm text-muted">Distância</dt>
+                <dd className="text-pretty text-body-md text-ink">
+                  {distancia} do {referencia}, em linha reta
+                </dd>
+              </div>
+            )}
+            {temAvaliacoes && google && (
+              <div className="space-y-0.5" data-fato="google">
+                <dt className="text-caption-sm text-muted">Nota no Google</dt>
+                <dd className="text-pretty text-body-md text-ink">
+                  {google.rating!.toLocaleString("pt-BR", {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 1,
+                  })}{" "}
+                  de 5, em {google.user_rating_count.toLocaleString("pt-BR")} avaliações
+                </dd>
+              </div>
+            )}
+            {prospect.amenities.length > 0 && (
+              <div className="space-y-0.5" data-fato="comodidades">
+                <dt className="text-caption-sm text-muted">Comodidades</dt>
+                <dd className="text-pretty text-body-md text-ink">
+                  {prospect.amenities.join(", ")}
+                </dd>
+              </div>
+            )}
+            <div className="space-y-0.5" data-fato="reserva">
+              <dt className="text-caption-sm text-muted">Reserva</dt>
+              <dd className="text-pretty text-body-md text-ink">
+                Direto com o estacionamento. Ainda não vende pela Movepark.
+              </dd>
+            </div>
+          </dl>
+
           {/* Preço pesquisado por nós, quando existe.
 
               Até 08/09/2026 esta linha era o texto fixo "Preço: não informado", e a MESMA
               página se contradizia: a FAQ logo abaixo citava R$ 18,49 do Bandeira Park e a
               tabela do destino mostrava a linha dele com "preço pesquisado em 08/09/2026".
-              As colunas `researched_*` já existiam; só esta ficha não as lia.
-
               A frase de ausência continua, e é importante que continue: quem chega da busca
-              precisa saber que a falta de preço é da oferta, não da página. O que mudou é
-              que ela virou a exceção. */}
-          {preco ? (
-            <div className="text-body-md text-body">
-              <p>
-                Preço pesquisado por nós em{" "}
-                <time dateTime={preco.researchedAt}>{formatDate(preco.researchedAt)}</time>, no
-                canal do próprio estacionamento. Não é reserva pela Movepark.
+              precisa saber que a falta de preço é da oferta, não da página. */}
+          <div className="space-y-3">
+            <h3 className="text-balance text-title-sm text-ink">Quanto custa?</h3>
+            {preco ? (
+              <>
+                <div className="overflow-x-auto rounded-md border border-hairline">
+                  <table className="w-full border-collapse text-body-sm tabular-nums">
+                    <caption className="sr-only">
+                      Preço total da estadia em {nome}, pesquisado no canal do estacionamento
+                    </caption>
+                    <thead>
+                      <tr className="border-b border-hairline bg-surface-soft">
+                        <th
+                          scope="col"
+                          className="px-3 py-3 text-left text-caption-sm font-medium text-muted tablet:px-4"
+                        >
+                          Diárias
+                        </th>
+                        <th
+                          scope="col"
+                          className="px-3 py-3 text-right text-caption-sm font-medium text-muted tablet:px-4"
+                        >
+                          Total
+                        </th>
+                        <th
+                          scope="col"
+                          className="px-3 py-3 text-right text-caption-sm font-medium text-muted tablet:px-4"
+                        >
+                          Por diária
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {preco.linhas.map((l) => (
+                        <tr key={l.days} className="border-b border-hairline-soft last:border-b-0">
+                          <th
+                            scope="row"
+                            className="whitespace-nowrap px-3 py-3 text-left font-normal text-ink tablet:px-4"
+                          >
+                            {l.label}
+                          </th>
+                          <td className="whitespace-nowrap px-3 py-3 text-right text-ink tablet:px-4">
+                            {formatBRL(l.total)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3 text-right text-muted tablet:px-4">
+                            {formatBRL(l.perDay)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="text-pretty text-caption-sm text-muted">
+                  Preço pesquisado por nós em{" "}
+                  <time dateTime={preco.researchedAt}>{formatDate(preco.researchedAt)}</time>, no
+                  canal do próprio estacionamento. Não é reserva pela Movepark.
+                </p>
+              </>
+            ) : (
+              <p className="text-body-md text-muted">
+                Preço: não informado. Este estacionamento ainda não publica tarifas na Movepark.
               </p>
-              <ul className="mt-2 space-y-1">
-                {preco.linhas.map((l) => (
-                  <li key={l.days} className="tabular-nums">
-                    <strong className="font-semibold text-ink">{l.label}:</strong>{" "}
-                    {formatBRL(l.total)}
-                    {l.days > 1 && <span className="text-muted"> ({formatBRL(l.perDay)} por diária)</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <p className="text-body-md text-muted">
-              Preço: não informado. Este estacionamento ainda não publica tarifas na Movepark.
-            </p>
-          )}
+            )}
+          </div>
         </section>
 
         {prospect.description && (
@@ -267,7 +398,9 @@ export default function EstacionamentoMapeadoPage() {
         )}
 
         <section className="mt-8">
-          <h2 className="mb-3 text-display-md text-ink">Onde fica {nome}?</h2>
+          <h2 className="mb-3 text-balance text-display-md text-ink">
+            Como chegar {sujeitoDoLote(nome, "a")}?
+          </h2>
           <GoogleMapEmbed
             title={`Mapa de ${nome}`}
             target={{ latitude: prospect.latitude, longitude: prospect.longitude }}
@@ -282,11 +415,7 @@ export default function EstacionamentoMapeadoPage() {
             afirmaria ao Google, em nome da Movepark, uma nota que é dele (§6 da spec).
             Fica antes do pedido de demanda de propósito: prova social pesa mais lida antes
             do CTA do que depois. */}
-        <GoogleReviewsBlock
-          snapshot={data.google ?? null}
-          placeName={nome}
-          className="mt-10"
-        />
+        <GoogleReviewsBlock snapshot={data.google ?? null} placeName={nome} className="mt-10" />
 
         {/* CTA primário: prova de demanda.
             Não pede e-mail nem telefone de propósito. A spec define este sinal como
@@ -368,6 +497,15 @@ export default function EstacionamentoMapeadoPage() {
               </Link>
             </Button>
           </div>
+        </section>
+
+        {/* Perguntas do próprio lote: preço, endereço e reserva, com o que a página já
+            mostra. Sem página própria (`/faq/<slug>` é de pergunta do banco). */}
+        <section className="mt-10">
+          <h2 className="mb-4 text-balance text-display-md text-ink">
+            Perguntas sobre {sujeitoDoLote(nome)}
+          </h2>
+          <FaqList items={perguntasDoLote} linkDaPergunta={false} />
         </section>
 
         {/* FAQ do AEROPORTO (escopo destination): fato do destino, sem promessa
