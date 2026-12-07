@@ -248,6 +248,8 @@ export function ReservationCard({
       role: effectiveRole,
       pathname: location.pathname,
       search: location.search,
+      from,
+      to,
     });
     if (gate) {
       storeBookingIntent({
@@ -409,8 +411,17 @@ export function ReservationCard({
   return (
     <TooltipProvider>
       <div className="rounded-2xl border border-hairline bg-canvas p-6 shadow-tier">
-        {/* Preço */}
+        {/* Preço. O bloco inteiro abre a tabela por duração: o preço e a linha "N diárias" eram
+            dos elementos mais tocados sem resposta da ficha no celular (Clarity, nov/2026). O
+            link "Ver preços por duração" continua, para quem lê antes de tocar. */}
         <div className="space-y-1">
+          <button
+            type="button"
+            onClick={() => setPriceTableOpen(true)}
+            aria-haspopup="dialog"
+            aria-label="Ver preços por duração"
+            className="-m-1 block w-[calc(100%+0.5rem)] rounded-md p-1 text-left transition-colors hover:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          >
           {sim.data?.old_price != null && sim.data.old_price > (sim.data.price ?? 0) && (
             <div className="flex items-center gap-2">
               <span className="text-body-sm text-muted line-through tabular-nums">
@@ -445,6 +456,7 @@ export function ReservationCard({
               ? `${days} ${days === 1 ? "diária" : "diárias"} · ${formatDuration(from!, to!)}`
               : "Escolha as datas"}
           </div>
+          </button>
           <button
             type="button"
             onClick={() => setPriceTableOpen(true)}
@@ -659,8 +671,18 @@ export function ReservationCard({
               vem de fora: "Total R$ 0,00" ali seria pior que não mostrar preço nenhum, e o
               aviso logo acima já diz quantas diárias a vaga exige. */}
           {(canReserve || fromPrice != null) && (
-            <div className="flex items-baseline justify-between">
-              <span className="text-title-sm text-ink">Total</span>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-title-sm text-ink">
+                Total
+                {/* O total é da estadia inteira; a contagem ao lado diz isso sem a pessoa
+                    voltar lá em cima para conferir. */}
+                {canReserve && days > 0 && (
+                  <span className="text-body-sm font-normal text-muted">
+                    {" "}
+                    · {days} {days === 1 ? "diária" : "diárias"}
+                  </span>
+                )}
+              </span>
               <span className="text-display-md text-ink tabular-nums">
                 {canReserve ? formatBRL(displayTotal) : formatBRL(entrada?.total ?? fromPrice!)}
               </span>

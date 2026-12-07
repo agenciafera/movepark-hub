@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { TerminalDistancesView } from "./TerminalDistances";
 import type { TerminalDistance } from "./api";
 
@@ -23,5 +24,37 @@ describe("TerminalDistancesView — distância por terminal (PRD-09)", () => {
   it("não renderiza nada quando o destino não tem terminais", () => {
     const { container } = render(<TerminalDistancesView terminals={[]} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  /* Diagnóstico de 03/12/2026: as distâncias eram tocadas sem resposta. O chip agora abre
+     a explicação com a van e o trajeto. */
+  it("tocar num terminal abre a explicação com a van e o trajeto no Google Maps", async () => {
+    const user = userEvent.setup();
+    render(
+      <TerminalDistancesView
+        terminals={terminals}
+        unidade={{
+          latitude: -23.43,
+          longitude: -46.47,
+          destinoNome: "Aeroporto Internacional de Guarulhos",
+          shuttleToTerminalMinutes: 10,
+          shuttleFrequencyMinutes: 15,
+        }}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /Terminal 2/ }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(/Terminal 2 a 480 m/);
+    expect(dialog).toHaveTextContent(/leva cerca de 10 min/);
+    const link = screen.getByRole("link", { name: /Ver trajeto no Google Maps/ });
+    expect(link.getAttribute("href")).toContain("destination=Terminal+2%2C+Aeroporto");
+  });
+
+  it("sem coordenadas da unidade, o diálogo não oferece trajeto", async () => {
+    const user = userEvent.setup();
+    render(<TerminalDistancesView terminals={terminals} />);
+    await user.click(screen.getByRole("button", { name: /Terminal 1/ }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Google Maps/ })).toBeNull();
   });
 });

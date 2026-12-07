@@ -637,7 +637,16 @@ export default function ListingPage() {
               companyName={listing.company.name}
               locationName={listing.location.name}
             />
-            <TerminalDistances locationId={listing.location.id} />
+            <TerminalDistances
+              locationId={listing.location.id}
+              unidade={{
+                latitude: listing.location.latitude,
+                longitude: listing.location.longitude,
+                destinoNome: listing.location.destination?.name ?? null,
+                shuttleToTerminalMinutes: listing.location.shuttle_to_terminal_minutes,
+                shuttleFrequencyMinutes: listing.location.shuttle_frequency_minutes,
+              }}
+            />
             {/* Identidade legal da operação, a mesma do JSON-LD: o Google cruza o dado
                 estruturado com o texto visível, e CNPJ na página é sinal de confiança. */}
             {cnpjDaUnidade && (

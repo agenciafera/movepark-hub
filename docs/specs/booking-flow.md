@@ -191,6 +191,13 @@ auto-submit seguem o caminho normal. Cobertura: `reservation.logic.test.ts` (`lo
 `ReservationCard.test.tsx` (clique de anônimo e de operador) e `login.test.tsx` (a tela com
 `trocar=1`).
 
+**As datas viajam no `next`** (07/12/2026). O diagnóstico de 03/12/2026 mostrou o `next` chegando
+ao login sem `from`/`to`, e quem perdia a intenção do `sessionStorage` (login terminado noutra aba,
+storage limpo) voltava para a ficha vazia. `loginGatePath` agora acrescenta `from` e `to` (ISO) à
+query do `next` quando as duas datas estão escolhidas, e a ficha reabre com elas preenchidas: a
+intenção segue sendo o caminho do auto-submit, e a URL é a rede. Ver
+[ficha-ux-mobile.md](./ficha-ux-mobile.md).
+
 ### 1. Simulação de preço
 
 ```

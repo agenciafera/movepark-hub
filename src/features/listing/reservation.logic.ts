@@ -229,14 +229,28 @@ export function aPartirDe(
  * Devolve null quando a pessoa já pode reservar. Deslogado vai pro login com o `next` da própria
  * ficha; logado numa conta que não reserva (operador, hub_admin) leva `trocar=1` junto, porque a
  * tela de login redireciona quem já tem sessão e devolveria essa pessoa pra cá sem dizer nada.
+ *
+ * As datas escolhidas viajam no `next` (`from`/`to`, ISO). A intenção completa (tarifa, cupom)
+ * fica no `sessionStorage` e retoma a reserva sozinha, mas ela se perde quando o login termina
+ * noutra aba ou o storage é limpo, e aí a pessoa voltava para a ficha sem data nenhuma e tinha
+ * que escolher tudo de novo (diagnóstico de 03/12/2026: o `next` do GA4 saía sem `from`/`to`).
+ * Com as datas na URL, a ficha já abre com elas preenchidas e falta um toque só.
  */
 export function loginGatePath(s: {
   hasSession: boolean;
   role: string | null;
   pathname: string;
   search: string;
+  from?: Date | null;
+  to?: Date | null;
 }): string | null {
   if (s.hasSession && s.role === "customer") return null;
-  const next = encodeURIComponent(s.pathname + s.search);
+  const params = new URLSearchParams(s.search);
+  if (s.from && s.to) {
+    params.set("from", s.from.toISOString());
+    params.set("to", s.to.toISOString());
+  }
+  const query = params.toString();
+  const next = encodeURIComponent(s.pathname + (query ? `?${query}` : ""));
   return `/login?next=${next}${s.hasSession ? "&trocar=1" : ""}`;
 }

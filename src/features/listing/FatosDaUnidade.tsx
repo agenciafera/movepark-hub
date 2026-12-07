@@ -30,7 +30,22 @@ export function FatosDaUnidadeBlock({
           {fatos.map((f) => (
             <div key={f.chave} className="space-y-0.5" data-fato={f.chave}>
               <dt className="text-caption-sm text-muted">{f.rotulo}</dt>
-              <dd className="text-pretty text-body-md text-ink">{f.valor}</dd>
+              <dd className="text-pretty text-body-md text-ink">
+                {f.valor}
+                {/* Distância e transfer eram tocados sem resposta (Clarity, nov/2026): quem
+                    toca quer o mapa e a van. O atalho leva ao bloco "Como chegar". */}
+                {(f.chave === "terminais" || f.chave === "transfer") && (
+                  <>
+                    {" "}
+                    <a
+                      href="#como-chegar"
+                      className="whitespace-nowrap text-body-sm font-medium text-mp-indigo underline-offset-2 hover:underline"
+                    >
+                      Ver como chegar
+                    </a>
+                  </>
+                )}
+              </dd>
             </div>
           ))}
         </dl>

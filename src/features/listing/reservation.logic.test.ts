@@ -276,6 +276,31 @@ describe("loginGatePath — só cliente reserva", () => {
     );
   });
 
+  /* Diagnóstico de 03/12/2026: o `next` chegava ao login sem as datas, e quem perdia a
+     intenção do sessionStorage voltava para a ficha e escolhia tudo de novo. */
+  it("leva as datas escolhidas no next, preservando o resto da query", () => {
+    const from = new Date("2027-01-10T11:00:00.000Z");
+    const to = new Date("2027-01-13T21:00:00.000Z");
+    const gate = loginGatePath({ ...base, hasSession: false, role: null, from, to })!;
+    const next = decodeURIComponent(gate.replace("/login?next=", ""));
+    const q = new URLSearchParams(next.split("?")[1]);
+    expect(next.startsWith("/p/aeropark/unidade-1/coberto?")).toBe(true);
+    expect(q.get("cupom")).toBe("volta10");
+    expect(q.get("from")).toBe("2027-01-10T11:00:00.000Z");
+    expect(q.get("to")).toBe("2027-01-13T21:00:00.000Z");
+  });
+
+  it("só a entrada escolhida não vai no next: meia data não pré-preenche nada", () => {
+    const gate = loginGatePath({
+      ...base,
+      hasSession: false,
+      role: null,
+      from: new Date("2027-01-10T11:00:00.000Z"),
+      to: null,
+    });
+    expect(gate).toBe("/login?next=%2Fp%2Faeropark%2Funidade-1%2Fcoberto%3Fcupom%3Dvolta10");
+  });
+
   it("conta que não reserva leva trocar=1, senão o login a devolveria em silêncio", () => {
     for (const role of ["company_operator", "hub_admin"]) {
       expect(loginGatePath({ ...base, hasSession: true, role })).toBe(

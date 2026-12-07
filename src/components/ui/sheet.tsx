@@ -31,6 +31,12 @@ const sheetVariants = cva(
       side: {
         right:
           "inset-y-0 right-0 h-full w-full tablet:w-[60vw] desktop:w-[480px] border-l border-hairline data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right",
+        // Folha que sobe do rodapé e ocupa a tela inteira. É o calendário do celular: um
+        // painel ancorado num campo não cabe num viewport de 660px, e a tela cheia dá ao
+        // polegar o rodapé fixo e ao calendário a área toda pra rolar. `100dvh` acompanha a
+        // barra do navegador do iOS, que encolhe e cresce com a rolagem.
+        bottom:
+          "inset-x-0 bottom-0 h-[100dvh] w-full border-t border-hairline data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom",
       },
     },
     defaultVariants: { side: "right" },

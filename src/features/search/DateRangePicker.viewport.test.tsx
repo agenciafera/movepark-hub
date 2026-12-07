@@ -36,8 +36,9 @@ describe("DateRangePicker — o painel cabe na tela", () => {
     abrir();
 
     const aplicar = screen.getByRole("button", { name: "Aplicar" });
-    const barra = aplicar.parentElement!;
-    expect(barra.className).toContain("shrink-0");
+    // O botão mora num grupo com a dica do que falta; a barra é o ancestral fixo.
+    const barra = aplicar.closest(".shrink-0") as HTMLElement;
+    expect(barra).toBeTruthy();
 
     // A barra não pode estar dentro da região que rola, senão o Aplicar sai de vista
     // junto com o calendário, que é exatamente o bug.

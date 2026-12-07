@@ -52,7 +52,17 @@ export function ListingStickyBar({ summary, basePrice, onReserve }: Props) {
       <div className="min-w-0">
         {canReserve && summary ? (
           <>
-            <p className="text-caption text-ink">Total</p>
+            <p className="text-caption text-ink">
+              <span>Total</span>
+              {/* "3 diárias" ao lado do total: a pessoa sabe que o número é a estadia inteira
+                  sem rolar até o card. */}
+              {summary.days > 0 && (
+                <span className="text-muted">
+                  {" "}
+                  · {summary.days} {summary.days === 1 ? "diária" : "diárias"}
+                </span>
+              )}
+            </p>
             <p className="text-display-sm font-bold text-ink tabular-nums">
               {formatBRL(summary.total)}
             </p>

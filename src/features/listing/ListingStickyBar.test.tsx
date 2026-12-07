@@ -23,6 +23,8 @@ describe("ListingStickyBar", () => {
     );
 
     expect(screen.getByText("Total")).toBeInTheDocument();
+    // O total é da estadia inteira, e a barra diz de quantas diárias.
+    expect(screen.getByText(/5 diárias/)).toBeInTheDocument();
     expect(screen.getByText("R$ 162,90")).toBeInTheDocument();
     expect(screen.getByText("Cancelamento grátis até 24h")).toBeInTheDocument();
     expect(screen.queryByText("A partir de")).not.toBeInTheDocument();
