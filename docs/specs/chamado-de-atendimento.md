@@ -32,10 +32,10 @@ responde por e-mail. O chamado existe do mesmo jeito.
   chamado segue normal (o Telegram nunca derruba a abertura).
 - **Conversas** (`/manager/conversas`): a conversa sobe para o topo com o selo **Chamado
   CH-XXXXXX** enquanto o cliente espera resposta. O filtro **Chamados** mostra só as que têm
-  chamado aberto ou pedido de atendimento, recortado no servidor. Ao lado da conversa fica a
-  **reserva** do telefone (a do chamado primeiro) com as ações que um chamado costuma pedir:
-  alterar datas, upgrade, proteção de voo, voucher, estornar e cancelar, pelos mesmos diálogos
-  e Edges da tela da reserva. **Sugerir resposta** pede ao Gemini três rascunhos a partir da
+  chamado aberto ou pedido de atendimento, recortado no servidor. Ao lado da conversa fica o
+  painel **Cliente** (ver a seção abaixo), com as reservas do cliente e as ações que um chamado
+  costuma pedir: alterar datas, upgrade, proteção de voo, voucher, estornar e cancelar, pelos
+  mesmos diálogos e Edges da tela da reserva. **Sugerir resposta** pede ao Gemini três rascunhos a partir da
   conversa e das reservas; tocar num deles põe o texto na caixa, e nada sai sem o Enviar.
 - **Encerrar chamado** existe só na conversa: é o mesmo botão de devolver, que tira o selo,
   libera a Mia e fecha o chamado no Hub (`support_ticket_close_by_thread`, chamado pela
@@ -55,6 +55,34 @@ marca a conversa como assumida (`inbox_assumida_por = 'chamado'`, `inbox_humano_
 `support-handoff` (token `WHATSAPP_EVENTS_TOKEN`), que manda o Telegram. A persona só promete
 uma pessoa chamando a tool, e responde com o horário da equipe. Em Conversas a linha aparece
 com o selo **Pediu atendimento** e o motivo; encerrar devolve à Mia e limpa o pedido.
+
+## Cliente da conversa (07/12/2026)
+
+Motivo: num chamado real o cliente mandou o e-mail da compra para cancelar, e as reservas dele
+eram do site do parceiro, com outro telefone. A conversa só achava reservas do Hub pelo
+telefone do WhatsApp, então a equipe não via nada.
+
+- **De onde vêm as reservas.** Do Hub (`booking`) e do site do parceiro (`wl_booking`), juntas
+  em `inbox_booking_rows`: pelo telefone da conversa (últimos 10 dígitos), pelos e-mails e
+  reservas **vinculados** à conversa. Cada reserva diz por que está ali (mesmo telefone, pelo
+  e-mail, vinculada). A do site abre em `/manager/bookings/site/<id>` e não tem ações:
+  cancelar e estornar não passam pelo Hub.
+- **Vínculo** (`inbox_thread_link`, um por conversa, tipo e valor): `email`, `telefone` ou
+  `reserva` (código MP, ou o **id** da reserva do site, porque o número do pedido se repete
+  entre empresas). Três origens: `auto` (o cliente escreveu: ao abrir a conversa, a `mia-inbox`
+  tira e-mail, código MP e número de pedido das falas do cliente, `cliente.ts`), `mia` (a Mia
+  passou e-mail ou reserva ao chamar uma pessoa, pela `support-handoff`) e `equipe`. Número de
+  pedido do site só vincula sem ambiguidade (o telefone da conversa desempata); o que não acha
+  ou fica em dúvida não grava nada. Reabrir a conversa não troca a origem de um vínculo vivo, e
+  vínculo desfeito pela equipe só a equipe refaz.
+- **Buscar cliente.** Botão no painel abre uma busca geral por telefone, e-mail, código MP,
+  número do pedido do site ou nome (`inbox_customer_search`, mínimo 3 caracteres), que agrupa
+  por cliente. **Vincular cliente** liga pelo e-mail (pega todas as reservas dele) ou, sem
+  e-mail, pelo telefone; **Vincular esta** liga uma reserva só. O X ao lado do vínculo desfaz.
+- **Detalhes** abre a reserva num popup (as ações, para a do Hub; o resumo, para a do site) e
+  **Abrir** leva à tela da reserva em outra aba.
+- Até 07/12/2026 a conversa usava `inbox_bookings_for_phone` (só Hub, só telefone), apagada pela
+  `20261211360000`.
 
 ## A regra das 24 horas da Meta
 
@@ -91,14 +119,25 @@ pgTAP `support_ticket.test.sql` (12).
 `service_role` executa: quem chama é a `mia-inbox`, depois de conferir `hub_admin`. pgTAP
 `chamado_conversa.test.sql` (8). `admin_close_support_ticket` continua no banco, sem tela.
 
+`20261211350000_inbox_cliente_da_conversa.sql` (07/12/2026): tabela `inbox_thread_link` (RLS
+ligado, sem grant para `anon`/`authenticated`), índices de telefone e e-mail em `wl_booking`
+(`inbox_phone10`, imutável, executável por todos porque entra no índice),
+`inbox_booking_rows`, `inbox_thread_customer`, `inbox_customer_search`,
+`inbox_thread_link_add` e `inbox_thread_link_remove`, todas só `service_role` (a `mia-inbox`
+confere `hub_admin` antes). `20261211360000` apaga `inbox_bookings_for_phone`;
+`20261211370000` impede a pista automática de trocar a origem de um vínculo. pgTAP
+`inbox_cliente.test.sql` (19).
+
 ## Código
 
 - Edge `open-support-ticket` (JWT do cliente; `logic.ts` valida e monta a confirmação).
 - beast-bots: ação `abrir-chamado` do `/inbox` (`platform/channels/inbox-route.ts`), campo
   `chamado` na lista (`inbox-sql.ts`); `devolver` limpa o chamado.
-- Edges `support-handoff` (pedido de pessoa vindo da Mia) e `mia-inbox` (ações `sugerir`,
-  reservas no `abrir`, fecha o chamado no `devolver`; `sugestoes.ts` monta o prompt).
-- Front da conversa: `src/features/inbox/ReservaNaConversa.tsx` + `reservaNaConversa.logic.ts`.
+- Edges `support-handoff` (pedido de pessoa vindo da Mia, com e-mail e reserva que viram
+  vínculo) e `mia-inbox` (ações `sugerir`, `buscar-cliente`, `vincular`, `desvincular`; cliente,
+  reservas e pistas no `abrir`; fecha o chamado no `devolver`; `sugestoes.ts` monta o prompt e
+  `cliente.ts` acha as pistas).
+- Front da conversa: `src/features/inbox/ClienteDaConversa.tsx` + `reservaNaConversa.logic.ts`.
 - Front: `src/features/support/` (diálogo, card do Manager, hooks, lógica), seção na
   `src/routes/bookings-detail.tsx`, selo e ordem em `src/features/inbox/`.
 - E-mails: `tplSupportTicketTeam` e `tplSupportTicketCustomer` em `_shared/email.ts`.

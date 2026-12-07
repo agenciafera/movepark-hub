@@ -13,6 +13,9 @@ import {
   useMarcarConversa,
   useResponderConversa,
   useSugerirRespostas,
+  useVincularCliente,
+  useDesvincularCliente,
+  useBuscarCliente,
 } from "./api";
 
 function wrapper({ children }: { children: React.ReactNode }) {
@@ -83,6 +86,28 @@ describe("o que o navegador manda para a Edge", () => {
     const r = await result.current.mutateAsync({ threadId: "t1" });
     expect(corpoDaChamada()).toEqual({ acao: "sugerir", threadId: "t1" });
     expect(r.sugestoes).toEqual(["Oi, já vejo sua reserva."]);
+  });
+
+  it("vincular e desvincular mandam a conversa e o elo, nunca quem fez", async () => {
+    ok({ ok: true, id: "v1" });
+    const vincular = renderHook(() => useVincularCliente(), { wrapper });
+    await vincular.result.current.mutateAsync({ threadId: "t1", tipo: "email", valor: "f@x.com" });
+    expect(corpoDaChamada()).toEqual({ acao: "vincular", threadId: "t1", tipo: "email", valor: "f@x.com" });
+
+    ok({ ok: true });
+    const desvincular = renderHook(() => useDesvincularCliente(), { wrapper });
+    await desvincular.result.current.mutateAsync({ threadId: "t1", vinculoId: "v1" });
+    expect(corpoDaChamada()).toEqual({ acao: "desvincular", threadId: "t1", vinculoId: "v1" });
+  });
+
+  it("busca de cliente só vai ao servidor com 3 letras ou mais", async () => {
+    ok({ clientes: [] });
+    renderHook(() => useBuscarCliente("fl"), { wrapper });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(invoke).not.toHaveBeenCalled();
+    renderHook(() => useBuscarCliente(" flavio@x.com "), { wrapper });
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalled());
+    expect(corpoDaChamada()).toEqual({ acao: "buscar-cliente", consulta: "flavio@x.com" });
   });
 
   it("o recorte Chamados vai ao servidor", async () => {

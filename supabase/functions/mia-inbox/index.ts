@@ -3,13 +3,19 @@
 //
 // POST /functions/v1/mia-inbox
 // Authorization: Bearer <JWT hub_admin>
-// { acao: "listar" | "abrir" | "marcar" | "assumir" | "devolver" | "responder" | "anexo" | "transcrever" | "sugerir", ... }
+// { acao: "listar" | "abrir" | "marcar" | "assumir" | "devolver" | "responder" | "anexo" | "transcrever"
+//         | "sugerir" | "buscar-cliente" | "vincular" | "desvincular", ... }
 //
 // Desde 07/12/2026 (chamados na caixa de Conversas, docs/specs/chamado-de-atendimento.md):
 // - "listar" leva o recorte (`filtro`: chamados, nao-lidas, assumidas) ao banco do beast-bots;
 // - "abrir" volta com as reservas do telefone (`reservas`), para a tela mostrar as ações delas;
 // - "devolver" encerra no Hub o chamado daquela conversa (`support_ticket`);
 // - "sugerir" lê a conversa e pede ao Gemini três rascunhos de resposta. Nada é enviado.
+// - "abrir" também liga à conversa o e-mail e as reservas que o cliente escreveu
+//   (`inbox_thread_link`, origem "auto") e devolve `reservas` do Hub E do site, mais `vinculos`.
+// - "buscar-cliente" { consulta } busca no Hub e no site por telefone, e-mail, código ou nome;
+//   "vincular" { threadId, tipo: reserva|email|telefone, valor } e "desvincular"
+//   { threadId, vinculoId } guardam o elo, com o uid de quem fez. Os três não vão ao beast-bots.
 //
 // ## Por que existe
 //
@@ -34,6 +40,7 @@ import {
   type FalaParaSugestao,
   type ReservaParaSugestao,
 } from "./sugestoes.ts";
+import { pistasDoCliente, tipoDeVinculo } from "./cliente.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -72,7 +79,14 @@ const ACOES = [
   "transcrever",
   // Rascunhos de resposta por IA (07/12/2026): lê a conversa como "abrir" e não envia nada.
   "sugerir",
+  // Cliente da conversa (07/12/2026): busca geral e vínculo, só no Hub (não vão ao beast-bots).
+  "buscar-cliente",
+  "vincular",
+  "desvincular",
 ] as const;
+
+/** Ações resolvidas só no banco do Hub, sem passar pelo beast-bots. */
+const ACOES_DO_HUB = ["buscar-cliente", "vincular", "desvincular"] as const;
 
 /** O recorte da lista que atravessa até o banco do beast-bots. */
 const FILTROS = ["chamados", "nao-lidas", "assumidas"] as const;
@@ -208,6 +222,10 @@ export async function handler(req: Request): Promise<Response> {
     return json({ error: `Ação inválida. Vale ${ACOES.join(", ")}.` }, 400);
   }
 
+  if ((ACOES_DO_HUB as readonly string[]).includes(corpo.acao)) {
+    return await acaoDoHub(admin, corpo, usuario.user.id);
+  }
+
   const nome = String(perfil?.full_name || perfil?.first_name || "").trim();
   const enviar = corpoParaOBeastBots(corpo.acao, usuario.user.id, nome, corpo);
 
@@ -277,13 +295,17 @@ export async function handler(req: Request): Promise<Response> {
     } catch {
       return json({ error: "A caixa de entrada respondeu num formato inesperado." }, 502);
     }
-    let reservas: ReservaParaSugestao[] = [];
-    if (conversa.telefone) {
-      const { data, error } = await admin.rpc("inbox_bookings_for_phone", { p_phone: conversa.telefone });
-      if (error) console.error("[mia-inbox] reservas do telefone:", error.message);
-      reservas = (data ?? []) as ReservaParaSugestao[];
-    }
-    if (corpo.acao === "abrir") return json({ ...conversa, reservas }, 200);
+    const threadId = String(enviar.threadId);
+    // O que o cliente escreveu (e-mail, código da reserva) vira vínculo sozinho, só ao abrir.
+    if (corpo.acao === "abrir") await vincularPistas(admin, threadId, conversa.telefone ?? null, conversa.falas ?? []);
+    const { data: cliente, error } = await admin.rpc("inbox_thread_customer", {
+      p_thread: threadId,
+      p_phone: conversa.telefone ?? "",
+    });
+    if (error) console.error("[mia-inbox] cliente da conversa:", error.message);
+    const reservas = ((cliente as { reservas?: unknown } | null)?.reservas ?? []) as ReservaParaSugestao[];
+    const vinculos = (cliente as { vinculos?: unknown } | null)?.vinculos ?? [];
+    if (corpo.acao === "abrir") return json({ ...conversa, reservas, vinculos }, 200);
     return await sugerir(conversa.falas ?? [], reservas, typeof corpo.instrucao === "string" ? corpo.instrucao : "");
   }
 
@@ -301,6 +323,68 @@ export async function handler(req: Request): Promise<Response> {
     status: 200,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+}
+
+// deno-lint-ignore no-explicit-any
+type Admin = any;
+
+/** Liga à conversa o e-mail e as reservas que o cliente escreveu. Falha não derruba a conversa. */
+async function vincularPistas(admin: Admin, threadId: string, telefone: string | null, falas: FalaParaSugestao[]) {
+  const { emails, reservas } = pistasDoCliente(falas);
+  const pedidos = [
+    ...emails.map((v) => ["email", v] as const),
+    ...reservas.map((v) => ["reserva", v] as const),
+  ];
+  for (const [kind, value] of pedidos) {
+    const { error } = await admin.rpc("inbox_thread_link_add", {
+      p_thread: threadId,
+      p_kind: kind,
+      p_value: value,
+      p_source: "auto",
+      p_actor: null,
+      p_phone: telefone,
+    });
+    if (error) console.error("[mia-inbox] pista não vinculada:", error.message);
+  }
+}
+
+/** Busca geral e vínculo feito pela equipe. Tudo no Hub, com o uid de quem fez. */
+async function acaoDoHub(admin: Admin, corpo: Record<string, unknown>, uid: string): Promise<Response> {
+  if (corpo.acao === "buscar-cliente") {
+    const consulta = typeof corpo.consulta === "string" ? corpo.consulta.trim().slice(0, 120) : "";
+    if (consulta.length < 3) return json({ clientes: [] }, 200);
+    const { data, error } = await admin.rpc("inbox_customer_search", { p_query: consulta });
+    if (error) return json({ error: "Não consegui buscar agora." }, 500);
+    return json({ clientes: data ?? [] }, 200);
+  }
+
+  const threadId = typeof corpo.threadId === "string" ? corpo.threadId : "";
+  if (!threadId) return json({ error: "Faltou a conversa." }, 400);
+
+  if (corpo.acao === "vincular") {
+    const tipo = tipoDeVinculo(corpo.tipo);
+    const valor = typeof corpo.valor === "string" ? corpo.valor.trim().slice(0, 200) : "";
+    if (!tipo || !valor) return json({ error: "Diga o que vincular." }, 400);
+    const { data, error } = await admin.rpc("inbox_thread_link_add", {
+      p_thread: threadId,
+      p_kind: tipo,
+      p_value: valor,
+      p_source: "equipe",
+      p_actor: uid,
+      p_phone: null,
+    });
+    if (error) return json({ error: "Não consegui vincular." }, 500);
+    if (!data) return json({ error: "Não achei esse cadastro para vincular." }, 404);
+    console.log(`[mia-inbox] vincular uid=${uid} thread=${threadId} ${tipo}`);
+    return json({ ok: true, id: data }, 200);
+  }
+
+  const vinculoId = typeof corpo.vinculoId === "string" ? corpo.vinculoId : "";
+  if (!vinculoId) return json({ error: "Faltou o vínculo." }, 400);
+  const { error } = await admin.rpc("inbox_thread_link_remove", { p_thread: threadId, p_id: vinculoId });
+  if (error) return json({ error: "Não consegui desfazer o vínculo." }, 500);
+  console.log(`[mia-inbox] desvincular uid=${uid} thread=${threadId}`);
+  return json({ ok: true }, 200);
 }
 
 /** Três rascunhos de resposta pelo Gemini. Não envia nada: a tela põe na caixa de texto. */

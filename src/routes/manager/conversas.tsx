@@ -15,6 +15,7 @@ import {
   CircleNotch,
   Sparkle,
   CheckCircle,
+  UserCircle,
 } from "@phosphor-icons/react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -32,7 +33,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ReservaNaConversa } from "@/features/inbox/ReservaNaConversa";
+import { ClienteDaConversa } from "@/features/inbox/ClienteDaConversa";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Bubble } from "@/features/assistant/ChatBubble";
 import { Anexo } from "@/features/inbox/Anexo";
 import {
@@ -136,6 +138,8 @@ export default function ManagerConversas() {
   const responder = useResponderConversa();
   const sugerir = useSugerirRespostas();
   const [sugestoes, setSugestoes] = React.useState<string[]>([]);
+  // Em tela estreita o painel do cliente não cabe ao lado: abre num popup.
+  const [clienteAberto, setClienteAberto] = React.useState(false);
   const [resposta, setResposta] = React.useState("");
   // Sugestão de uma conversa não vale para a outra.
   React.useEffect(() => setSugestoes([]), [aberta]);
@@ -193,6 +197,19 @@ export default function ManagerConversas() {
   const codigoDoChamado = conversa.data?.chamado ?? linhaAberta?.chamado ?? null;
   const reservaDoChamado = conversa.data?.chamadoReserva ?? linhaAberta?.chamado_reserva ?? null;
   const motivoDoPedido = conversa.data?.humanoMotivo ?? linhaAberta?.humano_motivo ?? null;
+
+  const painelDoCliente =
+    !aberta ? null : conversa.isLoading ? (
+      <Skeleton className="h-32 w-full" />
+    ) : (
+      <ClienteDaConversa
+        key={aberta}
+        threadId={aberta}
+        reservas={conversa.data?.reservas ?? []}
+        vinculos={conversa.data?.vinculos ?? []}
+        codigoDoChamado={reservaDoChamado}
+      />
+    );
 
   function pedirSugestoes() {
     if (!aberta) return;
@@ -452,6 +469,16 @@ export default function ManagerConversas() {
                   ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  className="xl:hidden"
+                  onClick={() => setClienteAberto(true)}
+                >
+                  <UserCircle size={16} />
+                  Cliente
+                </Button>
                 <Button
                   type="button"
                   size="sm"
@@ -725,21 +752,24 @@ export default function ManagerConversas() {
           )}
         </section>
 
-        {/* A reserva ao lado da conversa (07/12/2026): as ações que um chamado costuma pedir. */}
+        {/*
+          O cliente ao lado da conversa (07/12/2026): quem é, as reservas dele (do Hub e do site),
+          os vínculos guardados e a busca para ligar outro cadastro.
+        */}
         {aberta ? (
-          <aside className="hidden w-[300px] shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-4 xl:flex">
-            <p className="text-title-sm text-ink">Reserva</p>
-            {conversa.isLoading ? (
-              <Skeleton className="h-32 w-full" />
-            ) : (
-              <ReservaNaConversa
-                key={aberta}
-                reservas={conversa.data?.reservas ?? []}
-                codigoDoChamado={reservaDoChamado}
-              />
-            )}
+          <aside className="hidden w-[320px] shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-4 xl:flex">
+            <p className="text-title-sm text-ink">Cliente</p>
+            {painelDoCliente}
           </aside>
         ) : null}
+        <Dialog open={clienteAberto && !!aberta} onOpenChange={setClienteAberto}>
+          <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Cliente</DialogTitle>
+            </DialogHeader>
+            {painelDoCliente}
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );

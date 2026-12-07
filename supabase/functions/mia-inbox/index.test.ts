@@ -165,3 +165,10 @@ Deno.test("sugerir: vai ao beast-bots como abrir, sem campo extra", () => {
   assertEquals(corpo, { acao: "abrir", agentId: "movepark-hub", threadId: "t1" });
   assertEquals(acaoValida("sugerir"), true);
 });
+
+Deno.test("busca e vínculo de cliente são ações aceitas; outra coisa não", () => {
+  assertEquals(acaoValida("buscar-cliente"), true);
+  assertEquals(acaoValida("vincular"), true);
+  assertEquals(acaoValida("desvincular"), true);
+  assertEquals(acaoValida("apagar-cliente"), false);
+});

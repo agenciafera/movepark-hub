@@ -4,7 +4,10 @@ export type PedidoDeAtendimento = {
   telefone: string;
   nome: string;
   motivo: string;
+  /** Código do Hub (MP-XXXXXX) ou número do pedido do site (AAMMDD-NNNN). */
   reserva: string | null;
+  /** E-mail que o cliente disse ter usado na compra. Não é verificado: só liga a conversa. */
+  email: string | null;
   threadId: string;
 };
 
@@ -19,8 +22,11 @@ export function lerPedido(corpo: unknown): { ok: true; pedido: PedidoDeAtendimen
   if (!motivo) return { ok: false, error: "Faltou o motivo." };
   const nome = typeof b.nome === "string" ? b.nome.trim().slice(0, 120) : "";
   const r = typeof b.reserva === "string" ? b.reserva.trim().toUpperCase() : "";
+  const reserva = /^MP-?[A-Z0-9]{6}$/.test(r) ? `MP-${r.slice(-6)}` : /^\d{6}-\d{3,5}$/.test(r) ? r : null;
+  const e = typeof b.email === "string" ? b.email.trim().toLowerCase() : "";
+  const email = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.length <= 200 ? e : null;
   return {
     ok: true,
-    pedido: { telefone, nome: nome === "cliente" ? "" : nome, motivo, reserva: /^MP-[A-Z0-9]{4,12}$/.test(r) ? r : null, threadId },
+    pedido: { telefone, nome: nome === "cliente" ? "" : nome, motivo, reserva, email, threadId },
   };
 }

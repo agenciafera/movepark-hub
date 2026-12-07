@@ -50,8 +50,16 @@ export type ConversaDaLista = {
   humano_motivo?: string | null;
 };
 
-/** Uma reserva do telefone da conversa, para as ações ao lado da conversa (07/12/2026). */
+/**
+ * Uma reserva ligada à conversa (07/12/2026), do Hub ou do site white-label do parceiro.
+ *
+ * `tipo: "site"` só se vê e se abre: o dinheiro e as ações dela vivem no site do parceiro. O
+ * `code` da reserva do site é o número do pedido, que se repete entre empresas; quem a
+ * identifica é o `id`. Os `por_*` dizem por que ela apareceu na conversa.
+ */
 export type ReservaDaConversa = {
+  tipo: "hub" | "site";
+  id: string;
   code: string;
   status: string;
   check_in_at: string;
@@ -59,7 +67,35 @@ export type ReservaDaConversa = {
   fare_tier: string | null;
   location_name: string | null;
   company_name: string | null;
+  customer_name: string | null;
+  customer_email: string | null;
+  customer_phone: string | null;
   open_tickets: number;
+  por_telefone: boolean;
+  por_email: boolean;
+  por_vinculo: boolean;
+};
+
+/** O elo guardado entre a conversa e um cadastro: reserva, e-mail ou outro telefone. */
+export type VinculoDaConversa = {
+  id: string;
+  kind: "reserva" | "email" | "telefone";
+  /** E-mail, telefone (10 dígitos) ou, para reserva, o código do Hub ou o id da reserva do site. */
+  value: string;
+  /** Código para exibir quando o vínculo é de reserva. */
+  code: string | null;
+  /** Quem ligou: a equipe, a Mia ao passar a conversa, ou sozinho pelo que o cliente escreveu. */
+  source: "equipe" | "mia" | "auto";
+  created_at: string;
+};
+
+/** Um cliente achado na busca geral, agrupado por e-mail (ou telefone). */
+export type ClienteAchado = {
+  nome: string | null;
+  email: string | null;
+  telefone: string | null;
+  total: number;
+  reservas: ReservaDaConversa[];
 };
 
 /** A ficha de um anexo. Os bytes vêm depois, por `useAnexo`. */
@@ -98,8 +134,9 @@ export type ConversaAberta = {
   humanoPedidoEm?: string | null;
   humanoMotivo?: string | null;
   falas: FalaDaConversa[];
-  /** As reservas do telefone, do Hub. Ausente quando a Edge é anterior a 07/12/2026. */
+  /** As reservas do telefone e dos vínculos, do Hub e do site. */
   reservas?: ReservaDaConversa[];
+  vinculos?: VinculoDaConversa[];
 };
 
 export const inboxKeys = {
@@ -108,6 +145,7 @@ export const inboxKeys = {
   conversa: (id: string) => [...inboxKeys.all, "conversa", id] as const,
   anexo: (msg: string, parte: number) => [...inboxKeys.all, "anexo", msg, parte] as const,
   transcricao: (msg: string, parte: number) => [...inboxKeys.all, "transcricao", msg, parte] as const,
+  cliente: (consulta: string) => [...inboxKeys.all, "cliente", consulta] as const,
 };
 
 /** A mensagem de erro da Edge é mais útil que "FunctionsHttpError". */
@@ -315,5 +353,43 @@ export function useSugerirRespostas() {
         { acao: "sugerir", threadId, ...(instrucao ? { instrucao } : {}) },
         "Não consegui gerar sugestões.",
       ),
+  });
+}
+
+/**
+ * Busca geral de cliente para ligar à conversa: telefone, e-mail, código da reserva (MP-XXXXXX),
+ * número do pedido do site ou nome. Procura no Hub e no site do parceiro.
+ */
+export function useBuscarCliente(consulta: string) {
+  const q = consulta.trim();
+  return useQuery({
+    queryKey: inboxKeys.cliente(q),
+    enabled: q.length >= 3,
+    queryFn: () =>
+      chamar<{ clientes: ClienteAchado[] }>(
+        { acao: "buscar-cliente", consulta: q },
+        "Não consegui buscar agora.",
+      ).then((r) => r.clientes ?? []),
+    staleTime: 30_000,
+  });
+}
+
+/** Liga a conversa a uma reserva, um e-mail ou um telefone. Fica guardado. */
+export function useVincularCliente() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { threadId: string; tipo: VinculoDaConversa["kind"]; valor: string }) =>
+      chamar<{ ok: true; id: string }>({ acao: "vincular", ...v }, "Não consegui vincular."),
+    onSuccess: (_r, v) => qc.invalidateQueries({ queryKey: inboxKeys.conversa(v.threadId) }),
+  });
+}
+
+/** Desfaz um vínculo. O automático não volta a ligar o que a equipe desfez. */
+export function useDesvincularCliente() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { threadId: string; vinculoId: string }) =>
+      chamar<{ ok: true }>({ acao: "desvincular", ...v }, "Não consegui desfazer o vínculo."),
+    onSuccess: (_r, v) => qc.invalidateQueries({ queryKey: inboxKeys.conversa(v.threadId) }),
   });
 }
