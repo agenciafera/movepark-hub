@@ -334,16 +334,43 @@ describe("caixa de entrada", () => {
   it("assume, e o botão passa a oferecer devolver", async () => {
     lista.current = [linha()];
     aberta.current = { threadId: "t-41", telefone: "5541988149449", lidaAte: null, assumidaPor: null, falas: [] };
-    const { rerender } = renderWithProviders(<ManagerConversas />);
+    const { unmount } = renderWithProviders(<ManagerConversas />);
     fireEvent.click(screen.getByLabelText("Conversa com (41) 98814-9449"));
     fireEvent.click(await screen.findByRole("button", { name: /Assumir/ }));
     expect(assumir).toHaveBeenCalledWith({ threadId: "t-41" }, expect.anything());
 
     // Com a conversa assumida, o mesmo lugar devolve.
+    unmount();
     aberta.current = { ...aberta.current!, assumidaPor: "uid-1" };
-    rerender(<ManagerConversas />);
-    fireEvent.click(screen.getByLabelText("Conversa com (41) 98814-9449"));
+    renderWithProviders(<ManagerConversas />, { route: "/manager/conversas?c=t-41" });
     expect(await screen.findByRole("button", { name: /Devolver/ })).toBeTruthy();
+  });
+
+  it("abre direto a conversa do link ?c= (o Ir para a conversa do chamado)", async () => {
+    lista.current = [linha()];
+    aberta.current = { threadId: "t-41", telefone: "5541988149449", lidaAte: null, assumidaPor: null, falas: [] };
+    renderWithProviders(<ManagerConversas />, { route: "/manager/conversas?c=t-41" });
+    expect(await screen.findByRole("button", { name: /Assumir/ })).toBeTruthy();
+  });
+
+  it("chamado aberto: o botão encerra o chamado, não só devolve", async () => {
+    lista.current = [linha({ chamado: "CH-K7M2PX", assumida_por: "chamado" })];
+    aberta.current = {
+      threadId: "t-41",
+      telefone: "5541988149449",
+      lidaAte: null,
+      assumidaPor: "chamado",
+      chamado: "CH-K7M2PX",
+      falas: [],
+    } as ConversaAberta;
+    renderWithProviders(<ManagerConversas />, { route: "/manager/conversas?c=t-41" });
+    fireEvent.click(await screen.findByRole("button", { name: /Encerrar chamado/ }));
+    expect(devolver).toHaveBeenCalledWith({ threadId: "t-41" }, expect.anything());
+  });
+
+  it("filtro Chamados existe ao lado dos outros", () => {
+    renderWithProviders(<ManagerConversas />);
+    expect(screen.getByRole("button", { name: "Chamados" })).toBeTruthy();
   });
 
   it("envia a resposta e limpa o campo", async () => {

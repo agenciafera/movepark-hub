@@ -17,6 +17,8 @@ import {
   marcaDoAnexo,
   estadoDaTranscricao,
   ESPERA_DA_TRANSCRICAO_MS,
+  aguardandoResposta,
+  temChamado,
 } from "./inbox.logic";
 import type { AnexoDaFala } from "./api";
 
@@ -376,5 +378,37 @@ describe("transcrição do áudio", () => {
       "5541988149449",
     );
     expect(texto).toContain('(41) 98814-9449: <audio: "placa ABC1234">');
+  });
+});
+
+describe("chamados na caixa (07/12/2026)", () => {
+  const base = (o: Partial<ConversaDaLista> = {}): ConversaDaLista => ({
+    id: "x", telefone: "5541988149449", origem: "whatsapp", titulo: null, ultima_em: "2026-12-07T12:00:00Z",
+    ultimo_papel: "signal", ultimo_texto: "oi", total: 1, lida_ate: null, assumida_por: null, assumida_em: null, ...o,
+  });
+
+  it("o papel cru do banco (signal/user) conta como cliente esperando", () => {
+    expect(aguardandoResposta(base({ ultimo_papel: "signal" }))).toBe(true);
+    expect(aguardandoResposta(base({ ultimo_papel: "user" }))).toBe(true);
+    expect(aguardandoResposta(base({ ultimo_papel: "assistant" }))).toBe(false);
+  });
+
+  it("pedido de atendimento à Mia conta como chamado", () => {
+    expect(temChamado(base({ humano_pedido_em: "2026-12-07T12:00:00Z" }))).toBe(true);
+    expect(temChamado(base({ chamado: "CH-AAAAAA" }))).toBe(true);
+    expect(temChamado(base())).toBe(false);
+  });
+
+  it("o filtro de chamados pega os dois tipos", () => {
+    const cs = [base({ id: "a", chamado: "CH-1" }), base({ id: "b", humano_pedido_em: "x" }), base({ id: "c" })];
+    expect(filtrar(cs, "chamados", "").map((c) => c.id)).toEqual(["a", "b"]);
+  });
+
+  it("chamado esperando resposta, com papel do banco, sobe para o topo", () => {
+    const cs = [
+      base({ id: "comum", ultima_em: "2026-12-07T13:00:00Z" }),
+      base({ id: "pediu", humano_pedido_em: "x", ultimo_papel: "signal", ultima_em: "2026-12-07T11:00:00Z" }),
+    ];
+    expect(ordenarPorPrioridade(cs)[0].id).toBe("pediu");
   });
 });

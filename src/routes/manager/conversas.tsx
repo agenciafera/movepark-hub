@@ -12,7 +12,11 @@ import {
   PaperPlaneTilt,
   WhatsappLogo,
   Globe,
+  CircleNotch,
+  Sparkle,
+  CheckCircle,
 } from "@phosphor-icons/react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -27,6 +31,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { ReservaNaConversa } from "@/features/inbox/ReservaNaConversa";
 import { Bubble } from "@/features/assistant/ChatBubble";
 import { Anexo } from "@/features/inbox/Anexo";
 import {
@@ -36,6 +42,7 @@ import {
   useDevolverConversa,
   useMarcarConversa,
   useResponderConversa,
+  useSugerirRespostas,
   type ConversaDaLista,
 } from "@/features/inbox/api";
 import {
@@ -51,6 +58,7 @@ import {
   ordenarPorPrioridade,
   slaEstourado,
   minutosEsperando,
+  temChamado,
 } from "@/features/inbox/inbox.logic";
 
 /** Salva o PNG quando o navegador não sabe copiar imagem. */
@@ -88,15 +96,49 @@ export default function ManagerConversas() {
     return () => clearTimeout(t);
   }, [busca]);
   const [filtro, setFiltro] = React.useState<FiltroDaCaixa>("todas");
-  const [aberta, setAberta] = React.useState<string | null>(null);
 
-  const lista = useConversas(true, termo);
+  /**
+   * A conversa aberta mora na URL (`?c=<thread>`), desde 07/12/2026.
+   *
+   * O "Ir para a conversa" do chamado, na reserva e no Telegram, caía na lista geral: a tela
+   * não tinha como receber qual conversa abrir. Com a URL, o link abre direto, o voltar do
+   * navegador funciona e dá para mandar o endereço para um colega.
+   */
+  const [params, setParams] = useSearchParams();
+  const aberta = params.get("c");
+  const setAberta = React.useCallback(
+    (id: string | null) =>
+      setParams(
+        (atual) => {
+          const p = new URLSearchParams(atual);
+          if (id) p.set("c", id);
+          else p.delete("c");
+          return p;
+        },
+        { replace: false },
+      ),
+    [setParams],
+  );
+
+  // O recorte vai ao servidor: "Chamados" precisa achar o chamado da página dois também.
+  const lista = useConversas(true, termo, filtro === "todas" ? "" : filtro);
+  /**
+   * Feedback da busca: enquanto a pessoa digita (antes do atraso de 350 ms) ou enquanto o
+   * servidor responde, a lista avisa que está buscando e esmaece a anterior. Sem isso, a busca
+   * parecia não ter funcionado nos segundos em que a resposta ainda vinha.
+   */
+  const digitando = busca.trim() !== termo;
+  const buscando = digitando || (lista.isFetching && !lista.isFetchingNextPage && lista.isPlaceholderData);
   const conversa = useConversa(aberta);
   const marcar = useMarcarConversa();
   const assumir = useAssumirConversa();
   const devolver = useDevolverConversa();
   const responder = useResponderConversa();
+  const sugerir = useSugerirRespostas();
+  const [sugestoes, setSugestoes] = React.useState<string[]>([]);
   const [resposta, setResposta] = React.useState("");
+  // Sugestão de uma conversa não vale para a outra.
+  React.useEffect(() => setSugestoes([]), [aberta]);
   const [gerandoImagem, setGerandoImagem] = React.useState(false);
   const fim = React.useRef<HTMLDivElement>(null);
 
@@ -119,7 +161,10 @@ export default function ManagerConversas() {
     responder.mutate(
       { threadId: aberta, texto },
       {
-        onSuccess: () => setResposta(""),
+        onSuccess: () => {
+          setResposta("");
+          setSugestoes([]);
+        },
         onError: (err) => toast.error(err instanceof Error ? err.message : "Não consegui enviar."),
       },
     );
@@ -143,6 +188,22 @@ export default function ManagerConversas() {
     [carregadas, aberta],
   );
   const telefoneDaConversa = conversa.data?.telefone || linhaAberta?.telefone || "";
+  const chamadoAberto =
+    !!conversa.data?.chamado || !!conversa.data?.humanoPedidoEm || (!!linhaAberta && temChamado(linhaAberta));
+  const codigoDoChamado = conversa.data?.chamado ?? linhaAberta?.chamado ?? null;
+  const reservaDoChamado = conversa.data?.chamadoReserva ?? linhaAberta?.chamado_reserva ?? null;
+  const motivoDoPedido = conversa.data?.humanoMotivo ?? linhaAberta?.humano_motivo ?? null;
+
+  function pedirSugestoes() {
+    if (!aberta) return;
+    sugerir.mutate(
+      { threadId: aberta },
+      {
+        onSuccess: (r) => setSugestoes(r.sugestoes),
+        onError: (e) => toast.error(e instanceof Error ? e.message : "Não consegui gerar sugestões."),
+      },
+    );
+  }
 
   // Suporte prioritário (Superflex): quem espera resposta e tem prioridade sobe para o topo.
   const visiveis = React.useMemo(() => ordenarPorPrioridade(filtrar(carregadas, filtro, "")), [carregadas, filtro]);
@@ -194,10 +255,18 @@ export default function ManagerConversas() {
         {/* Coluna da lista */}
         <aside className="flex w-[340px] shrink-0 flex-col gap-3 rounded-lg border border-neutral-200 bg-white p-3">
           <div className="relative">
-            <MagnifyingGlass
-              size={16}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
-            />
+            {buscando ? (
+              <CircleNotch
+                size={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 animate-spin text-muted"
+                aria-hidden
+              />
+            ) : (
+              <MagnifyingGlass
+                size={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+              />
+            )}
             <Input
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
@@ -207,10 +276,11 @@ export default function ManagerConversas() {
             />
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {(
               [
                 ["todas", "Todas"],
+                ["chamados", "Chamados"],
                 ["nao-lidas", "Não lidas"],
                 ["assumidas", "Assumidas"],
               ] as const
@@ -228,13 +298,39 @@ export default function ManagerConversas() {
             ))}
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {lista.isLoading ? (
-              <Skeleton className="h-64 w-full" />
+          {buscando || (lista.isFetching && lista.isPlaceholderData) ? (
+            <p className="text-body-sm text-muted" aria-live="polite">
+              {termo || busca.trim() ? "Buscando em todas as conversas…" : "Atualizando a lista…"}
+            </p>
+          ) : null}
+
+          <div
+            className={`min-h-0 flex-1 overflow-y-auto transition-opacity ${buscando ? "opacity-50" : ""}`}
+            aria-busy={buscando}
+          >
+            {lista.isError && !lista.data ? (
+              <EmptyState
+                icon={<ChatCircleDots size={28} />}
+                title="Não consegui carregar as conversas"
+                description={lista.error instanceof Error ? lista.error.message : "Tente de novo em instantes."}
+              />
+            ) : lista.isLoading ? (
+              <div className="space-y-2" aria-busy="true">
+                <p className="text-body-sm text-muted">Carregando as conversas…</p>
+                <Skeleton className="h-14 w-full" />
+                <Skeleton className="h-14 w-full" />
+                <Skeleton className="h-14 w-full" />
+              </div>
             ) : visiveis.length === 0 ? (
               <EmptyState
                 icon={<ChatCircleDots size={28} />}
-                title={termo || filtro !== "todas" ? "Nada com esse recorte" : "Nenhuma conversa ainda"}
+                title={
+                  filtro === "chamados" && !termo
+                    ? "Nenhum chamado aberto"
+                    : termo || filtro !== "todas"
+                      ? "Nada com esse recorte"
+                      : "Nenhuma conversa ainda"
+                }
                 description={
                   termo || filtro !== "todas"
                     ? "Tente outro termo ou limpe o filtro."
@@ -292,6 +388,13 @@ export default function ManagerConversas() {
                           >
                             Chamado {c.chamado}
                           </span>
+                        ) : c.humano_pedido_em ? (
+                          <span
+                            className="rounded-full bg-badge-pending-bg px-2 py-0.5 text-caption font-semibold text-badge-pending-fg"
+                            title={c.humano_motivo ? `Pediu atendimento: ${c.humano_motivo}` : "Pediu atendimento à Mia"}
+                          >
+                            Pediu atendimento
+                          </span>
                         ) : c.assumida_por ? (
                           <span className="text-mp-indigo">Assumida pela equipe</span>
                         ) : null}
@@ -338,10 +441,15 @@ export default function ManagerConversas() {
                     {rotuloDoTelefone(telefoneDaConversa)}
                   </p>
                   <p className="text-body-sm text-muted">
-                    {conversa.data?.assumidaPor
-                      ? "Assumida pela equipe: a Mia está em silêncio"
-                      : "A Mia está respondendo"}
+                    {chamadoAberto
+                      ? `${codigoDoChamado ? `Chamado ${codigoDoChamado}` : "Pediu atendimento"}: a Mia está em silêncio`
+                      : conversa.data?.assumidaPor
+                        ? "Assumida pela equipe: a Mia está em silêncio"
+                        : "A Mia está respondendo"}
                   </p>
+                  {motivoDoPedido ? (
+                    <p className="text-body-sm text-body">Motivo: {motivoDoPedido}</p>
+                  ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                 <Button
@@ -357,7 +465,9 @@ export default function ManagerConversas() {
                         onSuccess: () =>
                           toast.success(
                             assumida
-                              ? "Devolvida. A Mia volta a responder."
+                              ? chamadoAberto
+                                ? "Chamado encerrado. A Mia volta a responder."
+                                : "Devolvida. A Mia volta a responder."
                               : "Assumida. A Mia não responde mais nesta conversa.",
                           ),
                         onError: (e) =>
@@ -366,8 +476,14 @@ export default function ManagerConversas() {
                     );
                   }}
                 >
-                  {assumida ? <Robot size={16} /> : <HandPalm size={16} />}
-                  {assumida ? "Devolver" : "Assumir"}
+                  {assumida ? (
+                    chamadoAberto ? <CheckCircle size={16} /> : <Robot size={16} />
+                  ) : (
+                    <HandPalm size={16} />
+                  )}
+                  {/* Encerrar o chamado É devolver à Mia: uma ação só, que também fecha o
+                      chamado no Hub (Edge mia-inbox). A reserva não tem mais esse botão. */}
+                  {assumida ? (chamadoAberto ? "Encerrar chamado" : "Devolver") : "Assumir"}
                 </Button>
                 {/*
                   Um botao so', com os dois formatos dentro.
@@ -539,25 +655,66 @@ export default function ManagerConversas() {
                 outra, cada uma sem saber da outra.
               */}
               {assumida ? (
-                <form
-                  onSubmit={enviar}
-                  className="flex items-center gap-2 border-t border-neutral-200 p-3"
-                >
-                  <Input
-                    value={resposta}
-                    onChange={(e) => setResposta(e.target.value)}
-                    placeholder="Escreva para o cliente…"
-                    aria-label="Resposta para o cliente"
-                    disabled={responder.isPending}
-                  />
-                  <Button
-                    type="submit"
-                    size="icon"
-                    aria-label="Enviar"
-                    disabled={!resposta.trim() || responder.isPending}
-                  >
-                    <PaperPlaneTilt size={18} />
-                  </Button>
+                <form onSubmit={enviar} className="flex flex-col gap-2 border-t border-neutral-200 p-3">
+                  {/*
+                    Rascunhos por IA (07/12/2026): tocar num deles põe o texto na caixa, para
+                    editar antes de mandar. Nada sai sem o Enviar.
+                  */}
+                  {sugestoes.length > 0 ? (
+                    <div className="flex flex-col gap-1.5" aria-label="Respostas sugeridas">
+                      {sugestoes.map((sg, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => setResposta(sg)}
+                          className="rounded-md border border-hairline bg-surface-soft px-3 py-2 text-left text-body-sm text-ink hover:border-ink"
+                        >
+                          {sg}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="flex items-end gap-2">
+                    <Textarea
+                      value={resposta}
+                      onChange={(e) => setResposta(e.target.value)}
+                      onKeyDown={(e) => {
+                        // Enter envia; Shift+Enter quebra a linha, como no WhatsApp Web.
+                        if (e.key === "Enter" && !e.shiftKey) {
+                          e.preventDefault();
+                          enviar(e as unknown as React.FormEvent);
+                        }
+                      }}
+                      placeholder="Escreva para o cliente…"
+                      aria-label="Resposta para o cliente"
+                      disabled={responder.isPending}
+                      rows={2}
+                      className="min-h-[44px] resize-none"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={pedirSugestoes}
+                      disabled={sugerir.isPending}
+                      title="A IA lê a conversa e propõe três respostas. Nada é enviado sem você."
+                    >
+                      {sugerir.isPending ? (
+                        <CircleNotch size={16} className="animate-spin" />
+                      ) : (
+                        <Sparkle size={16} />
+                      )}
+                      {sugerir.isPending ? "Pensando…" : "Sugerir resposta"}
+                    </Button>
+                    <Button
+                      type="submit"
+                      size="icon"
+                      aria-label="Enviar"
+                      disabled={!resposta.trim() || responder.isPending}
+                    >
+                      <PaperPlaneTilt size={18} />
+                    </Button>
+                  </div>
                 </form>
               ) : (
                 <p className="border-t border-neutral-200 px-4 py-3 text-body-sm text-muted">
@@ -567,6 +724,22 @@ export default function ManagerConversas() {
             </>
           )}
         </section>
+
+        {/* A reserva ao lado da conversa (07/12/2026): as ações que um chamado costuma pedir. */}
+        {aberta ? (
+          <aside className="hidden w-[300px] shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-4 xl:flex">
+            <p className="text-title-sm text-ink">Reserva</p>
+            {conversa.isLoading ? (
+              <Skeleton className="h-32 w-full" />
+            ) : (
+              <ReservaNaConversa
+                key={aberta}
+                reservas={conversa.data?.reservas ?? []}
+                codigoDoChamado={reservaDoChamado}
+              />
+            )}
+          </aside>
+        ) : null}
       </div>
     </div>
   );

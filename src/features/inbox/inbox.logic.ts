@@ -78,7 +78,15 @@ export function quando(iso: string | null, agora = new Date()): string {
     : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 }
 
-export type FiltroDaCaixa = "todas" | "nao-lidas" | "assumidas";
+export type FiltroDaCaixa = "todas" | "chamados" | "nao-lidas" | "assumidas";
+
+/**
+ * A conversa espera uma pessoa da equipe: chamado aberto pela reserva, ou pedido de
+ * atendimento feito à Mia (07/12/2026). Some quando alguém devolve a conversa à Mia.
+ */
+export function temChamado(c: Pick<ConversaDaLista, "chamado" | "humano_pedido_em">): boolean {
+  return !!c.chamado || !!c.humano_pedido_em;
+}
 
 /**
  * Busca e filtro, na mesma passada.
@@ -98,6 +106,7 @@ export function filtrar(
   return (cs ?? []).filter((c) => {
     if (filtro === "nao-lidas" && !naoLida(c)) return false;
     if (filtro === "assumidas" && !c.assumida_por) return false;
+    if (filtro === "chamados" && !temChamado(c)) return false;
     if (!termo) return true;
 
     const noTelefone = digitos.length > 0 && (c.telefone ?? "").includes(digitos);
@@ -293,9 +302,9 @@ export function ordenarPorPrioridade(cs: ConversaDaLista[]): ConversaDaLista[] {
   // Chamado aberto pelo cliente na reserva (25/09/2026) vem antes de tudo: é pedido explícito
   // de falar com uma pessoa, e o agente está mudo nessa conversa.
   const peso = (c: ConversaDaLista) =>
-    c.chamado && aguardandoResposta(c) ? 0
+    temChamado(c) && aguardandoResposta(c) ? 0
     : c.prioridade && aguardandoResposta(c) ? 0
-    : c.chamado || c.prioridade ? 1
+    : temChamado(c) || c.prioridade ? 1
     : 2;
   return [...cs].sort((a, b) => {
     const d = peso(a) - peso(b);
@@ -305,9 +314,16 @@ export function ordenarPorPrioridade(cs: ConversaDaLista[]): ConversaDaLista[] {
   });
 }
 
-/** A última fala é do cliente: alguém precisa responder. */
+/**
+ * A última fala é do cliente: alguém precisa responder.
+ *
+ * O banco grava o papel cru do Mastra: `signal` (WhatsApp) ou `user` (webchat) para o cliente,
+ * `assistant` para a Mia e a equipe. Até 07/12/2026 isto comparava com "cliente", que nunca
+ * chega do servidor, e por isso chamado e Superflex esperando nunca subiam para o topo.
+ */
+const PAPEIS_DO_CLIENTE = new Set(["cliente", "signal", "user"]);
 export function aguardandoResposta(c: ConversaDaLista): boolean {
-  return c.ultimo_papel === "cliente";
+  return PAPEIS_DO_CLIENTE.has(c.ultimo_papel ?? "");
 }
 
 /** Minutos desde a última fala do cliente, ou null quando a bola está com ele. */

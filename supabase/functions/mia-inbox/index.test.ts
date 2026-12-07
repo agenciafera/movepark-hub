@@ -151,3 +151,17 @@ Deno.test("anexarPrioridade: resposta sem lista passa intacta", () => {
   assertEquals(anexarPrioridade({ error: "x" }, {}), { error: "x" });
   assertEquals(anexarPrioridade(null, {}), null);
 });
+
+// --- chamados na caixa de Conversas (07/12/2026) --------------------------------
+
+Deno.test("listar: o recorte atravessa só se for conhecido", () => {
+  assertEquals(corpoParaOBeastBots("listar", "u", "K", { filtro: "chamados" }).filtro, "chamados");
+  assertEquals(corpoParaOBeastBots("listar", "u", "K", { filtro: "nao-lidas" }).filtro, "nao-lidas");
+  assertEquals("filtro" in corpoParaOBeastBots("listar", "u", "K", { filtro: "tudo; drop" }), false);
+});
+
+Deno.test("sugerir: vai ao beast-bots como abrir, sem campo extra", () => {
+  const corpo = corpoParaOBeastBots("sugerir", "u", "K", { threadId: "t1", texto: "x" });
+  assertEquals(corpo, { acao: "abrir", agentId: "movepark-hub", threadId: "t1" });
+  assertEquals(acaoValida("sugerir"), true);
+});

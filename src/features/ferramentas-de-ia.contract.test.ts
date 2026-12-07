@@ -78,7 +78,6 @@ const SO_NA_TELA: string[] = [
   "escrita:profile_company", // users
   "escrita:profiles", // profile
   "escrita:review", // reviews
-  "rpc:admin_close_support_ticket", // support
   "rpc:admin_resolve_guarantee_claim", // guarantee
   "rpc:admin_search", // command-palette
   "rpc:admin_set_booking_commission", // commission

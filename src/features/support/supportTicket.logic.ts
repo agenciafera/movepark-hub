@@ -40,3 +40,12 @@ export function ticketStatusLine(t: TicketLike, fmt: (iso: string) => string): s
 export function openTickets<T extends { status: string }>(ts: T[] | undefined): T[] {
   return (ts ?? []).filter((t) => t.status === "open");
 }
+
+/**
+ * Onde a equipe responde o chamado: a conversa dele em Conversas (`?c=<thread>`). Sem conversa
+ * (o WhatsApp não saiu), não há para onde levar, e o card manda responder por e-mail.
+ */
+export function linkDaConversa(threadId: string | null | undefined): string | null {
+  const t = threadId?.trim();
+  return t ? `/manager/conversas?c=${encodeURIComponent(t)}` : null;
+}

@@ -536,7 +536,7 @@ export function BookingDetailView({
 
       {/* Chamados do cliente (25/09/2026): só a Movepark atende; o estacionamento não vê. */}
       {audience === "manager" && (
-        <SupportTicketsCard bookingId={booking.id} canClose={effectiveRole === "hub_admin"} />
+        <SupportTicketsCard bookingId={booking.id} />
       )}
 
       {(operacoes.length > 0 ||

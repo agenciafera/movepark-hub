@@ -12,6 +12,7 @@ import {
   useDevolverConversa,
   useMarcarConversa,
   useResponderConversa,
+  useSugerirRespostas,
 } from "./api";
 
 function wrapper({ children }: { children: React.ReactNode }) {
@@ -74,6 +75,21 @@ describe("o que o navegador manda para a Edge", () => {
     const { result } = renderHook(() => useResponderConversa(), { wrapper });
     await result.current.mutateAsync({ threadId: "t1", texto: "oi" });
     expect(corpoDaChamada()).toEqual({ acao: "responder", threadId: "t1", texto: "oi" });
+  });
+
+  it("sugerir manda a conversa e devolve os rascunhos, sem enviar nada", async () => {
+    ok({ sugestoes: ["Oi, já vejo sua reserva."] });
+    const { result } = renderHook(() => useSugerirRespostas(), { wrapper });
+    const r = await result.current.mutateAsync({ threadId: "t1" });
+    expect(corpoDaChamada()).toEqual({ acao: "sugerir", threadId: "t1" });
+    expect(r.sugestoes).toEqual(["Oi, já vejo sua reserva."]);
+  });
+
+  it("o recorte Chamados vai ao servidor", async () => {
+    ok({ conversas: [] });
+    renderHook(() => useConversas(true, "", "chamados"), { wrapper });
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalled());
+    expect(corpoDaChamada().filtro).toBe("chamados");
   });
 
   it("erro da Edge vira mensagem legível, nunca silêncio", async () => {

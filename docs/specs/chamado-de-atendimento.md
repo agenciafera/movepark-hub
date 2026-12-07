@@ -25,13 +25,36 @@ responde por e-mail. O chamado existe do mesmo jeito.
 
 ## Onde a equipe vê
 
+- **Telegram da equipe** (07/12/2026): todo chamado aberto manda um aviso com a mensagem do
+  cliente, reserva, unidade, contato e o link direto para a conversa. É `avisarNoTelegram` em
+  `_shared/telegram.ts`, chamado pela `open-support-ticket` e pela `support-handoff`. Precisa
+  dos segredos de Edge `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`; sem eles o aviso não sai e o
+  chamado segue normal (o Telegram nunca derruba a abertura).
 - **Conversas** (`/manager/conversas`): a conversa sobe para o topo com o selo **Chamado
-  CH-XXXXXX** enquanto o cliente espera resposta. Responder é o de sempre. **Devolver ao agente**
-  tira o selo e libera o robô de novo.
+  CH-XXXXXX** enquanto o cliente espera resposta. O filtro **Chamados** mostra só as que têm
+  chamado aberto ou pedido de atendimento, recortado no servidor. Ao lado da conversa fica a
+  **reserva** do telefone (a do chamado primeiro) com as ações que um chamado costuma pedir:
+  alterar datas, upgrade, proteção de voo, voucher, estornar e cancelar, pelos mesmos diálogos
+  e Edges da tela da reserva. **Sugerir resposta** pede ao Gemini três rascunhos a partir da
+  conversa e das reservas; tocar num deles põe o texto na caixa, e nada sai sem o Enviar.
+- **Encerrar chamado** existe só na conversa: é o mesmo botão de devolver, que tira o selo,
+  libera a Mia e fecha o chamado no Hub (`support_ticket_close_by_thread`, chamado pela
+  `mia-inbox`). Até 07/12/2026 a reserva também encerrava, e isso deixava a conversa muda: o
+  chamado fechava e a Mia seguia calada porque ninguém devolvia.
 - **Reserva no Manager** (`/manager/bookings/<código>`): card **Chamados do cliente** com motivo,
-  mensagem, estado e o botão **Encerrar chamado** (hub_admin). Encerrar não devolve a conversa ao
-  agente: quem decide quando o robô volta é quem está atendendo, em Conversas.
+  mensagem, estado e **Ir para a conversa**, que abre a conversa daquele chamado
+  (`/manager/conversas?c=<thread>`). Sem conversa (o WhatsApp não saiu), responde por e-mail.
 - O estacionamento **não** vê chamados: eles são da Movepark.
+
+## Cliente pede uma pessoa à Mia (07/12/2026)
+
+A Mia dizia que não existia atendimento humano, e quem insistia ficava preso num laço. Agora
+ela tem a tool `chamar_atendente` (beast-bots, `tenants/movepark-hub/tools/atendente.ts`):
+marca a conversa como assumida (`inbox_assumida_por = 'chamado'`, `inbox_humano_pedido_em`,
+`inbox_humano_motivo` e a reserva, se houver), o que cala a Mia, e avisa o Hub pela Edge
+`support-handoff` (token `WHATSAPP_EVENTS_TOKEN`), que manda o Telegram. A persona só promete
+uma pessoa chamando a tool, e responde com o horário da equipe. Em Conversas a linha aparece
+com o selo **Pediu atendimento** e o motivo; encerrar devolve à Mia e limpa o pedido.
 
 ## A regra das 24 horas da Meta
 
@@ -62,11 +85,20 @@ o que se vendeu se honra. O código da prioridade (`booking_priority_for_phones`
 `admin_close_support_ticket(uuid)`, `open_support_ticket_count()`, `app_setting.support_inbox`.
 pgTAP `support_ticket.test.sql` (12).
 
+`20261211340000_chamado_conversa_reservas.sql` (07/12/2026): `inbox_bookings_for_phone(text)`
+(as 10 últimas reservas do telefone, pelos últimos 10 dígitos, com chamados abertos) e
+`support_ticket_close_by_thread(text, uuid)`. As duas são `SECURITY DEFINER` e só
+`service_role` executa: quem chama é a `mia-inbox`, depois de conferir `hub_admin`. pgTAP
+`chamado_conversa.test.sql` (8). `admin_close_support_ticket` continua no banco, sem tela.
+
 ## Código
 
 - Edge `open-support-ticket` (JWT do cliente; `logic.ts` valida e monta a confirmação).
 - beast-bots: ação `abrir-chamado` do `/inbox` (`platform/channels/inbox-route.ts`), campo
   `chamado` na lista (`inbox-sql.ts`); `devolver` limpa o chamado.
+- Edges `support-handoff` (pedido de pessoa vindo da Mia) e `mia-inbox` (ações `sugerir`,
+  reservas no `abrir`, fecha o chamado no `devolver`; `sugestoes.ts` monta o prompt).
+- Front da conversa: `src/features/inbox/ReservaNaConversa.tsx` + `reservaNaConversa.logic.ts`.
 - Front: `src/features/support/` (diálogo, card do Manager, hooks, lógica), seção na
   `src/routes/bookings-detail.tsx`, selo e ordem em `src/features/inbox/`.
 - E-mails: `tplSupportTicketTeam` e `tplSupportTicketCustomer` em `_shared/email.ts`.

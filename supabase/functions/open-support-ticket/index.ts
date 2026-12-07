@@ -7,7 +7,8 @@
 //    WhatsApp já marcada como chamado: o agente fica mudo até uma pessoa devolver. A fala do
 //    cliente e a confirmação entram na conversa.
 // 3. Manda ao cliente o template `movepark_chamado_aberto` (WHATSAPP_SUPPORT_TICKET_TEMPLATE).
-// 4. Avisa a equipe por e-mail (`app_setting.support_inbox`), com resposta ao cliente no replyTo.
+// 4. Avisa a equipe por e-mail (`app_setting.support_inbox`), com resposta ao cliente no replyTo,
+//    e no Telegram (07/12/2026), com a mensagem do cliente e o link da conversa no Manager.
 // Sem telefone, o cliente recebe a confirmação por e-mail e a equipe responde por e-mail.
 //
 // POST /functions/v1/open-support-ticket   Authorization: Bearer <JWT do cliente>
@@ -19,6 +20,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendWhatsAppTemplate, toWhatsAppNumber } from "../_shared/whatsapp.ts";
 import { getEmailConfig, sendEmail, tplSupportTicketCustomer, tplSupportTicketTeam } from "../_shared/email.ts";
 import { siteUrl } from "../_shared/site.ts";
+import { avisarNoTelegram } from "../_shared/telegram.ts";
 import { confirmationText, firstNameOf, KIND_LABEL, parseTicketInput } from "./logic.ts";
 
 const CORS = {
@@ -154,6 +156,23 @@ Deno.serve(async (req: Request) => {
   } catch (e) {
     console.error("[open-support-ticket] e-mail falhou:", e);
   }
+
+  // Telegram da equipe: a mensagem do cliente, sem precisar abrir o e-mail. Nunca lança.
+  await avisarNoTelegram({
+    titulo: `Chamado ${ticket.code} aberto (${KIND_LABEL[kind]})`,
+    mensagem: message,
+    campos: [
+      ["Cliente", customerName],
+      ["Reserva", booking.code],
+      ["Unidade", unitName],
+      ["WhatsApp", phone],
+      ["E-mail", email],
+      ["Sem WhatsApp", whatsappSent ? null : "responder por e-mail"],
+    ],
+    link: threadId
+      ? `${siteUrl()}/manager/conversas?c=${encodeURIComponent(threadId)}`
+      : `${siteUrl()}/manager/bookings/${booking.code}`,
+  });
 
   await admin
     .from("support_ticket")

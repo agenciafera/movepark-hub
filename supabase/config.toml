@@ -566,3 +566,6 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 
 [functions.payout-auto-run]
 verify_jwt = false
+
+[functions.support-handoff]
+verify_jwt = false

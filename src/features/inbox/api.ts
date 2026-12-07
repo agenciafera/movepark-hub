@@ -1,4 +1,10 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 
 /**
@@ -37,6 +43,23 @@ export type ConversaDaLista = {
   /** Código do chamado aberto pelo cliente na reserva (CH-XXXXXX), até a equipe devolver ao agente. */
   chamado?: string | null;
   chamado_em?: string | null;
+  /** A reserva do chamado (MP-XXXXXX), quando ele nasceu da reserva ou a Mia anotou. */
+  chamado_reserva?: string | null;
+  /** O cliente pediu atendimento à Mia e ela passou a conversa (07/12/2026). */
+  humano_pedido_em?: string | null;
+  humano_motivo?: string | null;
+};
+
+/** Uma reserva do telefone da conversa, para as ações ao lado da conversa (07/12/2026). */
+export type ReservaDaConversa = {
+  code: string;
+  status: string;
+  check_in_at: string;
+  check_out_at: string;
+  fare_tier: string | null;
+  location_name: string | null;
+  company_name: string | null;
+  open_tickets: number;
 };
 
 /** A ficha de um anexo. Os bytes vêm depois, por `useAnexo`. */
@@ -70,12 +93,18 @@ export type ConversaAberta = {
   telefone: string;
   lidaAte: string | null;
   assumidaPor: string | null;
+  chamado?: string | null;
+  chamadoReserva?: string | null;
+  humanoPedidoEm?: string | null;
+  humanoMotivo?: string | null;
   falas: FalaDaConversa[];
+  /** As reservas do telefone, do Hub. Ausente quando a Edge é anterior a 07/12/2026. */
+  reservas?: ReservaDaConversa[];
 };
 
 export const inboxKeys = {
   all: ["inbox"] as const,
-  lista: (busca: string) => [...inboxKeys.all, "lista", busca] as const,
+  lista: (busca: string, filtro = "") => [...inboxKeys.all, "lista", busca, filtro] as const,
   conversa: (id: string) => [...inboxKeys.all, "conversa", id] as const,
   anexo: (msg: string, parte: number) => [...inboxKeys.all, "anexo", msg, parte] as const,
   transcricao: (msg: string, parte: number) => [...inboxKeys.all, "transcricao", msg, parte] as const,
@@ -117,16 +146,25 @@ async function chamar<T>(body: Record<string, unknown>, seDerErrado: string): Pr
  * O `ligado` existe porque a sidebar usa isto para o contador de não lidas, e ela é
  * renderizada também no painel do operador, onde a caixa de entrada não existe.
  */
-export function useConversas(ligado = true, busca = "") {
+export function useConversas(ligado = true, busca = "", filtro = "") {
   return useInfiniteQuery({
     enabled: ligado,
-    queryKey: inboxKeys.lista(busca),
+    queryKey: inboxKeys.lista(busca, filtro),
     initialPageParam: "",
+    /**
+     * O recorte (chamados, não lidas, assumidas) vai ao servidor desde 07/12/2026. Filtrar só a
+     * página carregada escondia o chamado que estava na página dois.
+     */
     queryFn: ({ pageParam }) =>
       chamar<{ conversas: ConversaDaLista[]; proximoCursor: string | null }>(
-        { acao: "listar", limite: 30, busca, cursor: pageParam },
+        { acao: "listar", limite: 30, busca, cursor: pageParam, ...(filtro ? { filtro } : {}) },
         "Não consegui carregar as conversas.",
       ),
+    /**
+     * Ao trocar a busca ou o recorte, a lista anterior fica na tela (esmaecida) até a nova
+     * chegar. Sem isso a coluna virava um bloco cinza a cada letra, e parecia travada.
+     */
+    placeholderData: keepPreviousData,
     getNextPageParam: (ultima) => ultima.proximoCursor ?? undefined,
     /**
      * O polling vale só para a PRIMEIRA página.
@@ -261,6 +299,21 @@ export function useTranscricao(
       chamar<{ transcricao: string }>(
         { acao: "transcrever", threadId, messageId, parte },
         "Não consegui transcrever este áudio.",
+      ),
+  });
+}
+
+/**
+ * Três rascunhos de resposta por IA (07/12/2026). A Edge lê a conversa e as reservas do
+ * telefone e pede ao Gemini; nada é enviado ao cliente. A tela põe o escolhido na caixa de
+ * texto, para a pessoa editar e mandar.
+ */
+export function useSugerirRespostas() {
+  return useMutation({
+    mutationFn: ({ threadId, instrucao }: { threadId: string; instrucao?: string }) =>
+      chamar<{ sugestoes: string[] }>(
+        { acao: "sugerir", threadId, ...(instrucao ? { instrucao } : {}) },
+        "Não consegui gerar sugestões.",
       ),
   });
 }

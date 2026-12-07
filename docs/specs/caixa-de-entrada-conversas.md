@@ -95,6 +95,15 @@ página aberta. Ela alcança:
 > primeira forma acha somente o que a Mia respondeu, que é o avesso do útil: quem procura
 > uma placa está procurando o que o cliente escreveu.
 
+> **Índice da busca (07/12/2026).** A busca lia o JSON de todas as mensagens do tenant a cada
+> página (1,5 GB com anexos em base64) e levava 34 s. Agora o texto de cada mensagem mora em
+> `mastra.inbox_busca` (beast-bots, `scripts/sql/2026-12-07-inbox-busca.sql`), mantida por
+> gatilho em `mastra_messages` e com índice trigram: texto em 0,3 s, telefone em 0,03 s. O
+> gatilho engole erro, para a busca nunca derrubar uma mensagem. O recorte (Chamados, Não
+> lidas, Assumidas) também é do servidor, e a tela avisa "Buscando em todas as conversas…"
+> enquanto a resposta não chega. A conversa aberta mora na URL (`?c=<thread>`), para os links
+> do chamado e do Telegram abrirem direto nela.
+
 `parametrosDaBusca` (em `inbox-sql.ts`) guarda o limite disso: menos de 4 dígitos não vira
 busca de telefone, senão "carro 2" viraria `%2%`, casaria com quase todo número do banco e
 devolveria a lista inteira parecendo resultado.

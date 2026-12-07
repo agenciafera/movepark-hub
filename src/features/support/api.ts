@@ -67,15 +67,3 @@ export function useOpenSupportTicket() {
     onSuccess: () => qc.invalidateQueries({ queryKey: supportKeys.all }),
   });
 }
-
-/** A equipe encerra o chamado (RPC, hub_admin). Não devolve a conversa ao agente: isso é em Conversas. */
-export function useCloseSupportTicket() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase.rpc("admin_close_support_ticket", { p_id: id });
-      if (error) throw error;
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: supportKeys.all }),
-  });
-}

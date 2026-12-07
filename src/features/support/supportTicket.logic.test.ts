@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kindLabel, openTickets, ticketStatusLine, validateTicket } from "./supportTicket.logic";
+import { kindLabel, openTickets, ticketStatusLine, validateTicket, linkDaConversa } from "./supportTicket.logic";
 
 describe("validateTicket", () => {
   it("exige motivo da lista e mensagem entre 10 e 2000 caracteres", () => {
@@ -28,5 +28,15 @@ describe("kindLabel e openTickets", () => {
     expect(kindLabel("outro")).toBe("Chamado");
     expect(openTickets([{ status: "open" }, { status: "closed" }])).toHaveLength(1);
     expect(openTickets(undefined)).toEqual([]);
+  });
+});
+
+describe("linkDaConversa", () => {
+  it("leva à conversa do chamado, não à lista geral", () => {
+    expect(linkDaConversa("whatsapp:5511999990000")).toBe("/manager/conversas?c=whatsapp%3A5511999990000");
+  });
+  it("sem conversa, sem link", () => {
+    expect(linkDaConversa(null)).toBeNull();
+    expect(linkDaConversa("  ")).toBeNull();
   });
 });

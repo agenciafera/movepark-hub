@@ -3,7 +3,13 @@
 //
 // POST /functions/v1/mia-inbox
 // Authorization: Bearer <JWT hub_admin>
-// { acao: "listar" | "abrir" | "marcar" | "assumir" | "devolver" | "responder" | "anexo" | "transcrever", ... }
+// { acao: "listar" | "abrir" | "marcar" | "assumir" | "devolver" | "responder" | "anexo" | "transcrever" | "sugerir", ... }
+//
+// Desde 07/12/2026 (chamados na caixa de Conversas, docs/specs/chamado-de-atendimento.md):
+// - "listar" leva o recorte (`filtro`: chamados, nao-lidas, assumidas) ao banco do beast-bots;
+// - "abrir" volta com as reservas do telefone (`reservas`), para a tela mostrar as ações delas;
+// - "devolver" encerra no Hub o chamado daquela conversa (`support_ticket`);
+// - "sugerir" lê a conversa e pede ao Gemini três rascunhos de resposta. Nada é enviado.
 //
 // ## Por que existe
 //
@@ -20,6 +26,14 @@
 
 // @ts-expect-error - Deno remote import
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  ESQUEMA_DA_SUGESTAO,
+  MODELO_DE_SUGESTAO,
+  lerSugestoes,
+  montarPrompt,
+  type FalaParaSugestao,
+  type ReservaParaSugestao,
+} from "./sugestoes.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -56,7 +70,12 @@ const ACOES = [
   "anexo",
   // A transcrição de um áudio que chegou sem ela (16/10/2026). Ver caixa-de-entrada-conversas.md.
   "transcrever",
+  // Rascunhos de resposta por IA (07/12/2026): lê a conversa como "abrir" e não envia nada.
+  "sugerir",
 ] as const;
+
+/** O recorte da lista que atravessa até o banco do beast-bots. */
+const FILTROS = ["chamados", "nao-lidas", "assumidas"] as const;
 export type AcaoDaCaixa = (typeof ACOES)[number];
 
 /** O que o Hub sabe do telefone: reserva ativa com suporte prioritário (Superflex, Q-028). */
@@ -99,6 +118,7 @@ export function corpoParaOBeastBots(
     limite?: unknown;
     busca?: unknown;
     cursor?: unknown;
+    filtro?: unknown;
     texto?: unknown;
     messageId?: unknown;
     parte?: unknown;
@@ -114,8 +134,14 @@ export function corpoParaOBeastBots(
     // sempre com a primeira pagina inteira, sem filtro.
     if (typeof entrada.busca === "string") base.busca = entrada.busca.slice(0, 120);
     if (typeof entrada.cursor === "string") base.cursor = entrada.cursor;
+    if (typeof entrada.filtro === "string" && (FILTROS as readonly string[]).includes(entrada.filtro)) {
+      base.filtro = entrada.filtro;
+    }
     return base;
   }
+
+  // Sugerir é ler a conversa do mesmo jeito que abrir: o beast-bots não sabe de sugestão.
+  if (acao === "sugerir") base.acao = "abrir";
 
   base.threadId = typeof entrada.threadId === "string" ? entrada.threadId : "";
 
@@ -242,10 +268,80 @@ export async function handler(req: Request): Promise<Response> {
     }
   }
 
+  // A conversa aberta volta com as reservas do telefone: a tela mostra a reserva do chamado e as
+  // ações dela ao lado do que o cliente escreveu. Falha no Hub não derruba a conversa.
+  if (corpo.acao === "abrir" || corpo.acao === "sugerir") {
+    let conversa: { telefone?: string; falas?: FalaParaSugestao[] } & Record<string, unknown>;
+    try {
+      conversa = JSON.parse(texto);
+    } catch {
+      return json({ error: "A caixa de entrada respondeu num formato inesperado." }, 502);
+    }
+    let reservas: ReservaParaSugestao[] = [];
+    if (conversa.telefone) {
+      const { data, error } = await admin.rpc("inbox_bookings_for_phone", { p_phone: conversa.telefone });
+      if (error) console.error("[mia-inbox] reservas do telefone:", error.message);
+      reservas = (data ?? []) as ReservaParaSugestao[];
+    }
+    if (corpo.acao === "abrir") return json({ ...conversa, reservas }, 200);
+    return await sugerir(conversa.falas ?? [], reservas, typeof corpo.instrucao === "string" ? corpo.instrucao : "");
+  }
+
+  // Devolver ao agente encerra o chamado no Hub também. Antes eram duas chaves (encerrar na
+  // reserva e devolver aqui), e o chamado ficava aberto no Hub com a conversa já devolvida.
+  if (corpo.acao === "devolver") {
+    const { error } = await admin.rpc("support_ticket_close_by_thread", {
+      p_thread: String(enviar.threadId),
+      p_actor: usuario.user.id,
+    });
+    if (error) console.error("[mia-inbox] chamado não encerrado:", error.message);
+  }
+
   return new Response(texto, {
     status: 200,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+}
+
+/** Três rascunhos de resposta pelo Gemini. Não envia nada: a tela põe na caixa de texto. */
+async function sugerir(falas: FalaParaSugestao[], reservas: ReservaParaSugestao[], instrucao: string): Promise<Response> {
+  const chave = env("GEMINI_API_KEY");
+  if (!chave) return json({ error: "Sugestão indisponível: falta GEMINI_API_KEY." }, 503);
+  if (!falas.some((f) => f.papel === "cliente" && f.texto?.trim())) {
+    return json({ error: "Ainda não há fala do cliente para responder." }, 422);
+  }
+  try {
+    const r = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${MODELO_DE_SUGESTAO}:generateContent?key=${chave}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: montarPrompt(falas, reservas, instrucao) }] }],
+          generationConfig: {
+            temperature: 0.6,
+            responseMimeType: "application/json",
+            responseSchema: ESQUEMA_DA_SUGESTAO,
+            // Rascunho curto não precisa de raciocínio longo: responde em poucos segundos.
+            thinkingConfig: { thinkingBudget: 0 },
+          },
+        }),
+        signal: AbortSignal.timeout(25_000),
+      },
+    );
+    if (!r.ok) {
+      console.error("[mia-inbox] Gemini", r.status, (await r.text()).slice(0, 200));
+      return json({ error: "Não consegui gerar sugestões agora." }, 502);
+    }
+    const corpo = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+    const bruto = corpo.candidates?.[0]?.content?.parts?.[0]?.text ?? "{}";
+    const sugestoes = lerSugestoes(JSON.parse(bruto));
+    if (sugestoes.length === 0) return json({ error: "O modelo não devolveu sugestão. Tente de novo." }, 502);
+    return json({ sugestoes }, 200);
+  } catch (e) {
+    console.error("[mia-inbox] sugestão falhou:", e instanceof Error ? e.message : e);
+    return json({ error: "Não consegui gerar sugestões agora." }, 502);
+  }
 }
 
 // @ts-expect-error - Deno global
