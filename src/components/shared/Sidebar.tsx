@@ -362,14 +362,37 @@ export function Sidebar({
           largo && "desktop:w-72 desktop:px-4",
         )}
       >
-        <div className={cn("hidden px-2", largo && "desktop:block")}>
-          <Wordmark height={20} className="brightness-0 invert" />
-          {brandTitle && (
-            <div className="mt-1.5 text-caption font-medium text-white/45">{brandTitle}</div>
+        {/* Recolher e expandir mora no topo, ao lado da marca (07/12/2026): no rodapé ele
+          ficava abaixo do menu inteiro e exigia rolar até o fim. Só existe no desktop: no
+          tablet o menu já é só-ícone. */}
+        <div
+          className={cn(
+            "flex flex-col items-center gap-3",
+            largo && "desktop:flex-row desktop:items-start desktop:justify-between desktop:pl-2",
           )}
-        </div>
-        <div className={cn("flex justify-center", largo && "desktop:hidden")}>
-          <Monogram size={28} className="brightness-0 invert" />
+        >
+          <div className={cn("hidden", largo && "desktop:block")}>
+            <Wordmark height={20} className="brightness-0 invert" />
+            {brandTitle && (
+              <div className="mt-1.5 text-caption font-medium text-white/45">{brandTitle}</div>
+            )}
+          </div>
+          <div className={cn("flex justify-center", largo && "desktop:hidden")}>
+            <Monogram size={28} className="brightness-0 invert" />
+          </div>
+          <button
+            type="button"
+            onClick={() => definir(CHAVE_COMPACTO, largo)}
+            aria-label={largo ? "Recolher menu" : "Expandir menu"}
+            title={largo ? "Recolher menu" : "Expandir menu"}
+            className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-sm text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white desktop:flex"
+          >
+            {largo ? (
+              <CaretDoubleLeft className="h-4 w-4" aria-hidden />
+            ) : (
+              <CaretDoubleRight className="h-4 w-4" aria-hidden />
+            )}
+          </button>
         </div>
 
         {/* Contexto: de quem é a conta que está na tela. No manager ele também
@@ -443,24 +466,6 @@ export function Sidebar({
           </div>
         )}
 
-        {/* Recolher e expandir só existe no desktop: no tablet o menu já é só-ícone. */}
-        <button
-          type="button"
-          onClick={() => definir(CHAVE_COMPACTO, largo)}
-          aria-label={largo ? "Recolher menu" : "Expandir menu"}
-          title={largo ? "Recolher menu" : "Expandir menu"}
-          className={cn(
-            "hidden items-center gap-3 rounded-sm px-3 py-2.5 text-body-sm font-medium text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white desktop:flex",
-            !largo && "justify-center",
-          )}
-        >
-          {largo ? (
-            <CaretDoubleLeft className="h-4 w-4 shrink-0" aria-hidden />
-          ) : (
-            <CaretDoubleRight className="h-4 w-4 shrink-0" aria-hidden />
-          )}
-          {largo && <span>Recolher menu</span>}
-        </button>
       </aside>
     </MenuLargoContext.Provider>
   );

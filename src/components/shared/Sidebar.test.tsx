@@ -299,7 +299,7 @@ describe("Sidebar: seções em sanfona", () => {
 describe("Sidebar: recolher só com ícones", () => {
   const CHAVE = "mp:menu-sanfona:manager";
 
-  it("recolhe e expande pelo botão do rodapé, gravando a escolha", async () => {
+  it("recolhe e expande pelo botão do topo, gravando a escolha", async () => {
     const user = userEvent.setup();
     renderWithProviders(<Sidebar variant="manager" brandTitle="Backoffice" />, {
       auth: mockAuth({}),
@@ -308,6 +308,10 @@ describe("Sidebar: recolher só com ícones", () => {
     const aside = (await screen.findByRole("button", { name: "Recolher menu" })).closest("aside")!;
     expect(aside).toHaveAttribute("data-menu", "largo");
     expect(aside).toHaveClass("desktop:w-72");
+    // Fica no topo, antes do menu: no rodapé exigia rolar o menu inteiro para achar.
+    const botao = screen.getByRole("button", { name: "Recolher menu" });
+    const nav = aside.querySelector("nav")!;
+    expect(botao.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Recolher menu" }));
     expect(aside).toHaveAttribute("data-menu", "compacto");
