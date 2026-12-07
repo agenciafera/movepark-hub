@@ -52,6 +52,7 @@ import {
   juntarPaginas,
   naoLida,
   quando,
+  quandoCompleto,
   previa,
   rotuloDoTelefone,
   conversaEmTexto,
@@ -669,6 +670,15 @@ export default function ManagerConversas() {
                             <Anexo key={a.parte} threadId={aberta} messageId={f.id} anexo={a} em={f.em} />
                           ))}
                         </div>
+                      ) : null}
+                      {/* Data e hora embaixo do balão, do lado de quem falou. */}
+                      {quandoCompleto(f.em) ? (
+                        <time
+                          dateTime={f.em}
+                          className={`text-[11px] text-muted ${f.papel === "cliente" ? "self-start" : "self-end"}`}
+                        >
+                          {quandoCompleto(f.em)}
+                        </time>
                       ) : null}
                     </div>
                   ))

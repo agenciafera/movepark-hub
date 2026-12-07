@@ -134,6 +134,29 @@ describe("caixa de entrada", () => {
     expect(screen.getByText("Kallef")).toBeTruthy();
   });
 
+  it("cada balão mostra data e hora embaixo, do lado de quem falou", () => {
+    lista.current = [linha({ id: "t-41" })];
+    aberta.current = {
+      threadId: "t-41",
+      telefone: "5541988149449",
+      lidaAte: null,
+      assumidaPor: null,
+      falas: [
+        { id: "m1", papel: "cliente", autor: "", texto: "ola", em: "2026-08-27T20:00:00.000Z", anexos: [] },
+        { id: "m2", papel: "agente", autor: "Mia", texto: "Posso ajudar?", em: "2026-08-27T20:05:00.000Z", anexos: [] },
+      ],
+    };
+    renderWithProviders(<ManagerConversas />);
+    fireEvent.click(screen.getAllByRole("button", { name: /Conversa com/ })[0]);
+
+    const horas = document.querySelectorAll("time");
+    expect(horas).toHaveLength(2);
+    expect(horas[0].getAttribute("datetime")).toBe("2026-08-27T20:00:00.000Z");
+    expect(horas[0].textContent).toMatch(/^27\/08\/2026 \d{2}:\d{2}$/);
+    expect(horas[0].className).toContain("self-start");
+    expect(horas[1].className).toContain("self-end");
+  });
+
   it("o cliente fica à esquerda e quem atende à direita", () => {
     // O arranjo do WhatsApp Web. A caixa e' lida por quem atende, e inverter faz a
     // pessoa ler a propria equipe como se fosse o cliente.
