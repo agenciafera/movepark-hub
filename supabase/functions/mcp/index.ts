@@ -734,10 +734,17 @@ async function callCustomerTxn(
     return r.data;
   };
   // Repassa o JWT do usuário a uma Edge de consumidor (mesmo padrão do chat).
-  const invokeEdge = async (fn: string, body: Record<string, unknown>) => {
+  // `interno` manda a prova de que a chamada é do MCP (cabeçalho x-movepark-agent): sem ela, a
+  // create-booking descarta a origem de agente, que o navegador poderia forjar (07/12/2026).
+  const invokeEdge = async (fn: string, body: Record<string, unknown>, interno = false) => {
     const res = await fetch(`${env("SUPABASE_URL")}/functions/v1/${fn}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", apikey: env("SUPABASE_ANON_KEY"), Authorization: authHeader },
+      headers: {
+        "Content-Type": "application/json",
+        apikey: env("SUPABASE_ANON_KEY"),
+        Authorization: authHeader,
+        ...(interno ? { "x-movepark-agent": env("SUPABASE_SERVICE_ROLE_KEY") } : {}),
+      },
       body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
@@ -770,7 +777,7 @@ async function callCustomerTxn(
     case "create_booking":
       // Dedup do consumidor é derivada no servidor (create_booking_atomic): não mandamos chave.
       // `apiKeyId` só existe com chave de agente da Movepark aceita: é ela que libera o `channel`.
-      return invokeEdge("create-booking", buildCreateBookingBody(a, apiKeyId !== null));
+      return invokeEdge("create-booking", buildCreateBookingBody(a, apiKeyId !== null), true);
 
     case "cancel_booking":
       return invokeEdge("cancel-booking", { booking_code: a.booking_code, reason: a.reason ?? null });

@@ -1,12 +1,10 @@
 import * as React from "react";
 import { toast } from "sonner";
-import { CreditCard, Plus, ShieldCheck } from "@phosphor-icons/react";
-import { Button } from "@/components/ui/button";
+import { CreditCard, ShieldCheck } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { AccountCard, AccountRow, RowAction } from "@/components/shared/AccountCard";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
-import { PaymentMethodForm } from "@/features/payment-methods/PaymentMethodForm";
 import {
   useDeletePaymentMethod,
   useMyPaymentMethods,
@@ -31,7 +29,6 @@ export default function CardsPage() {
   const list = useMyPaymentMethods(session?.userId);
   const setDefault = useSetDefaultPaymentMethod();
   const remove = useDeletePaymentMethod();
-  const [formOpen, setFormOpen] = React.useState(false);
   const [pendingDelete, setPendingDelete] = React.useState<PaymentMethodRow | null>(null);
 
   async function makeDefault(c: PaymentMethodRow) {
@@ -66,12 +63,6 @@ export default function CardsPage() {
         <AccountCard
           title="Cartões salvos"
           subtitle="Usados no checkout e nas cobranças de extensão."
-          action={
-            <Button size="sm" onClick={() => setFormOpen(true)}>
-              <Plus className="h-4 w-4" />
-              Novo cartão
-            </Button>
-          }
         >
           {list.isLoading ? (
             <div className="space-y-3">
@@ -82,8 +73,8 @@ export default function CardsPage() {
           ) : list.data?.length === 0 ? (
             <EmptyState
               icon={<CreditCard className="h-10 w-10" />}
-              title="Cadastre seu primeiro cartão"
-              description="Ele vai aparecer pré-selecionado no checkout."
+              title="Nenhum cartão salvo"
+              description="Ao pagar com cartão, marque “Salvar este cartão para as próximas reservas” e ele aparece aqui."
             />
           ) : (
             <ul className="space-y-3">
@@ -132,16 +123,8 @@ export default function CardsPage() {
               </p>
             </div>
           </div>
-          {/* O cadastro de cartão salvo ainda é simulado. Esconder isso deixaria o
-              cliente achar que já dá pra cobrar por aqui. */}
-          <p className="mt-5 border-t border-hairline pt-5 text-caption-sm leading-relaxed text-muted">
-            Por enquanto o cartão salvo serve pra simular o fluxo de reserva. A cobrança de verdade
-            passa pelo gateway, no checkout.
-          </p>
         </section>
       </div>
-
-      <PaymentMethodForm open={formOpen} onOpenChange={setFormOpen} />
 
       <ConfirmDialog
         open={!!pendingDelete}

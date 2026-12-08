@@ -33,7 +33,8 @@ select lives_ok(
   format($$ select public.company_set_gateway_split(%L::uuid, true) $$, current_setting('test.cid')),
   'hub_admin liga o split de empresa com recebedor ativo');
 select is(
-  (select gateway_split_enabled from public.company where id = current_setting('test.cid')::uuid),
+  -- Coluna interna desde 08/12/2026: o logado (até o hub_admin) lê pela RPC.
+  (select gateway_split_enabled from public.company_private_fields(array[current_setting('test.cid')::uuid])),
   true, 'a marca ficou gravada');
 
 select throws_ok(
