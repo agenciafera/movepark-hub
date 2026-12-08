@@ -47,6 +47,19 @@ describe("attributionEntries e attributionChips", () => {
     expect(e.map((x) => x.label)).toEqual(["utm_source", "utm_medium", "Chegou pelo link em", "Página de entrada", "Veio de", "Origem registrada no clique", "extra_flag"]);
     expect(e.find((x) => x.label === "Chegou pelo link em")?.value).toBe("D(2026-09-22T12:00:00Z)");
   });
+  it("mostra o UTM antigo com rótulo humano quando a reserva foi normalizada", () => {
+    // Migration 20261211420000: a Pare Seguro trocou o par de UTM três vezes e o histórico foi
+    // reescrito para `pareseguro.com / referral`, com o valor antigo guardado no jsonb.
+    const n = {
+      utm_source: "pareseguro.com", utm_medium: "referral", utm_campaign: "home",
+      attribution: { utm_source: "pareseguro.com", utm_medium: "referral", utm_campaign: "home", utm_source_original: "pareseguro", utm_medium_original: "site", utm_normalizado_em: "2026-12-08" },
+    };
+    const e = attributionEntries(n, (iso) => iso);
+    expect(e.find((x) => x.label === "utm_source antes da normalização")?.value).toBe("pareseguro");
+    expect(e.find((x) => x.label === "utm_medium antes da normalização")?.value).toBe("site");
+    expect(e.find((x) => x.label === "UTM normalizado em")?.value).toBe("2026-12-08");
+    expect(attributionChips(n)).toEqual(["source: pareseguro.com", "medium: referral", "campaign: home"]);
+  });
   it("chips só com source, medium e campaign", () => {
     expect(attributionChips(b)).toEqual(["source: agenciafera", "medium: parceiro"]);
     expect(attributionChips({ attribution: null })).toEqual([]);

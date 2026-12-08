@@ -1,4 +1,4 @@
-// Origem da reserva (E2.1.1) — de onde a venda nasceu, pra medir a migração white-label → hub.
+// Origem da reserva (E2.1.1): de onde a venda nasceu, pra medir a migração white-label → hub.
 //
 // O sinal forte "externo (API/white-label) vs hub" já é `booking.created_via_api_key_id`
 // (NOT NULL = criada via Public API). Aqui detalhamos a SUB-FONTE dentro do hub, pra otimizar funil.
@@ -71,6 +71,9 @@ const ATTR_LABELS: Record<string, string> = {
   clicked_at: "Chegou pelo link em",
   landing_url: "Página de entrada",
   referrer: "Veio de",
+  utm_source_original: "utm_source antes da normalização",
+  utm_medium_original: "utm_medium antes da normalização",
+  utm_normalizado_em: "UTM normalizado em",
 };
 
 /**

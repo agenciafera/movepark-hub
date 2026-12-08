@@ -417,6 +417,32 @@ concentração e a correção manual.
 pareseguro.com segue no Hub; a correção é a manual, com histórico, se ainda não foi paga). A Public
 API e o MCP seguem sem atribuição.
 
+## Normalização do UTM da Pare Seguro (08/12/2026)
+
+**Por quê.** O site pareseguro.com trocou o par de UTM dos CTAs de reserva três vezes: `pareseguro /
+site` (05/11/2026), `site / organic` (26/11, um dia só, commit 7b3338b do repo `pareseguro-website`)
+e `pareseguro.com / referral` (27/11, commit f08d695, vigente; a grafia com `.com` é a mesma que o
+GA4 escreve ao ler o Referer, para a visita marcada e a não marcada caírem na mesma linha). No Hub o
+mesmo canal virou três linhas na Atribuição e três grafias no filtro "Fonte da campanha".
+
+**O que a migration `20261211420000_normaliza_utm_pareseguro` fez.** Reescreveu as duas grafias
+antigas para a vigente em `utm_source`/`utm_medium` e nas mesmas chaves do jsonb `attribution`
+(a tela lê o jsonb primeiro). O valor antigo ficou no próprio jsonb (`utm_source_original`,
+`utm_medium_original`, `utm_normalizado_em`), que o card "Canal da venda" mostra com rótulo. `site /
+organic` só entrou com prova (referrer em pareseguro.com ou entrada na ficha da Pare Seguro).
+Medido antes de aplicar: 77 reservas em `pareseguro / site` e 10 em `site / organic`.
+
+**O que não mudou.** `utm_campaign`, `landing_url` (a URL crua é a prova do clique) e o pacote de
+comissão congelado. A regra "Site do Pare Seguro" segue com `utm_sources = {pareseguro}` e casa as
+vendas novas pelo **site de origem** (`pareseguro.com`); as 4 reservas de `pareseguro.com / referral`
+que chegaram sem referrer (28/11 a 07/12) caíram em `hub`. Incluir `pareseguro.com` nos
+`utm_sources` da regra é decisão de comissão, pendente.
+
+**Regra para a próxima troca.** Troca de UTM no site do parceiro é mudança de contrato de dado:
+avisar antes, ou o histórico volta a quebrar em grafias. A leitura por canal (quando existir) deve
+agrupar por regra de classificação, não por `utm_source` cru, para não depender de normalizar
+histórico de novo.
+
 ## Fora do escopo
 
 - Afiliado terceiro recebendo comissão.
