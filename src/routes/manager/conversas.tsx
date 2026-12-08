@@ -503,7 +503,7 @@ export default function ManagerConversas() {
                     type="button"
                     size="sm"
                     variant="secondary"
-                    className="xl:hidden"
+                    className="wide:hidden"
                     onClick={() => setClienteAberto(true)}
                   >
                     <UserCircle size={16} />
@@ -861,7 +861,7 @@ export default function ManagerConversas() {
           os vínculos guardados e a busca para ligar outro cadastro.
         */}
         {aberta ? (
-          <aside className="xl:flex hidden w-[320px] shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-4">
+          <aside className="hidden w-[320px] wide:flex shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-4">
             <AbasDoPainel aba={abaLateral} onAba={setAbaLateral} />
             {abaLateral === "cliente" ? painelDoCliente : <CopilotoDaConversa key={aberta} threadId={aberta} />}
           </aside>

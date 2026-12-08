@@ -15,6 +15,8 @@ const config: Config = {
     screens: {
       tablet: "744px",
       desktop: "1128px",
+      // Tela larga o bastante para a conversa do Manager ganhar a coluna do cliente ao lado.
+      wide: "1360px",
       /*
         Desktop com altura para segurar uma coluna lateral inteira.
 
