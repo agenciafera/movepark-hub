@@ -354,6 +354,8 @@ Deno.test("toda tool do Manager exige escopo de plataforma", () => {
     "inbox:resume",
     // Nota interna (08/12/2026): 20261211430000_inbox_nota_interna (is_platform_scope).
     "inbox:notes",
+    // Dashboard (08/12/2026): 20261211440000_canal_de_aquisicao (is_platform_scope).
+    "dashboard:read",
   ]);
   for (const t of MANAGER_TOOLS) {
     assertEquals(typeof t.scope, "string", `${t.name} sem escopo`);

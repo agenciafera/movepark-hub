@@ -108,6 +108,26 @@ function comUmaUnidade(ui: React.ReactElement) {
   );
 }
 
+/** Canais de aquisição (08/12/2026): Google Ads na frente, Mia nova, um canal sem venda paga. */
+const CANAIS = {
+  source: "all",
+  from: "2026-11-01T00:00:00Z",
+  to: "2026-12-01T00:00:00Z",
+  compare_from: "2026-10-01T00:00:00Z",
+  compare_to: "2026-11-01T00:00:00Z",
+  totals: { bookings: 9, paid: 7, revenue: 1000, prev_paid: 5, prev_revenue: 700 },
+  channels: [
+    { channel: "google_ads", label: "Google Ads", bookings: 5, paid: 5, revenue: 700, hub_paid: 2, wl_paid: 3, prev_paid: 4, prev_revenue: 500 },
+    { channel: "mia", label: "Mia (WhatsApp e chat)", bookings: 2, paid: 2, revenue: 300, hub_paid: 2, wl_paid: 0, prev_paid: 0, prev_revenue: 0 },
+    { channel: "crm", label: "CRM e automação", bookings: 2, paid: 0, revenue: 0, hub_paid: 0, wl_paid: 0, prev_paid: 0, prev_revenue: 0 },
+  ],
+  by_week: [
+    { week: "2026-11-02", channel: "google_ads", paid: 3, revenue: 400 },
+    { week: "2026-11-09", channel: "google_ads", paid: 2, revenue: 300 },
+    { week: "2026-11-09", channel: "mia", paid: 2, revenue: 300 },
+  ],
+};
+
 function renderDashboard(
   wl?: unknown,
   route = "/manager",
@@ -124,6 +144,9 @@ function renderDashboard(
       HttpResponse.json(overview),
     ),
     http.post(`${SUPABASE_URL}/rest/v1/rpc/manager_daily_flow`, () => HttpResponse.json(FLOW)),
+    http.post(`${SUPABASE_URL}/rest/v1/rpc/marketing_channel_summary`, () =>
+      HttpResponse.json(CANAIS),
+    ),
   );
   return renderWithProviders(
     opts.unidade ? comUmaUnidade(<ManagerDashboard />) : <ManagerDashboard />,
@@ -439,5 +462,25 @@ describe("ManagerDashboard · receita longa", () => {
       expect(screen.getByTestId("receita-rede")).toHaveTextContent("R$ 1.698.146,34"),
     );
     expect(screen.getByTestId("receita-rede").className).toContain("text-display-xl");
+  });
+
+  it("de onde vêm as vendas: por canal, nas duas visões, com a variação e sem o canal sem venda", async () => {
+    renderDashboard();
+    expect(await screen.findByText("De onde vêm as vendas")).toBeInTheDocument();
+    expect(await screen.findByText("Google Ads")).toBeInTheDocument();
+    expect(screen.getByText("Mia (WhatsApp e chat)")).toBeInTheDocument();
+    expect(screen.queryByText("CRM e automação")).not.toBeInTheDocument();
+    // Google Ads: R$ 700 de R$ 1.000 (70%), +40% sobre R$ 500; 2 no Hub e 3 no site.
+    expect(screen.getByText("+40%")).toBeInTheDocument();
+    expect(screen.getByText(/5 vendas \(2 no Hub, 3 no site\) · 70%/)).toBeInTheDocument();
+    // Mia não tinha nada antes: "novo".
+    expect(screen.getByText("novo")).toBeInTheDocument();
+    expect(screen.getByText(/70% da receita vindo de Google Ads/)).toBeInTheDocument();
+  });
+
+  it("de onde vêm as vendas também na visão da unidade", async () => {
+    renderDashboard(undefined, "/manager", OVERVIEW, { unidade: true });
+    expect(await screen.findByText("De onde vêm as vendas")).toBeInTheDocument();
+    expect(await screen.findByText("Google Ads")).toBeInTheDocument();
   });
 });

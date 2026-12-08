@@ -85,7 +85,7 @@ describe("superfície de MCP do Manager", () => {
   it("toda tool do Manager exige escopo de plataforma", () => {
     // A regra é "declara escopo de plataforma", e não "é blog:write". Escopo de
     // empresa aqui significaria que um parceiro alcança ação de Manager.
-    const plataforma = ["blog:write", "wl:read", "inbox:resume", "inbox:notes"];
+    const plataforma = ["blog:write", "wl:read", "inbox:resume", "inbox:notes", "dashboard:read"];
     const semEscopo = nomes.filter(
       (n) =>
         !plataforma.some((escopo) =>

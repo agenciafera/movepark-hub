@@ -989,6 +989,21 @@ async function callManager(
     return { nota: data };
   }
   // Leitura: sai antes do bloco de escrita do blog, que assume `ok`/`message`.
+  if (name === "get_acquisition_channels") {
+    const ids = Array.isArray(a.location_ids) ? a.location_ids.map(String).filter(Boolean) : [];
+    const source = a.source === "hub" || a.source === "wl" ? a.source : "all";
+    const { data, error } = await admin.rpc("marketing_channel_summary", {
+      p_from: String(a.from ?? ""),
+      p_to: String(a.to ?? ""),
+      ...(a.compare_from && a.compare_to
+        ? { p_compare_from: String(a.compare_from), p_compare_to: String(a.compare_to) }
+        : {}),
+      ...(ids.length ? { p_location_ids: ids } : {}),
+      p_source: source,
+    });
+    if (error) throw error;
+    return data ?? {};
+  }
   if (name === "get_wl_mapping") {
     const { data, error } = await admin.rpc("wl_agent_mapping", { p_include_hub: a.include_hub === true });
     if (error) throw error;

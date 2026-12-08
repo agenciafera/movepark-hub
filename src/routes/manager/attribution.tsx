@@ -13,9 +13,14 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { useManagerFilters } from "@/features/manager-filters/context";
 import { ManagerFilterBar } from "@/features/manager-filters/ManagerFilterBar";
 import { formatRangeLabel } from "@/features/manager-filters/managerFilters.logic";
-import { useBookingAttribution, useExternalExitClicks } from "@/features/attribution/api";
+import {
+  useBookingAttribution,
+  useExternalExitClicks,
+  useMarketingChannels,
+} from "@/features/attribution/api";
+import { channelRows } from "@/features/attribution/channel.logic";
 import { useWlRevenue } from "@/features/finance/wlRevenue";
-import { formatDateTime } from "@/lib/format";
+import { formatBRL, formatDateTime } from "@/lib/format";
 
 const pct = (part: number, total: number) => (total > 0 ? Math.round((part / total) * 100) : 0);
 
@@ -45,6 +50,11 @@ export default function ManagerAttribution() {
     range.to.toISOString(),
     scopedLocationIds,
   );
+  // Por canal de aquisição (08/12/2026): a mesma regra do card do dashboard (`marketing_channel`
+  // no banco), Hub e site juntos, sem período de comparação porque esta página não compara.
+  const canais = useMarketingChannels(range, null, scopedLocationIds, "all");
+  const linhasCanal = channelRows(canais.data);
+
   const exitTotals = (exitClicks.data ?? []).reduce(
     (acc, r) => ({ clicks: acc.clicks + r.clicks, sessions: acc.sessions + r.sessions }),
     { clicks: 0, sessions: 0 },
@@ -114,6 +124,53 @@ export default function ManagerAttribution() {
                       <TableCell className="text-right tabular-nums text-muted">
                         {r.confirmed}
                       </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Por canal de aquisição: a lista fechada do banco, Hub e site. O utm_source cru segue
+          abaixo para quem precisa ver a grafia que chegou. */}
+      <Card>
+        <CardContent className="flex flex-col gap-3 p-4">
+          <div>
+            <h3 className="font-medium text-body text-ink">Por canal de aquisição</h3>
+            <p className="mt-1 text-body-sm text-muted">
+              Hub e site do estacionamento juntos, classificados pela regra única do banco
+              (Google Ads, busca orgânica, Meta, Mia, site do parceiro e os demais). Só vendas
+              pagas entram na receita.
+            </p>
+          </div>
+          {canais.isLoading ? (
+            <Skeleton className="h-20 w-full" />
+          ) : linhasCanal.length === 0 ? (
+            <p className="text-body-sm text-muted">Sem venda paga no período.</p>
+          ) : (
+            <div className="overflow-hidden rounded-md border border-hairline bg-canvas">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Canal</TableHead>
+                    <TableHead className="text-right">Vendas pagas</TableHead>
+                    <TableHead className="text-right">Hub</TableHead>
+                    <TableHead className="text-right">Site</TableHead>
+                    <TableHead className="text-right">Receita</TableHead>
+                    <TableHead className="text-right">Participação</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {linhasCanal.map((r) => (
+                    <TableRow key={r.channel}>
+                      <TableCell className="text-ink">{r.label}</TableCell>
+                      <TableCell className="text-right tabular-nums">{r.paid}</TableCell>
+                      <TableCell className="text-right tabular-nums text-muted">{r.hubPaid}</TableCell>
+                      <TableCell className="text-right tabular-nums text-muted">{r.wlPaid}</TableCell>
+                      <TableCell className="text-right tabular-nums">{formatBRL(r.revenue)}</TableCell>
+                      <TableCell className="text-right tabular-nums text-muted">{r.share}%</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

@@ -279,6 +279,7 @@ const ASSIGNABLE_SCOPES = new Set([
   "reviews:write", "wps:write", "checkout:link", "blog:read", "blog:write", "wl:read", "identity:assert",
   "operator:assist", "marketing:read", "marketing:write", "marketing:dispatch", "marketing:assist", "marketing:optout",
   "inbox:resume", "inbox:notes", "team:assist",
+  "dashboard:read",
 ]);
 
 // `def(` e `internalRoute(`: escopo de rota interna também conta como usado, senão

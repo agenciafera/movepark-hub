@@ -311,6 +311,25 @@ export const MANAGER_TOOLS: ToolDef[] = [
     }),
   },
   {
+    // ADR-012: o card "De onde vêm as vendas" do dashboard e esta tool leem a mesma RPC
+    // (`marketing_channel_summary`), com a mesma lista fechada de canais do banco.
+    name: "get_acquisition_channels",
+    scope: "dashboard:read",
+    description:
+      "Reservas pagas e receita por canal de aquisição (Google Ads, busca orgânica, Meta Ads, redes sociais, assistentes de IA, site do estacionamento, site Movepark, Mia, CRM e automação, direto) num período, com o período anterior para comparar e a série semanal. Eixo: data em que a reserva foi criada. A mesma regra do card do dashboard do Manager.",
+    inputSchema: obj(
+      {
+        from: { type: "string", description: "Início do período, ISO 8601 (inclusivo)." },
+        to: { type: "string", description: "Fim do período, ISO 8601 (exclusivo)." },
+        compare_from: { type: "string", description: "Início do período de comparação. Sem ele, o período anterior do mesmo tamanho." },
+        compare_to: { type: "string", description: "Fim do período de comparação (exclusivo)." },
+        location_ids: { type: "array", items: { type: "string" }, description: "Recorte por unidade (ids). Vazio: toda a rede." },
+        source: { type: "string", enum: ["hub", "wl", "all"], description: "Origem das reservas: só Hub, só white-label ou as duas (padrão)." },
+      },
+      ["from", "to"],
+    ),
+  },
+  {
     name: "upsert_blog_post",
     description: "Cria um post do blog, ou atualiza o que já tem o mesmo slug.",
     scope: "blog:write",

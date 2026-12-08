@@ -14,6 +14,23 @@ vi.mock("@/features/attribution/api", () => ({
     },
     isLoading: false,
   }),
+  // Por canal de aquisição (08/12/2026): a mesma RPC do card do dashboard.
+  useMarketingChannels: () => ({
+    data: {
+      source: "all",
+      from: "2026-08-01T00:00:00Z",
+      to: "2026-09-01T00:00:00Z",
+      compare_from: "2026-07-01T00:00:00Z",
+      compare_to: "2026-08-01T00:00:00Z",
+      totals: { bookings: 21, paid: 20, revenue: 2000, prev_paid: 0, prev_revenue: 0 },
+      channels: [
+        { channel: "google_ads", label: "Google Ads", bookings: 14, paid: 14, revenue: 1500, hub_paid: 6, wl_paid: 8, prev_paid: 0, prev_revenue: 0 },
+        { channel: "site_parceiro", label: "Site do estacionamento", bookings: 7, paid: 6, revenue: 500, hub_paid: 6, wl_paid: 0, prev_paid: 0, prev_revenue: 0 },
+      ],
+      by_week: [],
+    },
+    isLoading: false,
+  }),
   useExternalExitClicks: () => ({
     data: [
       {
@@ -102,5 +119,14 @@ describe("ManagerAttribution", () => {
     expect(screen.getByText("60% do total")).toBeInTheDocument();
     expect(screen.getAllByText("20% do total")).toHaveLength(2);
     wlCreated.value = 0;
+  });
+
+  it("agrupa Hub e site por canal de aquisição, com a quebra Hub/site e a participação", async () => {
+    renderWithProviders(<ManagerAttribution />);
+    expect(await screen.findByText("Por canal de aquisição")).toBeInTheDocument();
+    const linha = screen.getByText("Site do estacionamento").closest("tr");
+    expect(linha).not.toBeNull();
+    expect(linha!.textContent).toContain("25%");
+    expect(screen.getByText("Google Ads").closest("tr")!.textContent).toContain("75%");
   });
 });

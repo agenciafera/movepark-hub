@@ -45,6 +45,7 @@ import { mergeDailyByOrigin, originBreakdown } from "./revenueByOrigin.logic";
 import { bestRevenueDay } from "./operatorInsights.logic";
 import { flowTotals, hourLabel, occupancyDaySeries } from "./dashboardMetrics.logic";
 import { OccupancyDailyPanel } from "./OccupancyDailyPanel";
+import { ChannelsPanel } from "./ChannelsPanel";
 import {
   concentration,
   dominantStay,
@@ -1016,6 +1017,18 @@ export default function ManagerDashboard() {
   );
   // Última linha da rede: permanência, clientes (quando não couberam ao lado do ranking) e
   // tarifas (só existem no Hub). A grade acompanha quantos cards sobraram, sem buraco.
+  // De onde vêm as vendas (08/12/2026): a mesma regra de canal do banco nas duas visões, com o
+  // recorte de unidade, o período e o filtro de origem da tela.
+  const card_canais = (
+    <ChannelsPanel
+      range={range}
+      compareRange={compareRange}
+      locationIds={scopedLocationIds}
+      source={origem}
+      aside={label.toLowerCase()}
+    />
+  );
+
   const linhaFinal = [
     <React.Fragment key="permanencia">{card_permanencia}</React.Fragment>,
     variosDestinos ? <React.Fragment key="clientes">{card_clientes}</React.Fragment> : null,
@@ -1065,6 +1078,7 @@ export default function ManagerDashboard() {
             {card_receitaDia}
             {card_clientes}
           </div>
+          {card_canais}
           <div className={DUAS_COLUNAS}>
             {card_ocupacao}
             {card_permanencia}
@@ -1088,6 +1102,7 @@ export default function ManagerDashboard() {
             {card_receitaDia}
             {card_concentracao}
           </div>
+          {card_canais}
           <div className={DUAS_COLUNAS}>
             {card_ocupacao}
             {card_ticket}

@@ -422,6 +422,45 @@ export type BookingAttribution = {
   by_utm_source: { utm_source: string; count: number }[];
 };
 
+/** Canal de aquisição: a lista fechada de `marketing_channel` (banco). Valor novo chega como texto. */
+export type MarketingChannelKey =
+  | "google_ads"
+  | "busca_organica"
+  | "meta_ads"
+  | "social_organico"
+  | "ia"
+  | "site_parceiro"
+  | "site_movepark"
+  | "mia"
+  | "crm"
+  | "direto"
+  | "outro";
+
+/** Uma linha de `marketing_channel_summary`: o canal no período e no período anterior. */
+export type MarketingChannelRow = {
+  channel: MarketingChannelKey | string;
+  label: string;
+  bookings: number;
+  paid: number;
+  revenue: number;
+  hub_paid: number;
+  wl_paid: number;
+  prev_paid: number;
+  prev_revenue: number;
+};
+
+/** Retorno de `marketing_channel_summary` (docs/specs/canais-de-aquisicao.md). */
+export type MarketingChannelSummary = {
+  source: "hub" | "wl" | "all";
+  from: string;
+  to: string;
+  compare_from: string;
+  compare_to: string;
+  totals: { bookings: number; paid: number; revenue: number; prev_paid: number; prev_revenue: number };
+  channels: MarketingChannelRow[];
+  by_week: { week: string; channel: MarketingChannelKey | string; paid: number; revenue: number }[];
+};
+
 /**
  * Uma linha do funil de saída externa (E0.16, retorno de `manager_external_exit_clicks`).
  *
