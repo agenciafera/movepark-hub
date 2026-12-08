@@ -239,6 +239,17 @@ e a ação acontece só se a última fala do cliente for um sim posterior à pr�
 valor gravados na prévia; diferença positiva sai em PIX copia e cola. Cancelamento fora do prazo e
 exceções seguem para a equipe (`chamar_atendente`).
 
+**Reserva comprada com outra conta, mesmo WhatsApp (08/12/2026, decisão do Kallef).** Quem compra
+logado por e-mail ou Google digita o WhatsApp no checkout, e ele fica só no snapshot da reserva
+(`customer_phone`, ADR-006). Quando essa pessoa escreve para a Mia, a sessão é a da conta do
+telefone, outra conta, e a reserva ficava invisível: a Mia passava para a equipe uma troca de
+horário que a Tarifa Flex permitia (MP-D494EC). Agora a conta cujo telefone está **verificado** e é
+igual ao `customer_phone` da reserva é tratada como dona dela em `cancel-booking` e
+`change-booking-dates-paid` (`telefoneVerificadoBate`, em `_shared/booking-actor.ts`), e o
+`get_booking`/`list_my_bookings` da superfície /customer do MCP também a enxergam. As contas **não**
+são juntadas, e o estorno volta para o meio de pagamento da compra. Risco aceito: se o comprador
+digitou o número de outra pessoa, ela pode cancelar ou trocar as datas daquela reserva.
+
 ### 8.4 Limites conhecidos
 
 - Com o **estorno híbrido** ligado (chave hoje desligada), a parte que o gateway debita direto do

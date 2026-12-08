@@ -64,6 +64,7 @@ import {
   verifyLoginOtp,
 } from "./customer.logic.ts";
 import { siteUrl } from "../_shared/site.ts";
+import { formatosDoTelefone } from "../_shared/booking-actor.ts";
 import { callMarketing } from "../_shared/marketing/handlers.ts";
 import { alertarDisparoLigado } from "../_shared/marketing/alerta.ts";
 import { beastBotsDoAmbiente, retomarConversa } from "../_shared/inbox-retomada.ts";
@@ -839,6 +840,7 @@ async function callCustomerTxn(
       return unwrap(await sb.rpc("quote_booking", buildQuoteBookingArgs(a)));
 
     case "list_my_bookings": {
+      const limite = Number(a.limit ?? 10);
       const lista = unwrap(
         await sb
           .from("booking")
@@ -846,9 +848,15 @@ async function callCustomerTxn(
           .eq("profile_id", dono)
           .is("deleted_at", null)
           .order("check_in_at", { ascending: false })
-          .limit(Number(a.limit ?? 10)),
-      ) as Array<{ code: string }>;
-      return comUltimoAviso(lista);
+          .limit(limite),
+      ) as Array<{ code: string; check_in_at: string }>;
+      // Mais as reservas de outra conta com o telefone verificado desta no contato (08/12/2026).
+      const peloTelefone = await reservasPeloTelefone(sessao.user, "code, status, check_in_at, check_out_at, total_amount, currency", null, limite);
+      const vistos = new Set(lista.map((b) => b.code));
+      const todas = [...lista, ...(peloTelefone as typeof lista).filter((b) => !vistos.has(b.code))]
+        .sort((x, y) => (x.check_in_at < y.check_in_at ? 1 : -1))
+        .slice(0, limite);
+      return comUltimoAviso(todas);
     }
 
     case "get_booking": {
@@ -862,7 +870,15 @@ async function callCustomerTxn(
           .eq("profile_id", dono)
           .maybeSingle(),
       ) as { code: string } | null;
-      return b ? (await comUltimoAviso([b]))[0] : null;
+      if (b) return (await comUltimoAviso([b]))[0];
+      // Comprada logada por e-mail ou Google, com o WhatsApp desta conta (verificado) no contato.
+      const [doTelefone] = await reservasPeloTelefone(
+        sessao.user,
+        "code, status, check_in_at, check_out_at, total_amount, currency, expires_at, customer_tax_id, customer_phone, customer_email, vehicle_id, fare_tier, fare_cancel_until, fare_benefits, location:location_id(name, slug)",
+        a.booking_code as string,
+        1,
+      );
+      return doTelefone ?? null;
     }
 
     case "get_booking_status": {
@@ -1184,3 +1200,31 @@ function depsDeProducao(): Deps {
 
 // @ts-expect-error - Deno global
 Deno.serve((req: Request) => handle(req, depsDeProducao()));
+
+/**
+ * Reservas de OUTRA conta cujo contato é o telefone verificado de quem chama (08/12/2026).
+ *
+ * Quem compra logado por e-mail ou Google digita o WhatsApp no checkout, e ele fica só no snapshot
+ * da reserva (ADR-006). A conta do telefone, verificada por OTP, prova a posse desse número, então
+ * ela enxerga aquela reserva, sem juntar as contas. As Edges de cancelar e trocar datas aplicam a
+ * mesma regra em `resolveBookingActor`. A leitura é pelo client de serviço porque a RLS só mostra
+ * `profile_id = auth.uid()`, e o filtro aqui é estrito: só o telefone verificado da sessão.
+ */
+async function reservasPeloTelefone(
+  user: { phone?: string | null; phone_confirmed_at?: string | null },
+  colunas: string,
+  codigo: string | null,
+  limite: number,
+): Promise<Record<string, unknown>[]> {
+  if (!user.phone || !user.phone_confirmed_at) return [];
+  const formatos = formatosDoTelefone(user.phone);
+  if (formatos.length === 0) return [];
+  const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
+    auth: { persistSession: false },
+  });
+  let q = admin.from("booking").select(colunas).in("customer_phone", formatos).is("deleted_at", null);
+  if (codigo) q = q.eq("code", codigo);
+  const { data, error } = await q.order("check_in_at", { ascending: false }).limit(limite);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as unknown as Record<string, unknown>[];
+}

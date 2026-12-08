@@ -91,3 +91,36 @@ Deno.test("actorSeesMoney: só dono, hub_admin ou finance:read", async () => {
   );
   assertEquals(await actorSeesMoney({ actor: { kind: "owner" }, userClient: balcao.userClient, companyId: "c1" }), true);
 });
+
+// 08/12/2026: reserva comprada logada por e-mail, com o WhatsApp verificado de outra conta no contato.
+import { digitosDoTelefone, formatosDoTelefone, telefoneVerificadoBate } from "./booking-actor.ts";
+
+Deno.test("telefone verificado da conta bate com o snapshot em qualquer formato", () => {
+  const conta = { phone: "5515991680394", phone_confirmed_at: "2026-12-08T17:59:56Z" };
+  for (const t of ["+5515991680394", "5515991680394", "15991680394", "(15) 99168-0394"]) {
+    assertEquals(telefoneVerificadoBate(conta, t), true, t);
+  }
+});
+
+Deno.test("telefone sem verificação não dá posse da reserva", () => {
+  assertEquals(telefoneVerificadoBate({ phone: "5515991680394", phone_confirmed_at: null }, "+5515991680394"), false);
+  assertEquals(telefoneVerificadoBate(null, "+5515991680394"), false);
+});
+
+Deno.test("telefone diferente ou ausente não bate", () => {
+  const conta = { phone: "5515991680394", phone_confirmed_at: "x" };
+  assertEquals(telefoneVerificadoBate(conta, "+5515991680395"), false);
+  assertEquals(telefoneVerificadoBate(conta, null), false);
+  assertEquals(telefoneVerificadoBate(conta, "123"), false);
+});
+
+Deno.test("formatos do telefone cobrem os do snapshot", () => {
+  assertEquals(formatosDoTelefone("5515991680394"), [
+    "+5515991680394",
+    "5515991680394",
+    "15991680394",
+    "(15) 99168-0394",
+  ]);
+  assertEquals(formatosDoTelefone(null), []);
+  assertEquals(digitosDoTelefone("(11) 3456-7890"), "551134567890");
+});

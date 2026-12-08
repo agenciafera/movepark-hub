@@ -160,6 +160,8 @@ Deno.serve(async (req: Request) => {
     ownerId: booking.profile_id,
     companyId,
     scope: "bookings:write",
+    caller: userData.user,
+    bookingPhone: booking.customer_phone,
   });
   if (quem.kind === "denied") return jsonResponse({ error: quem.error }, quem.status);
   const isOwner = quem.kind === "owner";

@@ -31,6 +31,50 @@ export function decideActor(i: {
   return { kind: "staff", hubAdmin: false };
 }
 
+/**
+ * Dígitos do telefone no formato do `auth.users.phone` (55 + DDD + número). O snapshot da reserva
+ * chega em vários formatos (`+5515991680394`, `15991680394`, `(15) 99168-0394`), por isso a conta
+ * é feita sobre os dígitos, completando o 55 quando faltar.
+ */
+export function digitosDoTelefone(t: string | null | undefined): string | null {
+  const d = String(t ?? "").replace(/\D/g, "");
+  if (d.length === 10 || d.length === 11) return `55${d}`;
+  if (d.length === 12 || d.length === 13) return d;
+  return null;
+}
+
+/**
+ * O telefone da conta é o mesmo do contato gravado na reserva? (08/12/2026, decisão do Kallef.)
+ *
+ * Quem compra logado por e-mail ou Google digita o WhatsApp no checkout, e ele vai só para o
+ * snapshot da reserva (ADR-006: dica, nunca credencial). Quando essa pessoa escreve para a Mia, a
+ * sessão é a da conta do telefone, outra conta, e a reserva ficava invisível: a Mia mandava para a
+ * equipe um caso que resolvia sozinha (MP-D494EC). A conta do telefone tem o número **verificado**
+ * por OTP, então ela prova a posse do número que o comprador escreveu na reserva. Vale para agir
+ * naquela reserva, e só nela: **nunca junta as contas**. O estorno continua indo para o meio de
+ * pagamento da compra.
+ */
+export function telefoneVerificadoBate(
+  conta: { phone?: string | null; phone_confirmed_at?: string | null } | null | undefined,
+  telefoneDaReserva: string | null | undefined,
+): boolean {
+  if (!conta?.phone || !conta.phone_confirmed_at) return false;
+  const a = digitosDoTelefone(conta.phone);
+  const b = digitosDoTelefone(telefoneDaReserva);
+  return !!a && a === b;
+}
+
+/** Os formatos em que o snapshot guarda esse telefone, para filtrar `booking.customer_phone`. */
+export function formatosDoTelefone(phone: string | null | undefined): string[] {
+  const d = digitosDoTelefone(phone);
+  if (!d || !d.startsWith("55")) return [];
+  const local = d.slice(2);
+  const ddd = local.slice(0, 2);
+  const num = local.slice(2);
+  const meio = num.length - 4;
+  return [`+${d}`, d, local, `(${ddd}) ${num.slice(0, meio)}-${num.slice(meio)}`];
+}
+
 /** Lê papel, vínculo e escopo e decide. `admin` é o client de serviço; `userClient`, o do JWT. */
 export async function resolveBookingActor(opts: {
   // deno-lint-ignore no-explicit-any
@@ -41,8 +85,13 @@ export async function resolveBookingActor(opts: {
   ownerId: string | null | undefined;
   companyId: string | null | undefined;
   scope: string;
+  /** A conta de quem chama e o telefone do snapshot: dono também quem tem o mesmo telefone verificado. */
+  caller?: { phone?: string | null; phone_confirmed_at?: string | null } | null;
+  bookingPhone?: string | null;
 }): Promise<BookingActor> {
-  const isOwner = !!opts.ownerId && opts.ownerId === opts.userId;
+  const isOwner =
+    (!!opts.ownerId && opts.ownerId === opts.userId) ||
+    telefoneVerificadoBate(opts.caller, opts.bookingPhone);
   if (isOwner) return decideActor({ isOwner, isHubAdmin: false, isMember: false, hasScope: false });
 
   const { data: caller } = await opts.admin
