@@ -643,8 +643,12 @@ nas férias", publicou as imagens sem `alt` e usou o primeiro parágrafo como me
 `obutecodanet.ig.com.br` foi o que mais mexeu: publicou os H2 como parágrafo em negrito, tirou a imagem
 do corpo, renomeou a foto principal para `image-300.jpg` sem `alt` e não pôs meta description. O link,
 que é o que a compra paga, ficou certo nos quatro. Decisão do Diego: não pedir correção ao
-`obutecodanet.ig.com.br` e não comprar mais nele (entrou na lista de exclusão, seção 4.2). O `viagensecaminhos.com` seguia "Em andamento", com
-prazo em 19/10/2026. O registro de cada um está na planilha de controle.
+`obutecodanet.ig.com.br` e não comprar mais nele (entrou na lista de exclusão, seção 4.2). O [`viagensecaminhos.com`](https://www.viagensecaminhos.com/estacionamento-aeroporto-guarulhos/)
+saiu em 20/10/2026, um dia depois do prazo do publicador, e o pedido está concluído no WhitePress.
+Conferido em 08/12/2026: página indexável, H1 e os seis H2 como enviados, tabela de preços no corpo e
+link "Movepark" para `/estacionamentos/aeroporto-guarulhos` no corpo, sem nofollow nem sponsored. O
+portal pôs meta description própria, publicou os H3 como negrito, não publicou a foto da van e trocou o
+`alt` da foto principal por "Estacionamento no Aeroporto de Guarulhos". Com ele, o lote de outubro está completo. O registro de cada um está na planilha de controle.
 
 **Novembro, metade Virapark ([Conteúdo 78](https://app.clickup.com/t/17tn9e9hy7t)), R$ 1.432,90.** O crédito
 do mês foi de R$ 2.000 e era da Virapark, então o lote de novembro saiu só na metade Virapark e em
