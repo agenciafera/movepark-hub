@@ -246,7 +246,7 @@ function DetalheDoTemplate({
 
   return (
     <Sheet open={ref_ !== null} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+      <SheetContent className="w-full overflow-y-auto tablet:max-w-lg">
         <SheetHeader>
           <SheetTitle>{ref_?.nome}</SheetTitle>
         </SheetHeader>

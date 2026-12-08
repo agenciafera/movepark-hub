@@ -7,7 +7,7 @@ export function Oportunidades({ saida, onPedir }: { saida: unknown; onPedir?: (t
   const lista = listaDeOportunidades(saida);
   if (lista.length === 0) return <p className="text-body-sm text-muted">Nenhuma oportunidade aberta hoje.</p>;
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-3 tablet:grid-cols-2">
       {lista.map((o) => (
         <article key={o.chave} className="flex flex-col gap-2 rounded-xl border border-hairline bg-surface p-4 text-left">
           <div className="flex items-baseline gap-2">

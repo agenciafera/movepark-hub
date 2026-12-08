@@ -23,7 +23,7 @@ export function RfmContactSheet({ segmento, locationIds, onClose }: Props) {
 
   return (
     <Sheet open={Boolean(segmento)} onOpenChange={(aberto) => !aberto && onClose()}>
-      <SheetContent className="w-full max-w-xl overflow-y-auto sm:max-w-xl">
+      <SheetContent className="w-full max-w-xl overflow-y-auto tablet:max-w-xl">
         <SheetHeader>
           <SheetTitle>{segmento ? rfmLabel(segmento) : ""}</SheetTitle>
           <SheetDescription>

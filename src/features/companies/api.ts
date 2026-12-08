@@ -5,19 +5,44 @@ import type { Database } from "@/types/database";
 import type { Company } from "@/types/domain";
 
 /**
- * Colunas de `company` que um usuário logado lê pelo PostgREST (migration 20261129090500).
+ * Colunas de `company` que um usuário logado lê pelo PostgREST: as mesmas da vitrine.
  *
- * `select("*")` não funciona mais: o privilégio é por coluna, e quatro colunas ficam de fora de
- * todo usuário (segredo do WPS, IP do aceite do contrato, tenant do WL e comissão). O hub_admin as
- * recebe por `manager_company_restricted`, juntadas em `withRestricted`. Coluna nova em `company`
- * precisa entrar aqui E no grant da migration, senão a tela não a vê.
+ * A policy `catalog_read_company` entrega a LINHA de toda empresa ativa a qualquer cliente logado, e
+ * privilégio de coluna não enxerga linha. Por isso as colunas internas (domínio e config do
+ * white-label, contrato, meta, repasse, parcelamento, webhook WPS) saíram do PostgREST em
+ * 08/12/2026 (migration 20261211450000, depois da varredura de 07/12) e chegam por
+ * `company_private_fields`, que devolve só a empresa do próprio usuário (todas, para o hub_admin),
+ * juntadas em `withPrivate`. As quatro mais sensíveis (segredo do WPS, IP do aceite, tenant do WL e
+ * comissão) seguem em `manager_company_restricted`, só hub_admin. `select("*")` não funciona.
+ * Coluna nova em `company`: decida na migration se o anon lê (vitrine) ou se ela vai para a RPC.
  */
 export const COMPANY_COLUMNS =
   "id, name, slug, legal_name, tax_id, status, created_at, updated_at, deleted_at, " +
-  "onboarding_status, logo_url, logo_dark_url, wl_domain, wl_sync_enabled, wl_public_domain, hub_relationship, " +
-  "wps_webhook_url, wps_webhook_enabled, contract_accepted_at, contract_version, contract_sha256, " +
-  "contract_accepted_by, monthly_revenue_goal_cents, gateway_split_enabled, payout_release_days, " +
-  "payout_auto_day, payout_auto_enabled, installments_max, installments_interest_free, anticipation_fee_payer";
+  "onboarding_status, logo_url, logo_dark_url";
+
+/** Campos internos da empresa, devolvidos por `company_private_fields`. */
+export type CompanyPrivateFields = Pick<
+  Company,
+  | "id"
+  | "wl_domain"
+  | "wl_sync_enabled"
+  | "wl_public_domain"
+  | "hub_relationship"
+  | "wps_webhook_url"
+  | "wps_webhook_enabled"
+  | "contract_accepted_at"
+  | "contract_version"
+  | "contract_sha256"
+  | "contract_accepted_by"
+  | "monthly_revenue_goal_cents"
+  | "gateway_split_enabled"
+  | "payout_release_days"
+  | "payout_auto_day"
+  | "payout_auto_enabled"
+  | "installments_max"
+  | "installments_interest_free"
+  | "anticipation_fee_payer"
+>;
 
 /** Empresa como o Manager a vê: com os campos restritos e só a PRESENÇA do segredo do WPS. */
 export type ManagedCompany = Company & { has_wps_webhook_secret?: boolean };
@@ -30,17 +55,48 @@ type RestrictedRow = {
   contract_accepted_ip: string | null;
 };
 
-// A RPC não está em `database.ts` (o gen types vem apagando tipos que existem; ver
+// As RPCs não estão em `database.ts` (o gen types vem apagando tipos que existem; ver
 // src/features/wl-health/api.ts). O cast fica aqui só.
-async function fetchRestricted(ids: string[]): Promise<Map<string, RestrictedRow>> {
-  if (ids.length === 0) return new Map();
+function callRpc(fn: string, args: Record<string, unknown>) {
   const call = supabase.rpc.bind(supabase) as unknown as (
     fn: string,
     args: Record<string, unknown>,
   ) => Promise<{ data: unknown; error: { message: string } | null }>;
-  const { data, error } = await call("manager_company_restricted", { p_company_ids: ids });
+  return call(fn, args);
+}
+
+async function fetchRestricted(ids: string[]): Promise<Map<string, RestrictedRow>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await callRpc("manager_company_restricted", { p_company_ids: ids });
   if (error) throw new Error(error.message);
   return new Map(((data ?? []) as RestrictedRow[]).map((r) => [r.id, r]));
+}
+
+/**
+ * Campos internos das empresas pedidas. Volta só o que o usuário pode ver: a empresa dele, ou
+ * todas para o hub_admin. Empresa de outro simplesmente não aparece no mapa.
+ */
+export async function fetchCompanyPrivate(ids: string[]): Promise<Map<string, CompanyPrivateFields>> {
+  const unicos = [...new Set(ids.filter(Boolean))];
+  if (unicos.length === 0) return new Map();
+  const { data, error } = await callRpc("company_private_fields", { p_company_ids: unicos });
+  if (error) throw new Error(error.message);
+  return new Map(((data ?? []) as CompanyPrivateFields[]).map((r) => [r.id, r]));
+}
+
+/** Junta os campos internos às linhas que o usuário pode ver. */
+export async function withPrivate<T extends { id: string }>(rows: T[]): Promise<(T & Partial<CompanyPrivateFields>)[]> {
+  const extra = await fetchCompanyPrivate(rows.map((r) => r.id));
+  return rows.map((r) => {
+    const x = extra.get(r.id);
+    return x ? { ...r, ...x } : r;
+  });
+}
+
+/** Campos internos + (hub_admin) os restritos. É o que as telas de empresa esperam. */
+async function hydrate(rows: Company[], isAdmin: boolean): Promise<ManagedCompany[]> {
+  const comPrivados = (await withPrivate(rows)) as ManagedCompany[];
+  return isAdmin ? ((await withRestricted(comPrivados)) as ManagedCompany[]) : comPrivados;
 }
 
 /** Junta os campos restritos (só hub_admin). O segredo do WPS nunca vem: só se ele existe. */
@@ -82,8 +138,7 @@ export function useCompanies(enabled = true) {
         .is("deleted_at", null)
         .order("name");
       if (error) throw error;
-      const rows = (data ?? []) as unknown as ManagedCompany[];
-      return isAdmin ? ((await withRestricted(rows)) as ManagedCompany[]) : rows;
+      return hydrate((data ?? []) as unknown as Company[], isAdmin);
     },
   });
 }
@@ -119,8 +174,7 @@ export function useCompany(id: string | undefined) {
       const { data, error } = await supabase.from("company").select(COMPANY_COLUMNS).eq("id", id).maybeSingle();
       if (error) throw error;
       if (!data) return null;
-      const row = data as unknown as ManagedCompany;
-      return isAdmin ? ((await withRestricted([row]))[0] as ManagedCompany) : row;
+      return (await hydrate([data as unknown as Company], isAdmin))[0];
     },
     enabled: !!id,
   });
@@ -132,7 +186,7 @@ export function useCreateCompany() {
     mutationFn: async (payload: CompanyInsert) => {
       const { data, error } = await supabase.from("company").insert(payload).select(COMPANY_COLUMNS).single();
       if (error) throw error;
-      return data as unknown as Company;
+      return (await withPrivate([data as unknown as Company]))[0] as Company;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: companiesKeys.all }),
   });
@@ -149,7 +203,7 @@ export function useUpdateCompany() {
         .select(COMPANY_COLUMNS)
         .single();
       if (error) throw error;
-      return data as unknown as Company;
+      return (await withPrivate([data as unknown as Company]))[0] as Company;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: companiesKeys.all }),
   });

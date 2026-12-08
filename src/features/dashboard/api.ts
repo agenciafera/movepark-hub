@@ -10,6 +10,7 @@ import { AGENDA_STATUSES } from "./operatorInsights.logic";
 import type { BookingWithRelations, DailyFlow, ManagerOverview } from "@/types/domain";
 import type { Range } from "@/features/manager-filters/managerFilters.logic";
 import {
+import { fetchCompanyPrivate } from "@/features/companies/api";
   summarizeRanges,
   averageLeadTimeDays,
   channelMix,
@@ -102,13 +103,9 @@ export function useCompanyRevenueGoal(companyId: string | undefined) {
     enabled: !!companyId,
     staleTime: 5 * 60_000,
     queryFn: async (): Promise<number | null> => {
-      const { data, error } = await supabase
-        .from("company")
-        .select("monthly_revenue_goal_cents")
-        .eq("id", companyId!)
-        .maybeSingle();
-      if (error) throw error;
-      return data?.monthly_revenue_goal_cents ?? null;
+      // Coluna interna: sai pela RPC, que só devolve a empresa do próprio usuário.
+      const privados = await fetchCompanyPrivate([companyId!]);
+      return privados.get(companyId!)?.monthly_revenue_goal_cents ?? null;
     },
   });
 }

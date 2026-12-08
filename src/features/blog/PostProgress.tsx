@@ -27,7 +27,7 @@ export function PostProgress({ secoes }: { secoes: Secao[] }) {
   return (
     <nav
       aria-label="Seções do post"
-      className="fixed left-5 top-1/2 z-20 hidden -translate-y-1/2 min-[1280px]:block print:hidden"
+      className="fixed left-5 top-1/2 z-20 hidden -translate-y-1/2 wide:block print:hidden"
     >
       <ul className="flex flex-col gap-3">
         {secoes.map((s) => {

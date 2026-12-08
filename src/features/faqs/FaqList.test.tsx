@@ -29,6 +29,20 @@ describe("FaqList", () => {
     expect(screen.getByText("Resposta pix.")).toBeInTheDocument();
   });
 
+  /**
+   * O selo de categoria morava dentro do título e o Google lia "Como faço uma reserva?Reservas",
+   * mesmo com o selo escondido (08/12/2026).
+   */
+  it("o título da pergunta é só a pergunta, sem a categoria grudada", () => {
+    renderWithProviders(
+      <FaqList
+        items={[item({ id: "r", category: { slug: "reservas", label: "Reservas" } as FaqCombinedItem["category"] })]}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Pergunta r?" })).toBeInTheDocument();
+    expect(screen.queryByText("Reservas")).toBeNull();
+  });
+
   it("linka a página da pergunta quando ela tem slug", () => {
     const { container } = renderWithProviders(
       <FaqList

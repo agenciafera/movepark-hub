@@ -68,7 +68,7 @@ export function RecoverableBookingsPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 tablet:flex-row tablet:items-start tablet:justify-between">
         <p
           role="note"
           className="flex max-w-[68ch] items-start gap-2 rounded-sm bg-surface-soft p-3 text-body-sm text-ink"

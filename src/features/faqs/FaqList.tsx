@@ -1,7 +1,6 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/shared/EmptyState";
 import {
   Accordion,
@@ -60,14 +59,8 @@ function RenderAccordion({
       {items.map((f) => (
         <AccordionItem key={f.id} value={f.id} id={`${idPrefix ?? "faq"}-${f.id}`}>
           <AccordionTrigger>
-            <span className="flex items-center gap-2">
-              {highlight(f.question, query)}
-              {f.category && (
-                <Badge tone="neutral" className="sm:inline-flex hidden">
-                  {f.category.label}
-                </Badge>
-              )}
-            </span>
+            {/* Só a pergunta: o título vira o heading que o Google lê (08/12/2026, saiu o selo de categoria). */}
+            <span className="flex items-center gap-2">{highlight(f.question, query)}</span>
           </AccordionTrigger>
           {/* forceMount: a resposta fica no DOM mesmo fechada. Crawler de IA não
               clica em accordion; o que desmonta não existe pra ele (nem pro Google
