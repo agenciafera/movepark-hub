@@ -115,7 +115,7 @@ Deno.test("telefone diferente ou ausente não bate", () => {
 });
 
 Deno.test("formatos do telefone cobrem os do snapshot", () => {
-  assertEquals(formatosDoTelefone("5515991680394"), [
+  assertEquals(formatosDoTelefone("5515991680394").slice(0, 4), [
     "+5515991680394",
     "5515991680394",
     "15991680394",
@@ -123,4 +123,27 @@ Deno.test("formatos do telefone cobrem os do snapshot", () => {
   ]);
   assertEquals(formatosDoTelefone(null), []);
   assertEquals(digitosDoTelefone("(11) 3456-7890"), "551134567890");
+});
+
+// Regressão (08/12/2026): o WhatsApp entrega alguns celulares sem o nono dígito (553183468838) e
+// a reserva do mesmo cliente está gravada com ele. Os dois lados viram o mesmo número.
+Deno.test("celular sem o nono dígito é o mesmo número com o 9", () => {
+  assertEquals(digitosDoTelefone("553183468838"), "5531983468838");
+  assertEquals(digitosDoTelefone("3183468838"), "5531983468838");
+  assertEquals(digitosDoTelefone("(31) 98346-8838"), "5531983468838");
+  // Fixo (começa com 2 a 5) não ganha o 9.
+  assertEquals(digitosDoTelefone("553133468838"), "553133468838");
+  const conta = { phone: "553183468838", phone_confirmed_at: "2026-12-08T22:05:00Z" };
+  assertEquals(telefoneVerificadoBate(conta, "(31) 98346-8838"), true);
+  assertEquals(telefoneVerificadoBate(conta, "(31) 98346-8839"), false);
+});
+
+Deno.test("a busca por telefone cobre o snapshot gravado com e sem o 9", () => {
+  const formatos = formatosDoTelefone("553183468838");
+  for (const f of ["+5531983468838", "5531983468838", "31983468838", "(31) 98346-8838",
+                   "+553183468838", "553183468838", "3183468838", "(31) 8346-8838"]) {
+    assertEquals(formatos.includes(f), true, f);
+  }
+  // Fixo não ganha formato com o 9.
+  assertEquals(formatosDoTelefone("551134567890").some((f) => f.includes("934567890")), false);
 });

@@ -38,9 +38,17 @@ export function decideActor(i: {
  */
 export function digitosDoTelefone(t: string | null | undefined): string | null {
   const d = String(t ?? "").replace(/\D/g, "");
-  if (d.length === 10 || d.length === 11) return `55${d}`;
-  if (d.length === 12 || d.length === 13) return d;
-  return null;
+  let n: string | null = null;
+  if (d.length === 10 || d.length === 11) n = `55${d}`;
+  else if (d.length === 12 || d.length === 13) n = d;
+  if (!n) return null;
+  // Celular sem o nono dígito (08/12/2026): o WhatsApp entrega alguns números antigos assim
+  // (553183468838), e o mesmo cliente digitou (31) 98346-8838 na compra. Depois do DDD, celular
+  // começa com 6 a 9 e fixo com 2 a 5, então só o celular ganha o 9.
+  if (n.startsWith("55") && n.length === 12 && /[6-9]/.test(n[4])) {
+    n = `${n.slice(0, 4)}9${n.slice(4)}`;
+  }
+  return n;
 }
 
 /**
@@ -68,11 +76,16 @@ export function telefoneVerificadoBate(
 export function formatosDoTelefone(phone: string | null | undefined): string[] {
   const d = digitosDoTelefone(phone);
   if (!d || !d.startsWith("55")) return [];
-  const local = d.slice(2);
-  const ddd = local.slice(0, 2);
-  const num = local.slice(2);
-  const meio = num.length - 4;
-  return [`+${d}`, d, local, `(${ddd}) ${num.slice(0, meio)}-${num.slice(meio)}`];
+  const variantes = [d];
+  // Celular: o snapshot pode estar com ou sem o nono dígito.
+  if (d.length === 13 && d[4] === "9") variantes.push(`${d.slice(0, 4)}${d.slice(5)}`);
+  return variantes.flatMap((v) => {
+    const local = v.slice(2);
+    const ddd = local.slice(0, 2);
+    const num = local.slice(2);
+    const meio = num.length - 4;
+    return [`+${v}`, v, local, `(${ddd}) ${num.slice(0, meio)}-${num.slice(meio)}`];
+  });
 }
 
 /** Lê papel, vínculo e escopo e decide. `admin` é o client de serviço; `userClient`, o do JWT. */

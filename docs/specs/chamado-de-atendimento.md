@@ -63,7 +63,7 @@ eram do site do parceiro, com outro telefone. A conversa só achava reservas do 
 telefone do WhatsApp, então a equipe não via nada.
 
 - **De onde vêm as reservas.** Do Hub (`booking`) e do site do parceiro (`wl_booking`), juntas
-  em `inbox_booking_rows`: pelo telefone da conversa (últimos 10 dígitos), pelos e-mails e
+  em `inbox_booking_rows`: pelo telefone da conversa (DDD + os 8 últimos dígitos, então o número com e sem o nono dígito é o mesmo cliente; ver abaixo), pelos e-mails e
   reservas **vinculados** à conversa. Cada reserva diz por que está ali (mesmo telefone, pelo
   e-mail, vinculada). A do site abre em `/manager/bookings/site/<id>` e não tem ações:
   cancelar e estornar não passam pelo Hub.
@@ -87,6 +87,12 @@ telefone do WhatsApp, então a equipe não via nada.
   dá e os que não dá, e placa, veículo, passageiros, voo, entrada e saída no pátio, proteção de
   voo já usada e, na do site, a presença marcada. Vem no campo `detalhes` de
   `inbox_booking_rows` (`20261211380000`); a conta está em `resumoDaReserva`.
+- **Nono dígito (08/12/2026).** O WhatsApp entrega alguns celulares antigos sem o 9 (`553183468838`) e a
+  reserva do mesmo cliente está com ele (`(31) 98346-8838`). A chave `inbox_phone10` passou a ser DDD + os 8
+  últimos dígitos (a mesma de `marketing_phone_match_key`), e a busca do popup e o selo de suporte prioritário
+  usam a mesma chave. Celular e fixo não colidem: depois do 9, celular começa com 6 a 9 e fixo com 2 a 5. Do
+  lado da Mia, `digitosDoTelefone` (`_shared/booking-actor.ts`) põe o 9 no celular que chega sem ele, e
+  `formatosDoTelefone` procura o snapshot da reserva nos dois jeitos. Migration `20261211460000`.
 - Até 07/12/2026 a conversa usava `inbox_bookings_for_phone` (só Hub, só telefone), apagada pela
   `20261211360000`.
 
@@ -139,7 +145,7 @@ o que se vendeu se honra. O código da prioridade (`booking_priority_for_phones`
 pgTAP `support_ticket.test.sql` (12).
 
 `20261211340000_chamado_conversa_reservas.sql` (07/12/2026): `inbox_bookings_for_phone(text)`
-(as 10 últimas reservas do telefone, pelos últimos 10 dígitos, com chamados abertos) e
+(as 10 últimas reservas do telefone, pela chave DDD + 8 dígitos, com chamados abertos) e
 `support_ticket_close_by_thread(text, uuid)`. As duas são `SECURITY DEFINER` e só
 `service_role` executa: quem chama é a `mia-inbox`, depois de conferir `hub_admin`. pgTAP
 `chamado_conversa.test.sql` (8). `admin_close_support_ticket` continua no banco, sem tela.
