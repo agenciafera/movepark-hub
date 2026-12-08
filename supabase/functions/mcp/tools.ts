@@ -6,8 +6,9 @@ import { READ_TOOLS, toMcpToolDef } from "../_shared/assistant-tools.ts";
 import { CUSTOMER_AUTH_TOOLS, CUSTOMER_TXN_TOOLS } from "./customer.logic.ts";
 import { OPERATOR_ASSIST_TOOLS, OPERATOR_PARTNER_READS } from "./operator.logic.ts";
 import { MARKETING_TOOLS } from "../_shared/marketing/tools.ts";
+import { TEAM_ASSIST_TOOLS } from "./team.logic.ts";
 
-export type Endpoint = "public" | "partner" | "customer" | "manager" | "operator" | "marketing";
+export type Endpoint = "public" | "partner" | "customer" | "manager" | "operator" | "marketing" | "team";
 
 export interface ToolDef {
   name: string;
@@ -418,6 +419,13 @@ export const MARKETING_ASSIST_TOOLS: ToolDef[] = [
   ),
 ];
 
+// ── Copiloto da equipe (agente movepark-equipe do beast-bots) ────────────────
+//
+// Superfície interna `/mcp/team`, sem card. O admin conversa sobre uma conversa da caixa de
+// Conversas; o que mexe com cliente ou reserva só cria proposta (team.ts). Ver
+// docs/specs/copiloto-da-equipe.md.
+export const TEAM_TOOLS: ToolDef[] = [...TEAM_ASSIST_TOOLS];
+
 const REGISTRY: Record<Endpoint, ToolDef[]> = {
   public: PUBLIC_TOOLS,
   partner: PARTNER_TOOLS,
@@ -425,6 +433,7 @@ const REGISTRY: Record<Endpoint, ToolDef[]> = {
   manager: MANAGER_TOOLS,
   operator: OPERATOR_TOOLS,
   marketing: MARKETING_ASSIST_TOOLS,
+  team: TEAM_TOOLS,
 };
 
 function registry(endpoint: Endpoint): ToolDef[] {

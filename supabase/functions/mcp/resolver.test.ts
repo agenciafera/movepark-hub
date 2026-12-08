@@ -609,3 +609,90 @@ Deno.test("superficieDoPath reconhece /marketing nos dois caminhos", () => {
   assertEquals(superficieDoPath("/marketing"), "marketing");
   assertEquals(superficieDoPath("/functions/v1/mcp/marketing"), "marketing");
 });
+
+// ── Superfície /team (copiloto da equipe nas Conversas) ─────────────────────
+// Mesmo desenho: token `mpt_` (o admin naquela conversa de cliente) + chave da Movepark com
+// `team:assist` (o agente). Escopo fixo: tudo que mexe com cliente ou reserva vira proposta.
+
+const TOKEN_EQUIPE = "mpt_token_valido_abcdefghijk";
+const TOKEN_EQUIPE_VENCIDO = "mpt_token_vencido_abcdefghij";
+const CHAVE_AGENTE_EQUIPE = "mp_live_agenteequipe_abcdefg";
+
+const verificarComAgenteEquipe: Verificacao = (chave) =>
+  chave === CHAVE_AGENTE_EQUIPE
+    ? Promise.resolve({ ok: true, api_key_id: "k-agente-equipe", company_id: null, scopes: ["team:assist"], environment: "live" })
+    : verificarComAgenteMkt(chave);
+
+const verificarAssistenteEquipe = (token: string) =>
+  Promise.resolve(
+    token === TOKEN_EQUIPE
+      ? { ok: true, profile_id: "u-adm", thread_id: "movepark-hub:whatsapp:x:5511", booking_codes: ["MP-ABC123"], email: "adm@fera.ag", user_name: "Kallef" }
+      : { ok: false, reason: "token_invalido" },
+  );
+
+function resolverEquipe(authorization: string | null, xApiKey: string | null, path = "/team") {
+  return resolverPerfil({
+    path, authorization, xApiKey, verificar: verificarComAgenteEquipe, verificarAssistente,
+    verificarAssistenteMarketing, verificarAssistenteEquipe,
+  });
+}
+
+Deno.test("/team: token do copiloto + chave do agente abre o perfil team", async () => {
+  const r = await resolverEquipe(`Bearer ${TOKEN_EQUIPE}`, CHAVE_AGENTE_EQUIPE);
+  assertEquals(r.status, 200);
+  assertEquals(r.perfil, "team");
+  assertEquals(r.actingUserId, "u-adm");
+  assertEquals(r.conversaId, "movepark-hub:whatsapp:x:5511");
+  assertEquals(r.bookingCodes, ["MP-ABC123"]);
+  assertEquals(r.actingLabel, "Kallef");
+  assertEquals(r.companyId, null);
+  assertEquals(r.escopos, ["team:assist"]);
+});
+
+Deno.test("/team: cada credencial sozinha recusa", async () => {
+  const casos: Array<[string | null, string | null, string]> = [
+    [`Bearer ${TOKEN_EQUIPE}`, null, "agente_ausente"],
+    [null, CHAVE_AGENTE_EQUIPE, "credencial_ausente"],
+    [`Bearer ${JWT_USUARIO}`, CHAVE_AGENTE_EQUIPE, "credencial_ausente"],
+    [`Bearer ${TOKEN_EQUIPE}`, CHAVE_AGENTE_MKT, "agente_sem_team_assist"],
+    [`Bearer ${TOKEN_EQUIPE}`, CHAVE_PLATAFORMA, "agente_sem_team_assist"],
+    [`Bearer ${TOKEN_EQUIPE}`, CHAVE_PARCEIRO, "agente_sem_team_assist"],
+    [`Bearer ${TOKEN_EQUIPE_VENCIDO}`, CHAVE_AGENTE_EQUIPE, "assistente_equipe_token_invalido"],
+    [`Bearer ${TOKEN_MKT}`, CHAVE_AGENTE_EQUIPE, "assistente_marketing_fora_da_superficie_team"],
+    [`Bearer ${TOKEN_OPERADOR}`, CHAVE_AGENTE_EQUIPE, "assistente_fora_da_superficie_team"],
+  ];
+  for (const [auth, x, motivo] of casos) {
+    const r = await resolverEquipe(auth, x);
+    assertEquals([r.status, r.perfil, r.motivo], [401, "public", motivo], `${auth} + ${x}`);
+    assertEquals(r.escopos, []);
+    assertEquals(r.actingUserId, null);
+  }
+});
+
+Deno.test("token do copiloto fora do /team recusa, inclusive na raiz", async () => {
+  for (const path of ["/", "/public", "/partner", "/customer", "/manager", "/operator", "/marketing"]) {
+    const r = await resolverEquipe(`Bearer ${TOKEN_EQUIPE}`, CHAVE_AGENTE_EQUIPE, path);
+    assertEquals([r.status, r.perfil], [401, "public"], path);
+  }
+});
+
+Deno.test("/team sem verificador injetado recusa tudo", async () => {
+  const r = await resolverPerfil({
+    path: "/team",
+    authorization: `Bearer ${TOKEN_EQUIPE}`,
+    xApiKey: CHAVE_AGENTE_EQUIPE,
+    verificar: verificarComAgenteEquipe,
+  });
+  assertEquals([r.status, r.motivo], [401, "assistente_equipe_sem_verificador"]);
+});
+
+Deno.test("o token do copiloto nunca chega ao api_key_verify", async () => {
+  consultasAoBanco = [];
+  await resolverEquipe(`Bearer ${TOKEN_EQUIPE}`, CHAVE_AGENTE_EQUIPE);
+  assertEquals(consultasAoBanco.includes(TOKEN_EQUIPE), false);
+});
+
+Deno.test("superficieDoPath reconhece /team nos dois caminhos", () => {
+  assertEquals(superficieDoPath("/team"), "team");
+  assertEquals(superficieDoPath("/functions/v1/mcp/team"), "team");
+});

@@ -31,16 +31,19 @@ import {
 import { findTool, isToolCallable, listTools, missingRequired, type Endpoint } from "./tools.ts";
 import { callOperator, type OperatorCtx } from "./operator.ts";
 import { callMarketingAssist, type MarketingAssistCtx } from "./marketing-assist.ts";
+import { callTeam, type TeamCtx } from "./team.ts";
 import { keyPrefix, sha256Hex } from "./auth.ts";
 import {
   resolverPerfil,
   superficieDoPath,
+  type AssistenteEquipeVerificado,
   type AssistenteMarketingVerificado,
   type AssistenteVerificado,
   type ChaveVerificada,
   type Resolucao,
   type Verificacao,
   type VerificacaoAssistente,
+  type VerificacaoAssistenteEquipe,
   type VerificacaoAssistenteMarketing,
 } from "./resolver.ts";
 import { generateAndStoreVoucher } from "../_shared/voucher/pdf.ts";
@@ -112,6 +115,8 @@ export interface Deps {
   verificarAssistente?: VerificacaoAssistente;
   /** Consulta `marketing_assist_resolve` (token `mpm_` da superfície /marketing). */
   verificarAssistenteMarketing?: VerificacaoAssistenteMarketing;
+  /** Consulta `team_assist_resolve` (token `mpt_` da superfície /team). */
+  verificarAssistenteEquipe?: VerificacaoAssistenteEquipe;
   /** Executa a tool já autorizada. */
   chamarTool: (ctx: {
     endpoint: Endpoint;
@@ -122,6 +127,8 @@ export interface Deps {
     operador?: OperatorCtx | null;
     /** Só na superfície /marketing: o admin, a conversa e o rótulo da auditoria. */
     marketing?: MarketingAssistCtx | null;
+    /** Só na superfície /team: o admin, a conversa de cliente e as reservas dela. */
+    equipe?: TeamCtx | null;
     authorization: string | null;
     ip: string | null;
     /** Chave `mp_` aceita no `X-API-Key` do consumidor (o agente), para auditoria. */
@@ -201,6 +208,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     verificar: deps.verificar,
     verificarAssistente: deps.verificarAssistente,
     verificarAssistenteMarketing: deps.verificarAssistenteMarketing,
+    verificarAssistenteEquipe: deps.verificarAssistenteEquipe,
   });
 
   /*
@@ -264,8 +272,18 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
           label: resolucao.actingLabel ?? "hub_admin (assistente)",
         }
       : null;
+  const equipe: TeamCtx | null =
+    resolucao.status === 200 && endpoint === "team" && resolucao.actingUserId && resolucao.conversaId
+      ? {
+          api_key_id: resolucao.apiKeyId,
+          profile_id: resolucao.actingUserId,
+          thread_id: resolucao.conversaId,
+          label: resolucao.actingLabel ?? "Equipe",
+          booking_codes: resolucao.bookingCodes,
+        }
+      : null;
   const callerScopes: string[] =
-    endpoint === "customer" || endpoint === "marketing"
+    endpoint === "customer" || endpoint === "marketing" || endpoint === "team"
       ? resolucao.escopos
       : endpoint === "operator"
         ? (operador?.scopes ?? [])
@@ -292,7 +310,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
                   ? "movepark-operator"
                   : endpoint === "marketing"
                     ? "movepark-marketing"
-                    : "movepark";
+                    : endpoint === "team"
+                      ? "movepark-team"
+                      : "movepark";
         // O perfil só sai com credencial aceita. Anônimo não recebe nada que
         // ajude a triar uma chave.
         resp = json(
@@ -327,6 +347,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
           partner,
           operador,
           marketing,
+          equipe,
           authorization: req.headers.get("Authorization"),
           ip: clientIp(req),
           apiKeyId: resolucao.status === 200 ? resolucao.apiKeyId : null,
@@ -384,7 +405,7 @@ function auditar(
 
   // "Agente agindo por fulano": nas duas superfícies de assistente, a chave é do beast-bots e a
   // pessoa é quem está logado no Hub.
-  const comAgente = (endpoint === "operator" || endpoint === "marketing") && resolucao.status === 200;
+  const comAgente = (endpoint === "operator" || endpoint === "marketing" || endpoint === "team") && resolucao.status === 200;
   deps.auditar({
     api_key_id: comAgente ? resolucao.apiKeyId : (partner?.api_key_id ?? null),
     company_id: comAgente ? resolucao.companyId : (partner?.company_id ?? null),
@@ -1189,8 +1210,14 @@ function depsDeProducao(): Deps {
       const { data } = await admin.rpc("marketing_assist_resolve", { p_token_hash: await sha256Hex(token) });
       return (data ?? { ok: false }) as AssistenteMarketingVerificado;
     },
-    chamarTool: ({ endpoint, nome, args, partner, operador, marketing, authorization, ip, apiKeyId }) =>
-      endpoint === "marketing"
+    verificarAssistenteEquipe: async (token) => {
+      const { data } = await admin.rpc("team_assist_resolve", { p_token_hash: await sha256Hex(token) });
+      return (data ?? { ok: false }) as AssistenteEquipeVerificado;
+    },
+    chamarTool: ({ endpoint, nome, args, partner, operador, marketing, equipe, authorization, ip, apiKeyId }) =>
+      endpoint === "team"
+        ? callTeam(admin, equipe!, nome, args, { now: () => new Date() })
+        : endpoint === "marketing"
         ? callMarketingAssist(admin, marketing!, nome, args, {
             alertarDisparoLigado: (info) => alertarDisparoLigado(admin, info),
           })

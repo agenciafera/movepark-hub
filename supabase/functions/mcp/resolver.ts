@@ -22,7 +22,7 @@
 // o parceiro. São duas fontes independentes, e é essa independência que segura o
 // dia em que uma delas estiver errada.
 
-export type Perfil = "public" | "partner" | "customer" | "manager" | "operator" | "marketing";
+export type Perfil = "public" | "partner" | "customer" | "manager" | "operator" | "marketing" | "team";
 
 /**
  * `"raiz"` é o path sem superfície declarada, e é o que torna a URL única
@@ -78,6 +78,22 @@ export const ESCOPO_ASSISTENTE_MARKETING = "marketing:assist";
 /** O que o agente de marketing pode fazer: ler e gravar. Disparo, nunca (vira proposta). */
 export const ESCOPOS_DO_ASSISTENTE_MARKETING = ["marketing:assist", "marketing:read", "marketing:write"];
 
+/** O que `team_assist_resolve` devolve para um token `mpt_`. */
+export interface AssistenteEquipeVerificado {
+  ok: boolean;
+  reason?: string;
+  profile_id?: string;
+  thread_id?: string;
+  booking_codes?: string[];
+  email?: string | null;
+  user_name?: string | null;
+}
+
+export type VerificacaoAssistenteEquipe = (token: string) => Promise<AssistenteEquipeVerificado>;
+
+/** O escopo que a chave do agente precisa ter para usar a superfície /team. */
+export const ESCOPO_ASSISTENTE_EQUIPE = "team:assist";
+
 export interface Entrada {
   path: string;
   authorization: string | null;
@@ -87,6 +103,8 @@ export interface Entrada {
   verificarAssistente?: VerificacaoAssistente;
   /** Só a superfície /marketing usa. Ausente, ela recusa tudo. */
   verificarAssistenteMarketing?: VerificacaoAssistenteMarketing;
+  /** Só a superfície /team usa. Ausente, ela recusa tudo. */
+  verificarAssistenteEquipe?: VerificacaoAssistenteEquipe;
 }
 
 export interface Resolucao {
@@ -103,8 +121,10 @@ export interface Resolucao {
   papel: string | null;
   /** Só no /marketing: a conversa presa ao token do turno. */
   conversaId: string | null;
-  /** Só no /marketing: o nome do admin na auditoria. */
+  /** No /marketing e no /team: o nome do admin na auditoria. */
   actingLabel: string | null;
+  /** Só no /team: as reservas ligadas à conversa do token. */
+  bookingCodes: string[];
   /** Para o log, nunca para a resposta. */
   motivo: string;
 }
@@ -117,6 +137,8 @@ const PREFIXO_CHAVE = "mp_";
 const PREFIXO_ASSISTENTE = "mpo_";
 /** Token do assistente da Automação. Mesmo raciocínio do `mpo_`: nunca chega ao api_key_verify. */
 const PREFIXO_ASSISTENTE_MARKETING = "mpm_";
+/** Token do copiloto da equipe. Mesmo raciocínio: nunca chega ao api_key_verify. */
+const PREFIXO_ASSISTENTE_EQUIPE = "mpt_";
 
 const VAZIO: Omit<Resolucao, "perfil" | "status" | "motivo"> = {
   escopos: [],
@@ -127,6 +149,7 @@ const VAZIO: Omit<Resolucao, "perfil" | "status" | "motivo"> = {
   papel: null,
   conversaId: null,
   actingLabel: null,
+  bookingCodes: [],
 };
 
 /**
@@ -149,6 +172,7 @@ export function superficieDoPath(path: string): Superficie | null {
   if (p === "/manager") return "manager";
   if (p === "/operator") return "operator";
   if (p === "/marketing") return "marketing";
+  if (p === "/team") return "team";
   return null;
 }
 
@@ -166,7 +190,8 @@ export function classificarSujeito(
   | { tipo: "chave"; valor: string }
   | { tipo: "jwt"; valor: string }
   | { tipo: "assistente"; valor: string }
-  | { tipo: "assistente_marketing"; valor: string } {
+  | { tipo: "assistente_marketing"; valor: string }
+  | { tipo: "assistente_equipe"; valor: string } {
   const bruto = (authorization ?? "").trim();
   if (!bruto.toLowerCase().startsWith("bearer ")) return { tipo: "ausente" };
 
@@ -175,6 +200,7 @@ export function classificarSujeito(
   if (valor.startsWith(PREFIXO_CHAVE)) return { tipo: "chave", valor };
   if (valor.startsWith(PREFIXO_ASSISTENTE)) return { tipo: "assistente", valor };
   if (valor.startsWith(PREFIXO_ASSISTENTE_MARKETING)) return { tipo: "assistente_marketing", valor };
+  if (valor.startsWith(PREFIXO_ASSISTENTE_EQUIPE)) return { tipo: "assistente_equipe", valor };
   // Um JWT tem três partes separadas por ponto. O resolvedor não valida a
   // assinatura: quem valida é o GoTrue, no handler que usa a sessão.
   if (valor.split(".").length === 3) return { tipo: "jwt", valor };
@@ -237,6 +263,7 @@ export async function resolverPerfil(e: Entrada): Promise<Resolucao> {
       papel: t.role ?? null,
       conversaId: null,
       actingLabel: null,
+      bookingCodes: [],
       motivo: "ok",
     };
   }
@@ -277,6 +304,48 @@ export async function resolverPerfil(e: Entrada): Promise<Resolucao> {
       papel: "hub_admin",
       conversaId: t.conversa_id,
       actingLabel: `${t.email ?? t.user_name ?? "hub_admin"} (assistente)`,
+      bookingCodes: [],
+      motivo: "ok",
+    };
+  }
+
+  // ── Superfície do copiloto da equipe ─────────────────────────────────────
+  // As DUAS credenciais, como no /operator e no /marketing: o token `mpt_` (o admin naquela
+  // conversa de cliente) e a chave da Movepark com `team:assist` (o agente do beast-bots). O
+  // escopo é fixo: nesta superfície, tudo que mexe com cliente ou reserva só cria proposta.
+  if (sujeito.tipo === "assistente_equipe" || superficie === "team") {
+    if (superficie !== "team") {
+      return { perfil: "public", status: 401, motivo: `assistente_equipe_fora_da_superficie_${superficie}`, ...VAZIO };
+    }
+    if (sujeito.tipo !== "assistente_equipe") {
+      return { perfil: "public", status: 401, motivo: "credencial_ausente", ...VAZIO };
+    }
+    if (!agente) {
+      return { perfil: "public", status: 401, motivo: "agente_ausente", ...VAZIO };
+    }
+    const k = await e.verificar(agente);
+    if (!k.ok || k.company_id != null || !(k.scopes ?? []).includes(ESCOPO_ASSISTENTE_EQUIPE)) {
+      return { perfil: "public", status: 401, motivo: "agente_sem_team_assist", ...VAZIO };
+    }
+    if (!e.verificarAssistenteEquipe) {
+      return { perfil: "public", status: 401, motivo: "assistente_equipe_sem_verificador", ...VAZIO };
+    }
+    const t = await e.verificarAssistenteEquipe(sujeito.valor);
+    if (!t.ok || !t.profile_id || !t.thread_id) {
+      return { perfil: "public", status: 401, motivo: `assistente_equipe_${t.reason ?? "invalido"}`, ...VAZIO };
+    }
+    return {
+      perfil: "team",
+      status: 200,
+      escopos: [ESCOPO_ASSISTENTE_EQUIPE],
+      companyId: null,
+      apiKeyId: k.api_key_id ?? null,
+      environment: k.environment ?? null,
+      actingUserId: t.profile_id,
+      papel: "hub_admin",
+      conversaId: t.thread_id,
+      actingLabel: t.user_name || t.email || "Equipe",
+      bookingCodes: Array.isArray(t.booking_codes) ? t.booking_codes.filter((c) => typeof c === "string") : [],
       motivo: "ok",
     };
   }
@@ -315,6 +384,7 @@ export async function resolverPerfil(e: Entrada): Promise<Resolucao> {
       papel: null,
       conversaId: null,
       actingLabel: null,
+      bookingCodes: [],
       motivo: "ok",
     };
   }
@@ -361,6 +431,7 @@ export async function resolverPerfil(e: Entrada): Promise<Resolucao> {
     papel: null,
     conversaId: null,
     actingLabel: null,
+    bookingCodes: [],
     motivo: sujeito.tipo === "jwt" ? "sujeito_jwt" : "anonimo",
   };
 }

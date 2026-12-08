@@ -67,6 +67,7 @@ import {
   linhaDoTempo,
 } from "@/features/inbox/inbox.logic";
 import { FormularioDeNota, NotaNaConversa } from "@/features/inbox/NotaInterna";
+import { CopilotoDaConversa } from "@/features/team-assistant/CopilotoDaConversa";
 import { useAuth } from "@/auth/context";
 
 /** Salva o PNG quando o navegador não sabe copiar imagem. */
@@ -147,6 +148,8 @@ export default function ManagerConversas() {
   const [sugestoes, setSugestoes] = React.useState<string[]>([]);
   // Em tela estreita o painel do cliente não cabe ao lado: abre num popup.
   const [clienteAberto, setClienteAberto] = React.useState(false);
+  // Aba do painel lateral: o cliente ou o copiloto da equipe.
+  const [abaLateral, setAbaLateral] = React.useState<"cliente" | "copiloto">("cliente");
   const [resposta, setResposta] = React.useState("");
   // A caixa de baixo escreve para o cliente ou anota para a equipe (nota interna, 08/12/2026).
   const [modo, setModo] = React.useState<"responder" | "nota">("responder");
@@ -859,19 +862,56 @@ export default function ManagerConversas() {
         */}
         {aberta ? (
           <aside className="xl:flex hidden w-[320px] shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-4">
-            <p className="text-title-sm text-ink">Cliente</p>
-            {painelDoCliente}
+            <AbasDoPainel aba={abaLateral} onAba={setAbaLateral} />
+            {abaLateral === "cliente" ? painelDoCliente : <CopilotoDaConversa key={aberta} threadId={aberta} />}
           </aside>
         ) : null}
         <Dialog open={clienteAberto && !!aberta} onOpenChange={setClienteAberto}>
           <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Cliente</DialogTitle>
+              <DialogTitle className="sr-only">Cliente e copiloto</DialogTitle>
+              <AbasDoPainel aba={abaLateral} onAba={setAbaLateral} />
             </DialogHeader>
-            {painelDoCliente}
+            {abaLateral === "cliente" ? (
+              painelDoCliente
+            ) : aberta ? (
+              <div className="flex h-[60vh] flex-col">
+                <CopilotoDaConversa key={aberta} threadId={aberta} />
+              </div>
+            ) : null}
           </DialogContent>
         </Dialog>
       </div>
+    </div>
+  );
+}
+
+/** As duas abas do painel ao lado da conversa: quem é o cliente e o copiloto da equipe. */
+function AbasDoPainel({
+  aba,
+  onAba,
+}: {
+  aba: "cliente" | "copiloto";
+  onAba: (a: "cliente" | "copiloto") => void;
+}) {
+  const item = (valor: "cliente" | "copiloto", rotulo: string) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={aba === valor}
+      onClick={() => onAba(valor)}
+      className={
+        "flex-1 rounded-sm px-3 py-1.5 text-body-sm font-medium transition-colors " +
+        (aba === valor ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink")
+      }
+    >
+      {rotulo}
+    </button>
+  );
+  return (
+    <div role="tablist" aria-label="Painel da conversa" className="flex gap-1 rounded-md bg-neutral-100 p-1">
+      {item("cliente", "Cliente")}
+      {item("copiloto", "Copiloto")}
     </div>
   );
 }

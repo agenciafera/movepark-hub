@@ -197,7 +197,7 @@ function json(body: unknown, status: number, extra: Record<string, string> = {})
  * assistente da Automação, chamada pelo beast-bots com o token `mpm_` do turno. Ver
  * docs/specs/assistente-marketing.md.
  */
-const SUPERFICIES_MCP = new Set(["/", "/public", "/partner", "/customer", "/manager", "/operator", "/marketing"]);
+const SUPERFICIES_MCP = new Set(["/", "/public", "/partner", "/customer", "/manager", "/operator", "/marketing", "/team"]);
 
 /**
  * Tools que custam dinheiro ou criam conta, e por isso passam pelo freio de

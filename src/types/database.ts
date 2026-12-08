@@ -8360,6 +8360,167 @@ export type Database = {
           },
         ]
       }
+      team_assist_session: {
+        Row: {
+          booking_codes: string[]
+          created_at: string
+          expires_at: string
+          id: string
+          profile_id: string
+          thread_id: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          booking_codes?: string[]
+          created_at?: string
+          expires_at: string
+          id?: string
+          profile_id: string
+          thread_id: string
+          token_hash: string
+        }
+        Update: {
+          booking_codes?: string[]
+          created_at?: string
+          expires_at?: string
+          id?: string
+          profile_id?: string
+          thread_id?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_assist_session_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_assistant_action: {
+        Row: {
+          booking_id: string | null
+          created_at: string
+          decided_at: string | null
+          effect_cents: number | null
+          error: string | null
+          expires_at: string
+          id: string
+          kind: string
+          params: NonNullable<Json>
+          profile_id: string
+          result: Json | null
+          status: string
+          summary: string
+          thread_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          booking_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          effect_cents?: number | null
+          error?: string | null
+          expires_at?: string
+          id?: string
+          kind: string
+          params?: NonNullable<Json>
+          profile_id: string
+          result?: Json | null
+          status?: string
+          summary: string
+          thread_id: string
+        }
+        Update: {
+          booking_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          effect_cents?: number | null
+          error?: string | null
+          expires_at?: string
+          id?: string
+          kind?: string
+          params?: NonNullable<Json>
+          profile_id?: string
+          result?: Json | null
+          status?: string
+          summary?: string
+          thread_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_assistant_action_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "booking"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_assistant_action_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_booking_fact"
+            referencedColumns: ["booking_id"]
+          },
+          {
+            foreignKeyName: "team_assistant_action_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_assistant_message: {
+        Row: {
+          action_ids: string[]
+          content: string
+          conversation_id: string
+          created_at: string
+          error: string | null
+          id: string
+          profile_id: string
+          role: string
+          thread_id: string
+          used_tools: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          action_ids?: string[]
+          content: string
+          conversation_id: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          profile_id: string
+          role: string
+          thread_id: string
+          used_tools?: string[]
+        }
+        Update: {
+          action_ids?: string[]
+          content?: string
+          conversation_id?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          profile_id?: string
+          role?: string
+          thread_id?: string
+          used_tools?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_assistant_message_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       team_digest_log: {
         Row: {
           created_at: string
@@ -11225,6 +11386,30 @@ export type Database = {
         Args: { p_canvas: Json }
         Returns: string[]
       }
+      marketing_channel: {
+        Args: {
+          p_click_id_type: string
+          p_company_keys?: string[]
+          p_origin: string
+          p_referrer: string
+          p_utm_medium: string
+          p_utm_source: string
+        }
+        Returns: string
+      }
+      marketing_channel_key: { Args: { p: string }; Returns: string }
+      marketing_channel_label: { Args: { p_channel: string }; Returns: string }
+      marketing_channel_summary: {
+        Args: {
+          p_compare_from?: string
+          p_compare_to?: string
+          p_from: string
+          p_location_ids?: string[]
+          p_source?: string
+          p_to: string
+        }
+        Returns: Json
+      }
       marketing_contact_address: {
         Args: { p_contact_id: string }
         Returns: {
@@ -12447,6 +12632,7 @@ export type Database = {
         Returns: number
       }
       support_ticket_code: { Args: Record<PropertyKey, never>; Returns: string }
+      team_assist_resolve: { Args: { p_token_hash: string }; Returns: Json }
       team_daily_digest: { Args: { p_day: string }; Returns: Json }
       team_digest_expected_key: {
         Args: Record<PropertyKey, never>

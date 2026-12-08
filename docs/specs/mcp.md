@@ -429,6 +429,27 @@ e só criam proposta em `marketing_assistant_action` (`mcp/marketing-assist.ts`)
 clique do admin na Edge. Sem card; o `lint:openapi` reprova se um nome daqui aparecer em card, e o
 proxy aceita o path sem que a página de docs o mencione.
 
+### Copiloto da equipe (`/team`, interna)
+
+Sexta superfície credenciada, do **copiloto das Conversas** (agente `movepark-equipe` no
+beast-bots). Spec completa: [copiloto-da-equipe.md](./copiloto-da-equipe.md).
+
+Mesmo desenho do `/marketing`, com as duas credenciais obrigatórias:
+
+| Header | O que é |
+|---|---|
+| `Authorization: Bearer mpt_…` | o **sujeito**: token emitido pela Edge `team-assistant`, que vale um turno (teto de 30 min), um hub_admin, uma conversa de cliente e só esta superfície |
+| `X-API-Key: mp_…` | o **agente**: chave de plataforma com o escopo `team:assist` (a "Movepark-Copiloto-Equipe") |
+
+O token é resolvido por `team_assist_resolve`, que confere a cada chamada se a pessoa ainda é
+hub_admin e devolve a conversa e as reservas ligadas a ela. **Escopo efetivo** fixo:
+`team:assist`.
+
+Tools (`TEAM_ASSIST_TOOLS`, em `mcp/team.logic.ts`): `team_get_booking`,
+`team_quote_date_change`, `team_search_customer`, `team_add_note` e `team_propose_action`, que só
+cria a proposta em `team_assistant_action`. Quem executa é o clique na Edge. Sem card; o proxy
+aceita o path sem que a página de docs o mencione.
+
 ### Uma URL só
 
 `https://mcp.movepark.co` atende todo mundo. Na **raiz** é a credencial que
@@ -537,6 +558,7 @@ condicional dentro do `Deno.serve`, sem um único teste.
 | `Authorization: Bearer mp_…` sem empresa | `manager`, e só na superfície `/manager` |
 | `X-API-Key: mp_…` sem empresa | não credencia ninguém; só acrescenta escopo de agente |
 | `Authorization: Bearer mpo_…` + `X-API-Key` com `operator:assist` | `operator`, e só na superfície `/operator` |
+| `Authorization: Bearer mpt_…` + `X-API-Key` com `team:assist` | `team`, e só na superfície `/team` |
 
 Cinco regras, e cada uma existe por um motivo medido:
 

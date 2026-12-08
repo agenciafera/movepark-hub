@@ -94,6 +94,8 @@ const customerSrc = readFileSync("supabase/functions/mcp/customer.logic.ts", "ut
 // Tools próprias do assistente do operador (superfície interna /operator, sem card).
 const operatorSrc = readFileSync("supabase/functions/mcp/operator.logic.ts", "utf8");
 const marketingSrc = readFileSync("supabase/functions/_shared/marketing/tools.ts", "utf8");
+// Copiloto da equipe (superfície interna /team, sem card).
+const teamSrc = readFileSync("supabase/functions/mcp/team.logic.ts", "utf8");
 
 const literalNames = (s) => [...s.matchAll(/name:\s*"([a-z_]+)"/g)].map((m) => m[1]);
 
@@ -112,6 +114,7 @@ const CUSTOMER_TXN = literalNames(txnBody);
 const OPERATOR_ASSIST = literalNames(arrayBody(operatorSrc, "OPERATOR_ASSIST_TOOLS"));
 // Automação de marketing: espalhada no MANAGER_TOOLS, interna, sem card (marketing-mcp.md).
 const MARKETING = literalNames(arrayBody(marketingSrc, "MARKETING_TOOLS"));
+const TEAM_ASSIST = literalNames(arrayBody(teamSrc, "TEAM_ASSIST_TOOLS"));
 
 // Um registro pode ser DERIVADO (spread de outro array) em vez de literal. Sem resolver isso as
 // tools derivadas somem do check em silêncio, que foi o que aconteceu ao fatorar. Casa a derivação,
@@ -123,6 +126,7 @@ const DERIVES_TXN = /\.\.\.CUSTOMER_TXN_TOOLS\b/;
 // card do parceiro) e espalha as próprias do assistente. Só as próprias contam como internas.
 const DERIVES_OPERATOR = /\.\.\.OPERATOR_ASSIST_TOOLS\b/;
 const DERIVES_MARKETING = /\.\.\.MARKETING_TOOLS\b/;
+const DERIVES_TEAM = /\.\.\.TEAM_ASSIST_TOOLS\b/;
 const toolNames = (s) => [
   ...literalNames(s),
   ...(DERIVES_READ.test(s) ? SHARED_READ : []),
@@ -130,6 +134,7 @@ const toolNames = (s) => [
   ...(DERIVES_TXN.test(s) ? CUSTOMER_TXN : []),
   ...(DERIVES_OPERATOR.test(s) ? OPERATOR_ASSIST : []),
   ...(DERIVES_MARKETING.test(s) ? MARKETING : []),
+  ...(DERIVES_TEAM.test(s) ? TEAM_ASSIST : []),
 ];
 
 /** Corpo de um `export const NOME: ... = [ ... ];` (para não varrer o arquivo inteiro). */
@@ -165,6 +170,8 @@ const CARD_BY_REGISTRY = {
   OPERATOR_TOOLS: { label: "operador", card: null },
   // Assistente da Automação (agente movepark-marketing): superfície interna, sem card.
   MARKETING_ASSIST_TOOLS: { label: "assistente de marketing", card: null },
+  // Copiloto da equipe na caixa de Conversas (agente movepark-equipe): superfície interna, sem card.
+  TEAM_TOOLS: { label: "copiloto da equipe", card: null },
 };
 
 const marks = [...toolsSrc.matchAll(/export const ([A-Z][A-Z0-9_]*_TOOLS)\s*:/g)].map((m) => ({
@@ -271,7 +278,7 @@ const ASSIGNABLE_SCOPES = new Set([
   "parking-types:read", "parking-types:write", "pricing:read", "pricing:write", "reviews:read",
   "reviews:write", "wps:write", "checkout:link", "blog:read", "blog:write", "wl:read", "identity:assert",
   "operator:assist", "marketing:read", "marketing:write", "marketing:dispatch", "marketing:assist", "marketing:optout",
-  "inbox:resume", "inbox:notes",
+  "inbox:resume", "inbox:notes", "team:assist",
 ]);
 
 // `def(` e `internalRoute(`: escopo de rota interna também conta como usado, senão
@@ -280,7 +287,7 @@ const routerScopes = [
   ...router.matchAll(/\b(?:def|internalRoute)\(\s*"[A-Z]+",\s*"[^"]+",\s*\[[^\]]*\],\s*"([^"]+)"/g),
 ].map((m) => m[1]);
 // Escopos declarados em tools.ts E em customer.logic.ts (onde vivem `checkout:link` e `identity:assert`).
-const toolScopes = [toolsSrc, customerSrc, operatorSrc, marketingSrc].flatMap((src) =>
+const toolScopes = [toolsSrc, customerSrc, operatorSrc, marketingSrc, teamSrc].flatMap((src) =>
   [...src.matchAll(/scope:\s*"([^"]+)"/g)].map((m) => m[1]),
 );
 const usedScopes = new Set([...routerScopes, ...toolScopes]);
