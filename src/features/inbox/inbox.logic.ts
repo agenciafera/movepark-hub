@@ -130,15 +130,22 @@ export function textoDaFala(bruto: string): string {
   if (anexo) {
     const tipo = anexo[1].toLowerCase();
     const nome =
-      tipo === "image" ? "imagem"
-      : tipo === "audio" || tipo === "voice" ? "áudio"
-      : tipo === "video" ? "vídeo"
-      : tipo === "sticker" ? "figurinha"
-      : "documento";
+      tipo === "image"
+        ? "imagem"
+        : tipo === "audio" || tipo === "voice"
+          ? "áudio"
+          : tipo === "video"
+            ? "vídeo"
+            : tipo === "sticker"
+              ? "figurinha"
+              : "documento";
     // O resto do marcador (`[Attached image/jpeg file]`) sai junto: é ruído de formato.
     // O `[^\]]*` cobre `[Document: voucher_359049.pdf]`, que traz o nome do arquivo
     // dentro do próprio marcador e por isso escapava de um casamento exato.
-    const sobra = t.replace(/^\\?\[[^\]]*\]/, "").replace(/\[Attached[^\]]*\]/gi, "").trim();
+    const sobra = t
+      .replace(/^\\?\[[^\]]*\]/, "")
+      .replace(/\[Attached[^\]]*\]/gi, "")
+      .trim();
     return sobra ? `(${nome}) ${sobra}` : `(${nome})`;
   }
 
@@ -186,11 +193,13 @@ export function semMarcacao(bruto: string | null): string {
  * continuar sendo exatamente o que o cliente recebeu.
  */
 export function paraExibicao(texto: string): string {
-  return texto
-    .replace(/(?<!\*)\*(?!\*)([^\n*]+?)(?<!\*)\*(?!\*)/g, "**$1**")
-    .replace(/(?<!~)~(?!~)([^\n~]+?)(?<!~)~(?!~)/g, "~~$1~~")
-    // O WhatsApp escapa colchete e sublinhado do nome de arquivo; na tela isso é ruído.
-    .replace(/\\([[\]_*~])/g, "$1");
+  return (
+    texto
+      .replace(/(?<!\*)\*(?!\*)([^\n*]+?)(?<!\*)\*(?!\*)/g, "**$1**")
+      .replace(/(?<!~)~(?!~)([^\n~]+?)(?<!~)~(?!~)/g, "~~$1~~")
+      // O WhatsApp escapa colchete e sublinhado do nome de arquivo; na tela isso é ruído.
+      .replace(/\\([[\]_*~])/g, "$1")
+  );
 }
 
 /**
@@ -210,7 +219,13 @@ export function paraExibicao(texto: string): string {
  * texto, e fingir que a mensagem estava vazia esconderia que existiu um áudio ali.
  */
 export function conversaEmTexto(
-  falas: { papel: "cliente" | "agente"; autor: string; texto: string; em: string; anexos?: AnexoDaFala[] }[],
+  falas: {
+    papel: "cliente" | "agente";
+    autor: string;
+    texto: string;
+    em: string;
+    anexos?: AnexoDaFala[];
+  }[],
   telefoneDoCliente: string,
 ): string {
   const doCliente = rotuloDoTelefone(telefoneDoCliente);
@@ -302,10 +317,13 @@ export function ordenarPorPrioridade(cs: ConversaDaLista[]): ConversaDaLista[] {
   // Chamado aberto pelo cliente na reserva (25/09/2026) vem antes de tudo: é pedido explícito
   // de falar com uma pessoa, e o agente está mudo nessa conversa.
   const peso = (c: ConversaDaLista) =>
-    temChamado(c) && aguardandoResposta(c) ? 0
-    : c.prioridade && aguardandoResposta(c) ? 0
-    : temChamado(c) || c.prioridade ? 1
-    : 2;
+    temChamado(c) && aguardandoResposta(c)
+      ? 0
+      : c.prioridade && aguardandoResposta(c)
+        ? 0
+        : temChamado(c) || c.prioridade
+          ? 1
+          : 2;
   return [...cs].sort((a, b) => {
     const d = peso(a) - peso(b);
     if (d !== 0) return d;
@@ -336,4 +354,32 @@ export function minutosEsperando(c: ConversaDaLista, agora = new Date()): number
 export function slaEstourado(c: ConversaDaLista, agora = new Date()): boolean {
   const m = minutosEsperando(c, agora);
   return !!c.prioridade && m != null && m > c.prioridade.sla_minutos;
+}
+
+/** Um item da conversa na tela: a fala (cliente, Mia ou equipe) ou a nota interna da equipe. */
+export type ItemDaConversa<F, N> = { tipo: "fala"; fala: F } | { tipo: "nota"; nota: N };
+
+/**
+ * Intercala as notas internas com as falas pela hora (08/12/2026).
+ *
+ * As falas chegam na ordem do beast-bots e ficam nela: a nota entra antes da primeira fala
+ * mais nova que ela. Empate fica com a fala primeiro, porque a nota costuma comentar o que
+ * acabou de acontecer.
+ */
+export function linhaDoTempo<F extends { em: string }, N extends { em: string }>(
+  falas: F[],
+  notas: N[] = [],
+): ItemDaConversa<F, N>[] {
+  const ordenadas = [...notas].sort((a, b) => Date.parse(a.em) - Date.parse(b.em));
+  const out: ItemDaConversa<F, N>[] = [];
+  let i = 0;
+  for (const fala of falas) {
+    const t = Date.parse(fala.em);
+    while (i < ordenadas.length && Date.parse(ordenadas[i].em) < t) {
+      out.push({ tipo: "nota", nota: ordenadas[i++] });
+    }
+    out.push({ tipo: "fala", fala });
+  }
+  while (i < ordenadas.length) out.push({ tipo: "nota", nota: ordenadas[i++] });
+  return out;
 }

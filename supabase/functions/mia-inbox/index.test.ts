@@ -1,6 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { assertEquals } from "jsr:@std/assert";
-import { acaoValida, corpoParaOBeastBots, handler, anexarPrioridade } from "./index.ts";
+import { acaoValida, corpoParaOBeastBots, handler, anexarPrioridade, textoDaNota } from "./index.ts";
 
 const URL_ = "http://localhost/mia-inbox";
 
@@ -189,4 +189,18 @@ Deno.test("retomar não pega o telefone do corpo: o número sai da conversa", as
   const fonte = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
   const bloco = fonte.split('corpo.acao === "retomar"')[1]?.split("corpoParaOBeastBots")[0] ?? "";
   assertEquals(/corpo\.telefone/.test(bloco), false);
+});
+
+// Nota interna (08/12/2026): só no Hub, nunca vai ao beast-bots.
+Deno.test("anotar e apagar-nota são ações válidas", () => {
+  assertEquals(acaoValida("anotar"), true);
+  assertEquals(acaoValida("apagar-nota"), true);
+});
+
+Deno.test("texto da nota: apara, recusa vazio e longo demais", () => {
+  assertEquals(textoDaNota("  combinado 18h  "), "combinado 18h");
+  assertEquals(textoDaNota("   "), null);
+  assertEquals(textoDaNota(123), null);
+  assertEquals(textoDaNota("a".repeat(4001)), null);
+  assertEquals(textoDaNota("a".repeat(4000))?.length, 4000);
 });

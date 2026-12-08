@@ -171,6 +171,20 @@ export type FalaDaConversa = {
   anexos: AnexoDaFala[];
 };
 
+/**
+ * Nota interna da equipe na conversa (08/12/2026). Mora no Hub (`inbox_note`), nunca vai ao
+ * cliente nem à Mia. A tela intercala com as falas pela hora.
+ */
+export type NotaDaConversa = {
+  id: string;
+  texto: string;
+  /** O nome de quem escreveu, gravado na hora, ou o nome da chave de API de um agente. */
+  autor: string;
+  /** O uid de quem escreveu; vazio quando foi um agente de IA. Só o autor apaga. */
+  autor_id: string | null;
+  em: string;
+};
+
 export type ConversaAberta = {
   threadId: string;
   telefone: string;
@@ -184,6 +198,8 @@ export type ConversaAberta = {
   /** As reservas do telefone e dos vínculos, do Hub e do site. */
   reservas?: ReservaDaConversa[];
   vinculos?: VinculoDaConversa[];
+  /** Notas internas da equipe. Ausente em backend antigo. */
+  notas?: NotaDaConversa[];
   /**
    * A janela de 24 horas do WhatsApp, contada da última fala do cliente (07/12/2026). Fechada, só
    * sai modelo aprovado: a tela troca a caixa de texto pelo "Retomar conversa". Ausente em backend
@@ -197,7 +213,8 @@ export const inboxKeys = {
   lista: (busca: string, filtro = "") => [...inboxKeys.all, "lista", busca, filtro] as const,
   conversa: (id: string) => [...inboxKeys.all, "conversa", id] as const,
   anexo: (msg: string, parte: number) => [...inboxKeys.all, "anexo", msg, parte] as const,
-  transcricao: (msg: string, parte: number) => [...inboxKeys.all, "transcricao", msg, parte] as const,
+  transcricao: (msg: string, parte: number) =>
+    [...inboxKeys.all, "transcricao", msg, parte] as const,
   cliente: (consulta: string) => [...inboxKeys.all, "cliente", consulta] as const,
 };
 
@@ -276,10 +293,7 @@ export function useConversa(threadId: string | null) {
     queryKey: inboxKeys.conversa(threadId ?? ""),
     enabled: !!threadId,
     queryFn: () =>
-      chamar<ConversaAberta>(
-        { acao: "abrir", threadId },
-        "Não consegui abrir esta conversa.",
-      ),
+      chamar<ConversaAberta>({ acao: "abrir", threadId }, "Não consegui abrir esta conversa."),
     /**
      * Mais curto que a lista: aqui alguém está lendo agora, e numa conversa assumida
      * está esperando o cliente responder. Oito segundos era tempo demais para quem
@@ -357,7 +371,12 @@ export function buscarAnexo(threadId: string, messageId: string, parte: number) 
   );
 }
 
-export function useAnexo(threadId: string | null, messageId: string, parte: number, ligado: boolean) {
+export function useAnexo(
+  threadId: string | null,
+  messageId: string,
+  parte: number,
+  ligado: boolean,
+) {
   return useQuery({
     queryKey: inboxKeys.anexo(messageId, parte),
     enabled: ligado && !!threadId && !!messageId,
@@ -460,6 +479,29 @@ export function useRetomarConversa() {
         { acao: "retomar", threadId, nome },
         "Não consegui mandar a mensagem.",
       ),
+    onSuccess: (_r, v) => qc.invalidateQueries({ queryKey: inboxKeys.conversa(v.threadId) }),
+  });
+}
+
+/** Grava uma nota interna na conversa. Nada chega ao cliente. */
+export function useAnotarConversa() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { threadId: string; texto: string }) =>
+      chamar<{ ok: true; nota: NotaDaConversa }>(
+        { acao: "anotar", ...v },
+        "Não consegui salvar a nota.",
+      ),
+    onSuccess: (_r, v) => qc.invalidateQueries({ queryKey: inboxKeys.conversa(v.threadId) }),
+  });
+}
+
+/** Apaga uma nota interna. O servidor só deixa o autor apagar a própria. */
+export function useApagarNota() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { threadId: string; notaId: string }) =>
+      chamar<{ ok: true }>({ acao: "apagar-nota", ...v }, "Não consegui apagar a nota."),
     onSuccess: (_r, v) => qc.invalidateQueries({ queryKey: inboxKeys.conversa(v.threadId) }),
   });
 }

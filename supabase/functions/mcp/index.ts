@@ -951,6 +951,22 @@ async function callManager(
     if (!r.ok) throw new Error(r.error);
     return { enviado: true, texto: r.texto, registrada_na_conversa: r.registrada };
   }
+  if (name === "inbox_list_notes") {
+    const { data, error } = await admin.rpc("inbox_notes", { p_thread: String(a.thread_id ?? "") });
+    if (error) throw error;
+    return { notas: data ?? [] };
+  }
+  if (name === "inbox_add_note") {
+    const ator = await atorDaChave(admin, apiKeyId);
+    const { data, error } = await admin.rpc("inbox_note_add", {
+      p_thread: String(a.thread_id ?? ""),
+      p_body: String(a.texto ?? ""),
+      p_actor: null,
+      p_actor_label: ator.label,
+    });
+    if (error) throw new Error(error.message);
+    return { nota: data };
+  }
   // Leitura: sai antes do bloco de escrita do blog, que assume `ok`/`message`.
   if (name === "get_wl_mapping") {
     const { data, error } = await admin.rpc("wl_agent_mapping", { p_include_hub: a.include_hub === true });

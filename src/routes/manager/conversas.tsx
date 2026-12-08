@@ -64,7 +64,10 @@ import {
   slaEstourado,
   minutosEsperando,
   temChamado,
+  linhaDoTempo,
 } from "@/features/inbox/inbox.logic";
+import { FormularioDeNota, NotaNaConversa } from "@/features/inbox/NotaInterna";
+import { useAuth } from "@/auth/context";
 
 /** Salva o PNG quando o navegador não sabe copiar imagem. */
 function baixarImagem(png: Blob, telefone: string) {
@@ -133,7 +136,8 @@ export default function ManagerConversas() {
    * parecia não ter funcionado nos segundos em que a resposta ainda vinha.
    */
   const digitando = busca.trim() !== termo;
-  const buscando = digitando || (lista.isFetching && !lista.isFetchingNextPage && lista.isPlaceholderData);
+  const buscando =
+    digitando || (lista.isFetching && !lista.isFetchingNextPage && lista.isPlaceholderData);
   const conversa = useConversa(aberta);
   const marcar = useMarcarConversa();
   const assumir = useAssumirConversa();
@@ -144,6 +148,9 @@ export default function ManagerConversas() {
   // Em tela estreita o painel do cliente não cabe ao lado: abre num popup.
   const [clienteAberto, setClienteAberto] = React.useState(false);
   const [resposta, setResposta] = React.useState("");
+  // A caixa de baixo escreve para o cliente ou anota para a equipe (nota interna, 08/12/2026).
+  const [modo, setModo] = React.useState<"responder" | "nota">("responder");
+  const { session } = useAuth();
   // Sugestão de uma conversa não vale para a outra.
   React.useEffect(() => setSugestoes([]), [aberta]);
   const [gerandoImagem, setGerandoImagem] = React.useState(false);
@@ -159,7 +166,7 @@ export default function ManagerConversas() {
    */
   React.useEffect(() => {
     fim.current?.scrollIntoView({ block: "end" });
-  }, [conversa.data?.falas, aberta]);
+  }, [conversa.data?.falas, conversa.data?.notas, aberta]);
 
   function enviar(e: React.FormEvent) {
     e.preventDefault();
@@ -196,7 +203,9 @@ export default function ManagerConversas() {
   );
   const telefoneDaConversa = conversa.data?.telefone || linhaAberta?.telefone || "";
   const chamadoAberto =
-    !!conversa.data?.chamado || !!conversa.data?.humanoPedidoEm || (!!linhaAberta && temChamado(linhaAberta));
+    !!conversa.data?.chamado ||
+    !!conversa.data?.humanoPedidoEm ||
+    (!!linhaAberta && temChamado(linhaAberta));
   const codigoDoChamado = conversa.data?.chamado ?? linhaAberta?.chamado ?? null;
   const reservaDoChamado = conversa.data?.chamadoReserva ?? linhaAberta?.chamado_reserva ?? null;
   const motivoDoPedido = conversa.data?.humanoMotivo ?? linhaAberta?.humano_motivo ?? null;
@@ -207,18 +216,17 @@ export default function ManagerConversas() {
     telefone: telefoneDaConversa,
   });
 
-  const painelDoCliente =
-    !aberta ? null : conversa.isLoading ? (
-      <Skeleton className="h-32 w-full" />
-    ) : (
-      <ClienteDaConversa
-        key={aberta}
-        threadId={aberta}
-        reservas={conversa.data?.reservas ?? []}
-        vinculos={conversa.data?.vinculos ?? []}
-        codigoDoChamado={reservaDoChamado}
-      />
-    );
+  const painelDoCliente = !aberta ? null : conversa.isLoading ? (
+    <Skeleton className="h-32 w-full" />
+  ) : (
+    <ClienteDaConversa
+      key={aberta}
+      threadId={aberta}
+      reservas={conversa.data?.reservas ?? []}
+      vinculos={conversa.data?.vinculos ?? []}
+      codigoDoChamado={reservaDoChamado}
+    />
+  );
 
   function pedirSugestoes() {
     if (!aberta) return;
@@ -226,13 +234,17 @@ export default function ManagerConversas() {
       { threadId: aberta },
       {
         onSuccess: (r) => setSugestoes(r.sugestoes),
-        onError: (e) => toast.error(e instanceof Error ? e.message : "Não consegui gerar sugestões."),
+        onError: (e) =>
+          toast.error(e instanceof Error ? e.message : "Não consegui gerar sugestões."),
       },
     );
   }
 
   // Suporte prioritário (Superflex): quem espera resposta e tem prioridade sobe para o topo.
-  const visiveis = React.useMemo(() => ordenarPorPrioridade(filtrar(carregadas, filtro, "")), [carregadas, filtro]);
+  const visiveis = React.useMemo(
+    () => ordenarPorPrioridade(filtrar(carregadas, filtro, "")),
+    [carregadas, filtro],
+  );
   const totalNaoLidas = React.useMemo(() => carregadas.filter(naoLida).length, [carregadas]);
 
   /**
@@ -338,7 +350,9 @@ export default function ManagerConversas() {
               <EmptyState
                 icon={<ChatCircleDots size={28} />}
                 title="Não consegui carregar as conversas"
-                description={lista.error instanceof Error ? lista.error.message : "Tente de novo em instantes."}
+                description={
+                  lista.error instanceof Error ? lista.error.message : "Tente de novo em instantes."
+                }
               />
             ) : lista.isLoading ? (
               <div className="space-y-2" aria-busy="true">
@@ -417,7 +431,11 @@ export default function ManagerConversas() {
                         ) : c.humano_pedido_em ? (
                           <span
                             className="rounded-full bg-badge-pending-bg px-2 py-0.5 text-caption font-semibold text-badge-pending-fg"
-                            title={c.humano_motivo ? `Pediu atendimento: ${c.humano_motivo}` : "Pediu atendimento à Mia"}
+                            title={
+                              c.humano_motivo
+                                ? `Pediu atendimento: ${c.humano_motivo}`
+                                : "Pediu atendimento à Mia"
+                            }
                           >
                             Pediu atendimento
                           </span>
@@ -478,160 +496,177 @@ export default function ManagerConversas() {
                   ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  className="xl:hidden"
-                  onClick={() => setClienteAberto(true)}
-                >
-                  <UserCircle size={16} />
-                  Cliente
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={assumida ? "primary" : "secondary"}
-                  disabled={assumir.isPending || devolver.isPending}
-                  onClick={() => {
-                    const acao = assumida ? devolver : assumir;
-                    acao.mutate(
-                      { threadId: aberta },
-                      {
-                        onSuccess: () =>
-                          toast.success(
-                            assumida
-                              ? chamadoAberto
-                                ? "Chamado encerrado. A Mia volta a responder."
-                                : "Devolvida. A Mia volta a responder."
-                              : "Assumida. A Mia não responde mais nesta conversa.",
-                          ),
-                        onError: (e) =>
-                          toast.error(e instanceof Error ? e.message : "Não consegui mudar."),
-                      },
-                    );
-                  }}
-                >
-                  {assumida ? (
-                    chamadoAberto ? <CheckCircle size={16} /> : <Robot size={16} />
-                  ) : (
-                    <HandPalm size={16} />
-                  )}
-                  {/* Encerrar o chamado É devolver à Mia: uma ação só, que também fecha o
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="xl:hidden"
+                    onClick={() => setClienteAberto(true)}
+                  >
+                    <UserCircle size={16} />
+                    Cliente
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={assumida ? "primary" : "secondary"}
+                    disabled={assumir.isPending || devolver.isPending}
+                    onClick={() => {
+                      const acao = assumida ? devolver : assumir;
+                      acao.mutate(
+                        { threadId: aberta },
+                        {
+                          onSuccess: () =>
+                            toast.success(
+                              assumida
+                                ? chamadoAberto
+                                  ? "Chamado encerrado. A Mia volta a responder."
+                                  : "Devolvida. A Mia volta a responder."
+                                : "Assumida. A Mia não responde mais nesta conversa.",
+                            ),
+                          onError: (e) =>
+                            toast.error(e instanceof Error ? e.message : "Não consegui mudar."),
+                        },
+                      );
+                    }}
+                  >
+                    {assumida ? (
+                      chamadoAberto ? (
+                        <CheckCircle size={16} />
+                      ) : (
+                        <Robot size={16} />
+                      )
+                    ) : (
+                      <HandPalm size={16} />
+                    )}
+                    {/* Encerrar o chamado É devolver à Mia: uma ação só, que também fecha o
                       chamado no Hub (Edge mia-inbox). A reserva não tem mais esse botão. */}
-                  {assumida ? (chamadoAberto ? "Encerrar chamado" : "Devolver") : "Assumir"}
-                </Button>
-                {/*
+                    {assumida ? (chamadoAberto ? "Encerrar chamado" : "Devolver") : "Assumir"}
+                  </Button>
+                  {/*
                   Um botao so', com os dois formatos dentro.
 
                   Dois botoes lado a lado obrigavam a ler os dois para escolher, e a
                   acao e' uma: levar a conversa embora. O formato e' detalhe da acao,
                   entao ele mora no menu.
                 */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button type="button" size="sm" variant="secondary" disabled={!conversa.data}>
-                      <Copy size={16} />
-                      {gerandoImagem ? "Gerando…" : "Copiar conversa"}
-                      <CaretDown size={14} />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem
-                      onSelect={() => {
-                        const texto = conversaEmTexto(
-                          conversa.data?.falas ?? [],
-                          telefoneDaConversa,
-                        );
-                        navigator.clipboard
-                          ?.writeText(texto)
-                          .then(() => toast.success("Conversa copiada. Já dá para colar."))
-                          .catch(() => toast.error("Não consegui copiar. Tente de novo."));
-                      }}
-                    >
-                      <Copy size={16} />
-                      Copiar em texto
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onSelect={async () => {
-                        setGerandoImagem(true);
-                        try {
-                          const png = await conversaEmImagem(
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button type="button" size="sm" variant="secondary" disabled={!conversa.data}>
+                        <Copy size={16} />
+                        {gerandoImagem ? "Gerando…" : "Copiar conversa"}
+                        <CaretDown size={14} />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        onSelect={() => {
+                          const texto = conversaEmTexto(
                             conversa.data?.falas ?? [],
                             telefoneDaConversa,
-                            // O id da conversa vai junto: sem ele os anexos nao tem
-                            // como ser buscados, e a foto vira so' a palavra "imagem".
-                            aberta ?? "",
                           );
-                          /*
+                          navigator.clipboard
+                            ?.writeText(texto)
+                            .then(() => toast.success("Conversa copiada. Já dá para colar."))
+                            .catch(() => toast.error("Não consegui copiar. Tente de novo."));
+                        }}
+                      >
+                        <Copy size={16} />
+                        Copiar em texto
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={async () => {
+                          setGerandoImagem(true);
+                          try {
+                            const png = await conversaEmImagem(
+                              conversa.data?.falas ?? [],
+                              telefoneDaConversa,
+                              // O id da conversa vai junto: sem ele os anexos nao tem
+                              // como ser buscados, e a foto vira so' a palavra "imagem".
+                              aberta ?? "",
+                            );
+                            /*
                             `ClipboardItem` e' o unico jeito de por' imagem na area de
                             transferencia, e nem todo navegador tem. Sem ele a imagem
                             ja' existe: vale mais baixar do que dizer "nao deu".
                           */
-                          if (typeof ClipboardItem === "function" && navigator.clipboard?.write) {
-                            await navigator.clipboard.write([
-                              new ClipboardItem({ "image/png": png }),
-                            ]);
-                            toast.success("Imagem copiada. Já dá para colar.");
-                          } else {
-                            baixarImagem(png, telefoneDaConversa);
-                            toast.success("Imagem baixada: este navegador não copia imagem.");
+                            if (typeof ClipboardItem === "function" && navigator.clipboard?.write) {
+                              await navigator.clipboard.write([
+                                new ClipboardItem({ "image/png": png }),
+                              ]);
+                              toast.success("Imagem copiada. Já dá para colar.");
+                            } else {
+                              baixarImagem(png, telefoneDaConversa);
+                              toast.success("Imagem baixada: este navegador não copia imagem.");
+                            }
+                          } catch (e) {
+                            toast.error(
+                              e instanceof Error ? e.message : "Não consegui gerar a imagem.",
+                            );
+                          } finally {
+                            setGerandoImagem(false);
                           }
-                        } catch (e) {
-                          toast.error(
-                            e instanceof Error ? e.message : "Não consegui gerar a imagem.",
-                          );
-                        } finally {
-                          setGerandoImagem(false);
-                        }
-                      }}
-                    >
-                      <ImageSquare size={16} />
-                      Copiar em imagem
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  disabled={marcar.isPending}
-                  onClick={() =>
-                    marcar.mutate(
-                      { threadId: aberta, lida: false },
-                      {
-                        onSuccess: () => toast.success("Marcada como não lida."),
-                        onError: (e) =>
-                          toast.error(e instanceof Error ? e.message : "Não consegui marcar."),
-                      },
-                    )
-                  }
-                >
-                  {marcar.isPending ? <Envelope size={16} /> : <EnvelopeOpen size={16} />}
-                  Não lida
-                </Button>
+                        }}
+                      >
+                        <ImageSquare size={16} />
+                        Copiar em imagem
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={marcar.isPending}
+                    onClick={() =>
+                      marcar.mutate(
+                        { threadId: aberta, lida: false },
+                        {
+                          onSuccess: () => toast.success("Marcada como não lida."),
+                          onError: (e) =>
+                            toast.error(e instanceof Error ? e.message : "Não consegui marcar."),
+                        },
+                      )
+                    }
+                  >
+                    {marcar.isPending ? <Envelope size={16} /> : <EnvelopeOpen size={16} />}
+                    Não lida
+                  </Button>
                 </div>
               </header>
 
               <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
                 {conversa.isLoading ? (
                   <CarregandoConversa />
-                ) : (conversa.data?.falas ?? []).length === 0 ? (
+                ) : (conversa.data?.falas ?? []).length === 0 &&
+                  (conversa.data?.notas ?? []).length === 0 ? (
                   <EmptyState title="Conversa sem mensagens" />
                 ) : (
-                  conversa.data?.falas.map((f, i) => (
-                    <div
-                      key={f.id || i}
-                      /*
+                  linhaDoTempo(conversa.data?.falas ?? [], conversa.data?.notas ?? []).map(
+                    (item, i) =>
+                      item.tipo === "nota" ? (
+                        <NotaNaConversa
+                          key={`nota-${item.nota.id}`}
+                          nota={item.nota}
+                          threadId={aberta}
+                          minha={!!session?.userId && item.nota.autor_id === session.userId}
+                        />
+                      ) : (
+                        (() => {
+                          const f = item.fala;
+                          return (
+                            <div
+                              key={f.id || i}
+                              /*
                         `items-*` NAO entra aqui: a `Bubble` ja se alinha sozinha, com
                         um `flex justify-end` de largura cheia por dentro. Encolhendo o
                         pai, o `max-w-[80%]` dela passava a ser 80% de quase nada, e a
                         bolha vazava para fora do container. Alinhamento fica so' nos
                         anexos, que nao tem essa mecanica.
                       */
-                      className="flex flex-col gap-1"
-                    >
-                      {/*
+                              className="flex flex-col gap-1"
+                            >
+                              {/*
                         Quem escreveu, e nao so' de que lado veio.
 
                         Os dois baloes da esquerda sao a Mia e a equipe, e sem nome eles
@@ -639,14 +674,14 @@ export default function ManagerConversas() {
                         frase foi o robo ou um colega. A fala do cliente nao leva
                         assinatura, porque o nome dele ja esta' no topo da tela.
                       */}
-                      {f.autor ? (
-                        // A assinatura acompanha o balao: a' esquerda ela ficaria orfa,
-                        // longe da fala que assina.
-                        <span className="self-end text-[11px] text-muted">{f.autor}</span>
-                      ) : null}
-                      {f.texto ? (
-                        <Bubble
-                          /*
+                              {f.autor ? (
+                                // A assinatura acompanha o balao: a' esquerda ela ficaria orfa,
+                                // longe da fala que assina.
+                                <span className="self-end text-[11px] text-muted">{f.autor}</span>
+                              ) : null}
+                              {f.texto ? (
+                                <Bubble
+                                  /*
                         O CLIENTE fica a' esquerda, em cinza; quem atende fica a'
                         direita, em roxo. E' o arranjo do WhatsApp Web, e a caixa de
                         entrada e' lida por quem atende: inverter isso faz a pessoa ler
@@ -657,39 +692,48 @@ export default function ManagerConversas() {
                         e' a Mia ou a equipe, entao o papel do balao e' o oposto do
                         papel na conversa.
                       */
-                      role={f.papel === "cliente" ? "model" : "user"}
-                          // O markdown segue quem FALA, nao o lado: a Mia responde em
-                          // markdown mesmo estando a' direita.
-                          markdown={f.papel === "agente"}
-                          text={textoDaFala(f.texto)}
-                        />
-                      ) : null}
-                      {/*
+                                  role={f.papel === "cliente" ? "model" : "user"}
+                                  // O markdown segue quem FALA, nao o lado: a Mia responde em
+                                  // markdown mesmo estando a' direita.
+                                  markdown={f.papel === "agente"}
+                                  text={textoDaFala(f.texto)}
+                                />
+                              ) : null}
+                              {/*
                         `?? []` porque um formato inesperado do servidor NAO pode
                         derrubar a tela. Aconteceu: um deploy do backend ficou para tras,
                         a fala veio sem `anexos`, e a pagina inteira virou "Algo deu
                         errado" em vez de mostrar a conversa que ela ja tinha.
                       */}
-                      {(f.anexos ?? []).length > 0 ? (
-                        <div
-                          className={`flex flex-col gap-1 ${f.papel === "cliente" ? "items-start" : "items-end"}`}
-                        >
-                          {(f.anexos ?? []).map((a) => (
-                            <Anexo key={a.parte} threadId={aberta} messageId={f.id} anexo={a} em={f.em} />
-                          ))}
-                        </div>
-                      ) : null}
-                      {/* Data e hora embaixo do balão, do lado de quem falou. */}
-                      {quandoCompleto(f.em) ? (
-                        <time
-                          dateTime={f.em}
-                          className={`text-[11px] text-muted ${f.papel === "cliente" ? "self-start" : "self-end"}`}
-                        >
-                          {quandoCompleto(f.em)}
-                        </time>
-                      ) : null}
-                    </div>
-                  ))
+                              {(f.anexos ?? []).length > 0 ? (
+                                <div
+                                  className={`flex flex-col gap-1 ${f.papel === "cliente" ? "items-start" : "items-end"}`}
+                                >
+                                  {(f.anexos ?? []).map((a) => (
+                                    <Anexo
+                                      key={a.parte}
+                                      threadId={aberta}
+                                      messageId={f.id}
+                                      anexo={a}
+                                      em={f.em}
+                                    />
+                                  ))}
+                                </div>
+                              ) : null}
+                              {/* Data e hora embaixo do balão, do lado de quem falou. */}
+                              {quandoCompleto(f.em) ? (
+                                <time
+                                  dateTime={f.em}
+                                  className={`text-[11px] text-muted ${f.papel === "cliente" ? "self-start" : "self-end"}`}
+                                >
+                                  {quandoCompleto(f.em)}
+                                </time>
+                              ) : null}
+                            </div>
+                          );
+                        })()
+                      ),
+                  )
                 )}
                 <div ref={fim} />
               </div>
@@ -699,14 +743,47 @@ export default function ManagerConversas() {
                 Responder sem assumir deixaria a Mia e a pessoa falando por cima uma da
                 outra, cada uma sem saber da outra.
               */}
-              {assumida && janelaFechada && aberta && conversa.data?.janela ? (
+              {aberta ? (
+                <div
+                  className="flex gap-1 border-t border-neutral-200 px-3 pt-2"
+                  role="tablist"
+                  aria-label="O que escrever"
+                >
+                  {(
+                    [
+                      ["responder", "Responder"],
+                      ["nota", "Nota interna"],
+                    ] as const
+                  ).map(([v, rotulo]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      role="tab"
+                      aria-selected={modo === v}
+                      onClick={() => setModo(v)}
+                      className={`rounded-md px-2.5 py-1 text-body-sm ${
+                        modo === v
+                          ? "bg-surface-soft font-medium text-ink"
+                          : "text-muted hover:text-ink"
+                      }`}
+                    >
+                      {rotulo}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {aberta && modo === "nota" ? (
+                <div className="p-3">
+                  <FormularioDeNota threadId={aberta} />
+                </div>
+              ) : assumida && janelaFechada && aberta && conversa.data?.janela ? (
                 <RetomarConversa
                   threadId={aberta}
                   janela={conversa.data.janela}
                   nomeSugerido={primeiroNomeDoCliente(conversa.data.reservas)}
                 />
               ) : assumida ? (
-                <form onSubmit={enviar} className="flex flex-col gap-2 border-t border-neutral-200 p-3">
+                <form onSubmit={enviar} className="flex flex-col gap-2 p-3">
                   {/*
                     Rascunhos por IA (07/12/2026): tocar num deles põe o texto na caixa, para
                     editar antes de mandar. Nada sai sem o Enviar.
@@ -768,7 +845,7 @@ export default function ManagerConversas() {
                   </div>
                 </form>
               ) : (
-                <p className="border-t border-neutral-200 px-4 py-3 text-body-sm text-muted">
+                <p className="px-4 py-3 text-body-sm text-muted">
                   Assuma a conversa para escrever ao cliente. Enquanto isso, a Mia responde.
                 </p>
               )}
@@ -781,7 +858,7 @@ export default function ManagerConversas() {
           os vínculos guardados e a busca para ligar outro cadastro.
         */}
         {aberta ? (
-          <aside className="hidden w-[320px] shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-4 xl:flex">
+          <aside className="xl:flex hidden w-[320px] shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-4">
             <p className="text-title-sm text-ink">Cliente</p>
             {painelDoCliente}
           </aside>

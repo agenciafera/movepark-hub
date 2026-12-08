@@ -331,6 +331,8 @@ o filtro do handler, o teste mostra o que volta a vazar.
 | `delete_blog_post` | `blog:write` | Soft delete |
 | `get_wl_mapping` | `wl:read` | Unidades de checkout externo com domínio, slugs e diárias mínimas do WL. Cada item traz `checkout_mode`; `include_hub: true` inclui as unidades `hub` que ainda têm WL, para consultar reserva feita lá antes da virada (01/10/2026) |
 | `inbox_resume_conversation` | `inbox:resume` | Fora da janela de 24 horas do WhatsApp, manda ao telefone da conversa o modelo aprovado `movepark_retomar_atendimento` e grava a fala nela (07/12/2026). Mesma regra do botão "Retomar conversa" da tela (`_shared/inbox-retomada.ts`). O telefone sai da conversa, nunca do argumento. Escopo de plataforma que nenhuma chave tem por padrão |
+| `inbox_list_notes` | `inbox:notes` | Lista as notas internas da equipe numa conversa (08/12/2026). A mesma RPC da aba "Nota interna" da tela (`inbox_notes`). O cliente e a Mia não as veem |
+| `inbox_add_note` | `inbox:notes` | Grava uma nota interna na conversa, assinada com o nome da chave (`inbox_note_add`). Fica só no Hub, nunca vai ao cliente. Escopo de plataforma que nenhuma chave tem por padrão |
 
 **Marketing (desde 25/11/2026):** as 31 tools `marketing_*` (o módulo de Automação inteiro:
 segmento, campanha, cupom, leads, análises e disparo) entram nesta superfície em três escopos de

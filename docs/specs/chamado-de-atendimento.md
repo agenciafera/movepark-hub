@@ -90,6 +90,25 @@ telefone do WhatsApp, então a equipe não via nada.
 - Até 07/12/2026 a conversa usava `inbox_bookings_for_phone` (só Hub, só telefone), apagada pela
   `20261211360000`.
 
+## Nota interna (08/12/2026)
+
+Pedido do Kallef, no modelo do Chatwoot: a equipe anota na própria conversa o que aconteceu e o que
+foi decidido, em forma de mensagem. Embaixo da conversa há duas abas, **Responder** e **Nota
+interna**. A nota aparece no meio das falas, pela hora, centralizada e em amarelo, com o nome de
+quem escreveu.
+
+- **Nunca chega ao cliente nem à Mia.** A nota mora no Hub (`inbox_note`), e a conversa, no banco do
+  beast-bots. A Edge `mia-inbox` resolve `anotar` e `apagar-nota` sem passar pelo beast-bots, e o
+  `abrir` devolve `notas` junto com as reservas.
+- **Não precisa assumir a conversa.** Anotar não fala com o cliente, então não atropela a Mia.
+- **O nome do autor é gravado na hora** (`author_label`), para a nota não trocar de autor se o
+  perfil mudar. Só o autor apaga a própria nota, e apagar é soft delete.
+- **Agente de IA também anota** pelo MCP do Manager: `inbox_list_notes` e `inbox_add_note`, escopo
+  de plataforma `inbox:notes`, que nenhuma chave tem por padrão. A nota sai assinada com o nome da
+  chave (ADR-012).
+- Banco: `20261211430000_inbox_nota_interna.sql` (tabela, RPCs `inbox_notes`, `inbox_note_add`,
+  `inbox_note_remove`, só `service_role`) e pgTAP em `supabase/tests/inbox_nota.test.sql`.
+
 ## A regra das 24 horas da Meta
 
 A equipe só consegue mandar texto livre no WhatsApp se o cliente escreveu nas últimas 24 horas.

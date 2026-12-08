@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ConversaDaLista } from "./api";
 import {
+  linhaDoTempo,
   contarNaoLidas,
   conversaEmTexto,
   juntarPaginas,
@@ -96,7 +97,12 @@ describe("quando", () => {
 describe("busca e filtro", () => {
   const lista = [
     linha({ id: "a", telefone: "5541988149449", ultimo_texto: "quero reservar" }),
-    linha({ id: "b", telefone: "5511987727182", ultimo_texto: "cadê meu voucher", ultimo_papel: "assistant" }),
+    linha({
+      id: "b",
+      telefone: "5511987727182",
+      ultimo_texto: "cadê meu voucher",
+      ultimo_papel: "assistant",
+    }),
     linha({ id: "c", telefone: "5519999999999", ultimo_texto: "obrigado", assumida_por: "uid-1" }),
   ];
 
@@ -199,7 +205,7 @@ describe("marcador de anexo com nome de arquivo", () => {
     expect(textoDaFala("\\[Audio message]")).toBe("(áudio)");
   });
 
-    it("nao engole texto que so parece marcador", () => {
+  it("nao engole texto que so parece marcador", () => {
     expect(textoDaFala("[não é anexo] e segue o texto")).toBe("[não é anexo] e segue o texto");
   });
 });
@@ -217,7 +223,9 @@ describe("juntarPaginas", () => {
   });
 
   it("página sem lista não vira buraco", () => {
-    expect(juntarPaginas([{ conversas: undefined }, { conversas: [linha({ id: "a" })] }]).length).toBe(1);
+    expect(
+      juntarPaginas([{ conversas: undefined }, { conversas: [linha({ id: "a" })] }]).length,
+    ).toBe(1);
     expect(juntarPaginas(undefined)).toEqual([]);
   });
 });
@@ -244,7 +252,9 @@ describe("conversaEmTexto", () => {
 
     const linhas = texto.split("\n");
     // Quem falou vem no lugar do nome: o cliente pelo numero, a Mia e a equipe pelo nome.
-    expect(linhas[0]).toMatch(/^\[\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\] \(41\) 98814-9449: quero reservar$/);
+    expect(linhas[0]).toMatch(
+      /^\[\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\] \(41\) 98814-9449: quero reservar$/,
+    );
     expect(linhas[1]).toContain("Mia: Para quais datas?");
     expect(linhas[2]).toContain("Kallef: Eu assumo daqui.");
   });
@@ -254,10 +264,15 @@ describe("conversaEmTexto", () => {
     // existiu um audio ali, que costuma ser justamente o ponto da conversa.
     const texto = conversaEmTexto(
       [
-        fala({ texto: "", anexos: [{ parte: 0, mime: "audio/ogg", tipo: "audio", nome: "", bytes: 10 }] }),
+        fala({
+          texto: "",
+          anexos: [{ parte: 0, mime: "audio/ogg", tipo: "audio", nome: "", bytes: 10 }],
+        }),
         fala({
           texto: "segue",
-          anexos: [{ parte: 1, mime: "application/pdf", tipo: "arquivo", nome: "voucher.pdf", bytes: 20 }],
+          anexos: [
+            { parte: 1, mime: "application/pdf", tipo: "arquivo", nome: "voucher.pdf", bytes: 20 },
+          ],
         }),
       ],
       "5541988149449",
@@ -284,8 +299,18 @@ describe("conversaEmTexto", () => {
 // 23/09/2026: suporte prioritário da Superflex (Q-028)
 describe("prioridade na fila", () => {
   const base = (o: Partial<ConversaDaLista>): ConversaDaLista => ({
-    id: "x", telefone: "5541", origem: "whatsapp", titulo: null, ultima_em: "2026-09-23T12:00:00Z",
-    ultimo_papel: "cliente", ultimo_texto: "oi", total: 1, lida_ate: null, assumida_por: null, assumida_em: null, ...o,
+    id: "x",
+    telefone: "5541",
+    origem: "whatsapp",
+    titulo: null,
+    ultima_em: "2026-09-23T12:00:00Z",
+    ultimo_papel: "cliente",
+    ultimo_texto: "oi",
+    total: 1,
+    lida_ate: null,
+    assumida_por: null,
+    assumida_em: null,
+    ...o,
   });
   const sf = { tier: "superflex", reserva: "MP-1", sla_minutos: 15 };
 
@@ -294,26 +319,48 @@ describe("prioridade na fila", () => {
       base({ id: "comum-nova", ultima_em: "2026-09-23T12:30:00Z" }),
       base({ id: "sf-2", prioridade: sf, ultima_em: "2026-09-23T12:10:00Z" }),
       base({ id: "sf-1", prioridade: sf, ultima_em: "2026-09-23T12:00:00Z" }),
-      base({ id: "sf-respondida", prioridade: sf, ultimo_papel: "agente", ultima_em: "2026-09-23T12:40:00Z" }),
+      base({
+        id: "sf-respondida",
+        prioridade: sf,
+        ultimo_papel: "agente",
+        ultima_em: "2026-09-23T12:40:00Z",
+      }),
       base({ id: "comum-velha", ultima_em: "2026-09-23T11:00:00Z" }),
     ];
-    expect(ordenarPorPrioridade(cs).map((c) => c.id)).toEqual(["sf-1", "sf-2", "sf-respondida", "comum-nova", "comum-velha"]);
+    expect(ordenarPorPrioridade(cs).map((c) => c.id)).toEqual([
+      "sf-1",
+      "sf-2",
+      "sf-respondida",
+      "comum-nova",
+      "comum-velha",
+    ]);
   });
 
   it("chamado aberto pelo cliente sobe junto com a prioridade, e antes das comuns", () => {
     const cs = [
       base({ id: "comum-nova", ultima_em: "2026-09-23T12:05:00Z" }),
-      base({ id: "chamado-respondido", chamado: "CH-AAAAAA", ultimo_papel: "agente", ultima_em: "2026-09-23T12:04:00Z" }),
+      base({
+        id: "chamado-respondido",
+        chamado: "CH-AAAAAA",
+        ultimo_papel: "agente",
+        ultima_em: "2026-09-23T12:04:00Z",
+      }),
       base({ id: "chamado-esperando", chamado: "CH-BBBBBB", ultima_em: "2026-09-23T11:00:00Z" }),
     ];
-    expect(ordenarPorPrioridade(cs).map((c) => c.id)).toEqual(["chamado-esperando", "chamado-respondido", "comum-nova"]);
+    expect(ordenarPorPrioridade(cs).map((c) => c.id)).toEqual([
+      "chamado-esperando",
+      "chamado-respondido",
+      "comum-nova",
+    ]);
   });
 
   it("SLA estoura depois dos minutos combinados, só enquanto o cliente espera", () => {
     const agora = new Date("2026-09-23T12:20:00Z");
     expect(minutosEsperando(base({}), agora)).toBe(20);
     expect(slaEstourado(base({ prioridade: sf }), agora)).toBe(true);
-    expect(slaEstourado(base({ prioridade: sf, ultima_em: "2026-09-23T12:10:00Z" }), agora)).toBe(false);
+    expect(slaEstourado(base({ prioridade: sf, ultima_em: "2026-09-23T12:10:00Z" }), agora)).toBe(
+      false,
+    );
     expect(slaEstourado(base({ prioridade: sf, ultimo_papel: "agente" }), agora)).toBe(false);
     expect(slaEstourado(base({}), agora)).toBe(false);
   });
@@ -348,7 +395,9 @@ describe("transcrição do áudio", () => {
   });
 
   it("passada a espera sem texto, a tela pede a transcrição", () => {
-    expect(estadoDaTranscricao(audio(), chegou, t0 + ESPERA_DA_TRANSCRICAO_MS)).toEqual({ tipo: "pedir" });
+    expect(estadoDaTranscricao(audio(), chegou, t0 + ESPERA_DA_TRANSCRICAO_MS)).toEqual({
+      tipo: "pedir",
+    });
   });
 
   it("sem horário da fala, pede logo em vez de esperar para sempre", () => {
@@ -357,24 +406,38 @@ describe("transcrição do áudio", () => {
 
   it("backend que não conhece o campo não recebe pedido", () => {
     // `undefined` é BeastBots anterior a 16/10: pedir daria erro garantido na tela.
-    expect(estadoDaTranscricao(audio({ transcricao: undefined }), chegou, t0 + 999_999)).toEqual({ tipo: "nenhuma" });
+    expect(estadoDaTranscricao(audio({ transcricao: undefined }), chegou, t0 + 999_999)).toEqual({
+      tipo: "nenhuma",
+    });
   });
 
   it("imagem não tem transcrição", () => {
-    expect(estadoDaTranscricao(audio({ tipo: "imagem", mime: "image/jpeg" }), chegou, t0)).toEqual({ tipo: "nenhuma" });
+    expect(estadoDaTranscricao(audio({ tipo: "imagem", mime: "image/jpeg" }), chegou, t0)).toEqual({
+      tipo: "nenhuma",
+    });
   });
 
   it("na cópia, o áudio leva o que foi falado", () => {
-    expect(marcaDoAnexo(audio({ transcricao: "quero vaga coberta" }))).toBe('<audio: "quero vaga coberta">');
-    expect(marcaDoAnexo(audio())).toBe("<audio>");
-    expect(marcaDoAnexo(audio({ tipo: "arquivo", mime: "application/pdf", nome: "voucher.pdf" }))).toBe(
-      "<arquivo: voucher.pdf>",
+    expect(marcaDoAnexo(audio({ transcricao: "quero vaga coberta" }))).toBe(
+      '<audio: "quero vaga coberta">',
     );
+    expect(marcaDoAnexo(audio())).toBe("<audio>");
+    expect(
+      marcaDoAnexo(audio({ tipo: "arquivo", mime: "application/pdf", nome: "voucher.pdf" })),
+    ).toBe("<arquivo: voucher.pdf>");
   });
 
   it("a conversa copiada em texto leva a transcrição", () => {
     const texto = conversaEmTexto(
-      [{ papel: "cliente", autor: "", texto: "", em: chegou, anexos: [audio({ transcricao: "placa ABC1234" })] }],
+      [
+        {
+          papel: "cliente",
+          autor: "",
+          texto: "",
+          em: chegou,
+          anexos: [audio({ transcricao: "placa ABC1234" })],
+        },
+      ],
       "5541988149449",
     );
     expect(texto).toContain('(41) 98814-9449: <audio: "placa ABC1234">');
@@ -383,8 +446,18 @@ describe("transcrição do áudio", () => {
 
 describe("chamados na caixa (07/12/2026)", () => {
   const base = (o: Partial<ConversaDaLista> = {}): ConversaDaLista => ({
-    id: "x", telefone: "5541988149449", origem: "whatsapp", titulo: null, ultima_em: "2026-12-07T12:00:00Z",
-    ultimo_papel: "signal", ultimo_texto: "oi", total: 1, lida_ate: null, assumida_por: null, assumida_em: null, ...o,
+    id: "x",
+    telefone: "5541988149449",
+    origem: "whatsapp",
+    titulo: null,
+    ultima_em: "2026-12-07T12:00:00Z",
+    ultimo_papel: "signal",
+    ultimo_texto: "oi",
+    total: 1,
+    lida_ate: null,
+    assumida_por: null,
+    assumida_em: null,
+    ...o,
   });
 
   it("o papel cru do banco (signal/user) conta como cliente esperando", () => {
@@ -400,15 +473,50 @@ describe("chamados na caixa (07/12/2026)", () => {
   });
 
   it("o filtro de chamados pega os dois tipos", () => {
-    const cs = [base({ id: "a", chamado: "CH-1" }), base({ id: "b", humano_pedido_em: "x" }), base({ id: "c" })];
+    const cs = [
+      base({ id: "a", chamado: "CH-1" }),
+      base({ id: "b", humano_pedido_em: "x" }),
+      base({ id: "c" }),
+    ];
     expect(filtrar(cs, "chamados", "").map((c) => c.id)).toEqual(["a", "b"]);
   });
 
   it("chamado esperando resposta, com papel do banco, sobe para o topo", () => {
     const cs = [
       base({ id: "comum", ultima_em: "2026-12-07T13:00:00Z" }),
-      base({ id: "pediu", humano_pedido_em: "x", ultimo_papel: "signal", ultima_em: "2026-12-07T11:00:00Z" }),
+      base({
+        id: "pediu",
+        humano_pedido_em: "x",
+        ultimo_papel: "signal",
+        ultima_em: "2026-12-07T11:00:00Z",
+      }),
     ];
     expect(ordenarPorPrioridade(cs)[0].id).toBe("pediu");
+  });
+});
+
+describe("linhaDoTempo (nota interna, 08/12/2026)", () => {
+  const fala = (id: string, em: string) => ({ id, em });
+  const nota = (id: string, em: string) => ({ id, em });
+
+  it("intercala a nota entre as falas pela hora", () => {
+    const r = linhaDoTempo(
+      [fala("f1", "2026-12-08T10:00:00Z"), fala("f2", "2026-12-08T12:00:00Z")],
+      [nota("n1", "2026-12-08T11:00:00Z")],
+    );
+    expect(r.map((x) => (x.tipo === "fala" ? x.fala.id : x.nota.id))).toEqual(["f1", "n1", "f2"]);
+  });
+
+  it("nota mais nova que tudo vai para o fim, e empate fica depois da fala", () => {
+    const r = linhaDoTempo(
+      [fala("f1", "2026-12-08T10:00:00Z")],
+      [nota("n2", "2026-12-08T13:00:00Z"), nota("n1", "2026-12-08T10:00:00Z")],
+    );
+    expect(r.map((x) => (x.tipo === "fala" ? x.fala.id : x.nota.id))).toEqual(["f1", "n1", "n2"]);
+  });
+
+  it("sem notas devolve só as falas, na ordem em que vieram", () => {
+    const r = linhaDoTempo([fala("b", "2026-12-08T12:00:00Z"), fala("a", "2026-12-08T10:00:00Z")]);
+    expect(r.map((x) => (x.tipo === "fala" ? x.fala.id : ""))).toEqual(["b", "a"]);
   });
 });

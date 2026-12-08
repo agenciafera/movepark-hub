@@ -358,6 +358,31 @@ export const MANAGER_TOOLS: ToolDef[] = [
       ["thread_id", "nome"],
     ),
   },
+  {
+    // Nota interna da conversa (08/12/2026, ADR-012): o mesmo que a aba "Nota interna" da tela,
+    // pelas mesmas RPCs (inbox_notes / inbox_note_add). Fica só no Hub: nunca chega ao cliente.
+    name: "inbox_list_notes",
+    scope: "inbox:notes",
+    description:
+      "Lista as notas internas da equipe numa conversa da caixa de Conversas, da mais antiga para a mais nova, com quem escreveu e quando. O cliente e a Mia não veem essas notas.",
+    inputSchema: obj(
+      { thread_id: { type: "string", description: "Id da conversa na caixa de Conversas (o threadId)." } },
+      ["thread_id"],
+    ),
+  },
+  {
+    name: "inbox_add_note",
+    scope: "inbox:notes",
+    description:
+      "Grava uma nota interna numa conversa da caixa de Conversas: o que aconteceu, o que foi decidido. Fica só para a equipe da Movepark, nunca é enviada ao cliente. Assina com o nome da chave de API. Até 4000 caracteres.",
+    inputSchema: obj(
+      {
+        thread_id: { type: "string", description: "Id da conversa na caixa de Conversas (o threadId)." },
+        texto: { type: "string", description: "O texto da nota." },
+      },
+      ["thread_id", "texto"],
+    ),
+  },
   // Automação de marketing inteira (segmento, campanha, cupom, leads e disparo), em três escopos de
   // plataforma. Registro único em _shared/marketing. Spec: docs/specs/marketing-mcp.md.
   ...MARKETING_TOOLS,

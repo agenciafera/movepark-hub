@@ -3077,6 +3077,108 @@ export type Database = {
           },
         ]
       }
+      inbox_note: {
+        Row: {
+          author_id: string | null
+          author_label: string
+          body: string
+          created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
+          id: string
+          thread_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          author_label: string
+          body: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          id?: string
+          thread_id: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string | null
+          author_label?: string
+          body?: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          id?: string
+          thread_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      inbox_thread_link: {
+        Row: {
+          booking_id: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          id: string
+          kind: string
+          source: string
+          thread_id: string
+          updated_at: string
+          value: string
+          wl_booking_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          booking_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          id?: string
+          kind: string
+          source: string
+          thread_id: string
+          updated_at?: string
+          value: string
+          wl_booking_id?: string | null
+        }
+        Update: {
+          booking_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          id?: string
+          kind?: string
+          source?: string
+          thread_id?: string
+          updated_at?: string
+          value?: string
+          wl_booking_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inbox_thread_link_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "booking"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inbox_thread_link_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_booking_fact"
+            referencedColumns: ["booking_id"]
+          },
+          {
+            foreignKeyName: "inbox_thread_link_wl_booking_id_fkey"
+            columns: ["wl_booking_id"]
+            isOneToOne: false
+            referencedRelation: "wl_booking"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       integration_access_code: {
         Row: {
           blocked_at: string | null
@@ -10475,6 +10577,71 @@ export type Database = {
         Returns: undefined
       }
       identity_assertion_take: { Args: { p_id: string }; Returns: string }
+      inbox_booking_rows: {
+        Args: {
+          p_booking_ids?: string[]
+          p_emails?: string[]
+          p_limit?: number
+          p_name?: string
+          p_phones?: string[]
+          p_wl_ids?: string[]
+        }
+        Returns: {
+          check_in_at: string
+          check_out_at: string
+          code: string
+          company_name: string
+          criada_em: string
+          customer_email: string
+          customer_name: string
+          customer_phone: string
+          detalhes: Json
+          fare_tier: string
+          id: string
+          location_name: string
+          open_tickets: number
+          por_email: boolean
+          por_telefone: boolean
+          por_vinculo: boolean
+          status: string
+          tipo: string
+        }[]
+      }
+      inbox_customer_search: { Args: { p_query: string }; Returns: Json }
+      inbox_note_add: {
+        Args: {
+          p_actor: string
+          p_actor_label: string
+          p_body: string
+          p_thread: string
+        }
+        Returns: Json
+      }
+      inbox_note_remove: {
+        Args: { p_actor: string; p_id: string; p_thread: string }
+        Returns: boolean
+      }
+      inbox_notes: { Args: { p_thread: string }; Returns: Json }
+      inbox_phone10: { Args: { p: string }; Returns: string }
+      inbox_thread_customer: {
+        Args: { p_phone: string; p_thread: string }
+        Returns: Json
+      }
+      inbox_thread_link_add: {
+        Args: {
+          p_actor?: string
+          p_kind: string
+          p_phone?: string
+          p_source: string
+          p_thread: string
+          p_value: string
+        }
+        Returns: string
+      }
+      inbox_thread_link_remove: {
+        Args: { p_id: string; p_thread: string }
+        Returns: boolean
+      }
       integration_connection_secret: {
         Args: { p_connection_id: string }
         Returns: string
@@ -12274,6 +12441,10 @@ export type Database = {
           p_value: number
         }
         Returns: string
+      }
+      support_ticket_close_by_thread: {
+        Args: { p_actor: string; p_thread: string }
+        Returns: number
       }
       support_ticket_code: { Args: Record<PropertyKey, never>; Returns: string }
       team_daily_digest: { Args: { p_day: string }; Returns: Json }

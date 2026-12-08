@@ -352,6 +352,8 @@ Deno.test("toda tool do Manager exige escopo de plataforma", () => {
     "blog:write", "wl:read", "marketing:read", "marketing:write", "marketing:dispatch", "marketing:optout",
     // Conversas (07/12/2026): 20261211400000_inbox_resume_scope (is_platform_scope).
     "inbox:resume",
+    // Nota interna (08/12/2026): 20261211430000_inbox_nota_interna (is_platform_scope).
+    "inbox:notes",
   ]);
   for (const t of MANAGER_TOOLS) {
     assertEquals(typeof t.scope, "string", `${t.name} sem escopo`);
@@ -406,4 +408,12 @@ Deno.test("inbox_resume_conversation só existe no Manager e pede thread_id e no
   assertEquals(t?.inputSchema.required, ["thread_id", "nome"]);
   // Nenhum telefone no argumento: o número sai da conversa gravada.
   assertEquals(Object.keys((t?.inputSchema.properties ?? {}) as object).includes("telefone"), false);
+});
+
+Deno.test("notas internas da conversa só existem no Manager, no escopo inbox:notes", () => {
+  const lista = MANAGER_TOOLS.find((x) => x.name === "inbox_list_notes");
+  const grava = MANAGER_TOOLS.find((x) => x.name === "inbox_add_note");
+  assertEquals(lista?.scope, "inbox:notes");
+  assertEquals(grava?.scope, "inbox:notes");
+  assertEquals(grava?.inputSchema.required, ["thread_id", "texto"]);
 });

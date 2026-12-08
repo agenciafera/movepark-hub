@@ -20,6 +20,9 @@
 // - "retomar" { threadId, nome } manda o modelo aprovado `movepark_retomar_atendimento` quando a
 //   janela fechou, e grava a fala na conversa. Regra em _shared/inbox-retomada.ts, a mesma da tool
 //   `inbox_resume_conversation` do MCP do Manager.
+// - "anotar" { threadId, texto } grava uma nota interna (`inbox_note`, no Hub) com o nome de quem
+//   escreveu, e "apagar-nota" { threadId, notaId } apaga a própria nota. "abrir" devolve `notas`.
+//   A nota não passa pelo beast-bots: nem o cliente nem a Mia a leem (08/12/2026).
 //
 // ## Por que existe
 //
@@ -90,10 +93,13 @@ const ACOES = [
   "desvincular",
   // Modelo aprovado fora da janela de 24 horas (07/12/2026). Ver _shared/inbox-retomada.ts.
   "retomar",
+  // Nota interna (08/12/2026): anotação da equipe na conversa, só no Hub. Nunca vai ao cliente.
+  "anotar",
+  "apagar-nota",
 ] as const;
 
 /** Ações resolvidas só no banco do Hub, sem passar pelo beast-bots. */
-const ACOES_DO_HUB = ["buscar-cliente", "vincular", "desvincular"] as const;
+const ACOES_DO_HUB = ["buscar-cliente", "vincular", "desvincular", "anotar", "apagar-nota"] as const;
 
 /** O recorte da lista que atravessa até o banco do beast-bots. */
 const FILTROS = ["chamados", "nao-lidas", "assumidas"] as const;
@@ -230,7 +236,8 @@ export async function handler(req: Request): Promise<Response> {
   }
 
   if ((ACOES_DO_HUB as readonly string[]).includes(corpo.acao)) {
-    return await acaoDoHub(admin, corpo, usuario.user.id);
+    const nomeDoAutor = String(perfil?.full_name || perfil?.first_name || "").trim();
+    return await acaoDoHub(admin, corpo, usuario.user.id, nomeDoAutor);
   }
 
   const nome = String(perfil?.full_name || perfil?.first_name || "").trim();
@@ -328,7 +335,10 @@ export async function handler(req: Request): Promise<Response> {
     const reservas = ((cliente as { reservas?: unknown } | null)?.reservas ?? []) as ReservaParaSugestao[];
     const vinculos = (cliente as { vinculos?: unknown } | null)?.vinculos ?? [];
     if (corpo.acao === "abrir") {
-      return json({ ...conversa, reservas, vinculos, janela: janelaDoWhatsApp(conversa.falas) }, 200);
+      // As notas internas da equipe, que a tela intercala com as falas pela hora.
+      const { data: notas, error: erroNotas } = await admin.rpc("inbox_notes", { p_thread: threadId });
+      if (erroNotas) console.error("[mia-inbox] notas da conversa:", erroNotas.message);
+      return json({ ...conversa, reservas, vinculos, notas: notas ?? [], janela: janelaDoWhatsApp(conversa.falas) }, 200);
     }
     return await sugerir(conversa.falas ?? [], reservas, typeof corpo.instrucao === "string" ? corpo.instrucao : "");
   }
@@ -373,7 +383,7 @@ async function vincularPistas(admin: Admin, threadId: string, telefone: string |
 }
 
 /** Busca geral e vínculo feito pela equipe. Tudo no Hub, com o uid de quem fez. */
-async function acaoDoHub(admin: Admin, corpo: Record<string, unknown>, uid: string): Promise<Response> {
+async function acaoDoHub(admin: Admin, corpo: Record<string, unknown>, uid: string, nome = ""): Promise<Response> {
   if (corpo.acao === "buscar-cliente") {
     const consulta = typeof corpo.consulta === "string" ? corpo.consulta.trim().slice(0, 120) : "";
     if (consulta.length < 3) return json({ clientes: [] }, 200);
@@ -384,6 +394,30 @@ async function acaoDoHub(admin: Admin, corpo: Record<string, unknown>, uid: stri
 
   const threadId = typeof corpo.threadId === "string" ? corpo.threadId : "";
   if (!threadId) return json({ error: "Faltou a conversa." }, 400);
+
+  if (corpo.acao === "anotar") {
+    const texto = textoDaNota(corpo.texto);
+    if (!texto) return json({ error: "Escreva a nota antes de salvar (até 4000 caracteres)." }, 400);
+    const { data, error } = await admin.rpc("inbox_note_add", {
+      p_thread: threadId,
+      p_body: texto,
+      p_actor: uid,
+      p_actor_label: nome || "Equipe",
+    });
+    if (error) return json({ error: "Não consegui salvar a nota." }, 500);
+    console.log(`[mia-inbox] anotar uid=${uid} thread=${threadId}`);
+    return json({ ok: true, nota: data }, 200);
+  }
+
+  if (corpo.acao === "apagar-nota") {
+    const notaId = typeof corpo.notaId === "string" ? corpo.notaId : "";
+    if (!notaId) return json({ error: "Faltou a nota." }, 400);
+    const { data, error } = await admin.rpc("inbox_note_remove", { p_thread: threadId, p_id: notaId, p_actor: uid });
+    if (error) return json({ error: "Não consegui apagar a nota." }, 500);
+    if (!data) return json({ error: "Só quem escreveu a nota pode apagá-la." }, 403);
+    console.log(`[mia-inbox] apagar-nota uid=${uid} thread=${threadId}`);
+    return json({ ok: true }, 200);
+  }
 
   if (corpo.acao === "vincular") {
     const tipo = tipoDeVinculo(corpo.tipo);
@@ -409,6 +443,12 @@ async function acaoDoHub(admin: Admin, corpo: Record<string, unknown>, uid: stri
   if (error) return json({ error: "Não consegui desfazer o vínculo." }, 500);
   console.log(`[mia-inbox] desvincular uid=${uid} thread=${threadId}`);
   return json({ ok: true }, 200);
+}
+
+/** O texto da nota, aparado, ou null se vazio ou maior que 4000 caracteres. */
+export function textoDaNota(v: unknown): string | null {
+  const t = typeof v === "string" ? v.trim() : "";
+  return t && t.length <= 4000 ? t : null;
 }
 
 /** Três rascunhos de resposta pelo Gemini. Não envia nada: a tela põe na caixa de texto. */
