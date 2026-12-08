@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
-import { fetchCompanyPrivate, withPrivate } from "@/features/companies/api";
 import type { CompanyAccessLink, CompanyPayoutAccount, PayoutRecipient, PayoutWithdrawal } from "@/types/domain";
 import type { toPayoutAccountPayload } from "./kyc";
 
@@ -122,8 +121,12 @@ export function useContractStatus(companyId: string | undefined) {
     queryKey: contractKeys.detail(companyId ?? ""),
     enabled: !!companyId,
     queryFn: async (): Promise<ContractStatus> => {
-      // Colunas internas: saem pela RPC, que só devolve a empresa do próprio usuário.
-      const data = (await fetchCompanyPrivate([companyId!])).get(companyId!);
+      const { data, error } = await supabase
+        .from("company")
+        .select("contract_accepted_at, contract_version, contract_sha256")
+        .eq("id", companyId!)
+        .maybeSingle();
+      if (error) throw error;
       return {
         acceptedAt: data?.contract_accepted_at ?? null,
         version: data?.contract_version ?? null,
@@ -262,13 +265,12 @@ export function useRecipientsOverview() {
       const { data, error } = await supabase
         .from("company")
         .select(
-          "id, name, onboarding_status, payout_recipient(provider, status, last_provider_status, external_recipient_id, kyc_url, kyc_url_expires_at, requirements, deleted_at, gateway_missing_at, balance_available_cents, balance_waiting_cents, balance_transferred_cents, balance_synced_at), company_payout_account(deleted_at)",
+          "id, name, onboarding_status, gateway_split_enabled, payout_recipient(provider, status, last_provider_status, external_recipient_id, kyc_url, kyc_url_expires_at, requirements, deleted_at, gateway_missing_at, balance_available_cents, balance_waiting_cents, balance_transferred_cents, balance_synced_at), company_payout_account(deleted_at)",
         )
         .is("deleted_at", null)
         .order("name");
       if (error) throw error;
-      // `gateway_split_enabled` é coluna interna: vem pela RPC (hub_admin recebe todas).
-      return (await withPrivate((data ?? []) as unknown as { id: string }[])) as unknown as RawCompanyRecipient[];
+      return (data ?? []) as unknown as RawCompanyRecipient[];
     },
   });
 }

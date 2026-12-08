@@ -13,9 +13,7 @@
 //   "has_pcd": false,                // optional
 //   "add_on_service_ids": ["uuid"],  // optional
 //   "coupon_code": "PROMO10",        // optional
-//   "origin": "hub_search",          // optional: hub_search | hub_destino | hub_direct; mcp,
-//                                    // whatsapp-bot e webchat-bot só com o cabeçalho
-//                                    // x-movepark-agent do MCP; qualquer outra vira null
+//   "origin": "search-results",      // optional
 //   "utm_source": "abbapark",        // optional (utm_medium, utm_campaign idem)
 //   "attribution": {                 // optional, prova da origem (E0.3.12)
 //     "clicked_at": "2026-09-10T12:00:00Z", "landing_url": "/p/x?utm_source=abbapark",
@@ -30,12 +28,10 @@
 // @ts-expect-error - Deno remote import
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
-  CABECALHO_AGENTE,
   decidirGa,
   decidirUtm,
   montarArgsRpc,
   montarAtribuicao,
-  segredoConfere,
   validarEntrada,
   type CreateBookingInput,
 } from "./logic.ts";
@@ -108,17 +104,9 @@ Deno.serve(async (req: Request) => {
     { auth: { persistSession: false } },
   );
 
-  // Origem de agente (mcp, whatsapp-bot, webchat-bot) só vale quando o nosso MCP prova que a
-  // chamada é dele. Do navegador, só a origem do site passa (varredura de 07/12/2026).
-  const agenteInterno = segredoConfere(
-    req.headers.get(CABECALHO_AGENTE),
-    // @ts-expect-error - Deno env
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
-  );
-
   const { data, error } = await admin.rpc(
     "create_booking_atomic",
-    montarArgsRpc(profileId, input, agenteInterno),
+    montarArgsRpc(profileId, input),
   );
 
   if (error) {

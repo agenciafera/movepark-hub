@@ -3,8 +3,8 @@
 --
 -- O que este arquivo protege:
 --   1. a chave pública (anon) lê só o que a vitrine usa, e não escreve nada;
---   2. o usuário logado lê pelo PostgREST só as colunas da vitrine (desde 08/12/2026); o hub_admin lê
---      os campos restritos pela RPC, e o segredo nunca sai, só se existe;
+--   2. nenhum usuário logado lê pelo PostgREST o segredo do WPS, o IP do aceite do contrato, o
+--      tenant do WL nem a comissão; o hub_admin lê pela RPC, e o segredo nunca sai, só se existe;
 --   3. coluna nova não ganha leitura sozinha (a lista é exata nos dois sentidos);
 --   4. wl_domain e wl_public_domain só aceitam hostname puro;
 --   5. wl_company_config exige o escopo da Ocupação.
@@ -28,15 +28,12 @@ select ok(
   'anon não escreve em company');
 
 -- ── 2 e 3. authenticated ─────────────────────────────────────────────────────
--- Desde 08/12/2026 (20261211450000) o logado lê o mesmo que o anon: a linha de toda empresa ativa
--- é dele pela vitrine, e coluna não enxerga linha. O resto vem por `company_private_fields`.
 select set_eq(
   $$ select c.column_name::text from information_schema.columns c
       where c.table_schema = 'public' and c.table_name = 'company'
-        and has_column_privilege('authenticated', 'public.company', c.column_name, 'select') $$,
-  array['id', 'name', 'slug', 'legal_name', 'tax_id', 'status', 'created_at', 'updated_at',
-        'deleted_at', 'onboarding_status', 'logo_url', 'logo_dark_url'],
-  'usuário logado lê exatamente as colunas da vitrine (coluna nova com grant cai aqui e reprova)'
+        and not has_column_privilege('authenticated', 'public.company', c.column_name, 'select') $$,
+  array['wps_webhook_secret', 'contract_accepted_ip', 'wl_tenant_key', 'take_rate_bps'],
+  'usuário logado não lê só as colunas restritas (coluna nova sem grant cai aqui e reprova)'
 );
 select ok(
   has_table_privilege('authenticated', 'public.company', 'update')

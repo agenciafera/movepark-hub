@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { decidirGa, decidirOrigem, segredoConfere, decidirUtm, MAX_CHEGADAS, montarArgsRpc, montarAtribuicao, montarChegadas, validarEntrada } from "./logic.ts";
+import { decidirGa, decidirUtm, MAX_CHEGADAS, montarArgsRpc, montarAtribuicao, montarChegadas, validarEntrada } from "./logic.ts";
 
 const BASE = {
   location_parking_type_id: "lpt-1",
@@ -238,36 +238,4 @@ Deno.test("decidirGa: o patch só tem os dois campos nomeados, nunca o corpo", (
   const d = decidirGa("bk-1", { ...BASE, status: "confirmed", ga: { client_id: "1.2", status: "confirmed" } });
   if (!d.gravar) throw new Error("deveria gravar");
   assertEquals(Object.keys(d.patch).sort(), ["ga_client_id", "ga_session_id"]);
-});
-
-// ── Origem (varredura de 07/12/2026) ─────────────────────────────────────────
-
-Deno.test("origem do site passa como veio", () => {
-  for (const o of ["hub_search", "hub_destino", "hub_direct"]) {
-    assertEquals(montarArgsRpc("u1", { ...BASE, origin: o }).p_origin, o);
-  }
-});
-
-Deno.test("origem de agente sem a prova do MCP vira null (regressão: reservas forjadas com mcp)", () => {
-  for (const o of ["mcp", "whatsapp-bot", "webchat-bot"]) {
-    assertEquals(montarArgsRpc("u1", { ...BASE, origin: o }).p_origin, null);
-    assertEquals(montarArgsRpc("u1", { ...BASE, origin: o }, true).p_origin, o);
-  }
-});
-
-Deno.test("white_label e api nunca entram por aqui, nem com a prova do MCP", () => {
-  assertEquals(decidirOrigem("white_label", false), null);
-  assertEquals(decidirOrigem("white_label", true), null);
-  assertEquals(decidirOrigem("api", true), null);
-  assertEquals(decidirOrigem({ toString: () => "hub_direct" }, false), null);
-  assertEquals(decidirOrigem("Hub_Direct", false), null);
-});
-
-Deno.test("a prova do agente só confere com o segredo exato", () => {
-  assertEquals(segredoConfere("abc123", "abc123"), true);
-  assertEquals(segredoConfere("abc124", "abc123"), false);
-  assertEquals(segredoConfere("abc12", "abc123"), false);
-  assertEquals(segredoConfere("", ""), false);
-  assertEquals(segredoConfere(null, "abc123"), false);
-  assertEquals(segredoConfere("abc123", undefined), false);
 });

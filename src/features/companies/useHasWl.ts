@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/auth/context";
 import { anyCompanyHasWl } from "./hasWl.logic";
-import { fetchCompanyPrivate } from "./api";
 
 /**
  * O painel em foco tem white-label? Regra única do front (reservas-unificadas-hub-wl.md § 2).
@@ -22,9 +22,9 @@ export function useHasWl(): { hasWl: boolean; isLoading: boolean } {
     enabled: !networkView && ids.length > 0,
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      // `wl_domain` é coluna interna: sai pela RPC, que só devolve as empresas do usuário.
-      const privados = await fetchCompanyPrivate(ids);
-      return anyCompanyHasWl([...privados.values()]);
+      const { data, error } = await supabase.from("company").select("id, wl_domain").in("id", ids);
+      if (error) throw error;
+      return anyCompanyHasWl(data ?? []);
     },
   });
 

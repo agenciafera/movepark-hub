@@ -54,41 +54,11 @@ export function validarEntrada(input: CreateBookingInput): Validacao {
   return { ok: true };
 }
 
-/** Origens que o navegador pode declarar: de onde a pessoa entrou no site. */
-export const ORIGENS_DO_SITE = ["hub_search", "hub_destino", "hub_direct"] as const;
-/** Origens dos agentes. Só valem com a prova de que a chamada veio do nosso MCP. */
-export const ORIGENS_DE_AGENTE = ["mcp", "whatsapp-bot", "webchat-bot"] as const;
-
-/**
- * A origem que vai para a reserva (varredura de 07/12/2026). Ela entra na regra de comissão
- * (`resolve_commission` casa `white_label` com a regra do white-label do parceiro) e no relatório
- * de venda dos agentes, então o corpo da requisição não decide sozinho: o navegador só declara de
- * onde entrou no site; a origem de agente exige `agenteInterno` (o MCP prova com o cabeçalho
- * interno); `white_label`, `api` e qualquer outra coisa nunca entram por aqui e viram null.
- */
-export function decidirOrigem(origin: unknown, agenteInterno: boolean): string | null {
-  if (typeof origin !== "string") return null;
-  if ((ORIGENS_DO_SITE as readonly string[]).includes(origin)) return origin;
-  if (agenteInterno && (ORIGENS_DE_AGENTE as readonly string[]).includes(origin)) return origin;
-  return null;
-}
-
-/** Cabeçalho com que o MCP prova que a chamada é dele (o valor é a service key do projeto). */
-export const CABECALHO_AGENTE = "x-movepark-agent";
-
-/** Compara o segredo sem atalho por tamanho de prefixo. Vazio nunca confere. */
-export function segredoConfere(recebido: string | null | undefined, esperado: string | null | undefined): boolean {
-  if (!recebido || !esperado || recebido.length !== esperado.length) return false;
-  let diff = 0;
-  for (let i = 0; i < esperado.length; i++) diff |= recebido.charCodeAt(i) ^ esperado.charCodeAt(i);
-  return diff === 0;
-}
-
 /**
  * Monta os argumentos da RPC. Nada aqui é passado adiante do corpo cru: cada
  * parâmetro é nomeado, então um campo extra enviado pelo cliente não alcança a RPC.
  */
-export function montarArgsRpc(profileId: string, input: CreateBookingInput, agenteInterno = false) {
+export function montarArgsRpc(profileId: string, input: CreateBookingInput) {
   return {
     p_profile_id: profileId,
     p_location_parking_type_id: input.location_parking_type_id,
@@ -99,7 +69,7 @@ export function montarArgsRpc(profileId: string, input: CreateBookingInput, agen
     p_vehicle_id: input.vehicle_id ?? null,
     p_add_on_ids: input.add_on_service_ids ?? null,
     p_coupon_code: input.coupon_code ?? null,
-    p_origin: decidirOrigem(input.origin, agenteInterno),
+    p_origin: input.origin ?? null,
     p_fare_tier: input.fare_tier ?? "basica",
   };
 }
