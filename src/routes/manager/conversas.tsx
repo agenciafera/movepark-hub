@@ -209,6 +209,16 @@ export default function ManagerConversas() {
     !!conversa.data?.chamado ||
     !!conversa.data?.humanoPedidoEm ||
     (!!linhaAberta && temChamado(linhaAberta));
+  /**
+   * O botão de atendimento não muda de ação debaixo do cursor (08/12/2026).
+   *
+   * Lendo só a conversa aberta, ele dizia "Assumir" enquanto ela carregava e virava "Encerrar
+   * chamado" quando ela chegava. Um clique nesse meio encerrou um chamado de verdade. Agora o
+   * rótulo sai da lista durante a espera (como o telefone) e o botão só aceita clique com a
+   * conversa carregada, que é quando a ação é a que está escrita.
+   */
+  const assumidaNoBotao = conversa.data ? assumida : !!linhaAberta?.assumida_por;
+  const botaoPronto = !!conversa.data && !conversa.isLoading;
   const codigoDoChamado = conversa.data?.chamado ?? linhaAberta?.chamado ?? null;
   const reservaDoChamado = conversa.data?.chamadoReserva ?? linhaAberta?.chamado_reserva ?? null;
   const motivoDoPedido = conversa.data?.humanoMotivo ?? linhaAberta?.humano_motivo ?? null;
@@ -512,8 +522,8 @@ export default function ManagerConversas() {
                   <Button
                     type="button"
                     size="sm"
-                    variant={assumida ? "primary" : "secondary"}
-                    disabled={assumir.isPending || devolver.isPending}
+                    variant={assumidaNoBotao ? "primary" : "secondary"}
+                    disabled={!botaoPronto || assumir.isPending || devolver.isPending}
                     onClick={() => {
                       const acao = assumida ? devolver : assumir;
                       acao.mutate(
@@ -533,7 +543,7 @@ export default function ManagerConversas() {
                       );
                     }}
                   >
-                    {assumida ? (
+                    {assumidaNoBotao ? (
                       chamadoAberto ? (
                         <CheckCircle size={16} />
                       ) : (
@@ -544,7 +554,7 @@ export default function ManagerConversas() {
                     )}
                     {/* Encerrar o chamado É devolver à Mia: uma ação só, que também fecha o
                       chamado no Hub (Edge mia-inbox). A reserva não tem mais esse botão. */}
-                    {assumida ? (chamadoAberto ? "Encerrar chamado" : "Devolver") : "Assumir"}
+                    {assumidaNoBotao ? (chamadoAberto ? "Encerrar chamado" : "Devolver") : "Assumir"}
                   </Button>
                   {/*
                   Um botao so', com os dois formatos dentro.

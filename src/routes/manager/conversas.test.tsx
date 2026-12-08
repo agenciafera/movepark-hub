@@ -394,6 +394,21 @@ describe("caixa de entrada", () => {
     expect(devolver).toHaveBeenCalledWith({ threadId: "t-41" }, expect.anything());
   });
 
+  // Regressão (08/12/2026): com a conversa carregando, o botão dizia "Assumir"; quando ela
+  // chegava, o mesmo botão virava "Encerrar chamado". Um clique nesse meio encerrou um chamado
+  // de verdade no lugar de assumir.
+  it("carregando, o botão já diz o que vai fazer e não aceita clique", () => {
+    lista.current = [linha({ id: "t-41", chamado: "CH-K7M2PX", assumida_por: "chamado" })];
+    carregando.current = true;
+    renderWithProviders(<ManagerConversas />, { route: "/manager/conversas?c=t-41" });
+    expect(screen.queryByRole("button", { name: /Assumir/ })).toBeNull();
+    const botao = screen.getByRole("button", { name: /Encerrar chamado/ }) as HTMLButtonElement;
+    expect(botao.disabled).toBe(true);
+    fireEvent.click(botao);
+    expect(devolver).not.toHaveBeenCalled();
+    expect(assumir).not.toHaveBeenCalled();
+  });
+
   it("filtro Chamados existe ao lado dos outros", () => {
     renderWithProviders(<ManagerConversas />);
     expect(screen.getByRole("button", { name: "Chamados" })).toBeTruthy();
