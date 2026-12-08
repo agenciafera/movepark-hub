@@ -421,8 +421,14 @@ Valem para todo pedido a partir de outubro de 2026. Pedido fora da regra não en
 | Registro | Todo link comprado entra na planilha de controle (Conteúdo 66), [`dados/backlinks-controle.csv`](./dados/backlinks-controle.csv): pedido, projeto, site, AS no dia, preço, URL publicada, destino, âncora, dofollow, se ainda está no ar e a data da conferência. Criada em 14/10/2026 com as 37 compras auditadas na seção 2.7 e os cinco pedidos de outubro |
 
 **Risco a conhecer:** para o Google, link pago tem que levar `rel="sponsored"`. Site com público
-real e âncora natural reduzem o risco, mas não zeram. Por isso o peso do plano está em link
-conquistado (seção 5.4), e a compra é complemento.
+real e âncora natural reduzem o risco, mas não zeram. O plano nasceu com o peso em link conquistado
+(seção 5.4) e a compra como complemento.
+
+**Mudou em 08/12/2026 (decisão do Diego):** a compra no WhitePress passa a ser o caminho principal.
+A Movepark não tem assessoria de imprensa, e em uma semana os 13 e-mails a blogs (Conteúdo 72) não
+trouxeram nenhuma resposta. Link conquistado continua valendo, mas só com veículo ou blog que publique
+e-mail ou telefone da redação: formulário, Instagram e SAC ficam fora, porque sem assessoria ninguém
+acompanha esse canal. O risco do `sponsored` se controla pelas regras desta seção, não pelo volume.
 
 **Gate:** o orçamento mensal do WhitePress não está nesta spec. A Conteúdo 66 só fecha com ele
 definido pelo Diego. Referência: o gasto histórico foi de cerca de R$ 18.900 no projeto Movepark,
@@ -756,7 +762,9 @@ de janeiro abrir.
   e o método com link para `/metodologia`. O kit (nota, ganchos por praça, mensagens e os canais de
   pauta de 37 veículos) está em [`docs/imprensa/2026-12-indice-ferias-nacional.md`](../imprensa/2026-12-indice-ferias-nacional.md).
   **Gate:** o envio é de uma pessoa da equipe, com porta-voz definido; a janela vai até 05/12. Matéria
-  publicada entra em `dados/backlinks-controle.csv`. Lote mapeado ficou fora da nota, porque o preço
+  publicada entra em `dados/backlinks-controle.csv`.
+  **Em 08/12/2026:** a lista de veículos ficou só com quem publica e-mail ou telefone da redação (28 de
+  37; seção 5 do kit). Saíram os que só têm formulário ou SAC. Lote mapeado ficou fora da nota, porque o preço
   pesquisado dele é de agosto a outubro, e Aerovalet e Aeropark ficaram fora por estarem saindo do Hub.
 - **[Conteúdo 72](https://app.clickup.com/t/17tn9e9gfhh):** blogs de viagem e milhas, com a calculadora e o índice como motivo do link, e
   recuperação de menção sem link.
@@ -772,6 +780,11 @@ de janeiro abrir.
   para `/estacionamentos/aeroporto-viracopos`.
   **Gate:** o envio é de uma pessoa da equipe, 5 por dia, até 12/12. Link no ar entra em
   `dados/backlinks-controle.csv` com `custo_rs` 0.
+  **Em 08/12/2026:** sem nenhuma resposta dos 13 e-mails entregues, a lista parou de crescer. Saíram os que
+  só têm formulário ou Instagram (AEROIN, Grupo Dicas, Territórios, Viajei Bonito, Passageiro de Primeira
+  e, das reservas, Matraqueando e Entre Mochilas e Malinhas) e os dois cujo e-mail voltou (Viaje na
+  Viagem e Alta Renda). Dos que receberam
+  e-mail, cabe no máximo o lembrete único no mesmo fio.
 
 ### 5.5 Medição
 

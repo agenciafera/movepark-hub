@@ -2,6 +2,8 @@
 
 > **Atividade:** [Conteúdo 71](https://app.clickup.com/t/17tn9e9gfhf) · **Spec:** [`docs/specs/plano-autoridade-backlinks.md`](../specs/plano-autoridade-backlinks.md) (§5.4) · **Página-fonte:** [movepark.co/blog/preco-estacionamento-aeroporto-ferias](https://movepark.co/blog/preco-estacionamento-aeroporto-ferias/)
 >
+> **Estado em 08/12/2026:** a Movepark não tem assessoria de imprensa, então a lista da seção 5 ficou só com os 28 veículos que publicam e-mail ou telefone da redação. Saíram os 9 que só têm formulário, SAC ou nenhum canal de pauta. Pela decisão do Diego, a compra no WhitePress passou a ser o caminho principal de link ([spec, seção 4](../specs/plano-autoridade-backlinks.md)); esta pauta só sai se houver quem envie, com porta-voz definido.
+>
 > **Estado em 07/12/2026:** nada foi enviado. Guarulhos passou para a tabela de 01/12/2026 (diária R$ 83,00, 12 diárias R$ 502,00, 30 diárias R$ 528,00), que a página-fonte já usa desde 03/12; a nota, o gancho regional e a seção 4 foram trocados. A ordem por 30 diárias não mudou. Antes do envio de 10/12 (semana aprovada na rotina), reconferir Galeão, Cuiabá e Brasília na fonte (seção 4) e definir o porta-voz.
 >
 > **Estado em 24/11/2026:** a página-fonte está no ar e a nota está pronta, com os números de 24/11. Faltam duas coisas, as duas de quem envia: definir o porta-voz e a frase dele (seção 2.3) e enviar (seção 3). O prazo original da atividade era meados de novembro; a janela que sobra é de 25/11 a 12/12, antes de as redações fecharem as pautas de Natal. A pauta de Confins segue separada na [Conteúdo 56](2026-11-ferias-confins.md).
@@ -165,6 +167,12 @@ Levantados em 24/11/2026, só em páginas dos próprios veículos (contato, expe
 Ficaram de fora e-mail nominal de jornalista e canal que só existe em rede social. Confira de novo
 antes de enviar: número de WhatsApp de redação muda.
 
+**Filtro de 08/12/2026:** só fica quem publica e-mail ou telefone (WhatsApp incluído) que chega à
+redação. Sem assessoria, formulário e SAC não têm quem acompanhe. Saíram Estadão, Band, Jovem Pan e
+Viagem e Turismo (não publicam canal de pauta; o que existe é SAC ou atendimento geral), Passageiro de
+Primeira, Panrotas, Sampi Campinas e Gazeta do Povo (só formulário) e BandNews FM Curitiba (só a
+telefonista da Band Paraná).
+
 ### Nacionais de economia e consumo
 
 | Veículo | Editoria | Canal recomendado | Alternativa | Fonte | Observação |
@@ -178,18 +186,14 @@ antes de enviar: número de WhatsApp de redação muda.
 | UOL | Economia, Nossa Viagem | acaris@uolinc.com (rótulo "Envie sua Pauta") | não publica outro | sobreuol.noticias.uol.com.br/fale-com-uol | parece caixa de uma pessoa, mas é o canal da página |
 | g1 | Economia; Turismo e Viagem | formulário VC no g1 (colabore.apps.globo.com/campanha/793) | WhatsApp do Hora 1 (11) 98937-3003 | g1.globo.com/institucional | sem e-mail de editoria; página do Hora 1 é de 2021 |
 | O Globo | Economia, Boa Viagem | formulário Fale Conosco (campo Editoria) | faleconosco@infoglobo.com.br | oglobo.globo.com/fale-conosco | |
-| Estadão | Economia, Viagem | não publica canal de pauta; Atendimento Geral (11) 3856-2122 | formulário do meuEstadão, assunto "Redação" | estadao.com.br/fale-conosco | |
 
 ### Viagem
 
 | Veículo | Editoria | Canal recomendado | Alternativa | Fonte | Observação |
 | --- | --- | --- | --- | --- | --- |
 | Melhores Destinos | Notícias | editores@melhoresdestinos.com.br | contato@melhoresdestinos.com.br | melhoresdestinos.com.br/contato | página de 2022 |
-| Passageiro de Primeira | Editorial | formulário, área "Editorial e Conteúdo" | | passageirodeprimeira.com/contato | |
 | Diário do Turismo | Redação | redacao@diariodoturismo.com.br | WhatsApp (11) 99361-4862 | diariodoturismo.com.br/quem-somos | trade |
-| Panrotas | Redação, Aviação | formulário, departamento "Redação" | | panrotas.com.br/faleconosco | trade |
 | Mercado & Eventos | Redação | formulário Fale Conosco | (11) 95389-7662 | mercadoeeventos.com.br/fale-conosco | trade |
-| Viagem e Turismo | Dicas, Brasil | não publica canal de pauta | atendimento@abril.com.br (SAC) | viagemeturismo.abril.com.br/expediente | |
 
 ### São Paulo e Guarulhos
 
@@ -201,8 +205,6 @@ antes de enviar: número de WhatsApp de redação muda.
 | Click Guarulhos | Cidade | contato@clickguarulhos.com.br | formulário | clickguarulhos.com.br/contato | |
 | Guarulhos Hoje | Cidade | formulário /contato | (11) 2823-0800 | guarulhoshoje.com.br/contato | |
 | Portal de Guarulhos | Notícias | WhatsApp (11) 94794-1479 | contato@portaldeguarulhos.com.br | portaldeguarulhos.com.br/quem-somos | pese a marca: ordem judicial noticiada pela Folha |
-| Band | Jornalismo | não publica canal de pauta | grpfaleconosco@band.com.br (erros) | band.com.br/fale-conosco | |
-| Jovem Pan | Jornalismo | não publica canal de pauta | jovempanonline@jovempan.com.br | rodapé de jovempan.com.br | |
 
 ### Campinas
 
@@ -213,7 +215,6 @@ antes de enviar: número de WhatsApp de redação muda.
 | Correio Popular | Metrópole, Economia | WhatsApp (19) 99998-9902 | faleconosco@rac.com.br | correio.rac.com.br | |
 | ACidade ON Campinas | Cotidiano, Economia | WhatsApp (19) 97159-8294 | formulário "Quero falar com a redação" | acidadeon.com | número de texto de 2024 |
 | Campinas.com.br | Turismo, agenda | contato@campinas.com.br | (19) 2511-3738 | campinas.com.br/contato | já publicou artigo da Virapark (out/2026) |
-| Sampi Campinas | Cidades | formulário Fale com a Sampi | | sampi.net.br/campinas/faleconosco | |
 
 ### Curitiba
 
@@ -223,9 +224,7 @@ antes de enviar: número de WhatsApp de redação muda.
 | RIC | Economia | portalric@gruporic.com.br | (41) 3331-6100 | ric.com.br/fale-conosco | a página diz que serve para sugestão de pauta |
 | Banda B | Redação | bandab.jornalismo@gruporic.com.br | WhatsApp (41) 99111-1417 | bandab.com.br/fale-conosco | |
 | Tribuna do Paraná | Cidade, serviço | WhatsApp (41) 99683-9504 | jornalismo@tribunadoparana.com.br | tribunapr.com.br/expediente | |
-| Gazeta do Povo | Economia, Paraná | formulário Atendimento ao leitor | | gazetadopovo.com.br/fale-conosco | |
 | Plural Curitiba | Cidade | redacao@plural.jor.br | formulário "Mande sua pauta" | plural.jor.br/fale-com-o-plural | pouca aderência (perfil investigativo) |
-| BandNews FM Curitiba | Jornalismo | não publica canal de pauta | Band Paraná (41) 3331-5700 | band.com.br/radios/bandnews-fm/curitiba | |
 
 ## 6. De onde saiu cada número (para responder jornalista)
 

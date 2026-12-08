@@ -2,6 +2,8 @@
 
 > **Atividade:** [Conteúdo 72](https://app.clickup.com/t/17tn9e9gfhh) · **Spec:** [`docs/specs/plano-autoridade-backlinks.md`](../specs/plano-autoridade-backlinks.md) (§5.4) · **Lista e status:** [`docs/specs/dados/blogs-viagem-milhas-2026-11-30.csv`](../specs/dados/blogs-viagem-milhas-2026-11-30.csv)
 >
+> **Estado em 08/12/2026:** nenhum dos 13 blogs que receberam e-mail respondeu. Sem assessoria de imprensa, a lista parou de crescer e a compra no WhitePress passou a ser o caminho principal de link ([spec, seção 4](../specs/plano-autoridade-backlinks.md)). Saíram os que só têm formulário ou Instagram (AEROIN, Grupo Dicas, Territórios, Viajei Bonito, Passageiro de Primeira, Matraqueando e Entre Mochilas e Malinhas) e os dois cujo e-mail voltou (Viaje na Viagem e Alta Renda). Dos que receberam e-mail, cabe no máximo o lembrete único no mesmo fio.
+>
 > **Estado em 07/12/2026:** o lote programado saiu em 02/12 (os 9 estão em Enviados). Nenhum blog respondeu até 07/12. O lote 3 saiu em 07/12, aprovado pelo Diego: Pontos pra Voar, Let's Fly Away, Estevam Pelo Mundo e Cumbicão entregues; o do Alta Renda voltou (seção 4.1). A proposta A passou a usar Guarulhos na tabela de 01/12 (R$ 83,00 a diária, R$ 528,00 o mês), como a página-fonte. Lembrete único no mesmo fio: lote 1 a partir de 08/12, lote 2 a partir de 09/12, lote 3 a partir de 14/12, cada um com aprovação.
 >
 > **Estado em 01/12/2026:** primeiro lote enviado pelo Gmail de trabalho do Diego: Melhores Destinos, Aeroflap, 360meridianos e Esse Mundo é Nosso. O do Viaje na Viagem voltou, porque o endereço publicado no site não existe (seção 4.1). O segundo lote (Dicas de Viagem, Fui Ser Viajante, Quero Viajar Mais, Mala de Aventuras e Tô Pensando em Viajar) está programado para 02/12 às 08:00. Faltam 10 da lista, dois deles sem e-mail (AEROIN e Grupo Dicas). O link que vier entra em `docs/specs/dados/backlinks-controle.csv`.
@@ -59,8 +61,12 @@ a mesma métrica.
 | 19 | Cumbicão | | 27 | 33 mil | B | info@cumbicao.com.br |
 | 20 | Passageiro de Primeira | 44 | | 133 mil | A (notícia) | formulário passageirodeprimeira.com/contato |
 
-Reservas, na ordem: Buenas Dicas, Passagens Imperdíveis, Cartões e Viagens, Matraqueando e Entre
-Mochilas e Malinhas. A planilha tem o post que encaixa, o autor e o risco de cada um.
+**Filtro de 08/12/2026:** só fica quem publica e-mail ou telefone. AEROIN, Grupo Dicas, Territórios,
+Viajei Bonito e Passageiro de Primeira (só formulário ou Instagram) saíram, e Viaje na Viagem e Alta
+Renda também, porque o e-mail voltou. A planilha marca cada um como `descartado`.
+
+Reservas, na ordem: Buenas Dicas, Passagens Imperdíveis e Cartões e Viagens. Matraqueando e Entre
+Mochilas e Malinhas saíram no filtro de 08/12 (só formulário). A planilha tem o post que encaixa, o autor e o risco de cada um.
 
 **Onde a chance é menor.** Mala de Aventuras e Entre Mochilas têm parceria com cupom do Airport Park, e
 o Passageiro de Primeira tem série paga da Estapar. Ficam na lista porque o dado do índice é notícia e
