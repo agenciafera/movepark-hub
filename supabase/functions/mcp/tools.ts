@@ -343,6 +343,21 @@ export const MANAGER_TOOLS: ToolDef[] = [
     scope: "blog:write",
     inputSchema: obj({ slug: S }, ["slug"]),
   },
+  {
+    // Conversas (07/12/2026, ADR-012): o mesmo que o botão "Retomar conversa" da tela, pela mesma
+    // regra (_shared/inbox-retomada.ts). O telefone sai da conversa gravada, nunca do argumento.
+    name: "inbox_resume_conversation",
+    scope: "inbox:resume",
+    description:
+      "Chama de volta pelo WhatsApp um cliente cuja conversa passou de 24 horas sem mensagem dele: manda o modelo aprovado movepark_retomar_atendimento (botões 'Quero atendimento' e 'Já está resolvido') ao telefone da conversa e grava a mensagem nela. Recusa se o cliente escreveu nas últimas 24 horas (aí basta responder) ou se a conversa não é do WhatsApp. Manda mensagem a cliente real: use só quando a equipe pediu.",
+    inputSchema: obj(
+      {
+        thread_id: { type: "string", description: "Id da conversa na caixa de Conversas (o threadId)." },
+        nome: { type: "string", description: "Primeiro nome do cliente, como vai na saudação ('Oi, Patricia.')." },
+      },
+      ["thread_id", "nome"],
+    ),
+  },
   // Automação de marketing inteira (segmento, campanha, cupom, leads e disparo), em três escopos de
   // plataforma. Registro único em _shared/marketing. Spec: docs/specs/marketing-mcp.md.
   ...MARKETING_TOOLS,

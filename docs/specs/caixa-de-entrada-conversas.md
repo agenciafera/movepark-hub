@@ -189,6 +189,33 @@ Em cima disso:
   as chaves, senão "2" casaria com toda conversa com áudio). O "Copiar conversa" leva
   `<audio: "texto falado">`.
 
+## Fora da janela de 24 horas: retomar com modelo (07/12/2026)
+
+Passadas 24 horas da última fala do cliente, o WhatsApp recusa texto livre: só sai modelo
+aprovado pela Meta. Antes a caixa deixava escrever e o envio falhava; não havia caminho para
+chamar o cliente de volta.
+
+- **A janela é do servidor.** O "abrir" da `mia-inbox` devolve `janela` (`aberta`,
+  `ultimaDoCliente`, `fechaEm`), contada da última fala do cliente. Sem fala do cliente, está
+  fechada. Webchat não tem janela.
+- **Na tela**, com a conversa assumida e a janela fechada, a caixa de texto dá lugar ao
+  `RetomarConversa`: a prévia do modelo, os dois botões e o nome do cliente (sai da reserva,
+  dá para corrigir). Sem a informação da janela (backend antigo), a caixa segue como antes.
+- **O modelo** é `movepark_retomar_atendimento` (utilidade, pt_BR, aprovado em 07/12/2026):
+  "Oi, {{nome}}. Recebemos o seu pedido sobre a sua reserva e queremos resolver com você. Toque
+  abaixo para falar com a nossa equipe por aqui.", com os botões de resposta rápida "Quero
+  atendimento" e "Já está resolvido". O toque em qualquer um é mensagem do cliente e reabre a
+  janela.
+- **A ação** `retomar` { threadId, nome } lê a conversa no beast-bots, recusa se a janela está
+  aberta (409), se a conversa não tem telefone (422) ou se o modelo não está `APPROVED` (409),
+  manda pelo `sendWhatsAppTemplate` e pede ao beast-bots `registrar`, que grava a fala na
+  conversa sem enviar nada (metadata `inbox_modelo`). O **telefone sai da conversa gravada**,
+  nunca do corpo. Falhar ao gravar não vira erro: a mensagem já saiu, e repetir mandaria duas.
+- **Uma regra, duas superfícies (ADR-012):** a regra mora em
+  `supabase/functions/_shared/inbox-retomada.ts`, chamada pela Edge e pela tool
+  `inbox_resume_conversation` do MCP do Manager (escopo de plataforma `inbox:resume`, que
+  nenhuma chave tem por padrão: manda mensagem a cliente real).
+
 ## Levar a conversa embora: texto, não link
 
 **Copiar conversa** é um botão só, com os dois formatos no menu: **Copiar em texto** e
@@ -250,6 +277,7 @@ compartilhou toda.
 | Rota e SQL | beast-bots: `platform/channels/inbox-route.ts`, `inbox-sql.ts` |
 | Pausa do agente | beast-bots: `platform/channels/handler-canal.ts`, `assumida.ts` |
 | Transcrição do áudio | beast-bots: `platform/channels/transcricao.ts`; tela: `Anexo.tsx` + `estadoDaTranscricao` |
+| Retomar fora da janela | `_shared/inbox-retomada.ts`; tela: `RetomarConversa.tsx`; beast-bots: ação `registrar` |
 
 ## Riscos que já morderam
 

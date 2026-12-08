@@ -6,7 +6,7 @@ import type { ConversaAberta, ConversaDaLista } from "@/features/inbox/api";
 
 // `vi.hoisted` porque o `vi.mock` sobe acima de qualquer const. As refs precisam ser
 // estáveis: objeto novo a cada render dispara efeito de ressincronização em laço.
-const { lista, paginas, aberta, carregando, marcar, assumir, devolver, responder } = vi.hoisted(() => ({
+const { lista, paginas, aberta, carregando, marcar, assumir, devolver, responder, retomar } = vi.hoisted(() => ({
   lista: { current: [] as ConversaDaLista[] },
   paginas: { current: null as { conversas: ConversaDaLista[] }[] | null },
   aberta: { current: null as ConversaAberta | null },
@@ -15,6 +15,7 @@ const { lista, paginas, aberta, carregando, marcar, assumir, devolver, responder
   assumir: vi.fn(),
   devolver: vi.fn(),
   responder: vi.fn(),
+  retomar: vi.fn(),
 }));
 
 vi.mock("@/features/inbox/api", async (original) => ({
@@ -34,6 +35,7 @@ vi.mock("@/features/inbox/api", async (original) => ({
   useAssumirConversa: () => ({ mutate: assumir, isPending: false }),
   useDevolverConversa: () => ({ mutate: devolver, isPending: false }),
   useResponderConversa: () => ({ mutate: responder, isPending: false }),
+  useRetomarConversa: () => ({ mutate: retomar, isPending: false }),
   // O anexo carrega sozinho; no teste de tela ele chega pronto.
   useAnexo: () => ({ data: { dados: "data:image/jpeg;base64,AAA", nome: "" }, isPending: false, isError: false }),
   useAnexoPublico: () => ({ data: undefined, isPending: false, isError: false }),
@@ -71,6 +73,7 @@ afterEach(() => {
   assumir.mockReset();
   devolver.mockReset();
   responder.mockReset();
+  retomar.mockReset();
   lista.current = [];
   aberta.current = null;
 });
@@ -417,6 +420,43 @@ describe("caixa de entrada", () => {
     fireEvent.click(screen.getByLabelText("Conversa com (41) 98814-9449"));
     const botao = (await screen.findByLabelText("Enviar")) as HTMLButtonElement;
     expect(botao.disabled).toBe(true);
+  });
+
+  it("janela de 24 horas fechada: troca a caixa de texto pelo modelo de retomada", async () => {
+    lista.current = [linha()];
+    aberta.current = {
+      threadId: "t-41",
+      telefone: "5541988149449",
+      lidaAte: null,
+      assumidaPor: "uid-1",
+      falas: [],
+      janela: { aberta: false, ultimaDoCliente: "2026-12-05T10:00:00.000Z", fechaEm: "2026-12-06T10:00:00.000Z" },
+      reservas: [{ customer_name: "PATRICIA trevizan" } as never],
+    };
+    renderWithProviders(<ManagerConversas />);
+    fireEvent.click(screen.getByLabelText("Conversa com (41) 98814-9449"));
+    const nome = (await screen.findByLabelText("Nome do cliente")) as HTMLInputElement;
+    expect(nome.value).toBe("Patricia");
+    expect(screen.queryByLabelText("Resposta para o cliente")).toBeNull();
+    expect(screen.getByText(/Oi, Patricia\. Recebemos/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Retomar conversa/ }));
+    expect(retomar).toHaveBeenCalledWith({ threadId: "t-41", nome: "Patricia" }, expect.anything());
+  });
+
+  it("janela aberta (ou backend sem a informação) mantém a caixa de texto", async () => {
+    lista.current = [linha()];
+    aberta.current = {
+      threadId: "t-41",
+      telefone: "5541988149449",
+      lidaAte: null,
+      assumidaPor: "uid-1",
+      falas: [],
+      janela: { aberta: true, ultimaDoCliente: null, fechaEm: null },
+    };
+    renderWithProviders(<ManagerConversas />);
+    fireEvent.click(screen.getByLabelText("Conversa com (41) 98814-9449"));
+    expect(await screen.findByLabelText("Resposta para o cliente")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Retomar conversa/ })).toBeNull();
   });
 
   it("anexo vira imagem de verdade, com link para baixar", async () => {

@@ -172,3 +172,21 @@ Deno.test("busca e vínculo de cliente são ações aceitas; outra coisa não", 
   assertEquals(acaoValida("desvincular"), true);
   assertEquals(acaoValida("apagar-cliente"), false);
 });
+
+// --- Retomar fora da janela (07/12/2026) ---
+Deno.test("retomar é ação da lista fechada", () => {
+  assertEquals(acaoValida("retomar"), true);
+});
+
+Deno.test("retomar exige sessão como as outras ações", async () => {
+  const res = await handler(
+    new Request(URL_, { method: "POST", body: JSON.stringify({ acao: "retomar", threadId: "t", nome: "x" }) }),
+  );
+  assertEquals(res.status, 401);
+});
+
+Deno.test("retomar não pega o telefone do corpo: o número sai da conversa", async () => {
+  const fonte = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
+  const bloco = fonte.split('corpo.acao === "retomar"')[1]?.split("corpoParaOBeastBots")[0] ?? "";
+  assertEquals(/corpo\.telefone/.test(bloco), false);
+});

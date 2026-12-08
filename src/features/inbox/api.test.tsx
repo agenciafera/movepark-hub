@@ -16,6 +16,7 @@ import {
   useVincularCliente,
   useDesvincularCliente,
   useBuscarCliente,
+  useRetomarConversa,
 } from "./api";
 
 function wrapper({ children }: { children: React.ReactNode }) {
@@ -98,6 +99,13 @@ describe("o que o navegador manda para a Edge", () => {
     const desvincular = renderHook(() => useDesvincularCliente(), { wrapper });
     await desvincular.result.current.mutateAsync({ threadId: "t1", vinculoId: "v1" });
     expect(corpoDaChamada()).toEqual({ acao: "desvincular", threadId: "t1", vinculoId: "v1" });
+  });
+
+  it("retomar manda a conversa e o nome, nunca o telefone", async () => {
+    ok({ ok: true, texto: "Oi, Patricia.", registrada: true });
+    const { result } = renderHook(() => useRetomarConversa(), { wrapper });
+    await result.current.mutateAsync({ threadId: "t1", nome: "Patricia" });
+    expect(corpoDaChamada()).toEqual({ acao: "retomar", threadId: "t1", nome: "Patricia" });
   });
 
   it("busca de cliente só vai ao servidor com 3 letras ou mais", async () => {

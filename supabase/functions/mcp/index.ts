@@ -65,6 +65,7 @@ import {
 import { siteUrl } from "../_shared/site.ts";
 import { callMarketing } from "../_shared/marketing/handlers.ts";
 import { alertarDisparoLigado } from "../_shared/marketing/alerta.ts";
+import { beastBotsDoAmbiente, retomarConversa } from "../_shared/inbox-retomada.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -915,6 +916,17 @@ async function callManager(
     return callMarketing(admin, await atorDaChave(admin, apiKeyId), name, a, {
       alertarDisparoLigado: (info) => alertarDisparoLigado(admin, info),
     });
+  }
+  if (name === "inbox_resume_conversation") {
+    const beast = beastBotsDoAmbiente((k: string) => env(k) ?? "");
+    if (!beast) throw new Error("Caixa de entrada não configurada.");
+    const ator = await atorDaChave(admin, apiKeyId);
+    const r = await retomarConversa(
+      { admin, beast },
+      { threadId: String(a.thread_id ?? ""), nome: a.nome, ator: { id: `api_key:${ator.id ?? "?"}`, nome: ator.label } },
+    );
+    if (!r.ok) throw new Error(r.error);
+    return { enviado: true, texto: r.texto, registrada_na_conversa: r.registrada };
   }
   // Leitura: sai antes do bloco de escrita do blog, que assume `ok`/`message`.
   if (name === "get_wl_mapping") {

@@ -37,6 +37,8 @@ import { ClienteDaConversa } from "@/features/inbox/ClienteDaConversa";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Bubble } from "@/features/assistant/ChatBubble";
 import { Anexo } from "@/features/inbox/Anexo";
+import { RetomarConversa } from "@/features/inbox/RetomarConversa";
+import { precisaRetomar, primeiroNomeDoCliente } from "@/features/inbox/retomada.logic";
 import {
   useAssumirConversa,
   useConversa,
@@ -198,6 +200,12 @@ export default function ManagerConversas() {
   const codigoDoChamado = conversa.data?.chamado ?? linhaAberta?.chamado ?? null;
   const reservaDoChamado = conversa.data?.chamadoReserva ?? linhaAberta?.chamado_reserva ?? null;
   const motivoDoPedido = conversa.data?.humanoMotivo ?? linhaAberta?.humano_motivo ?? null;
+  // Janela de 24 horas do WhatsApp fechada: a caixa de texto dá lugar ao modelo de retomada.
+  const janelaFechada = precisaRetomar({
+    janela: conversa.data?.janela,
+    origem: linhaAberta?.origem,
+    telefone: telefoneDaConversa,
+  });
 
   const painelDoCliente =
     !aberta ? null : conversa.isLoading ? (
@@ -691,7 +699,13 @@ export default function ManagerConversas() {
                 Responder sem assumir deixaria a Mia e a pessoa falando por cima uma da
                 outra, cada uma sem saber da outra.
               */}
-              {assumida ? (
+              {assumida && janelaFechada && aberta && conversa.data?.janela ? (
+                <RetomarConversa
+                  threadId={aberta}
+                  janela={conversa.data.janela}
+                  nomeSugerido={primeiroNomeDoCliente(conversa.data.reservas)}
+                />
+              ) : assumida ? (
                 <form onSubmit={enviar} className="flex flex-col gap-2 border-t border-neutral-200 p-3">
                   {/*
                     Rascunhos por IA (07/12/2026): tocar num deles põe o texto na caixa, para

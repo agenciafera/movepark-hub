@@ -86,7 +86,7 @@ export const SUPERFICIES_MCP: SuperficieMcp[] = [
     autenticacao: "Chave de plataforma, emitida aqui nesta página",
     modalidade: "manager",
     tools:
-      "Escrita do blog (criar e atualizar, publicar e despublicar, excluir) e leitura do mapeamento das unidades para o white-label, que o agente de WhatsApp usa antes de cotar.",
+      "Escrita do blog (criar e atualizar, publicar e despublicar, excluir) leitura do mapeamento das unidades para o white-label, que o agente de WhatsApp usa antes de cotar, e a retomada de conversa do WhatsApp com o modelo aprovado depois de 24 horas sem resposta do cliente.",
     observacao:
       "Sem card público, e recusa até o tools/list sem chave. Chave de parceiro não entra, mesmo com o escopo: a superfície confere que a chave não tem empresa.",
   },

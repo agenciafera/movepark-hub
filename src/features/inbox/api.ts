@@ -130,6 +130,12 @@ export type VinculoDaConversa = {
   created_at: string;
 };
 
+export type JanelaDoWhatsApp = {
+  aberta: boolean;
+  ultimaDoCliente: string | null;
+  fechaEm: string | null;
+};
+
 /** Um cliente achado na busca geral, agrupado por e-mail (ou telefone). */
 export type ClienteAchado = {
   nome: string | null;
@@ -178,6 +184,12 @@ export type ConversaAberta = {
   /** As reservas do telefone e dos vínculos, do Hub e do site. */
   reservas?: ReservaDaConversa[];
   vinculos?: VinculoDaConversa[];
+  /**
+   * A janela de 24 horas do WhatsApp, contada da última fala do cliente (07/12/2026). Fechada, só
+   * sai modelo aprovado: a tela troca a caixa de texto pelo "Retomar conversa". Ausente em backend
+   * antigo.
+   */
+  janela?: JanelaDoWhatsApp | null;
 };
 
 export const inboxKeys = {
@@ -431,6 +443,23 @@ export function useDesvincularCliente() {
   return useMutation({
     mutationFn: (v: { threadId: string; vinculoId: string }) =>
       chamar<{ ok: true }>({ acao: "desvincular", ...v }, "Não consegui desfazer o vínculo."),
+    onSuccess: (_r, v) => qc.invalidateQueries({ queryKey: inboxKeys.conversa(v.threadId) }),
+  });
+}
+
+/**
+ * Fora da janela de 24 horas, manda ao cliente o modelo aprovado `movepark_retomar_atendimento`,
+ * com dois botões de resposta rápida (07/12/2026). O toque em qualquer um reabre a janela. O
+ * telefone sai da conversa, no servidor; daqui vai só o nome da saudação.
+ */
+export function useRetomarConversa() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ threadId, nome }: { threadId: string; nome: string }) =>
+      chamar<{ ok: true; texto: string; registrada: boolean }>(
+        { acao: "retomar", threadId, nome },
+        "Não consegui mandar a mensagem.",
+      ),
     onSuccess: (_r, v) => qc.invalidateQueries({ queryKey: inboxKeys.conversa(v.threadId) }),
   });
 }

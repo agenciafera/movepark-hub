@@ -4,7 +4,7 @@
 // POST /functions/v1/mia-inbox
 // Authorization: Bearer <JWT hub_admin>
 // { acao: "listar" | "abrir" | "marcar" | "assumir" | "devolver" | "responder" | "anexo" | "transcrever"
-//         | "sugerir" | "buscar-cliente" | "vincular" | "desvincular", ... }
+//         | "sugerir" | "buscar-cliente" | "vincular" | "desvincular" | "retomar", ... }
 //
 // Desde 07/12/2026 (chamados na caixa de Conversas, docs/specs/chamado-de-atendimento.md):
 // - "listar" leva o recorte (`filtro`: chamados, nao-lidas, assumidas) ao banco do beast-bots;
@@ -16,6 +16,10 @@
 // - "buscar-cliente" { consulta } busca no Hub e no site por telefone, e-mail, código ou nome;
 //   "vincular" { threadId, tipo: reserva|email|telefone, valor } e "desvincular"
 //   { threadId, vinculoId } guardam o elo, com o uid de quem fez. Os três não vão ao beast-bots.
+// - "abrir" devolve `janela` (a de 24 horas do WhatsApp, contada da última fala do cliente).
+// - "retomar" { threadId, nome } manda o modelo aprovado `movepark_retomar_atendimento` quando a
+//   janela fechou, e grava a fala na conversa. Regra em _shared/inbox-retomada.ts, a mesma da tool
+//   `inbox_resume_conversation` do MCP do Manager.
 //
 // ## Por que existe
 //
@@ -41,6 +45,7 @@ import {
   type ReservaParaSugestao,
 } from "./sugestoes.ts";
 import { pistasDoCliente, tipoDeVinculo } from "./cliente.ts";
+import { beastBotsDoAmbiente, janelaDoWhatsApp, retomarConversa } from "../_shared/inbox-retomada.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -83,6 +88,8 @@ const ACOES = [
   "buscar-cliente",
   "vincular",
   "desvincular",
+  // Modelo aprovado fora da janela de 24 horas (07/12/2026). Ver _shared/inbox-retomada.ts.
+  "retomar",
 ] as const;
 
 /** Ações resolvidas só no banco do Hub, sem passar pelo beast-bots. */
@@ -227,6 +234,21 @@ export async function handler(req: Request): Promise<Response> {
   }
 
   const nome = String(perfil?.full_name || perfil?.first_name || "").trim();
+
+  if (corpo.acao === "retomar") {
+    const beast = beastBotsDoAmbiente(env)!;
+    const r = await retomarConversa(
+      { admin, beast },
+      {
+        threadId: typeof corpo.threadId === "string" ? corpo.threadId : "",
+        nome: corpo.nome,
+        ator: { id: usuario.user.id, nome: nome || "Equipe" },
+      },
+    );
+    console.log(`[mia-inbox] retomar uid=${usuario.user.id} email=${usuario.user.email ?? "?"} ok=${r.ok}`);
+    return r.ok ? json(r, 200) : json({ error: r.error }, r.status);
+  }
+
   const enviar = corpoParaOBeastBots(corpo.acao, usuario.user.id, nome, corpo);
 
   if (corpo.acao !== "listar" && !enviar.threadId) {
@@ -305,7 +327,9 @@ export async function handler(req: Request): Promise<Response> {
     if (error) console.error("[mia-inbox] cliente da conversa:", error.message);
     const reservas = ((cliente as { reservas?: unknown } | null)?.reservas ?? []) as ReservaParaSugestao[];
     const vinculos = (cliente as { vinculos?: unknown } | null)?.vinculos ?? [];
-    if (corpo.acao === "abrir") return json({ ...conversa, reservas, vinculos }, 200);
+    if (corpo.acao === "abrir") {
+      return json({ ...conversa, reservas, vinculos, janela: janelaDoWhatsApp(conversa.falas) }, 200);
+    }
     return await sugerir(conversa.falas ?? [], reservas, typeof corpo.instrucao === "string" ? corpo.instrucao : "");
   }
 

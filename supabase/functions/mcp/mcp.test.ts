@@ -350,6 +350,8 @@ Deno.test("toda tool do Manager exige escopo de plataforma", () => {
   // Os de marketing são de plataforma desde 20261207110000_marketing_mcp_base (is_platform_scope).
   const DE_PLATAFORMA = new Set([
     "blog:write", "wl:read", "marketing:read", "marketing:write", "marketing:dispatch", "marketing:optout",
+    // Conversas (07/12/2026): 20261211400000_inbox_resume_scope (is_platform_scope).
+    "inbox:resume",
   ]);
   for (const t of MANAGER_TOOLS) {
     assertEquals(typeof t.scope, "string", `${t.name} sem escopo`);
@@ -396,4 +398,12 @@ Deno.test("nome de tool de marketing não colide com nenhum outro registro", () 
   const manager = MANAGER_TOOLS.map((t) => t.name);
   assertEquals(new Set(manager).size, manager.length);
   for (const t of MARKETING_TOOLS) assertEquals(outros.has(t.name), false, t.name);
+});
+
+Deno.test("inbox_resume_conversation só existe no Manager e pede thread_id e nome", () => {
+  const t = MANAGER_TOOLS.find((x) => x.name === "inbox_resume_conversation");
+  assertEquals(t?.scope, "inbox:resume");
+  assertEquals(t?.inputSchema.required, ["thread_id", "nome"]);
+  // Nenhum telefone no argumento: o número sai da conversa gravada.
+  assertEquals(Object.keys((t?.inputSchema.properties ?? {}) as object).includes("telefone"), false);
 });
