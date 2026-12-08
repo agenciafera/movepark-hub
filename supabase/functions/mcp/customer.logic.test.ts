@@ -7,6 +7,7 @@ import {
   temSessao,
   buildCreateBookingBody,
   CUSTOMER_AUTH_TOOLS,
+  buildDateChangeBody,
   CUSTOMER_TXN_NAMES,
   CUSTOMER_TXN_TOOLS,
   isOtpChannel,
@@ -212,12 +213,14 @@ Deno.test("normalizeAssertedPhone: lixo, vazio e e-mail lançam", () => {
 Deno.test("CUSTOMER_TXN_TOOLS: nomes esperados e schema fechado", () => {
   assertEquals(CUSTOMER_TXN_TOOLS.map((t) => t.name).sort(), [
     "add_vehicle",
+    "apply_date_change",
     "cancel_booking",
     "create_booking",
     "create_checkout_link",
     "get_booking",
     "get_booking_status",
     "list_my_bookings",
+    "preview_date_change",
     "quote_booking",
     "set_booking_customer",
     "set_booking_vehicle",
@@ -225,6 +228,46 @@ Deno.test("CUSTOMER_TXN_TOOLS: nomes esperados e schema fechado", () => {
   for (const t of CUSTOMER_TXN_TOOLS) {
     assertEquals(t.inputSchema.additionalProperties, false, t.name);
   }
+});
+
+// Troca de datas do cliente (08/12/2026): a prévia é dry_run e a gravação leva a trava do valor.
+Deno.test("buildDateChangeBody: prévia é dry_run, sem trava de valor", () => {
+  const body = buildDateChangeBody("preview_date_change", {
+    booking_code: "MP-ABC123",
+    check_in_at: "2027-08-02T10:00:00Z",
+    check_out_at: "2027-08-05T10:00:00Z",
+    expected_delta_cents: 999,
+  });
+  assertEquals(body, {
+    booking_code: "MP-ABC123",
+    check_in_at: "2027-08-02T10:00:00Z",
+    check_out_at: "2027-08-05T10:00:00Z",
+    dry_run: true,
+  });
+});
+
+Deno.test("buildDateChangeBody: gravação leva expected_delta_cents e nunca os campos da equipe", () => {
+  const body = buildDateChangeBody("apply_date_change", {
+    booking_code: "MP-ABC123",
+    check_in_at: "2027-08-02T10:00:00Z",
+    check_out_at: "2027-08-05T10:00:00Z",
+    expected_delta_cents: -1890,
+    waive_fare_upgrade: true,
+    reason: "cortesia",
+    extend: true,
+    dry_run: true,
+  });
+  assertEquals(body, {
+    booking_code: "MP-ABC123",
+    check_in_at: "2027-08-02T10:00:00Z",
+    check_out_at: "2027-08-05T10:00:00Z",
+    expected_delta_cents: -1890,
+  });
+});
+
+Deno.test("apply_date_change exige expected_delta_cents", () => {
+  const t = CUSTOMER_TXN_TOOLS.find((x) => x.name === "apply_date_change")!;
+  assertEquals((t.inputSchema.required as string[]).includes("expected_delta_cents"), true);
 });
 
 // Repasse do create_booking do consumidor: mapeia os args da tool pro corpo da Edge create-booking.

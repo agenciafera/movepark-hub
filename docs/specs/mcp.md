@@ -161,8 +161,9 @@ verificadas pela chave `mp_` no `X-API-Key`: `create_checkout_link` (`checkout:l
 | `assert_verified_identity` | GoTrue + Send SMS Hook (`identity_assertion_*`) | ✅ no ar |
 | `quote_booking` | RPC `quote_booking` (JWT): o motor da reserva desfeito no fim | ✅ no ar |
 | `create_booking` / `cancel_booking` | Edges `create-booking` / `cancel-booking` (JWT) | ✅ no ar |
+| `preview_date_change` / `apply_date_change` | Edge `change-booking-dates-paid` (JWT), a mesma de "Minhas reservas": prévia em `dry_run`, gravação com a trava `expected_delta_cents`; diferença positiva volta um PIX. Os campos da equipe (`waive_fare_upgrade`, `extend`) nunca saem do cliente | ✅ no ar (08/12/2026) |
 | `set_booking_customer` / `add_vehicle` / `set_booking_vehicle` | escrita direta (RLS do dono) | ✅ no ar |
-| `list_my_bookings` / `get_booking` / `get_booking_status` | leitura direta (RLS do dono) | ✅ no ar |
+| `list_my_bookings` / `get_booking` / `get_booking_status` | leitura direta (RLS do dono); `get_booking` traz a Tarifa (`fare_tier`, `fare_cancel_until`, `fare_benefits`) desde 08/12/2026 | ✅ no ar |
 | `create_checkout_link` | Edge `create-checkout-handoff` (JWT) | ✅ no ar |
 | `accept_terms` / `lookup_plate` | Edges de consumidor (JWT) | F3 (pendente) |
 

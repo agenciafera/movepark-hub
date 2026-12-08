@@ -20,7 +20,7 @@
       "type": "mcp",
       "description": "MCP do Movepark (consumidor autenticado): descoberta + login por OTP (WhatsApp/e-mail) para reservar em nome do usuário final. Endpoint: https://mcp.movepark.co/customer",
       "url": "https://movepark.co/.well-known/mcp/customer-card.json",
-      "sha256": "c53e276f72b961e7290589cc2b75ac82274cf08a0ae6fde47b5722eca3fd025c"
+      "sha256": "289408a33419dfd0676a11a6ab8af62b0dc76c03cb51692b9835a755249d43ad"
     }
   ]
 }

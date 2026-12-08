@@ -230,6 +230,15 @@ reserva?" (pt, en, es) e o ajuste de "Como cancelo uma reserva?" (`2026120417000
 tarifas (`FareComparisonDialog`); a instrução do chat do site; a base do operador e as ferramentas da
 Mia para operadores (`quote_date_change`).
 
+**A Mia do WhatsApp cancela e troca datas pelo cliente (08/12/2026).** A superfície de cliente do MCP
+ganhou `preview_date_change` (prévia, `dry_run`) e `apply_date_change` (grava com a trava
+`expected_delta_cents`), ambas sobre esta Edge com o JWT do dono, e o `get_booking` passou a trazer
+`fare_tier`, `fare_cancel_until` e `fare_benefits`. No beast-bots, as tools `cancelar_reserva`,
+`prever_troca_de_datas` e `trocar_datas` funcionam em duas etapas: a primeira só mostra a consequência,
+e a ação acontece só se a última fala do cliente for um sim posterior à prévia. A troca usa as datas e o
+valor gravados na prévia; diferença positiva sai em PIX copia e cola. Cancelamento fora do prazo e
+exceções seguem para a equipe (`chamar_atendente`).
+
 ### 8.4 Limites conhecidos
 
 - Com o **estorno híbrido** ligado (chave hoje desligada), a parte que o gateway debita direto do

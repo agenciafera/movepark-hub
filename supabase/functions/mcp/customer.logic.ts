@@ -353,7 +353,8 @@ export const CUSTOMER_TXN_TOOLS: ToolDef[] = [
   },
   {
     name: "get_booking",
-    description: "Detalhe de uma reserva do usuário pelo código, com o último aviso enviado (last_notification).",
+    description:
+      "Detalhe de uma reserva do usuário pelo código, com o último aviso enviado (last_notification) e a Tarifa comprada: fare_tier, fare_cancel_until (até quando cancela com devolução) e fare_benefits (date_change diz se pode trocar datas).",
     inputSchema: obj({ booking_code: { type: "string", description: "Código (MP-...)" } }, ["booking_code"]),
   },
   {
@@ -364,13 +365,45 @@ export const CUSTOMER_TXN_TOOLS: ToolDef[] = [
   },
   {
     name: "cancel_booking",
-    description: "Cancela uma reserva do usuário. Confirme com o usuário antes de cancelar.",
+    description:
+      "Cancela uma reserva do usuário. Confirme com o usuário antes de cancelar. Paga e dentro do prazo da Tarifa (fare_cancel_until de get_booking): cancela e devolve o valor integral. Paga e fora do prazo: recusa e não cancela. Não paga: só libera a vaga.",
     inputSchema: obj(
       {
         booking_code: { type: "string", description: "Código (MP-...)" },
         reason: { type: "string", description: "Motivo (opcional)" },
       },
       ["booking_code"],
+    ),
+  },
+  {
+    // Troca de datas de reserva PAGA pelo próprio cliente (08/12/2026). As duas tools chamam a Edge
+    // `change-booking-dates-paid`, a mesma da tela "Minhas reservas": o gate da Tarifa
+    // (`fare_benefits.date_change`), a conta pela tabela da compra e a devolução moram lá.
+    // Ver docs/specs/booking-modifications.md §8.
+    name: "preview_date_change",
+    description:
+      "Prévia da troca de datas de uma reserva paga do usuário: quanto ele paga a mais (delta_cents > 0), quanto volta (delta_cents < 0) ou se não muda nada (0). Não altera nada. Recusa quando a Tarifa da reserva não permite trocar datas (a Básica não permite) ou quando a reserva já começou.",
+    inputSchema: obj(
+      {
+        booking_code: { type: "string", description: "Código (MP-...)" },
+        check_in_at: { type: "string", format: "date-time", description: "Nova entrada, ISO-8601" },
+        check_out_at: { type: "string", format: "date-time", description: "Nova saída, ISO-8601" },
+      },
+      ["booking_code", "check_in_at", "check_out_at"],
+    ),
+  },
+  {
+    name: "apply_date_change",
+    description:
+      "Troca as datas de uma reserva paga do usuário, depois que ele confirmou a prévia de preview_date_change. Passe o delta_cents da prévia em expected_delta_cents: se o valor mudou, a troca é recusada (quote_changed) e nada acontece. Diferença zero ou negativa vale na hora (a negativa volta pelo mesmo meio de pagamento). Diferença positiva devolve um PIX (qr_code, o copia e cola) e as datas só mudam quando ele for pago.",
+    inputSchema: obj(
+      {
+        booking_code: { type: "string", description: "Código (MP-...)" },
+        check_in_at: { type: "string", format: "date-time", description: "Nova entrada, ISO-8601 (a mesma da prévia)" },
+        check_out_at: { type: "string", format: "date-time", description: "Nova saída, ISO-8601 (a mesma da prévia)" },
+        expected_delta_cents: { type: "integer", description: "delta_cents devolvido por preview_date_change" },
+      },
+      ["booking_code", "check_in_at", "check_out_at", "expected_delta_cents"],
     ),
   },
   {
@@ -393,6 +426,20 @@ export const CUSTOMER_TXN_TOOLS: ToolDef[] = [
 
 // Nomes das tools que exigem sessão (JWT). O handler recusa cedo, com mensagem amigável, se faltar.
 export const CUSTOMER_TXN_NAMES: ReadonlySet<string> = new Set(CUSTOMER_TXN_TOOLS.map((t) => t.name));
+
+/**
+ * Corpo da Edge `change-booking-dates-paid` para as tools de troca de datas do cliente. Puro (testável).
+ * Só repassa os campos do cliente: `waive_fare_upgrade` e `extend` são da equipe e nunca saem daqui.
+ */
+export function buildDateChangeBody(
+  tool: string,
+  a: Record<string, unknown>,
+): Record<string, unknown> {
+  const base = { booking_code: a.booking_code, check_in_at: a.check_in_at, check_out_at: a.check_out_at };
+  return tool === "preview_date_change"
+    ? { ...base, dry_run: true }
+    : { ...base, expected_delta_cents: a.expected_delta_cents };
+}
 
 /** Corpo da RPC `quote_booking` a partir dos argumentos da tool. Puro (testável). */
 export function buildQuoteBookingArgs(a: Record<string, unknown>): Record<string, unknown> {

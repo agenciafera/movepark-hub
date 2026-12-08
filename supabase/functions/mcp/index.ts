@@ -55,6 +55,7 @@ import {
   erroDeSessao,
   normalizeAssertedPhone,
   otpGateDecision,
+  buildDateChangeBody,
   otpLimiterKey,
   otpSendErrorMessage,
   otpRequestParams,
@@ -752,6 +753,12 @@ async function callCustomerTxn(
     case "cancel_booking":
       return invokeEdge("cancel-booking", { booking_code: a.booking_code, reason: a.reason ?? null });
 
+    // Troca de datas de reserva paga: a mesma Edge da tela "Minhas reservas", com o JWT do dono.
+    // O gate da Tarifa, a conta e a trava `expected_delta_cents` são todos dela.
+    case "preview_date_change":
+    case "apply_date_change":
+      return invokeEdge("change-booking-dates-paid", buildDateChangeBody(name, a));
+
     case "create_checkout_link":
       return invokeEdge("create-checkout-handoff", {
         booking_code: a.booking_code,
@@ -849,7 +856,7 @@ async function callCustomerTxn(
         await sb
           .from("booking")
           .select(
-            "code, status, check_in_at, check_out_at, total_amount, currency, expires_at, customer_tax_id, customer_phone, customer_email, vehicle_id, location:location_id(name, slug)",
+            "code, status, check_in_at, check_out_at, total_amount, currency, expires_at, customer_tax_id, customer_phone, customer_email, vehicle_id, fare_tier, fare_cancel_until, fare_benefits, location:location_id(name, slug)",
           )
           .eq("code", a.booking_code as string)
           .eq("profile_id", dono)
