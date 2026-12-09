@@ -11226,46 +11226,20 @@ export type Database = {
       }
       manager_business_prospect_detail: {
         Args: {
-          p_id: string
+          p_prospect_id: string
         }
         Returns: Json
       }
       manager_business_prospect_import_csv: {
         Args: {
-          p_records: Json
+          p_leads: Json
         }
-        Returns: number
+        Returns: Json
       }
       manager_business_prospect_save: {
         Args: {
-          p_id?: string
-          p_nome_fantasia: string
-          p_razao_social?: string
-          p_cnpj: string
-          p_aeroporto: string
-          p_destination_id?: string
-          p_endereco?: string
-          p_site?: string
-          p_nota_google?: string
-          p_socio_admin?: string
-          p_whatsapp_comercial?: string
-          p_tel_cnpj?: string
-          p_tel_cnpj_difere_do_site?: boolean
-          p_email?: string
-          p_linkedin_socio?: string
-          p_outras_empresas_socio?: string
-          p_fontes?: string
-          p_mensagem_sugerida?: string
-          p_ja_mapeado_antes?: boolean
-          p_candidato_contato_direto_decisor?: boolean
-          p_situacao_cadastral?: string
-          p_endereco_no_cnpj?: string
-          p_endereco_cnpj_bate?: boolean
-          p_data_abertura?: string
-          p_observacoes?: string
-          p_status?: Database["public"]["Enums"]["prospect_status"]
-          p_prospect_location_id?: string
-          p_converted_company_id?: string
+          p_id: string
+          p_data: Json
         }
         Returns: string
       }
@@ -11275,7 +11249,23 @@ export type Database = {
           p_status?: Database["public"]["Enums"]["prospect_status"]
           p_destination_id?: string
         }
-        Returns: Json
+        Returns: {
+          id: string
+          nome_fantasia: string
+          razao_social: string | null
+          cnpj: string
+          aeroporto: string
+          destination_id: string | null
+          destination_name: string | null
+          whatsapp_comercial: string | null
+          email: string | null
+          status: Database["public"]["Enums"]["prospect_status"]
+          converted_company_id: string | null
+          converted_at: string | null
+          created_at: string
+          updated_at: string
+          note_count: number
+        }[]
       }
       manager_company_restricted: {
         Args: { p_company_ids: string[] }

@@ -92,9 +92,9 @@ export function useBusinessProspects(filters?: ProspectFilters) {
     queryKey: businessProspectsKeys.list(filters),
     queryFn: async () => {
       const { data, error } = await supabase.rpc("manager_business_prospects", {
-        p_aeroporto: filters?.aeroporto ?? null,
-        p_status: filters?.status ?? null,
-        p_destination_id: filters?.destination_id ?? null,
+        p_aeroporto: filters?.aeroporto ?? undefined,
+        p_status: filters?.status ?? undefined,
+        p_destination_id: filters?.destination_id ?? undefined,
       });
 
       if (error) throw error;

@@ -86,7 +86,7 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
             <Badge tone={prospectStatusTone[prospect.status]}>
               {prospectStatusLabel[prospect.status]}
             </Badge>
-            {prospect.converted_company_id && <Badge tone="success">Convertido</Badge>}
+            {prospect.converted_company_id && <Badge tone="confirmed">Convertido</Badge>}
           </SheetTitle>
         </SheetHeader>
 
