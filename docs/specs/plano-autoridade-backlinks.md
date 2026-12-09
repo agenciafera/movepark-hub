@@ -714,7 +714,13 @@ sozinho pede só R$ 289,73 de depósito.
 Virapark de dezembro não sai, e o `sampi.net.br` e o `rapidonoar.com.br` voltam a ser avaliados quando o
 lote de janeiro abrir, ainda com a mesma escolha (o `sampi.net.br` passa da metade e o
 `rapidonoar.com.br` publica patrocinado de aposta). A compra do `guarulhoshoje.com.br` ainda depende do
-artigo próprio, revisado antes do pedido, e do depósito. O link de Guarulhos vai para `/estacionamentos/aeroporto-guarulhos` com a
+artigo próprio, revisado antes do pedido, e do depósito. **Artigo escrito em 09/12/2026**, aguardando a revisão do Diego:
+[`docs/imprensa/whitepress-2026-12/guarulhoshoje-guarulhos.md`](../imprensa/whitepress-2026-12/guarulhoshoje-guarulhos.md),
+sobre quanto custa deixar o carro em Guarulhos nas férias de janeiro e no Carnaval, com a conta do
+aplicativo para quem mora na cidade. Preços do `simulate_price` da Pare Seguro e da tabela do GRU Airport
+de 01/12/2026. Links: "estacionamento aeroporto Guarulhos" para a praça, "Pare Seguro" para a ficha e
+uma parcial para o post dono do cluster de preço. A tabela da Pare Seguro tem leitura de teste em
+22/12/2026: se mudar antes do envio, as cifras são refeitas. O link de Guarulhos vai para `/estacionamentos/aeroporto-guarulhos` com a
 âncora "estacionamento aeroporto Guarulhos"; o de Viracopos vai para `/estacionamentos/aeroporto-viracopos`
 com "estacionamento aeroporto Viracopos", ao lado de "Virapark" para o `virapark.com.br`.
 
