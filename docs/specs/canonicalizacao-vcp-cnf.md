@@ -144,6 +144,17 @@ igual de 14 a 30 diárias), as distâncias contra o PostGIS, o bloco de fato con
 punha as quatro cobertas de 30 diárias "a menos de R$ 50,00 um do outro" passou a dizer "numa faixa
 de R$ 50,00", porque de R$ 350,00 a R$ 400,00 a diferença é exatamente essa.
 
+**Revisado em 09/12/2026.** Os riscos anotados no Conteúdo 117 (42 travessões, "20+ pátios" contra
+"12 pátios") já tinham saído na reescrita de 04/12. A revisão conferiu de novo o motor, o
+`researched_*`, as notas do `google_place_snapshot` e os nove links internos, e corrigiu seis pontos
+(`20261211480300`): "o pátio mais barato do aeroporto" a R$ 60,00 virou "o pátio oficial mais
+barato", porque o Auto Park Brasil cobra R$ 20,00; a frase do cupom do Bandeira Park passou a dizer o
+que o `research_source` registra; três frases seguidas abrindo com "No" foram reescritas; a diferença
+coberta x descoberta no mês vai até R$ 64,80, não R$ 65,00; o perfil de quinze dias a um mês ganhou o
+Bandeira Park (R$ 388,50), que faltava; e o desconto Azul no BePark ganhou a data da confirmação
+(09/10/2026). As notas do Google seguem as de novembro, com a contagem lida em novembro; o snapshot de
+06/12 tem contagens um pouco maiores e as mesmas notas.
+
 **Um sinal a acompanhar.** Na semana de 24/11 a 02/12 a praça caiu para 29,2 na cabeça (30
 impressões), e a dona de proximidade segurou 12,5 no celular. A janela é curta demais para dizer
 se é queda ou ruído.
