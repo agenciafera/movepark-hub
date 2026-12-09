@@ -95,6 +95,11 @@ jobs:
       # uma vez. O package.json ganhou `--allow-read` (o barrel.contract.test.ts
       # faz Deno.readDir) e o CI ficou para trás, quebrando o job.
       # `bun run` só executa a linha do script, não precisa de bun install.
+      # O script roda com `--no-lock` (09/12/2026): o esm.sh entrega builds diferentes do
+      # mesmo arquivo conforme o servidor que responde (pngjs@5.0.0 veio com um hash no
+      # runner e outro na máquina local, no mesmo dia), então hash travado em deno.lock
+      # nunca fecha dos dois lados. O lock só valia para estes testes: o deploy das Edges
+      # não lê esse arquivo.
       - run: bun run test:edge
 
   # Não-bloqueante: mede a cobertura e publica o relatório. Reporta, não barra.

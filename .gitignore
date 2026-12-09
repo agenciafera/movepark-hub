@@ -93,3 +93,6 @@ public/images/**/*.html
 # O repo é PÚBLICO: o que entra aqui fica só na máquina. Os números que o código precisa vivem
 # na spec, medidos no gateway, não copiados do documento.
 docs/privado/
+
+# Deno: os testes das Edges rodam com --no-lock (o esm.sh não entrega bytes estáveis; ver ci.yml).
+deno.lock
