@@ -40,7 +40,8 @@
     "report:windup": "windup run --all --reporter json --base-url ${WINDUP_BASE_URL:-http://localhost:5173} && node scripts/windup-suite-report.mjs",
     "test:e2e": "NODE_OPTIONS=\"--import ./scripts/ws-polyfill.mjs\" playwright test",
     "test:e2e:ui": "NODE_OPTIONS=\"--import ./scripts/ws-polyfill.mjs\" playwright test --ui",
-    "test:e2e:smoke": "NODE_OPTIONS=\"--import ./scripts/ws-polyfill.mjs\" playwright test --project=e2e-public --project=smoke"
+    "test:e2e:smoke": "NODE_OPTIONS=\"--import ./scripts/ws-polyfill.mjs\" playwright test --project=e2e-public --project=smoke",
+    "import:gru-leads": "bun scripts/import-gru-leads.ts"
   },
   "dependencies": {
     "@ai-sdk/react": "4.0.188",
@@ -73,6 +74,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
+    "csv-parse": "^5.6.1",
     "date-fns": "^3.6.0",
     "date-fns-tz": "^3.2.0",
     "dompurify": "^3.4.17",

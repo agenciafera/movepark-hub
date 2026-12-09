@@ -162,6 +162,7 @@ import ManagerLegal from "@/routes/manager/legal";
 import ManagerFaq from "@/routes/manager/faq";
 import ManagerFaqCategorias from "@/routes/manager/faq-categorias";
 import ManagerPartners from "@/routes/manager/partners";
+import ManagerProspeccao from "@/routes/manager/prospeccao";
 import ManagerDestinations from "@/routes/manager/destinations";
 import ManagerLotesMapeados from "@/routes/manager/lotes-mapeados";
 import ManagerPesquisaDePreco from "@/routes/manager/pesquisa-de-preco";
@@ -1732,6 +1733,7 @@ export const routes: RouteRecord[] = [
               { path: "bookings/site/:id", element: <ManagerWlBookingDetail /> },
               { path: "companies", element: <ManagerCompanies /> },
               { path: "partners", element: <ManagerPartners /> },
+              { path: "prospeccao", element: <ManagerProspeccao /> },
               { path: "destinations", element: <ManagerDestinations /> },
               { path: "lotes-mapeados", element: <ManagerLotesMapeados /> },
               { path: "pesquisa-de-preco", element: <ManagerPesquisaDePreco /> },
