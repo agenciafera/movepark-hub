@@ -440,8 +440,8 @@ describe("buildPriceIndexJson", () => {
       const rec = j.destinations[1];
       expect(rec.online_booking).toBe(false);
       expect(j.destinations[0].online_booking).toBe(true);
-      // Não existe tabela de preços em HTML para ela: aponta para a página do destino.
-      expect(rec.prices_url).toBe(`${SITE}/estacionamentos/aeroporto-recife`);
+      // A praça sem parceiro também tem tabela de preços em HTML, feita do preço pesquisado.
+      expect(rec.prices_url).toBe(`${SITE}/estacionamentos/aeroporto-recife/precos`);
       expect(rec.prices_json_url).toBe(`${SITE}/estacionamentos/aeroporto-recife/precos.json`);
       // O "mais barato com reserva" é vazio; o do mercado responde.
       expect(rec.cheapest).toEqual([]);
@@ -484,8 +484,8 @@ describe("buildPriceIndexJson", () => {
     it("recorte de praça só com preço pesquisado também responde", () => {
       const j = build({ researched: pesquisadoFake(), scope: "aeroporto-recife" });
       expect(j.destinations).toHaveLength(1);
-      expect(j.html_url).toBe(`${SITE}/estacionamentos/aeroporto-recife`);
-      expect(j.markdown_url).toBe(`${SITE}/estacionamentos/aeroporto-recife.md`);
+      expect(j.html_url).toBe(`${SITE}/estacionamentos/aeroporto-recife/precos`);
+      expect(j.markdown_url).toBe(`${SITE}/estacionamentos/aeroporto-recife/precos.md`);
     });
   });
 });

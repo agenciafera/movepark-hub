@@ -209,10 +209,10 @@ function maisBaratoDoMercado(parceiros, pesquisadas, dias) {
 
 function destinoJson(dest, dias, siteUrl, urlDestino, urlPrecos, researched, generatedAt) {
   const temParceiro = (dest.units ?? []).length > 0;
-  // A tabela em HTML só existe onde há vaga de parceiro. Praça só com preço pesquisado
-  // aponta para a página do destino, que é onde essa tabela aparece.
+  // Desde 09/12/2026 a tabela em HTML existe também na praça só com preço pesquisado,
+  // então todo destino que entra aqui tem a sua página de preços.
   const pagina = `${siteUrl}${urlDestino(dest)}`;
-  const precos = temParceiro ? `${siteUrl}${urlPrecos(dest)}` : pagina;
+  const precos = `${siteUrl}${urlPrecos(dest)}`;
   const parceiros = (dest.units ?? []).map((u) => unidadeJson(u, siteUrl, generatedAt));
   const pesquisadas = linhasPesquisadas(dest, researched).map((r) =>
     pesquisadaJson(r, dias, siteUrl),

@@ -6,7 +6,15 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { destinationKeyword } from "@/lib/seo";
 import { formatBRL, formatDate } from "@/lib/format";
 import { temVolumeParaNota } from "@/lib/reviews-volume.mjs";
-import { menorPorDia } from "@/lib/menor-por-dia.mjs";
+import { ganchosMenorPorDia, menorPorDia } from "@/lib/menor-por-dia.mjs";
+import { buildMetaDescription } from "@/lib/seo";
+import {
+  pesquisadoPorDuracao,
+  pesquisadoRows,
+  type PesquisadoInput,
+  type PesquisadoRow,
+} from "@/features/destinations/destinoPrices.logic";
+import { TabelaPrecoPesquisado } from "@/features/destinations/TabelaPrecoPesquisado";
 import {
   breadcrumbSchema,
   priceTableOffersSchema,
@@ -40,9 +48,21 @@ export type PrecosDestinoData = {
   destination: PriceDestination;
   /** Demais destinos do índice, para o cross-link no fim da página. */
   others: { slug: string; name: string; short_name: string | null }[];
+  /**
+   * Lotes mapeados da praça com o preço pesquisado (ADR-010). Numa praça sem parceiro
+   * (`destination.units` vazio) são eles a tabela inteira; com parceiro, entram numa seção
+   * à parte, sem reserva. Preço pesquisado é texto com data, nunca oferta.
+   */
+  lotes?: PesquisadoInput[];
   /** Momento do build (ou da navegação) em que o motor foi consultado. */
   generatedAt: string;
 };
+
+/** "30/11/2026" quando a pesquisa é de um dia só; "entre 26/11/2026 e 01/12/2026" quando não é. */
+function periodoDaPesquisa(rows: PesquisadoRow[]): { de: string; ate: string } {
+  const datas = rows.map((r) => r.researchedAt.slice(0, 10)).sort();
+  return { de: datas[0], ate: datas[datas.length - 1] };
+}
 
 /** "280 m do terminal" em aeroporto e rodoviária; nos demais, só a distância. */
 function distanciaLabel(dest: PriceDestination, m: number | null): string | null {
@@ -101,6 +121,20 @@ export default function PrecosDestinoPage() {
   const { days, destination, others, generatedAt } = data;
   const destinoSlug = destination.public_slug ?? destination.slug;
   const nome = destination.short_name ?? destination.name;
+  // A validade de 90 dias é conferida de novo aqui: a página é SSG e o HTML sai congelado.
+  const pesquisados = pesquisadoRows(data.lotes ?? [], destinoSlug, days);
+
+  if (destination.units.length === 0) {
+    return (
+      <PrecosSoPesquisados
+        destination={destination}
+        days={days}
+        others={others}
+        pesquisados={pesquisados}
+      />
+    );
+  }
+
   const matrix = buildMatrix(destination, days);
   const summary = destinationSummary(destination, days);
   const porDia = menorPorDia(
@@ -367,6 +401,18 @@ export default function PrecosDestinoPage() {
         <VagaForaDaTabela titulo="Vaga de moto" units={motos} days={days} />
         <VagaForaDaTabela titulo="Vaga para van e utilitário" units={vans} days={days} />
 
+        {/* O resto do mercado: lote mapeado com o preço pesquisado e a data de cada linha.
+            Sem botão de reserva e fora do JSON-LD de oferta (ADR-009 e ADR-010). */}
+        {pesquisados.length > 0 && (
+          <section className="mt-10">
+            <h2 className="text-display-sm text-ink">Sem reserva online pela Movepark</h2>
+            <p className="mt-2 text-pretty text-body-md text-body">
+              Preços que a Movepark conferiu em cada estacionamento, com a data da pesquisa. A
+              reserva é com o próprio estacionamento, e o valor pode ter mudado desde então.
+            </p>
+            <TabelaPrecoPesquisado rows={pesquisados} days={days} />
+          </section>
+        )}
 
         <section className="mt-10">
           <h2 className="text-display-sm text-ink">De onde vêm estes preços?</h2>
@@ -462,5 +508,210 @@ function VagaForaDaTabela({
         ))}
       </ul>
     </section>
+  );
+}
+
+/**
+ * A mesma página numa praça sem parceiro: a tabela inteira é preço pesquisado de lote
+ * mapeado (ADR-010). Nada aqui leva a uma reserva nem vira oferta no JSON-LD, e cada
+ * número aparece com a data em que foi conferido (ADR-009). Se todos os preços venceram
+ * depois do build, a página diz isso em vez de mostrar tabela vazia.
+ */
+function PrecosSoPesquisados({
+  destination,
+  days,
+  others,
+  pesquisados,
+}: {
+  destination: PriceDestination;
+  days: number[];
+  others: PrecosDestinoData["others"];
+  pesquisados: PesquisadoRow[];
+}) {
+  const destinoSlug = destination.public_slug ?? destination.slug;
+  const nome = destination.short_name ?? destination.name;
+  const canonical = `${SITE_URL}${caminhoPrecos(destinoSlug)}`;
+
+  if (pesquisados.length === 0) {
+    return (
+      <div className="mx-auto w-full max-w-[1080px] px-4 py-16">
+        <Helmet>
+          <meta name="robots" content="noindex, follow" />
+        </Helmet>
+        <EmptyState
+          title="Os preços pesquisados daqui venceram"
+          description={`A pesquisa de preços em ${nome} tem mais de 90 dias e saiu do ar até ser refeita.`}
+          action={
+            <Link to={caminhoDestino(destinoSlug)} className="text-mp-primary underline">
+              Ver estacionamentos em {nome}
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
+  const porDuracao = pesquisadoPorDuracao(pesquisados, days);
+  const periodo = periodoDaPesquisa(pesquisados);
+  const quantos =
+    pesquisados.length === 1
+      ? "1 estacionamento com preço pesquisado"
+      : `${pesquisados.length} estacionamentos com preço pesquisado`;
+  const titulo = `Preços de estacionamento em ${nome}: diária, 7, 15 e 30 dias`;
+  const tituloSeo = `${destinationKeyword(destination)}: preços | Movepark`;
+  // "Confira a tabela", e não "reserve": prometer reserva por este valor seria oferta que a
+  // Movepark não tem como cumprir nesta praça (ADR-009).
+  const description = buildMetaDescription({
+    keyword: `${destinationKeyword(destination)}: quanto custa`,
+    extra: quantos,
+    price: ganchosMenorPorDia(porDuracao.map((d) => ({ days: d.days, total: d.total }))),
+    cta: "conferir",
+  });
+
+  const breadcrumb = breadcrumbSchema([
+    { name: "Início", url: SITE_URL },
+    { name: "Índice de preços", url: `${SITE_URL}/precos` },
+    { name: nome, url: canonical },
+  ]);
+  // A data da página é a da pesquisa mais recente, a mesma que o cabeçalho mostra.
+  const pagina = webPageSchema({ url: canonical, name: titulo, dateModified: periodo.ate });
+
+  return (
+    <>
+      <Helmet>
+        <title>{tituloSeo}</title>
+        <meta name="description" content={description} />
+        <link rel="canonical" href={canonical} />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content={tituloSeo} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={canonical} />
+        <script type="application/ld+json">{serializarJsonLd(breadcrumb)}</script>
+        <script type="application/ld+json">{serializarJsonLd(pagina)}</script>
+      </Helmet>
+      <OgImage area="precos" />
+
+      <article className="mx-auto w-full max-w-[1080px] px-4 py-12">
+        <nav aria-label="Trilha de navegação" className="mb-4">
+          <ol className="flex flex-wrap items-center gap-1.5 text-body-sm text-muted">
+            <li>
+              <Link to="/" className="hover:text-ink">
+                Início
+              </Link>
+            </li>
+            <li aria-hidden className="text-muted-steel">
+              ›
+            </li>
+            <li>
+              <Link to="/precos" className="hover:text-ink">
+                Índice de preços
+              </Link>
+            </li>
+            <li aria-hidden className="text-muted-steel">
+              ›
+            </li>
+            <li aria-current="page" className="text-ink">
+              {nome}
+            </li>
+          </ol>
+        </nav>
+
+        <PageHeader
+          variant="content"
+          eyebrow="Índice de preços"
+          title={`Preços de estacionamento em ${nome}`}
+          description="Os preços que a Movepark pesquisou em cada estacionamento da região, com a data da pesquisa. Aqui ainda não dá para reservar pela Movepark."
+        >
+          <p className="text-caption-sm text-muted">
+            {periodo.de === periodo.ate ? (
+              <>
+                Preços pesquisados em <time dateTime={periodo.ate}>{formatDate(periodo.ate)}</time>
+              </>
+            ) : (
+              <>
+                Preços pesquisados entre{" "}
+                <time dateTime={periodo.de}>{formatDate(periodo.de)}</time> e{" "}
+                <time dateTime={periodo.ate}>{formatDate(periodo.ate)}</time>
+              </>
+            )}
+          </p>
+        </PageHeader>
+
+        {/* Resposta rápida: o menor preço pesquisado por duração, com quem pratica e a data. */}
+        <section className="mt-6 rounded-lg bg-mp-pale p-5 tablet:p-6">
+          <h2 className="text-title-md text-ink">Resposta rápida</h2>
+          <ul className="mt-3 space-y-2">
+            {porDuracao.map((s) => (
+              <li key={s.days} className="text-body-md text-body">
+                <strong className="font-semibold text-ink">{durationLabel(s.days)}:</strong> a
+                partir de {formatBRL(s.total)} no {s.label}
+                {s.days > 1 && <> ({formatBRL(s.perDay)} por diária)</>}, preço pesquisado em{" "}
+                <time dateTime={s.researchedAt}>{formatDate(s.researchedAt)}</time>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-pretty text-body-md text-body">
+            A reserva é feita direto com o estacionamento, e o valor pode ter mudado desde a
+            pesquisa.
+          </p>
+        </section>
+
+        <section className="mt-10">
+          <h2 className="text-display-sm text-ink">Tabela de preços</h2>
+          <p className="mt-2 text-body-sm text-muted">{quantos}, total por período.</p>
+          <TabelaPrecoPesquisado rows={pesquisados} days={days} />
+        </section>
+
+        <section className="mt-10">
+          <h2 className="text-display-sm text-ink">De onde vêm estes preços?</h2>
+          <p className="mt-3 text-pretty text-body-md text-body">
+            Da pesquisa da Movepark no site, na página de tarifas ou no sistema de reserva de
+            cada estacionamento. Cada linha traz a data em que o valor foi conferido, e preço
+            com mais de 90 dias sai da tabela.
+          </p>
+          <p className="mt-3 text-pretty text-body-md text-body">
+            A Movepark ainda não tem estacionamento parceiro em {nome}, por isso não há reserva
+            online nesta página.{" "}
+            <Link
+              to="/seja-parceiro"
+              className="font-medium text-mp-indigo underline-offset-2 hover:underline"
+            >
+              Tem um estacionamento na região? Seja parceiro
+            </Link>
+            .
+          </p>
+          <Link
+            to="/precos"
+            className="mt-3 inline-block text-body-sm font-medium text-mp-indigo underline-offset-2 hover:underline"
+          >
+            Ver o índice completo de preços
+          </Link>
+        </section>
+
+        <div className="mt-8">
+          <Button asChild>
+            <Link to={caminhoDestino(destinoSlug)}>Ver estacionamentos em {nome}</Link>
+          </Button>
+        </div>
+
+        {others.length > 0 && (
+          <section className="mt-10 border-t border-hairline pt-8">
+            <h2 className="text-display-sm text-ink">Preços em outros destinos</h2>
+            <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
+              {others.map((o) => (
+                <li key={o.slug}>
+                  <Link
+                    to={caminhoPrecos(o.slug)}
+                    className="text-body-md text-ink underline-offset-2 hover:text-mp-primary hover:underline"
+                  >
+                    {o.short_name ?? o.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </article>
+    </>
   );
 }

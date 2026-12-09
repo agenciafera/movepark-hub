@@ -12404,6 +12404,18 @@ export type Database = {
           target: string
         }[]
       }
+      prospect_researched_sources: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          destination_name: string
+          destination_public_slug: string
+          destination_short_name: string
+          destination_slug: string
+          prospect_id: string
+          research_source: string
+          researched_at: string
+        }[]
+      }
       public_coupon_offers: { Args: Record<PropertyKey, never>; Returns: Json }
       public_slug_reservado: { Args: { p_slug: string }; Returns: boolean }
       publish_legal_document: {

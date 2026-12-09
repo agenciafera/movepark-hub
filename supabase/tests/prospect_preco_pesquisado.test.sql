@@ -26,7 +26,7 @@
 -- Roda em transação com rollback.
 
 begin;
-select plan(21);
+select plan(22);
 
 -- ── fixtures ────────────────────────────────────────────────────────────────────────
 -- Geo no Atlântico Sul para não colidir com destino do seed: `nearest_destination` varre
@@ -203,6 +203,16 @@ select is(
     where prospect_id = '11111111-1111-1111-1111-111111111111'),
   'Site do lote, consultado nesta semana.',
   'anon lê a fonte da ficha publicada com preço válido, sem os espaços das pontas'
+);
+-- 20261211560000: a linha diz de qual destino é, para o site saber quais praças têm página
+-- de preços sem uma chamada por destino.
+select is(
+  (select s.destination_public_slug from public.prospect_researched_sources() s
+    where s.prospect_id = '11111111-1111-1111-1111-111111111111'),
+  (select d.public_slug from public.prospect_location p
+     join public.destination d on d.id = p.destination_id
+    where p.id = '11111111-1111-1111-1111-111111111111'),
+  'a linha da fonte traz o slug público do destino da ficha'
 );
 reset role;
 

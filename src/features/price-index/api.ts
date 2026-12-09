@@ -51,3 +51,50 @@ export async function fetchPriceIndex(): Promise<PriceIndexData | null> {
   }
   return inflight;
 }
+
+/** Destino publicado que tem pelo menos um lote mapeado com preço pesquisado válido. */
+export type DestinoComPesquisa = {
+  slug: string;
+  public_slug: string | null;
+  name: string;
+  short_name: string | null;
+};
+
+let pesquisaCache: { at: number; data: DestinoComPesquisa[] } | null = null;
+let pesquisaInflight: Promise<DestinoComPesquisa[]> | null = null;
+
+/**
+ * Quais destinos têm preço pesquisado de lote mapeado (ADR-010) dentro da validade.
+ *
+ * É o que decide se uma praça sem parceiro ganha página de preços. Sai de uma chamada só
+ * (`prospect_researched_sources`, uma linha por lote) em vez de uma `destination_prospect_cards`
+ * por destino. Mesmo single-flight do índice, pelo mesmo motivo: no build, o loader de cada
+ * página de preços roda em paralelo.
+ */
+export async function fetchDestinosComPrecoPesquisado(): Promise<DestinoComPesquisa[]> {
+  if (pesquisaCache && Date.now() - pesquisaCache.at < TTL_MS) return pesquisaCache.data;
+  if (!pesquisaInflight) {
+    pesquisaInflight = (async () => {
+      try {
+        const { data, error } = await supabase.rpc("prospect_researched_sources");
+        if (error) throw error;
+        const vistos = new Map<string, DestinoComPesquisa>();
+        for (const r of data ?? []) {
+          if (vistos.has(r.destination_slug)) continue;
+          vistos.set(r.destination_slug, {
+            slug: r.destination_slug,
+            public_slug: r.destination_public_slug,
+            name: r.destination_name,
+            short_name: r.destination_short_name,
+          });
+        }
+        const lista = [...vistos.values()];
+        pesquisaCache = { at: Date.now(), data: lista };
+        return lista;
+      } finally {
+        pesquisaInflight = null;
+      }
+    })();
+  }
+  return pesquisaInflight;
+}

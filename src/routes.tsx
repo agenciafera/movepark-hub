@@ -17,7 +17,7 @@ import {
 import { fetchGooglePlaceSnapshot } from "@/features/reviews/googleApi";
 import { fetchFaqBySlug, fetchFaqCombined, fetchFaqIndex } from "@/features/faqs/api";
 import type { FaqPrecoContexto } from "@/features/faqs/faqPagina.logic";
-import { fetchPriceIndex } from "@/features/price-index/api";
+import { fetchDestinosComPrecoPesquisado, fetchPriceIndex } from "@/features/price-index/api";
 import { vizinhosDoLote, type VizinhosDoLote } from "@/features/destinations/vizinhosDoLote.logic";
 import {
   INDEX_DURATIONS,
@@ -1147,7 +1147,10 @@ async function metodologiaLoader(): Promise<MetodologiaData> {
  * timeout do papel anon. O carimbo generatedAt é a data de "conferido em".
  */
 async function precosLoader(): Promise<PrecosIndexData | null> {
-  const data = await fetchPriceIndex().catch(() => null);
+  const [data, comPesquisa] = await Promise.all([
+    fetchPriceIndex().catch(() => null),
+    fetchDestinosComPrecoPesquisado().catch(() => []),
+  ]);
   const { data: destinos } = await supabase
     .from("destination")
     .select("slug, public_slug, code, name, short_name, city, state")
@@ -1177,28 +1180,78 @@ async function precosLoader(): Promise<PrecosIndexData | null> {
     data: data ?? { days: [...INDEX_DURATIONS], destinations: [] },
     aeroportos,
     prospects,
+    // Praça sem parceiro que ganhou página de preços pelo preço pesquisado.
+    comPrecoPesquisado: comPesquisa
+      .filter((d) => !(data?.destinations ?? []).some((x) => x.slug === d.slug))
+      .map((d) => d.slug),
     generatedAt: new Date().toISOString(),
   };
 }
 
 /**
- * Página de preços do destino (/precos/<slug>). Busca o índice inteiro, e não
- * só o destino, porque o fim da página cruza com os preços dos demais.
+ * Página de preços do destino (/estacionamentos/<destino>/precos). Busca o índice inteiro,
+ * e não só o destino, porque o fim da página cruza com os preços dos demais.
+ *
+ * Desde 09/12/2026 a página existe também para praça sem parceiro, quando há lote mapeado
+ * com preço pesquisado válido (ADR-010). Nessa praça o destino sai do catálogo com `units`
+ * vazio, e o que a página mostra são os `lotes`.
  */
 async function precosDestinoLoader({
   params,
 }: LoaderFunctionArgs): Promise<PrecosDestinoData | null> {
-  const data = await fetchPriceIndex().catch(() => null);
-  const destination = data?.destinations.find((d) => d.public_slug === params.destino) ?? null;
-  if (!data || !destination) return null;
-  const others = data.destinations
-    .filter((d) => d.slug !== destination.slug && d.public_slug)
-    .map((d) => ({
-      slug: d.public_slug as string,
-      name: d.name,
-      short_name: d.short_name,
-    }));
-  return { days: data.days, destination, others, generatedAt: new Date().toISOString() };
+  const [data, comPesquisa] = await Promise.all([
+    fetchPriceIndex().catch(() => null),
+    fetchDestinosComPrecoPesquisado().catch(() => []),
+  ]);
+  let destination = data?.destinations.find((d) => d.public_slug === params.destino) ?? null;
+  if (!destination) {
+    if (!params.destino || !comPesquisa.some((d) => d.public_slug === params.destino)) return null;
+    const { data: row } = await supabase
+      .from("destination")
+      .select("slug, public_slug, code, name, short_name, type, city, state")
+      .eq("public_slug", params.destino)
+      .eq("is_published", true)
+      .maybeSingle();
+    if (!row) return null;
+    destination = { ...row, units: [] };
+  }
+  const slugInterno = destination.slug;
+  // Só os campos que a tabela usa viajam no HTML (a fonte, por exemplo, mora no precos.json).
+  const lotes = comPesquisa.some((d) => d.slug === slugInterno)
+    ? await fetchDestinationProspects(slugInterno)
+        .then((ps) =>
+          ps.map((p) => ({
+            name: p.name,
+            public_name: p.public_name,
+            slug: p.slug,
+            public_slug: p.public_slug,
+            public_path: p.public_path,
+            researched_daily_brl: p.researched_daily_brl,
+            researched_weekly_brl: p.researched_weekly_brl,
+            researched_biweekly_brl: p.researched_biweekly_brl,
+            researched_monthly_brl: p.researched_monthly_brl,
+            researched_at: p.researched_at,
+          })),
+        )
+        .catch(() => [])
+    : [];
+  if (destination.units.length === 0 && lotes.length === 0) return null;
+
+  // Cross-link: quem tem parceiro primeiro, depois as praças só com preço pesquisado.
+  const others: PrecosDestinoData["others"] = [];
+  const vistos = new Set<string>([slugInterno]);
+  for (const d of [...(data?.destinations ?? []), ...comPesquisa]) {
+    if (!d.public_slug || vistos.has(d.slug)) continue;
+    vistos.add(d.slug);
+    others.push({ slug: d.public_slug, name: d.name, short_name: d.short_name });
+  }
+  return {
+    days: data?.days ?? [...INDEX_DURATIONS],
+    destination,
+    others,
+    lotes,
+    generatedAt: new Date().toISOString(),
+  };
 }
 
 /**
@@ -1363,12 +1416,20 @@ async function homeIdiomaLoader({ request }: LoaderFunctionArgs): Promise<HomeId
   };
 }
 
-/** Uma URL por destino publicado com unidade precificada. */
+/**
+ * Uma URL por destino publicado que tem preço para mostrar: unidade de parceiro precificada
+ * ou lote mapeado com preço pesquisado válido.
+ */
 async function fetchAllPrecosPaths(): Promise<string[]> {
-  const data = await fetchPriceIndex().catch(() => null);
-  return (data?.destinations ?? [])
-    .filter((d) => d.public_slug)
-    .map((d) => caminhoPrecos(d.public_slug as string));
+  const [data, comPesquisa] = await Promise.all([
+    fetchPriceIndex().catch(() => null),
+    fetchDestinosComPrecoPesquisado().catch(() => []),
+  ]);
+  const slugs = new Set<string>();
+  for (const d of [...(data?.destinations ?? []), ...comPesquisa]) {
+    if (d.public_slug) slugs.add(d.public_slug);
+  }
+  return [...slugs].map((s) => caminhoPrecos(s));
 }
 
 // Índice de destinos: carrega os publicados no build (SSG) p/ o crawler ver os links.

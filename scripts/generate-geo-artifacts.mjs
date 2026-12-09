@@ -787,6 +787,92 @@ for (const dest of destinosComPreco) {
   escreverNoDestino(dest, "precos.md", linhas.join("\n"));
 }
 
+// Praça sem parceiro com preço pesquisado de lote mapeado (ADR-010): a página de preços
+// existe desde 09/12/2026 e este é o gêmeo dela. Mesmas linhas, mesma data por linha, nenhum
+// link de reserva. O corte é o mesmo de `fetchAllPrecosPaths` (routes.tsx).
+{
+  const DIAS = [1, 7, 15, 30];
+  const comParceiro = new Set(destinosComPreco.map((d) => d.slug));
+  const dataBR = (iso) => iso.slice(0, 10).split("-").reverse().join("/");
+  for (const dest of destinations) {
+    if (comParceiro.has(dest.slug)) continue;
+    const pesquisados = (prospectsPorDestino.get(dest.slug) ?? [])
+      .filter((p) => p.researched_at && p.researched.some((v) => v != null))
+      .map((p) => ({
+        shortLabel: p.shortName,
+        path: `${cDestino(dest)}/${p.slug}`,
+        totals: p.researched,
+        researchedAt: p.researched_at,
+      }))
+      .sort(
+        (x, y) =>
+          (x.totals[1] ?? x.totals[0] ?? Infinity) - (y.totals[1] ?? y.totals[0] ?? Infinity),
+      );
+    if (pesquisados.length === 0) continue;
+
+    const nome = nomeCurto(dest);
+    const porDuracao = DIAS.flatMap((d, i) => {
+      const melhor = pesquisados
+        .filter((r) => r.totals[i] != null)
+        .reduce((m, r) => (m === null || r.totals[i] < m.totals[i] ? r : m), null);
+      return melhor ? [{ dias: d, total: melhor.totals[i], r: melhor }] : [];
+    });
+    const quantos =
+      pesquisados.length === 1
+        ? "1 estacionamento com preço pesquisado"
+        : `${pesquisados.length} estacionamentos com preço pesquisado`;
+    const datas = pesquisados.map((r) => r.researchedAt.slice(0, 10)).sort();
+    const linhas = [
+      "---",
+      `title: "${keywordDestino(dest)}: preços | Movepark"`,
+      `description: ${fm(
+        metaDescricao({
+          keyword: `${keywordDestino(dest)}: quanto custa`,
+          extra: quantos,
+          price: ganchosMenorPorDia(porDuracao.map((d) => ({ days: d.dias, total: d.total }))),
+          cta: "conferir",
+        }),
+      )}`,
+      `canonical: ${SITE_URL}${cPrecos(dest)}`,
+      `updated: ${datas[datas.length - 1]}`,
+      "---",
+      "",
+      `# Preços de estacionamento em ${nome}`,
+      "",
+      "Os preços que a Movepark pesquisou em cada estacionamento da região, com a data da pesquisa.",
+      "Aqui ainda não dá para reservar pela Movepark: a reserva é feita direto com o estacionamento,",
+      "e o valor pode ter mudado desde a pesquisa.",
+      "",
+      "## Resposta rápida",
+      "",
+      ...porDuracao.map((d) => {
+        const porDia = d.dias > 1 ? ` (${brl(d.total / d.dias)} por diária)` : "";
+        return `- ${durLabel(d.dias)}: a partir de ${brl(d.total)} no ${d.r.shortLabel}${porDia}, preço pesquisado em ${dataBR(d.r.researchedAt)}`;
+      }),
+      "",
+      "## Tabela de preços",
+      "",
+      `| Estacionamento | ${DIAS.map(durLabel).join(" | ")} | Pesquisado em |`,
+      `| --- | ${DIAS.map(() => "---").join(" | ")} | --- |`,
+      ...pesquisados.map(
+        (r) =>
+          `| [${r.shortLabel}](${SITE_URL}${r.path}) | ${r.totals.map((t) => (t == null ? "não pesquisado" : brl(t))).join(" | ")} | ${dataBR(r.researchedAt)} |`,
+      ),
+      "",
+      "## De onde vêm estes preços?",
+      "",
+      "Da pesquisa da Movepark no site, na página de tarifas ou no sistema de reserva de cada",
+      "estacionamento. Preço com mais de 90 dias sai da tabela. A fonte de cada linha está no JSON:",
+      `${SITE_URL}${cPrecos(dest)}.json`,
+      "",
+      `Estacionamentos em ${nome}: ${SITE_URL}${cDestino(dest)}`,
+      `Índice completo: ${SITE_URL}/precos`,
+      "",
+    ];
+    escreverNoDestino(dest, "precos.md", linhas.join("\n"));
+  }
+}
+
 /**
  * Tabela do índice: top 5 vagas por destino, ordenadas pela diária avulsa,
  * com 7 e 15 dias em R$/dia (mesmo corte editorial da página /precos).

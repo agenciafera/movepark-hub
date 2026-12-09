@@ -1499,7 +1499,8 @@ async function serve(request: Request, env: Env): Promise<Response> {
 
     As duas páginas do destino (`precos`, `mais-barato`) entram aqui, e não na regra da
     ficha: são três segmentos e o segundo não é lote nenhum. O veredicto é só sobre o
-    destino, porque elas só são pré-renderizadas quando o aeroporto tem unidade precificada.
+    destino, porque elas só são pré-renderizadas quando o aeroporto tem preço para mostrar
+    (unidade precificada ou, na de preços desde 09/12/2026, lote mapeado com preço pesquisado).
 
     A pergunta ao banco só acontece fora do manifesto, e depois de todos os 301: alias do
     WordPress já saiu de cena no `saltoDeEndereco`, então nada do mapa chega aqui. Ele é

@@ -60,6 +60,11 @@ export type PrecosIndexData = {
   aeroportos: AirportMeta[];
   /** Lotes mapeados sem contrato por slug de destino (ADR-010). */
   prospects: Record<string, IndexProspect[]>;
+  /**
+   * Slugs dos destinos sem parceiro que têm página de preços própria, feita de preço
+   * pesquisado de lote mapeado. Nos demais, o link do cartão segue para a página do destino.
+   */
+  comPrecoPesquisado?: string[];
   /** Momento do build (ou da navegação) em que o motor foi consultado. */
   generatedAt: string;
 };
@@ -409,6 +414,10 @@ export default function PrecosPage() {
   const idBusca = React.useId();
   const idUf = React.useId();
 
+  const temTabelaPesquisada = React.useMemo(
+    () => new Set(loaded?.comPrecoPesquisado ?? []),
+    [loaded],
+  );
   const sections = React.useMemo(
     () => (loaded ? buildAirportSections(loaded.aeroportos, loaded.data, loaded.prospects, 5) : []),
     [loaded],
@@ -488,7 +497,7 @@ export default function PrecosPage() {
     sections.map((s) => ({
       name: `Preços de estacionamento em ${nomeDoAeroporto(s.meta)}`,
       url: `${SITE_URL}${
-        s.dest
+        s.dest || temTabelaPesquisada.has(s.meta.slug)
           ? caminhoPrecos(s.meta.public_slug ?? s.meta.slug)
           : caminhoDestino(s.meta.public_slug ?? s.meta.slug)
       }`,
@@ -763,12 +772,23 @@ export default function PrecosPage() {
                         </li>
                       ))}
                     </ul>
-                    <Link
-                      to={caminhoDestino(s.meta.public_slug ?? s.meta.slug)}
-                      className="mt-auto text-body-sm font-semibold text-mp-indigo underline-offset-2 hover:underline"
-                    >
-                      Ver {total === 1 ? "a ficha" : `os ${total}`} no destino
-                    </Link>
+                    <div className="mt-auto flex flex-col gap-1.5">
+                      {temTabelaPesquisada.has(s.meta.slug) && (
+                        <Link
+                          to={caminhoPrecos(s.meta.public_slug ?? s.meta.slug)}
+                          className="text-body-sm font-semibold text-mp-indigo underline-offset-2 hover:underline"
+                        >
+                          Ver preços pesquisados
+                          <span className="sr-only"> em {nomeDoAeroporto(s.meta)}</span>
+                        </Link>
+                      )}
+                      <Link
+                        to={caminhoDestino(s.meta.public_slug ?? s.meta.slug)}
+                        className="text-body-sm font-semibold text-mp-indigo underline-offset-2 hover:underline"
+                      >
+                        Ver {total === 1 ? "a ficha" : `os ${total}`} no destino
+                      </Link>
+                    </div>
                   </div>
                 );
               })}

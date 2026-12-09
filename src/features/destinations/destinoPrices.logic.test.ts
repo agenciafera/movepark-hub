@@ -11,6 +11,7 @@ import {
   longStayInsight,
   marketSuperlatives,
   menorDiariaLonga,
+  pesquisadoPorDuracao,
   pesquisadoRows,
   pesquisadoSummary,
   proximityRanking,
@@ -596,6 +597,31 @@ describe("preço pesquisado do lote mapeado", () => {
       label: "Central Park",
       researchedAt: "2026-08-29",
     });
+  });
+
+  it("resposta rápida da página de preços: o menor de cada duração, com quem pratica", () => {
+    const linhas = pesquisadoRows(
+      [
+        mapeado({ slug: "a", name: "Central Park", researched_weekly_brl: 140 }),
+        mapeado({
+          slug: "b",
+          name: "Estapar",
+          researched_daily_brl: 40,
+          researched_weekly_brl: 105,
+          researched_biweekly_brl: null,
+          researched_monthly_brl: null,
+        }),
+      ],
+      "d",
+    );
+    const r = pesquisadoPorDuracao(linhas);
+    expect(r.find((x) => x.days === 7)).toMatchObject({ total: 105, perDay: 15, label: "Estapar" });
+    expect(r.find((x) => x.days === 1)?.label).toBe("Central Park");
+    // Duração que ninguém publicou não vira linha com valor inventado.
+    const semMes = pesquisadoPorDuracao(
+      pesquisadoRows([mapeado({ researched_monthly_brl: null })], "d"),
+    );
+    expect(semMes.map((x) => x.days)).not.toContain(30);
   });
 
   it("não inventa resposta curta quando nenhum lote publicou diária avulsa", () => {

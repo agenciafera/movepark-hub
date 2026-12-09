@@ -309,9 +309,9 @@ Regras da linha pesquisada:
 O que mudou em volta:
 
 - **`destinations` passou a incluir praça sem parceiro** que tenha linha pesquisada, depois das
-  praças com reserva online. `online_booking` diz qual é qual, e nessas praças `prices_url`
-  aponta para a página do destino (a tabela em HTML `/estacionamentos/<destino>/precos` só
-  existe onde há parceiro). `destinations_without_online_booking` ficou só com quem não tem
+  praças com reserva online. `online_booking` diz qual é qual. `prices_url` aponta para
+  `/estacionamentos/<destino>/precos` nos dois casos, porque a tabela em HTML passou a existir
+  também onde não há parceiro (seção abaixo). `destinations_without_online_booking` ficou só com quem não tem
   linha nenhuma.
 - **`cheapest` continua só com parceiro** (o menor preço que dá para reservar). O menor da praça
   inteira está em `cheapest_market`, com `parceira` em cada entrada; empate fica com o parceiro,
@@ -329,8 +329,38 @@ O que mudou em volta:
   reprova campo antigo que suma ou troque de tipo, e exige que a linha de parceiro seja idêntica
   com ou sem pesquisa ao lado.
 
-Fora desta entrega: a tabela em HTML `/estacionamentos/<destino>/precos` para praça sem
-parceiro (hoje ela exige vaga vendável) e as linhas pesquisadas no gêmeo `precos.md`.
+### Página de preços em praça sem parceiro (09/12/2026)
+
+`/estacionamentos/<destino>/precos` deixou de exigir vaga vendável. Uma praça sem parceiro
+ganha a página quando tem pelo menos um lote mapeado com preço pesquisado dentro dos 90 dias.
+
+- **Quem decide quais praças têm página** é a RPC `prospect_researched_sources()`, que desde a
+  migration `20261211560000_fonte_do_preco_pesquisado_com_destino.sql` devolve também o destino
+  de cada linha. Uma chamada serve as três listas que precisam concordar:
+  `fetchAllPrecosPaths` (`routes.tsx`, páginas do build), `getPrecosRoutes` (`vite.config.ts`,
+  sitemap, com `lastmod` igual à pesquisa mais recente) e os links entre as páginas de preço.
+  No front ela chega por `fetchDestinosComPrecoPesquisado` (`features/price-index/api.ts`).
+- **O que a página mostra** (`PrecosSoPesquisados`, em `precos-destino.tsx`): resposta rápida
+  com o menor preço pesquisado por duração, quem pratica e a data
+  (`pesquisadoPorDuracao`, em `destinoPrices.logic.ts`), a tabela com a data em cada linha
+  (`TabelaPrecoPesquisado`, a mesma da página "mais barato") e "De onde vêm estes preços?".
+- **O que ela não tem, de propósito (ADR-009 e ADR-010):** botão de reserva, preço de balcão,
+  `Product`/`Offer` no JSON-LD e CTA de reserva na meta description (usa "Confira a tabela
+  atualizada"). O JSON-LD é só `BreadcrumbList` e `WebPage`, com `dateModified` igual à
+  pesquisa mais recente.
+- **Validade conferida duas vezes.** A RPC não entrega preço vencido, e a página passa de novo
+  por `pesquisadoRows` na renderização, porque o HTML é SSG. Se todos os preços venceram depois
+  do build, a página explica isso e sai com `noindex` até o próximo build tirá-la do ar.
+- **Praça com parceiro** ganhou a seção "Sem reserva online pela Movepark" abaixo da tabela de
+  parceiro, com os lotes mapeados que têm preço pesquisado. A resposta rápida continua só com
+  parceiro: duas respostas para a mesma pergunta seriam duas verdades.
+- **Índice `/precos`:** o cartão do aeroporto sem parceiro ganhou o link "Ver preços
+  pesquisados" quando a página existe (`comPrecoPesquisado` no loader), e o `ItemList` aponta
+  para ela.
+- **Gêmeo Markdown:** `precos.md` do destino sai com as mesmas linhas e datas, e remete ao
+  `precos.json` para a fonte de cada linha.
+- Testes: `precos-destino.test.tsx` (relógio parado), `destinoPrices.logic.test.ts`,
+  `price-index-json.test.mjs` e o caso 20 do pgTAP `prospect_preco_pesquisado.test.sql`.
 
 - **`price_updated_at` é o campo de desempate**, o que o Conteúdo 24 pede: a data da
   tabela *daquele parceiro*, por unidade, não uma data global do arquivo. O

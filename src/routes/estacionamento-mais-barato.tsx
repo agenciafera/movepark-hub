@@ -9,6 +9,7 @@ import {
   pesquisadoRows,
   type PesquisadoInput,
 } from "@/features/destinations/destinoPrices.logic";
+import { TabelaPrecoPesquisado } from "@/features/destinations/TabelaPrecoPesquisado";
 import {
   mesAnoAtual,
   respostaMaisBarato,
@@ -18,7 +19,7 @@ import {
 import { durationLabel } from "@/features/price-index/priceIndex.logic";
 import { buildMetaDescription, pickTitle, priceHook } from "@/lib/seo";
 import { ganchoPorDia } from "@/lib/menor-por-dia.mjs";
-import { formatBRL, formatDate } from "@/lib/format";
+import { formatBRL } from "@/lib/format";
 import { breadcrumbSchema, faqSchema, priceTableOffersSchema } from "@/lib/jsonld";
 import { serializarJsonLd } from "@/lib/jsonld-seguro";
 import { SITE_URL } from "@/lib/site";
@@ -263,51 +264,7 @@ export default function EstacionamentoMaisBaratoPage() {
               Preços que a Movepark conferiu em cada estacionamento, com a data da pesquisa. A
               reserva é com o próprio estacionamento, e o valor pode ter mudado desde então.
             </p>
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[560px] text-left text-body-sm">
-                <thead>
-                  <tr className="border-b border-hairline text-muted">
-                    <th className="py-2 pr-4 font-medium">Estacionamento</th>
-                    {DESTINO_DURATIONS.map((d) => (
-                      <th key={d} className="py-2 pr-4 font-medium">
-                        {durationLabel(d)}
-                      </th>
-                    ))}
-                    <th className="py-2 font-medium">Pesquisado em</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pesquisados.map((r) => (
-                    <tr key={r.key} className="border-b border-hairline-soft">
-                      <td className="py-2 pr-4 text-ink">
-                        {r.path ? (
-                          <Link
-                            to={r.path}
-                            className="font-medium text-mp-indigo underline-offset-2 hover:underline"
-                          >
-                            {r.shortLabel}
-                          </Link>
-                        ) : (
-                          r.shortLabel
-                        )}
-                      </td>
-                      {r.totals.map((t, i) => (
-                        <td key={DESTINO_DURATIONS[i]} className="py-2 pr-4 text-body">
-                          {t == null ? (
-                            <span className="text-muted">não pesquisado</span>
-                          ) : (
-                            formatBRL(t)
-                          )}
-                        </td>
-                      ))}
-                      <td className="py-2 text-muted">
-                        <time dateTime={r.researchedAt}>{formatDate(r.researchedAt)}</time>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <TabelaPrecoPesquisado rows={pesquisados} days={DESTINO_DURATIONS} />
           </section>
         )}
 

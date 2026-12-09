@@ -339,20 +339,47 @@ async function getBlogRoutes(sb: SupabaseClient | null): Promise<RotaComData[]> 
  */
 async function getPrecosRoutes(
   sb: SupabaseClient | null,
-): Promise<{ route: string; slug: string }[]> {
+): Promise<{ route: string; slug: string; lastmod?: string }[]> {
   if (!sb) return [];
 
-  const { data } = await sb.rpc("destination_price_index");
+  const [{ data }, { data: pesquisa }] = await Promise.all([
+    sb.rpc("destination_price_index"),
+    sb.rpc("prospect_researched_sources"),
+  ]);
 
   // deno-lint-ignore no-explicit-any
   const destinos = ((data as any)?.destinations ?? []) as {
     slug: string;
     public_slug: string | null;
   }[];
-  return destinos.map((d) => ({
+  const rotas: { route: string; slug: string; lastmod?: string }[] = destinos.map((d) => ({
     route: `/estacionamentos/${d.public_slug ?? d.slug}/precos`,
     slug: d.slug,
   }));
+
+  // Praça sem parceiro com preço pesquisado de lote mapeado também tem página de preços
+  // (mesma regra do `fetchAllPrecosPaths`, em routes.tsx). A data dela é a da pesquisa mais
+  // recente, que é o que a página mostra no cabeçalho.
+  const comParceiro = new Set(destinos.map((d) => d.slug));
+  const soPesquisa = new Map<string, { publicSlug: string; lastmod: string }>();
+  for (const r of (pesquisa ?? []) as {
+    destination_slug: string;
+    destination_public_slug: string | null;
+    researched_at: string;
+  }[]) {
+    if (comParceiro.has(r.destination_slug) || !r.destination_public_slug) continue;
+    const atual = soPesquisa.get(r.destination_slug);
+    if (!atual || r.researched_at > atual.lastmod) {
+      soPesquisa.set(r.destination_slug, {
+        publicSlug: r.destination_public_slug,
+        lastmod: r.researched_at,
+      });
+    }
+  }
+  for (const [slug, d] of soPesquisa) {
+    rotas.push({ route: `/estacionamentos/${d.publicSlug}/precos`, slug, lastmod: d.lastmod });
+  }
+  return rotas;
 }
 
 /**
@@ -427,7 +454,7 @@ export default defineConfig(async ({ mode }) => {
 
   const precosComData: RotaComData[] = precosRoutes.map((p) => ({
     route: p.route,
-    lastmod: dataDePreco(p.slug),
+    lastmod: p.lastmod ?? dataDePreco(p.slug),
   }));
   const maisBaratoComData: RotaComData[] = maisBaratoRoutes.map((p) => ({
     route: p.route,

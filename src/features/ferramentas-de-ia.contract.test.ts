@@ -168,6 +168,7 @@ const SO_NA_TELA: string[] = [
   "rpc:payout_statement", // payouts
   "rpc:pricing_schedule_cancel", // parking-types
   "rpc:pricing_schedule_create", // parking-types
+  "rpc:prospect_researched_sources", // price-index. 09/12/2026: leitura pública do build (quais praças têm preço pesquisado), irmã de destination_prospect_cards; o agente lê o mesmo dado em /precos.json
   "rpc:public_coupon_offers", // customer-coupons
   "rpc:publish_legal_document", // legal
   "rpc:redeem_referral_code", // growth

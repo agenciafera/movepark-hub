@@ -208,6 +208,45 @@ export function pesquisadoSummary(
   return melhor;
 }
 
+/** O menor preço pesquisado de uma duração, com quem pratica e quando foi conferido. */
+export type PesquisadoPorDuracao = {
+  days: number;
+  total: number;
+  perDay: number;
+  label: string;
+  researchedAt: string;
+};
+
+/**
+ * O menor preço pesquisado em cada duração, para a resposta rápida da página de preços de
+ * uma praça sem parceiro. Duração que ninguém publica fica fora; no empate vale a ordem das
+ * linhas, que já vêm da mais barata para a mais cara.
+ */
+export function pesquisadoPorDuracao(
+  rows: PesquisadoRow[],
+  days: number[] = DESTINO_DURATIONS,
+): PesquisadoPorDuracao[] {
+  const out: PesquisadoPorDuracao[] = [];
+  days.forEach((d, i) => {
+    let melhor: PesquisadoPorDuracao | null = null;
+    for (const r of rows) {
+      const t = r.totals[i];
+      if (t == null) continue;
+      if (melhor === null || t < melhor.total) {
+        melhor = {
+          days: d,
+          total: t,
+          perDay: Math.round((t / d) * 100) / 100,
+          label: r.shortLabel,
+          researchedAt: r.researchedAt,
+        };
+      }
+    }
+    if (melhor) out.push(melhor);
+  });
+  return out;
+}
+
 /**
  * A maior queda de preço por diária entre as vagas do destino.
  *
