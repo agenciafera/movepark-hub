@@ -161,6 +161,70 @@ export function corridaDeDistancias(texto, desde) {
   return corrida;
 }
 
+/** A linha inteira em que `pos` está, com onde ela começa e termina. */
+function linhaEm(texto, pos) {
+  const inicio = texto.lastIndexOf("\n", pos - 1) + 1;
+  const quebra = texto.indexOf("\n", pos);
+  const fim = quebra === -1 ? texto.length : quebra;
+  return { inicio, fim, linha: texto.slice(inicio, fim) };
+}
+
+const LINHA_DE_TABELA = /^\s*\|/;
+const SEPARADOR_DE_TABELA = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
+
+/** As células de uma linha de tabela Markdown, sem os pipes das pontas. */
+function celulas(linha) {
+  return linha.trim().replace(/^\|/, "").replace(/\|$/, "").split("|");
+}
+
+/** A primeira distância de uma célula, ignorando preço. */
+function distanciaDaCelula(celula) {
+  for (const m of celula.matchAll(TOKEN)) {
+    const antes = celula.slice(Math.max(0, m.index - 14), m.index);
+    if (PRECO.test(antes)) continue;
+    const metros = paraMetros(m[1], m[2]);
+    if (metros == null) continue;
+    return { metros, trecho: `${m[1]} ${m[2]}`, limite: TETO.test(antes) };
+  }
+  return null;
+}
+
+/**
+ * As distâncias que uma tabela Markdown atribui à unidade cujo nome está em `de`.
+ *
+ * Devolve `null` quando o nome não está numa linha de tabela (a prosa segue o caminho
+ * de sempre). Nome no CABEÇALHO (a linha seguinte é o separador `| --- |`): a unidade é
+ * uma coluna, e toda célula de distância daquela coluna é conferida. Nome numa linha do
+ * CORPO: a unidade é a linha, e vale a primeira distância das células à direita dele.
+ * Nos dois casos nada sai da tabela, então o número de outra coluna ou de outra linha
+ * nunca é atribuído a esta unidade.
+ */
+export function distanciasEmTabela(texto, de, nome) {
+  const { fim, linha } = linhaEm(texto, de);
+  if (!LINHA_DE_TABELA.test(linha)) return null;
+  const cels = celulas(linha);
+  const coluna = cels.findIndex((c) => c.toLowerCase().includes(nome));
+  if (coluna === -1) return [];
+
+  const linhas = texto.slice(fim + 1).split("\n");
+  if (linhas.length > 0 && SEPARADOR_DE_TABELA.test(linhas[0])) {
+    const achados = [];
+    for (const l of linhas.slice(1)) {
+      if (!LINHA_DE_TABELA.test(l)) break;
+      const celula = celulas(l)[coluna];
+      const achado = celula == null ? null : distanciaDaCelula(celula);
+      if (achado) achados.push(achado);
+    }
+    return achados;
+  }
+
+  for (const celula of cels.slice(coluna + 1)) {
+    const achado = distanciaDaCelula(celula);
+    if (achado) return [achado];
+  }
+  return [];
+}
+
 /**
  * As distâncias afirmadas sobre uma unidade dentro de um texto.
  *
@@ -191,6 +255,15 @@ export function distanciasAfirmadas(texto, nomeUnidade, nomesConhecidos = []) {
   const nome = nomeUnidade.toLowerCase();
   let de = alvo.indexOf(nome);
   while (de !== -1) {
+    // Nome dentro de tabela Markdown: quem diz de quem é o número é a coluna, não a
+    // proximidade. A janela de prosa lia o cabeçalho "| Aerovalet | Plenty Park |" e
+    // dava à Plenty Park o 738 m da coluna da Aerovalet (CI vermelho em 09/12/2026).
+    const tabela = distanciasEmTabela(texto, de, nome);
+    if (tabela) {
+      achados.push(...tabela);
+      de = alvo.indexOf(nome, de + 1);
+      continue;
+    }
     // O português atribui distância dos dois lados do nome: "a Aerovalet a 738 m" e
     // "738 m na Aerovalet". Quando o número vem colado ANTES, é dele que a frase fala,
     // e olhar só para a frente pegaria o número da unidade seguinte da lista.

@@ -37,16 +37,23 @@ update public.booking set customer_phone = '(41) 98814-9449' where id = current_
 update public.support_ticket set thread_id = 'movepark-hub:whatsapp:teste-ch' where id = current_setting('test.ticket')::uuid;
 
 -- ── reservas do telefone ─────────────────────────────────────────────────────
+-- inbox_bookings_for_phone saiu em 20261211360000; quem acha as reservas do telefone da
+-- conversa agora é inbox_thread_customer, que devolve {vinculos, reservas}.
 select ok(
-  exists (select 1 from jsonb_array_elements(public.inbox_bookings_for_phone('5541988149449')) e
+  exists (select 1 from jsonb_array_elements(
+             public.inbox_thread_customer('movepark-hub:whatsapp:teste-ch', '5541988149449') -> 'reservas') e
            where e ->> 'code' = (select code from public.booking where id = current_setting('test.bk')::uuid)),
   'o telefone da conversa (com DDI) acha a reserva gravada com máscara');
 select is(
-  (select (e ->> 'open_tickets')::int from jsonb_array_elements(public.inbox_bookings_for_phone('5541988149449')) e
+  (select (e ->> 'open_tickets')::int
+     from jsonb_array_elements(
+            public.inbox_thread_customer('movepark-hub:whatsapp:teste-ch', '5541988149449') -> 'reservas') e
     where e ->> 'code' = (select code from public.booking where id = current_setting('test.bk')::uuid)),
   1, 'a reserva diz quantos chamados estão abertos');
-select is(public.inbox_bookings_for_phone('123'), '[]'::jsonb, 'telefone curto não casa nada');
-select is(public.inbox_bookings_for_phone(null), '[]'::jsonb, 'sem telefone, lista vazia');
+select is(public.inbox_thread_customer('movepark-hub:whatsapp:sem-vinculo', '123') -> 'reservas', '[]'::jsonb,
+  'telefone curto não casa nada');
+select is(public.inbox_thread_customer('movepark-hub:whatsapp:sem-vinculo', null) -> 'reservas', '[]'::jsonb,
+  'sem telefone, lista vazia');
 
 -- ── devolver encerra o chamado ───────────────────────────────────────────────
 select is(public.support_ticket_close_by_thread('movepark-hub:whatsapp:teste-ch', current_setting('test.adm')::uuid), 1,
@@ -58,7 +65,7 @@ select is((select closed_by from public.support_ticket where id = current_settin
 
 -- ── só a Edge chama ─────────────────────────────────────────────────────────
 set local role authenticated;
-select throws_ok($$ select public.inbox_bookings_for_phone('5541988149449') $$, '42501', null,
+select throws_ok($$ select public.inbox_thread_customer('movepark-hub:whatsapp:teste-ch', '5541988149449') $$, '42501', null,
   'cliente logado não lista reservas de telefone');
 reset role;
 

@@ -1,5 +1,7 @@
--- pgTAP: consentimento de oferta vindo da caixa do checkout e do switch da conta.
--- Migration 20261210230000_marketing_opt_in. Spec: docs/specs/marketing-automation.md § 1.5.
+-- pgTAP: consentimento de oferta vindo do aviso do checkout e do switch da conta.
+-- Migrations 20261210230000_marketing_opt_in e 20261211220000_marketing_consentimento_padrao
+-- (regra de 03/12/2026: o contato novo nasce aceito, informado por uma linha no checkout, e o
+-- botão da conta nasce ligado). Spec: docs/specs/marketing-automation.md § 1.5.
 --   node scripts/pgtap-vivo.mjs supabase/tests/marketing_opt_in.test.sql
 
 begin;
@@ -28,12 +30,12 @@ begin
   perform set_config('test.outro', outro::text, false);
 end $$;
 
--- ── 1. Contato novo nasce sem consentimento ─────────────────────────────────
+-- ── 1. Contato novo nasce aceito (regra de 03/12/2026) ──────────────────────
 insert into public.marketing_contact (contact_key, marketing_email) values ('optin-novo@ex.com', 'optin-novo@ex.com');
-select is((select email_consent from public.marketing_contact where contact_key = 'optin-novo@ex.com'), false,
-  'contato novo nasce sem consentimento de e-mail');
+select is((select email_consent from public.marketing_contact where contact_key = 'optin-novo@ex.com'), true,
+  'contato novo nasce com consentimento de e-mail, pelo aviso do checkout');
 
--- ── 2. Caixa do checkout ─────────────────────────────────────────────────────
+-- ── 2. Aviso do checkout ─────────────────────────────────────────────────────
 set local role authenticated;
 select set_config('request.jwt.claims',
   json_build_object('sub', current_setting('test.cli'), 'role', 'authenticated')::text, true);
@@ -44,14 +46,16 @@ select throws_ok($$ select public.marketing_registrar_opt_in('MP-OPTIN-2') $$, '
 reset role;
 
 select is((select email_consent from public.marketing_contact where contact_key = 'optin-cli@ex.com'), true,
-  'a caixa liga o e-mail');
+  'o checkout liga o e-mail');
 select is((select whatsapp_consent from public.marketing_contact where contact_key = 'optin-cli@ex.com'), true,
-  'a caixa liga o WhatsApp de quem informou telefone');
-select is((select consent_source from public.marketing_contact where contact_key = 'optin-cli@ex.com'), 'checkout',
+  'o checkout liga o WhatsApp de quem informou telefone');
+select is((select consent_source from public.marketing_contact where contact_key = 'optin-cli@ex.com'),
+  'aviso no checkout (regra de 03/12/2026)',
   'a origem fica registrada');
-select is((select (preferences -> 'notifications' ->> 'email_offers')::boolean from public.profiles
-           where id = current_setting('test.cli')::uuid), true,
-  'a conta passa a mostrar Ofertas e promoções ligado');
+-- O botão "Ofertas e promoções" lê a preferência com padrão ligado: sem nada gravado, aparece ligado.
+select is((select coalesce((preferences -> 'notifications' ->> 'email_offers')::boolean, true)
+             from public.profiles where id = current_setting('test.cli')::uuid), true,
+  'a conta mostra Ofertas e promoções ligado');
 
 -- ── 3. Switch da conta ───────────────────────────────────────────────────────
 update public.profiles
@@ -66,9 +70,9 @@ update public.profiles
    set preferences = coalesce(preferences, '{}'::jsonb)
                      || jsonb_build_object('notifications',
                           coalesce(preferences -> 'notifications', '{}'::jsonb) || '{"email_offers": true}'::jsonb)
- where id = current_setting('test.outro')::uuid;
-select is((select consent_source from public.marketing_contact where contact_key = 'optin-outro@ex.com'), 'conta',
-  'ligar na conta cria o consentimento com a origem conta');
+ where id = current_setting('test.cli')::uuid;
+select is((select consent_source from public.marketing_contact where contact_key = 'optin-cli@ex.com'), 'conta',
+  'religar na conta devolve o consentimento com a origem conta');
 
 select * from finish();
 rollback;

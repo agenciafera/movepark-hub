@@ -1,6 +1,6 @@
 # Canais de aquisição no dashboard do Manager
 
-> **Status:** implementado em 08/12/2026 (migration `20261211440000_canal_de_aquisicao.sql`).
+> **Status:** implementado em 08/12/2026 (migration `20261211440100_canal_de_aquisicao.sql`).
 > **Origem:** atividade [Dashboard unificado: ocupação, ROI e dados de mercado](https://app.clickup.com/3010186/t/17tn9ea5f8u),
 > reduzida por decisão do Kallef em 08/12/2026 a **uma pergunta**: de onde vêm as vendas, por canal,
 > na visão da rede e na visão de uma unidade. ROI, ocupação de mercado e dado externo ficaram fora.

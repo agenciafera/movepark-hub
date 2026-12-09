@@ -99,9 +99,16 @@ select set_eq(
     -- Mesma categoria de borda: o Cloudflare Worker consulta pela anon key, em src/worker.ts, para
     -- resolver a URL legada do WordPress antes de a página existir. Definer porque a RLS não cobre
     -- o mapa de redirecionamento, e o que ela devolve é só o destino público da URL pedida.
-    'url_legacy_map'
+    'url_legacy_map',
+    -- 07/12/2026 (20261211310000): clique e abertura de campanha. O link curto e o pixel abrem
+    -- sem login, e quem chama é o Cloudflare Worker pela anon key (src/worker.ts). Recebem só o
+    -- código de 10 caracteres, recusam formato estranho antes de consultar e devolvem só a URL
+    -- gravada (ou um booleano): não há redirecionamento para URL vinda da requisição. A tabela
+    -- marketing_link não abre escrita a ninguém além delas.
+    'marketing_link_click',
+    'marketing_message_open'
   ],
-  'as SECURITY DEFINER alcançáveis por anon são exatamente estas 24'
+  'as SECURITY DEFINER alcançáveis por anon são exatamente estas 26'
 );
 
 -- ── nenhuma rotina de cron é chamável pela anon key ──────────────────────────

@@ -57,9 +57,14 @@ select set_eq(
     'payment_charge_lock',   -- trava de cobrança por reserva (MP-07DAE9); só Edge de cobrança
     'operator_assist_session', -- sessão da Mia do operador (hash do token); só Edge, o front nunca lê
     'operator_knowledge_chunk', -- base da Mia do operador; leitura só pela RPC de busca, via Edge
-    'marketing_assist_session' -- token mpm_ do assistente da Automação (26/11/2026); só a Edge marketing-assistant e o resolve do MCP
+    'marketing_assist_session', -- token mpm_ do assistente da Automação (26/11/2026); só a Edge marketing-assistant e o resolve do MCP
+    'inbox_thread_link',     -- cliente ligado à conversa (07/12/2026); só as Edges mia-inbox e support-handoff
+    'inbox_note',            -- nota interna da equipe na conversa (08/12/2026); só a Edge mia-inbox
+    'team_assist_session',   -- token mpt_ do copiloto da equipe (08/12/2026); só a Edge e o team_assist_resolve
+    'team_assistant_message', -- conversa do copiloto da equipe; só Edge
+    'team_assistant_action'  -- ação proposta pelo copiloto, confirmada na tela; só Edge
   ],
-  'as tabelas fail-closed são exatamente estas dezesseis'
+  'as tabelas fail-closed são exatamente estas vinte e uma'
 );
 
 -- ── nenhuma escrita passa com predicado trivial ──────────────────────────────

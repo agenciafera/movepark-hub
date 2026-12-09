@@ -4,8 +4,9 @@
 -- Spec: reservas-wl-no-hub.md § 9 e reservas-unificadas-hub-wl.md § 3.
 --
 -- O que este arquivo protege:
---   1. o escopo wl-bookings:read existe, é de empresa, não vai para chave de API, e os quatro
---      papéis o recebem (o Financeiro vê reserva sem operar);
+--   1. o escopo wl-bookings:read existe, é de empresa, não vai para chave de API, e os cinco
+--      papéis o recebem (o Financeiro vê reserva sem operar; a Operação com valores, de
+--      03/12/2026, herda o pacote da Operação);
 --   2. o membro só vê as reservas do site da PRÓPRIA empresa;
 --   3. quem não é membro não vê nada, e a anon key nem executa;
 --   4. os filtros da tela (status, busca por número ou placa, período) e o recorte por empresa
@@ -75,7 +76,7 @@ select ok(
   'wl-bookings:read é escopo de empresa e não vai para chave de API');
 select is(
   (select count(distinct role)::int from public.company_role_scope where scope = 'wl-bookings:read'),
-  4, 'os quatro papéis veem as reservas do site');
+  5, 'os cinco papéis veem as reservas do site');
 
 -- ── 2. o membro vê só a própria empresa ──────────────────────────────────────
 set local role authenticated;

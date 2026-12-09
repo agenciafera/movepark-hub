@@ -20,6 +20,9 @@ declare
   u1 uuid := gen_random_uuid(); u2 uuid := gen_random_uuid();
   u3 uuid := gen_random_uuid(); u4 uuid := gen_random_uuid();
   v_lpt uuid; a jsonb; b jsonb; c jsonb; d jsonb;
+  -- Datas relativas: a fixture cravava dezembro de 2026, e create_booking_atomic recusa check-in
+  -- no passado, então o arquivo inteiro quebrou quando o calendário passou dela.
+  d0 timestamptz := (current_date + 60)::timestamp + interval '12 hours';
 begin
   insert into auth.users(id, instance_id, aud, role, email, created_at, updated_at) values
     (u1,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','exp1@ex.com',now(),now()),
@@ -32,10 +35,10 @@ begin
   select id into v_lpt from public.location_parking_type where capacity > 0 and is_active limit 1;
   update public.location_parking_type set capacity = 5 where id = v_lpt;
 
-  a := public.create_booking_atomic(u1, v_lpt, '2026-12-01T12:00:00Z', '2026-12-02T12:00:00Z');
-  b := public.create_booking_atomic(u2, v_lpt, '2026-12-05T12:00:00Z', '2026-12-06T12:00:00Z');
-  c := public.create_booking_atomic(u3, v_lpt, '2026-12-10T12:00:00Z', '2026-12-11T12:00:00Z');
-  d := public.create_booking_atomic(u4, v_lpt, '2026-12-15T12:00:00Z', '2026-12-16T12:00:00Z');
+  a := public.create_booking_atomic(u1, v_lpt, d0, d0 + interval '1 day');
+  b := public.create_booking_atomic(u2, v_lpt, d0 + interval '4 days', d0 + interval '5 days');
+  c := public.create_booking_atomic(u3, v_lpt, d0 + interval '9 days', d0 + interval '10 days');
+  d := public.create_booking_atomic(u4, v_lpt, d0 + interval '14 days', d0 + interval '15 days');
 
   -- A (cron, abandonada) e B (cron, mas PAGA): expires_at no passado para o cron enxergar as duas.
   update public.booking set expires_at = now() - interval '1 hour'
@@ -48,6 +51,9 @@ begin
     values ((d ->> 'booking_id')::uuid, 'mock', 100, 'paid', now());
 
   perform set_config('test.lpt', v_lpt::text, false);
+  perform set_config('test.dia_a', ((d0 at time zone 'America/Sao_Paulo')::date)::text, false);
+  perform set_config('test.dia_b', (((d0 + interval '4 days') at time zone 'America/Sao_Paulo')::date)::text, false);
+  perform set_config('test.dia_c', (((d0 + interval '9 days') at time zone 'America/Sao_Paulo')::date)::text, false);
   perform set_config('test.a', (a ->> 'booking_id'), false);
   perform set_config('test.b', (b ->> 'booking_id'), false);
   perform set_config('test.c', (c ->> 'booking_id'), false);
@@ -65,7 +71,7 @@ select is(
 
 select is(
   coalesce((select booked_count from public.location_parking_availability
-   where location_parking_type_id = current_setting('test.lpt')::uuid and date = '2026-12-01'), 0),
+   where location_parking_type_id = current_setting('test.lpt')::uuid and date = current_setting('test.dia_a')::date), 0),
   0, 'expirar A liberou a capacidade da data dela');
 
 -- ── cron NÃO expira pending que já foi pago (janela pré-confirmação) ─────────
@@ -75,7 +81,7 @@ select is(
 
 select is(
   coalesce((select booked_count from public.location_parking_availability
-   where location_parking_type_id = current_setting('test.lpt')::uuid and date = '2026-12-05'), 0),
+   where location_parking_type_id = current_setting('test.lpt')::uuid and date = current_setting('test.dia_b')::date), 0),
   1, 'B paga mantém a capacidade reservada');
 
 -- ── cancel de pending não paga → expired ────────────────────────────────────
@@ -89,7 +95,7 @@ select is(
 
 select is(
   coalesce((select booked_count from public.location_parking_availability
-   where location_parking_type_id = current_setting('test.lpt')::uuid and date = '2026-12-10'), 0),
+   where location_parking_type_id = current_setting('test.lpt')::uuid and date = current_setting('test.dia_c')::date), 0),
   0, 'cancelar C liberou a capacidade');
 
 -- ── cancel de reserva PAGA → cancelled (cancelamento real) ──────────────────

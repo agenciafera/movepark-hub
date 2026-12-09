@@ -14,6 +14,13 @@ do $$
 declare
   n int;
 begin
+  -- Guarda de replay: num banco sem o acervo (db start/reset do CI) não há texto a revisar.
+  -- Entrou depois de aplicada no vivo (09/12/2026), onde não muda nada: lá a FAQ existe.
+  if not exists (select 1 from public.faq where id = '8bd38575-2707-4edc-8360-45d05fb239d9') then
+    raise notice 'faq gru menor por dia: banco sem o acervo, nada a revisar';
+    return;
+  end if;
+
   -- pt: "Qual o estacionamento mais barato perto do Aeroporto de Guarulhos?"
   update public.faq
      set answer = replace(

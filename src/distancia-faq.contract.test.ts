@@ -119,6 +119,52 @@ describe("distanciasAfirmadas", () => {
   });
 });
 
+describe("distanciasAfirmadas em tabela Markdown", () => {
+  // A FAQ "Qual o melhor estacionamento do Aeroporto de Congonhas?" (09/12/2026). Lida
+  // como prosa, a janela depois de "Plenty Park" no cabeçalho alcançava o 738 m da
+  // coluna da Aerovalet, e o CI ficou vermelho com o texto certo.
+  const tabela = (aerovalet: string, plenty: string) =>
+    "## Como escolher\n\n" +
+    "| Critério | Aerovalet | Plenty Park |\n" +
+    "| --- | --- | --- |\n" +
+    `| Distância até o aeroporto | ${aerovalet} | ${plenty} |\n` +
+    "| 1 diária | R$ 43,98 | não aceita |\n" +
+    "| 3 diárias | R$ 131,94 | R$ 95,70 |\n\n" +
+    "Preços consultados em 09/12/2026.";
+  const nomes = ["Aerovalet", "Plenty Park"];
+
+  it("atribui a distância pela coluna do cabeçalho", () => {
+    const t = tabela("738 m", "863 m");
+    expect(distanciasAfirmadas(t, "Aerovalet", nomes)).toEqual([
+      { metros: 738, trecho: "738 m", limite: false },
+    ]);
+    expect(distanciasAfirmadas(t, "Plenty Park", nomes)).toEqual([
+      { metros: 863, trecho: "863 m", limite: false },
+    ]);
+  });
+
+  it("continua reprovando a coluna com número errado", () => {
+    // Negativo: ler por coluna não pode virar passe livre para a tabela.
+    const t = tabela("738 m", "280 m");
+    const [achado] = distanciasAfirmadas(t, "Plenty Park", nomes);
+    expect(achado.metros).toBe(280);
+    expect(divergente(achado.metros, 863)).toBe(true);
+  });
+
+  it("lê a tabela em que cada unidade é uma linha", () => {
+    const t =
+      "| Unidade | Distância | Diária |\n| --- | --- | --- |\n" +
+      "| Aerovalet | 738 m | R$ 43,98 |\n| Plenty Park | 863 m | R$ 31,90 |";
+    expect(distanciasAfirmadas(t, "Aerovalet", nomes)[0].metros).toBe(738);
+    expect(distanciasAfirmadas(t, "Plenty Park", nomes)[0].metros).toBe(863);
+  });
+
+  it("célula de preço não vira distância", () => {
+    const t = "| Critério | Aerovalet |\n| --- | --- |\n| 1 diária | R$ 43,98 |";
+    expect(distanciasAfirmadas(t, "Aerovalet", nomes)).toEqual([]);
+  });
+});
+
 describe("divergente", () => {
   it("aceita arredondamento do texto", () => {
     // "1,4 km" para 1.441 m medidos é a forma normal de escrever.
