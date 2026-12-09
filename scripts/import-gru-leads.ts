@@ -30,18 +30,90 @@ const CSV_PATH_ARG = process.argv[2];
 const DEFAULT_CSV_PATH = resolve(process.cwd(), "scripts", "data", "gru_leads_b2b.csv");
 
 /**
- * Parser simples de CSV que respeita campos entre aspas.
- * Suficiente para o CSV fixo de leads.
+ * Parser robusto de CSV que respeita campos entre aspas, incluindo quebras de linha.
+ * Processa o conteúdo caractere a caractere mantendo estado de aspas.
  */
 function parseCSV(content: string): Array<Record<string, string>> {
-  const lines = content.split("\n").filter((line) => line.trim());
-  if (lines.length < 2) return [];
+  const rows: string[][] = [];
+  const fields: string[] = [];
+  let currentField = "";
+  let inQuotes = false;
+  let i = 0;
 
-  const headers = parseLine(lines[0]);
+  while (i < content.length) {
+    const char = content[i];
+    const next = content[i + 1];
+
+    if (char === '"') {
+      if (inQuotes && next === '"') {
+        // Aspas escapadas: "" dentro de campo vira uma aspa literal
+        currentField += '"';
+        i += 2;
+        continue;
+      } else {
+        // Toggle estado de aspas
+        inQuotes = !inQuotes;
+        i++;
+        continue;
+      }
+    }
+
+    if (!inQuotes) {
+      // Fora de aspas: vírgula separa campos, quebra de linha separa registros
+      if (char === ",") {
+        fields.push(currentField.trim());
+        currentField = "";
+        i++;
+        continue;
+      }
+
+      if (char === "\n" || (char === "\r" && next === "\n")) {
+        // Fim de linha: salva campo atual e fecha o registro
+        fields.push(currentField.trim());
+        if (fields.length > 0 && fields.some((f) => f !== "")) {
+          rows.push([...fields]);
+        }
+        fields.length = 0;
+        currentField = "";
+        i += char === "\r" ? 2 : 1;
+        continue;
+      }
+
+      if (char === "\r") {
+        // CR sozinho (sem LF) também é quebra de linha
+        fields.push(currentField.trim());
+        if (fields.length > 0 && fields.some((f) => f !== "")) {
+          rows.push([...fields]);
+        }
+        fields.length = 0;
+        currentField = "";
+        i++;
+        continue;
+      }
+    }
+
+    // Dentro de aspas ou caractere comum: acumula
+    currentField += char;
+    i++;
+  }
+
+  // Último campo/registro se houver
+  if (currentField || fields.length > 0) {
+    fields.push(currentField.trim());
+    if (fields.length > 0 && fields.some((f) => f !== "")) {
+      rows.push([...fields]);
+    }
+  }
+
+  if (rows.length < 2) return [];
+
+  // Primeira linha é o cabeçalho
+  const headers = rows[0];
   const records: Array<Record<string, string>> = [];
 
-  for (let i = 1; i < lines.length; i++) {
-    const values = parseLine(lines[i]);
+  // Demais linhas são dados
+  for (let r = 1; r < rows.length; r++) {
+    const values = rows[r];
     if (values.length === headers.length) {
       const record: Record<string, string> = {};
       for (let j = 0; j < headers.length; j++) {
@@ -52,42 +124,6 @@ function parseCSV(content: string): Array<Record<string, string>> {
   }
 
   return records;
-}
-
-/**
- * Faz parse de uma linha CSV respeitando aspas.
- */
-function parseLine(line: string): string[] {
-  const result: string[] = [];
-  let current = "";
-  let inQuotes = false;
-
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
-    const next = line[i + 1];
-
-    if (char === '"') {
-      if (inQuotes && next === '"') {
-        // Aspas escapadas ""
-        current += '"';
-        i++;
-      } else {
-        // Toggle aspas
-        inQuotes = !inQuotes;
-      }
-    } else if (char === "," && !inQuotes) {
-      // Fim do campo
-      result.push(current.trim());
-      current = "";
-    } else {
-      current += char;
-    }
-  }
-
-  // Último campo
-  result.push(current.trim());
-
-  return result;
 }
 
 function parseBoolean(value: string | undefined): boolean | null {
@@ -107,21 +143,33 @@ function parseDate(value: string | undefined): string | null {
 
 async function main() {
   const csvPath = CSV_PATH_ARG || DEFAULT_CSV_PATH;
+  const isDryRun = process.argv.includes("--dry-run");
 
   if (!existsSync(csvPath)) {
     console.error(`❌ Arquivo CSV não encontrado: ${csvPath}`);
-    console.error("\nUso: bun run scripts/import-gru-leads.ts [caminho-do-csv]");
+    console.error("\nUso: bun run scripts/import-gru-leads.ts [caminho-do-csv] [--dry-run]");
     console.error(`Padrão: ${DEFAULT_CSV_PATH}`);
     process.exit(1);
   }
 
   console.log("📋 Importando leads B2B do GRU...");
-  console.log(`📄 Arquivo: ${csvPath}\n`);
+  console.log(`📄 Arquivo: ${csvPath}`);
+  if (isDryRun) console.log("🔍 Modo dry-run (sem gravar no banco)\n");
+  else console.log();
 
   const csvContent = readFileSync(csvPath, "utf-8");
   const records = parseCSV(csvContent);
 
   console.log(`📊 ${records.length} leads encontrados no CSV\n`);
+
+  if (isDryRun) {
+    console.log("CNPJs encontrados:");
+    records.forEach((r, i) => {
+      console.log(`  ${i + 1}. ${r.cnpj} - ${r.nome_fantasia}`);
+    });
+    console.log("\n✅ Validação concluída (nada foi gravado)");
+    return;
+  }
 
   // Transforma em formato da RPC
   const leads = records.map((row: any) => ({
