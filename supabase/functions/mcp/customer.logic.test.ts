@@ -17,6 +17,7 @@ import {
   otpSendErrorMessage,
   otpVerifyParams,
   verifyLoginOtp,
+  UNIDADE_DA_RESERVA,
 } from "./customer.logic.ts";
 
 Deno.test("isOtpChannel: só whatsapp e email", () => {
@@ -429,4 +430,17 @@ Deno.test("otpSendErrorMessage: o 429 do GoTrue vira espera de 1 minuto em portu
     "Um código foi enviado há pouco. Espere 1 minuto para pedir outro.",
   );
   assertEquals(otpSendErrorMessage({ message: "boom" }), "boom");
+});
+
+// Regressão de 09/12/2026 (MP-B44C52): com só name/slug, as três unidades de Guarulhos
+// saíam iguais e a Mia passou o endereço da Aeropark para uma reserva da Pare Seguro.
+Deno.test("UNIDADE_DA_RESERVA: a reserva diz qual é a unidade, não só o aeroporto", () => {
+  for (const campo of ["id", "public_name", "address", "google_maps_url", "company:company_id(name"]) {
+    assertEquals(UNIDADE_DA_RESERVA.includes(campo), true, `falta ${campo}`);
+  }
+});
+
+Deno.test("get_booking: a descrição manda usar a unidade da própria reserva", () => {
+  const t = CUSTOMER_TXN_TOOLS.find((x) => x.name === "get_booking")!;
+  assertEquals(/location\.id/.test(t.description), true);
 });

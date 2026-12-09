@@ -348,13 +348,13 @@ export const CUSTOMER_TXN_TOOLS: ToolDef[] = [
   {
     name: "list_my_bookings",
     description:
-      "Lista as reservas do usuário logado, cada uma com o último aviso que o Movepark mandou (last_notification: evento, canal e quando), para entender a que mensagem o cliente está respondendo.",
+      "Lista as reservas do usuário logado, cada uma com a unidade (location: id, public_name, endereço e company) e o último aviso que o Movepark mandou (last_notification: evento, canal e quando), para entender a que mensagem o cliente está respondendo.",
     inputSchema: obj({ limit: { type: "integer", description: "máximo (default 10)" } }),
   },
   {
     name: "get_booking",
     description:
-      "Detalhe de uma reserva do usuário pelo código, com o último aviso enviado (last_notification) e a Tarifa comprada: fare_tier, fare_cancel_until (até quando cancela com devolução) e fare_benefits (date_change diz se pode trocar datas).",
+      "Detalhe de uma reserva do usuário pelo código, com a unidade (location: id, public_name, address, google_maps_url, phone e company.name; use ESTE location.id para endereço, FAQ e traslado, nunca outra unidade do mesmo aeroporto), o último aviso enviado (last_notification) e a Tarifa comprada: fare_tier, fare_cancel_until (até quando cancela com devolução) e fare_benefits (date_change diz se pode trocar datas).",
     inputSchema: obj({ booking_code: { type: "string", description: "Código (MP-...)" } }, ["booking_code"]),
   },
   {
@@ -468,3 +468,14 @@ export function erroDeSessao(e: unknown): boolean {
   const m = String((e as { message?: string })?.message ?? e ?? "");
   return /jwt|token is expired|invalid claim|bad_jwt|PGRST30[0-3]/i.test(m);
 }
+
+/**
+ * A unidade que sai junto da reserva no get_booking e no list_my_bookings.
+ *
+ * Antes saíam só `name` e `slug`, e todas as unidades de um aeroporto se chamam igual
+ * ("Aeroporto de Guarulhos"). Em 09/12/2026 a Mia consultou a MP-B44C52, da Pare Seguro,
+ * sem ter como saber a unidade, e passou à cliente o endereço da Aeropark. Com o `id`, a
+ * empresa e o endereço, o agente não precisa adivinhar.
+ */
+export const UNIDADE_DA_RESERVA =
+  "location:location_id(id, name, public_name, slug, address, address_complement, google_maps_url, phone, company:company_id(name, slug))";

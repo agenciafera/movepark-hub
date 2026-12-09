@@ -544,7 +544,7 @@
     },
     {
       "name": "list_my_bookings",
-      "description": "Lista as reservas do usuário logado, cada uma com o último aviso que o Movepark mandou (last_notification: evento, canal e quando), para entender a que mensagem o cliente está respondendo.",
+      "description": "Lista as reservas do usuário logado, cada uma com a unidade (location: id, public_name, endereço e company) e o último aviso que o Movepark mandou (last_notification: evento, canal e quando), para entender a que mensagem o cliente está respondendo.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -559,7 +559,7 @@
     },
     {
       "name": "get_booking",
-      "description": "Detalhe de uma reserva do usuário pelo código, com o último aviso enviado (last_notification) e a Tarifa comprada: fare_tier, fare_cancel_until (até quando cancela com devolução) e fare_benefits (date_change diz se pode trocar datas).",
+      "description": "Detalhe de uma reserva do usuário pelo código, com a unidade (location: id, public_name, address, google_maps_url, phone e company.name; use ESTE location.id para endereço, FAQ e traslado, nunca outra unidade do mesmo aeroporto), o último aviso enviado (last_notification) e a Tarifa comprada: fare_tier, fare_cancel_until (até quando cancela com devolução) e fare_benefits (date_change diz se pode trocar datas).",
       "inputSchema": {
         "type": "object",
         "properties": {

@@ -65,6 +65,7 @@ import {
   temSessao,
   otpVerifyParams,
   verifyLoginOtp,
+  UNIDADE_DA_RESERVA,
 } from "./customer.logic.ts";
 import { siteUrl } from "../_shared/site.ts";
 import { formatosDoTelefone } from "../_shared/booking-actor.ts";
@@ -872,14 +873,14 @@ async function callCustomerTxn(
       const lista = unwrap(
         await sb
           .from("booking")
-          .select("code, status, check_in_at, check_out_at, total_amount, currency")
+          .select(`code, status, check_in_at, check_out_at, total_amount, currency, ${UNIDADE_DA_RESERVA}`)
           .eq("profile_id", dono)
           .is("deleted_at", null)
           .order("check_in_at", { ascending: false })
           .limit(limite),
       ) as Array<{ code: string; check_in_at: string }>;
       // Mais as reservas de outra conta com o telefone verificado desta no contato (08/12/2026).
-      const peloTelefone = await reservasPeloTelefone(sessao.user, "code, status, check_in_at, check_out_at, total_amount, currency", null, limite);
+      const peloTelefone = await reservasPeloTelefone(sessao.user, `code, status, check_in_at, check_out_at, total_amount, currency, ${UNIDADE_DA_RESERVA}`, null, limite);
       const vistos = new Set(lista.map((b) => b.code));
       const todas = [...lista, ...(peloTelefone as typeof lista).filter((b) => !vistos.has(b.code))]
         .sort((x, y) => (x.check_in_at < y.check_in_at ? 1 : -1))
@@ -892,7 +893,7 @@ async function callCustomerTxn(
         await sb
           .from("booking")
           .select(
-            "code, status, check_in_at, check_out_at, total_amount, currency, expires_at, customer_tax_id, customer_phone, customer_email, vehicle_id, fare_tier, fare_cancel_until, fare_benefits, location:location_id(name, slug)",
+            `code, status, check_in_at, check_out_at, total_amount, currency, expires_at, customer_tax_id, customer_phone, customer_email, vehicle_id, fare_tier, fare_cancel_until, fare_benefits, ${UNIDADE_DA_RESERVA}`,
           )
           .eq("code", a.booking_code as string)
           .eq("profile_id", dono)
@@ -902,7 +903,7 @@ async function callCustomerTxn(
       // Comprada logada por e-mail ou Google, com o WhatsApp desta conta (verificado) no contato.
       const [doTelefone] = await reservasPeloTelefone(
         sessao.user,
-        "code, status, check_in_at, check_out_at, total_amount, currency, expires_at, customer_tax_id, customer_phone, customer_email, vehicle_id, fare_tier, fare_cancel_until, fare_benefits, location:location_id(name, slug)",
+        `code, status, check_in_at, check_out_at, total_amount, currency, expires_at, customer_tax_id, customer_phone, customer_email, vehicle_id, fare_tier, fare_cancel_until, fare_benefits, ${UNIDADE_DA_RESERVA}`,
         a.booking_code as string,
         1,
       );
