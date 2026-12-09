@@ -54,8 +54,34 @@ export interface AccountHeader {
 export interface AccountStatement {
   company_id: string;
   header: AccountHeader;
+  /** Só a página pedida: o servidor pagina (09/12/2026). */
   movements: AccountMovement[];
+  /** Movimentos que casam com a busca e o filtro, em todas as páginas. */
+  total: number;
+  /** Movimentos do mês inteiro, sem busca nem filtro. */
+  month_total: number;
+  /** Soma do mês inteiro: o que entrou, o que saiu do saldo e o que mudou na dívida. */
+  totals: { in_cents: number; out_cents: number; debt_delta: number };
 }
+
+/** Linhas por página do extrato da conta. */
+export const ACCOUNT_PAGE_SIZE = 25;
+
+/**
+ * Filtro por tipo do extrato. Cada tipo de movimento mora em exatamente um grupo (o teste cobra),
+ * senão um movimento novo sumiria de todos os filtros menos do "Todos".
+ */
+export const MOVEMENT_FILTERS: { value: string; label: string; kinds: MovementKind[] | null }[] = [
+  { value: "all", label: "Todos os movimentos", kinds: null },
+  { value: "sales", label: "Vendas", kinds: ["sale", "custody_sale"] },
+  { value: "refunds", label: "Estornos", kinds: ["refund", "debt", "custody_refund"] },
+  { value: "withdrawals", label: "Saques", kinds: ["withdrawal"] },
+  {
+    value: "other",
+    label: "Repasses e ajustes",
+    kinds: ["settlement", "transfer_in", "fee_credit", "anticipation_comp", "anticipation_fee", "anticipation_spot"],
+  },
+];
 
 export const MOVEMENT_LABEL: Record<MovementKind, string> = {
   sale: "Venda",

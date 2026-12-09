@@ -1,11 +1,12 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowsClockwise, Warning } from "@phosphor-icons/react";
+import { ArrowsClockwise, MagnifyingGlass, Warning } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CurrencyInput } from "@/components/ui/currency-input";
+import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Label } from "@/components/ui/label";
@@ -26,9 +27,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { BookingsPager } from "@/features/bookings/BookingsPager";
+import { useDebounced } from "@/hooks/useDebounced";
 import { formatBRL, formatDate, formatDateTime } from "@/lib/format";
 import { usePartnerAccountStatement, usePayoutAutoForecast, usePayoutWithdrawable, useWithdraw } from "./api";
-import { MOVEMENT_LABEL, channelBadge, maxWithdrawReason, negativeRecipientAlert, partnerFeeCaption, releaseLabel, summarizeMovements, transferCycleLabel, type AccountMovement } from "./account.logic";
+import { ACCOUNT_PAGE_SIZE, MOVEMENT_FILTERS, MOVEMENT_LABEL, channelBadge, maxWithdrawReason, negativeRecipientAlert, partnerFeeCaption, releaseLabel, transferCycleLabel, type AccountMovement } from "./account.logic";
 import { recentMonths } from "./months.logic";
 import { useAutoRefreshBalances } from "./useAutoRefreshBalances";
 import { WithdrawalsCard } from "./WithdrawalsCard";
@@ -74,7 +77,23 @@ export function PartnerAccount({
   const months = React.useMemo(() => recentMonths(12), []);
   const [monthKey, setMonthKey] = React.useState(months[0].value);
   const period = months.find((m) => m.value === monthKey) ?? months[0];
-  const statement = usePartnerAccountStatement({ companyId, from: period.from, to: period.to });
+  // Busca, filtro e página vão ao servidor (09/12/2026): a tela nunca carrega o mês inteiro.
+  const [busca, setBusca] = React.useState("");
+  const buscaServidor = useDebounced(busca.trim(), 300);
+  const [filtro, setFiltro] = React.useState(MOVEMENT_FILTERS[0].value);
+  const kinds = MOVEMENT_FILTERS.find((f) => f.value === filtro)?.kinds ?? null;
+  const [page, setPage] = React.useState(0);
+  // Mês, busca ou filtro novo: a página 3 do recorte anterior não existe no novo.
+  React.useEffect(() => setPage(0), [monthKey, buscaServidor, filtro]);
+  const statement = usePartnerAccountStatement({
+    companyId,
+    from: period.from,
+    to: period.to,
+    page,
+    pageSize: ACCOUNT_PAGE_SIZE,
+    search: buscaServidor,
+    kinds,
+  });
   const refresh = useAutoRefreshBalances(showGateway);
   const withdraw = useWithdraw();
   const withdrawable = usePayoutWithdrawable(companyId);
@@ -86,7 +105,10 @@ export function PartnerAccount({
   const h = statement.data?.header;
   const w = withdrawable.data;
   const moves = statement.data?.movements ?? [];
-  const totals = summarizeMovements(moves);
+  const totals = statement.data?.totals ?? { in_cents: 0, out_cents: 0, debt_delta: 0 };
+  const total = statement.data?.total ?? 0;
+  const monthTotal = statement.data?.month_total ?? 0;
+  const filtrando = buscaServidor !== "" || kinds !== null;
 
   const feeCents = w?.withdrawal_fee_cents ?? 0;
   // O disponível NOSSO (liberado pelo prazo, menos dívida e saques) é o teto do parceiro. A Movepark
@@ -232,7 +254,7 @@ export function PartnerAccount({
               ))}
             </SelectContent>
           </Select>
-          <span className="text-caption text-muted">
+          <span className="text-caption text-muted" data-testid="conta-totais-do-mes">
             entrou {brl(totals.in_cents)} · saiu {brl(totals.out_cents)}
           </span>
         </div>
@@ -279,10 +301,48 @@ export function PartnerAccount({
         </div>
       </div>
 
-      {moves.length === 0 ? (
+      {monthTotal > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full tablet:w-72">
+            <MagnifyingGlass className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" size={16} />
+            <Input
+              type="search"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar por código da reserva ou canal"
+              aria-label="Buscar no extrato"
+              className="pl-9"
+            />
+          </div>
+          <Select value={filtro} onValueChange={setFiltro}>
+            <SelectTrigger className="w-52" aria-label="Tipo de movimento">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {MOVEMENT_FILTERS.map((f) => (
+                <SelectItem key={f.value} value={f.value}>
+                  {f.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <span className="text-caption tabular-nums text-muted" data-testid="conta-contagem" aria-live="polite">
+            {filtrando
+              ? `${total.toLocaleString("pt-BR")} de ${monthTotal.toLocaleString("pt-BR")} movimentos`
+              : `${monthTotal.toLocaleString("pt-BR")} ${monthTotal === 1 ? "movimento" : "movimentos"} no mês`}
+          </span>
+        </div>
+      )}
+
+      {monthTotal === 0 ? (
         <EmptyState title="Sem movimentos no mês" description="Nada entrou nem saiu da conta neste período." />
+      ) : moves.length === 0 ? (
+        <EmptyState title="Nada encontrado" description="Nenhum movimento do mês bate com a busca ou o filtro." />
       ) : (
-        <div className="overflow-hidden rounded-md border border-hairline bg-canvas">
+        <div
+          className={`overflow-hidden rounded-md border border-hairline bg-canvas transition-opacity ${statement.isPlaceholderData ? "opacity-60" : ""}`}
+          aria-busy={statement.isPlaceholderData}
+        >
           <Table>
             <TableHeader>
               <TableRow>
@@ -307,6 +367,8 @@ export function PartnerAccount({
           </Table>
         </div>
       )}
+
+      <BookingsPager page={page} pageSize={ACCOUNT_PAGE_SIZE} total={total} onPage={setPage} />
 
       {/* Controle de saques (E0.3.10): quando cai, se caiu, por que falhou. */}
       <WithdrawalsCard companyId={companyId} canReconcile={showGateway} />

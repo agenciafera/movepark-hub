@@ -28,6 +28,7 @@ import {
   useRecipient,
 } from "@/features/payouts/api";
 import { PartnerAccount } from "@/features/payouts/PartnerAccount";
+import { BookingsPager } from "@/features/bookings/BookingsPager";
 import { PartnerDebtCard } from "@/features/payouts/PartnerDebtCard";
 import { PartnerChannelsCard } from "@/features/commission/PartnerChannelsCard";
 import { PartnerFeesCard } from "@/features/commission/PartnerFeesCard";
@@ -75,6 +76,12 @@ export default function OperatorFinance() {
   });
 
   const company = statement.data?.companies?.[0] ?? null;
+  // O resumo por reserva vem inteiro (é a base dos totais do mês); a tela mostra uma página por vez.
+  const LINHAS_POR_PAGINA = 10;
+  const [linhasPage, setLinhasPage] = React.useState(0);
+  React.useEffect(() => setLinhasPage(0), [monthKey]);
+  const linhas = company?.lines ?? [];
+  const linhasVisiveis = linhas.slice(linhasPage * LINHAS_POR_PAGINA, (linhasPage + 1) * LINHAS_POR_PAGINA);
   const recStatus = recipient.data?.status;
 
   if (!companyId) {
@@ -177,7 +184,7 @@ export default function OperatorFinance() {
                 <Kpi label="Comissão Movepark" value={brl(company.movepark_commission_cents)} muted />
               </div>
 
-              {(company.lines ?? []).length > 0 && (
+              {linhas.length > 0 && (
                 <div className="overflow-hidden rounded-md border border-hairline bg-canvas">
                   <Table>
                     <TableHeader>
@@ -189,7 +196,7 @@ export default function OperatorFinance() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {(company.lines ?? []).map((l, i) => (
+                      {linhasVisiveis.map((l, i) => (
                         <TableRow key={`${l.booking_code}-${i}`}>
                           <TableCell className="text-ink">{l.booking_code}</TableCell>
                           <TableCell className="tabular-nums">{formatDate(l.event_at)}</TableCell>
@@ -209,6 +216,7 @@ export default function OperatorFinance() {
                   </Table>
                 </div>
               )}
+              <BookingsPager page={linhasPage} pageSize={LINHAS_POR_PAGINA} total={linhas.length} onPage={setLinhasPage} />
             </>
           )}
         </CardContent>

@@ -87,6 +87,29 @@ cobrança apurada depois de estornada; agora só os de crédito contam.
 sob o código da reserva. Na visão do estacionamento, a legenda da taxa de processamento distingue
 "venda anterior a 18/09/2026" de "neste canal a taxa do gateway é por sua conta".
 
+### Página, busca e filtro no servidor (09/12/2026)
+
+A tela baixava e desenhava todos os movimentos do mês. Em dezembro de 2026 a Pare Seguro passou de
+300 linhas e a página virou uma rolagem sem busca (118 KB por abertura). Agora a tela chama a
+sobrecarga `partner_account_statement(p_company_id, p_from, p_to, p_limit, p_offset, p_search,
+p_kinds)`, que devolve uma página (25 linhas, teto de 100) e:
+
+- `total`: movimentos que casam com a busca e o filtro, em todas as páginas;
+- `month_total`: movimentos do mês inteiro;
+- `totals`: entrou, saiu e variação da dívida **do mês inteiro**, nunca da página nem do filtro.
+
+A sobrecarga não repete a conta: chama a função de três argumentos, que segue dona da regra e da
+checagem de permissão, e só recorta o resultado na mesma ordem. `p_limit` e `p_offset` não têm
+default de propósito, senão a chamada de três argumentos casaria com as duas e o PostgREST
+recusaria por ambiguidade. A busca olha código da reserva, observação e canal de venda, sem
+diferenciar caixa. O filtro por tipo usa os grupos de `MOVEMENT_FILTERS` (`account.logic.ts`):
+vendas, estornos, saques, repasses e ajustes; um teste cobra que todo tipo de movimento more em
+exatamente um grupo. Na tela a busca espera 300 ms depois da última tecla, e trocar de mês, busca
+ou filtro volta para a primeira página. Migration `20261211520000_extrato_da_conta_paginado.sql`.
+
+O card "Extrato do mês" do Operator (resumo por reserva da RPC `payout_statement`) mostra 10 linhas
+por vez; ele continua vindo inteiro porque é a base dos totais do mês.
+
 ## Saque (Edge `recipient-withdraw`)
 
 `POST { company_id, amount_cents }` com o JWT. Permissão: hub_admin ou `payouts:write` na

@@ -3,7 +3,7 @@
 -- finance:read lê. Transação com rollback.
 
 begin;
-select plan(21);
+select plan(29);
 
 select has_column('public', 'payment', 'partner_release_at', 'payment.partner_release_at existe');
 
@@ -77,7 +77,13 @@ select set_config('request.jwt.claims', json_build_object('sub', current_setting
 select throws_ok(
   format('select public.partner_account_statement(%L::uuid, %L, %L)', current_setting('test.cid'), '2026-08-01T00:00:00Z', '2026-12-01T00:00:00Z'),
   '42501', 'Sem permissão para este extrato.', 'cliente sem vínculo não lê a conta');
+select throws_ok(
+  format('select public.partner_account_statement(%L::uuid, %L, %L, 25, 0)', current_setting('test.cid'), '2026-08-01T00:00:00Z', '2026-12-01T00:00:00Z'),
+  '42501', 'Sem permissão para este extrato.', 'a versão paginada herda a mesma trava: cliente sem vínculo não lê');
 reset role;
+select ok(
+  not has_function_privilege('anon', 'public.partner_account_statement(uuid, timestamptz, timestamptz, integer, integer, text, text[])', 'execute'),
+  'anon não executa o extrato paginado');
 
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', current_setting('test.adm'), 'role', 'authenticated')::text, true);
@@ -91,6 +97,35 @@ select is((select (j -> 'header' ->> 'debt_cents')::int from _st), 4900, 'dívid
 select is((select count(*)::int from _st, jsonb_array_elements(j -> 'movements') m
             where coalesce(m ->> 'booking_code', '') not in ('MP-PA-5', 'MP-PA-6')), 11,
   'onze movimentos: 3 vendas, 1 dívida, 1 estorno, 1 acerto, 3 saques, venda e cancelamento em custódia');
+
+-- Extrato paginado (09/12/2026): recorta o mesmo resultado, na mesma ordem, sem refazer a conta.
+create temporary table _pg as
+  select public.partner_account_statement(current_setting('test.cid')::uuid, '2026-08-01T00:00:00Z', '2026-12-01T00:00:00Z', 5, 0) as p1,
+         public.partner_account_statement(current_setting('test.cid')::uuid, '2026-08-01T00:00:00Z', '2026-12-01T00:00:00Z', 5, 5) as p2,
+         public.partner_account_statement(current_setting('test.cid')::uuid, '2026-08-01T00:00:00Z', '2026-12-01T00:00:00Z', 25, 0, '  mp-pa-1 ') as busca,
+         public.partner_account_statement(current_setting('test.cid')::uuid, '2026-08-01T00:00:00Z', '2026-12-01T00:00:00Z', 25, 0, null, array['withdrawal']) as saques;
+select is(
+  (select p1 -> 'movements' from _pg),
+  (select jsonb_agg(e.m order by e.ord) from _st, jsonb_array_elements(j -> 'movements') with ordinality e(m, ord) where e.ord <= 5),
+  'primeira página: os 5 primeiros movimentos do extrato inteiro, na mesma ordem');
+select is(
+  (select p2 -> 'movements' from _pg),
+  (select jsonb_agg(e.m order by e.ord) from _st, jsonb_array_elements(j -> 'movements') with ordinality e(m, ord) where e.ord between 6 and 10),
+  'segunda página: do 6º ao 10º, sem repetir nem pular');
+select is(
+  (select (p1 ->> 'total')::int from _pg), (select jsonb_array_length(j -> 'movements') from _st),
+  'total da paginação é a contagem do período inteiro');
+select is(
+  (select (busca ->> 'total') || '|' || (busca -> 'movements' -> 0 ->> 'booking_code') || '|' || (busca ->> 'month_total') from _pg),
+  (select '1|MP-PA-1|' || jsonb_array_length(j -> 'movements') from _st),
+  'busca pelo código da reserva ignora caixa e espaços; o total do mês não muda com o filtro');
+select is(
+  (select (saques ->> 'total')::int from _pg), 3, 'filtro por tipo: só os 3 saques');
+select is(
+  (select (saques -> 'totals' ->> 'in_cents') || '|' || (saques -> 'totals' ->> 'out_cents') from _pg),
+  (select sum(greatest((m ->> 'net_cents')::bigint, 0)) || '|' || sum(greatest(-(m ->> 'net_cents')::bigint, 0))
+     from _st, jsonb_array_elements(j -> 'movements') m),
+  'entrou e saiu somam o mês inteiro, não a página nem o filtro');
 
 select is(
   (select (m ->> 'net_cents')::int from _st, jsonb_array_elements(j -> 'movements') m where m ->> 'kind' = 'sale' and m ->> 'booking_code' = 'MP-PA-1'),

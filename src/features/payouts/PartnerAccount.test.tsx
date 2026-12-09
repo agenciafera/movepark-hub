@@ -26,14 +26,18 @@ const extrato = {
     { kind: "debt", at: "2026-09-16T17:08:39Z", booking_code: "MP-95FBB5", gross_cents: -2880, fee_cents: 0, debt_recovered_cents: 0, net_cents: 0, debt_delta_cents: 2880, release_at: null, release_status: null, origin: "master", status: null, note: "cancelamento (staff)" },
     { kind: "withdrawal", at: "2026-09-10T10:00:00Z", booking_code: null, gross_cents: -5000, fee_cents: 367, debt_recovered_cents: 0, net_cents: -5367, debt_delta_cents: 0, release_at: null, release_status: null, origin: null, status: "paid", note: null },
   ],
+  // O servidor pagina: `movements` é só a página; os totais são do mês inteiro.
+  total: 3,
+  month_total: 3,
+  totals: { in_cents: 1422, out_cents: 5367, debt_delta: 2880 },
 };
 
-function monta(props: { canWithdraw: boolean; canRefund: boolean; showGateway?: boolean }) {
+function monta(props: { canWithdraw: boolean; canRefund: boolean; showGateway?: boolean }, dados: typeof extrato = extrato) {
   vi.spyOn(supabase.auth, "getSession").mockResolvedValue({
     data: { session: { access_token: "jwt" } as never },
     error: null,
   } as never);
-  rpc("partner_account_statement", { json: extrato });
+  const conta = rpc("partner_account_statement", { json: dados });
   rpc("payout_auto_forecast", {
     json: {
       company_id: "c1", enabled: true, day: 10, source: "global", next_at: "2026-10-10", forecast_cents: 14133, min_cents: 5000,
@@ -51,10 +55,45 @@ function monta(props: { canWithdraw: boolean; canRefund: boolean; showGateway?: 
   const refresh = edge("refresh-recipients", { json: { ok: true } });
   const saque = edge("recipient-withdraw", { json: { ok: true, withdrawal_id: "w1", status: "created", requested_cents: 5000, amount_cents: 4633, fee_cents: 367 } });
   renderWithProviders(<PartnerAccount companyId="c1" {...props} />);
-  return { saque, refresh };
+  return { saque, refresh, conta };
 }
 
 describe("PartnerAccount", () => {
+  it("pede ao servidor uma página de 25 e mostra os totais do mês que ele devolve", async () => {
+    const { conta } = monta({ canWithdraw: false, canRefund: false });
+    expect(await screen.findByTestId("conta-contagem")).toHaveTextContent("3 movimentos no mês");
+    expect(conta.ultimoBody).toMatchObject({ p_company_id: "c1", p_limit: 25, p_offset: 0, p_search: null, p_kinds: null });
+    // Vem do servidor (mês inteiro), não da soma das linhas que estão na tela.
+    expect(screen.getByTestId("conta-totais-do-mes").textContent?.replace(/\u00a0/g, " ")).toBe("entrou R$ 14,22 · saiu R$ 53,67");
+    // Cabe numa página: sem paginador.
+    expect(screen.queryByRole("button", { name: "Próxima" })).not.toBeInTheDocument();
+  });
+
+  it("a busca vai ao servidor depois da pausa na digitação e volta para a primeira página", async () => {
+    const { conta } = monta({ canWithdraw: false, canRefund: false }, { ...extrato, total: 60, month_total: 60 });
+    await userEvent.click(await screen.findByRole("button", { name: "Próxima" }));
+    await waitFor(() => expect(conta.ultimoBody).toMatchObject({ p_offset: 25 }));
+    await userEvent.type(screen.getByLabelText("Buscar no extrato"), "mp-4da");
+    await waitFor(() => expect(conta.ultimoBody).toMatchObject({ p_search: "mp-4da", p_offset: 0 }));
+    expect(screen.getByTestId("conta-contagem")).toHaveTextContent("60 de 60 movimentos");
+  });
+
+  it("mês com mais de uma página: o paginador anda pelo offset e mostra a faixa", async () => {
+    const { conta } = monta({ canWithdraw: false, canRefund: false }, { ...extrato, total: 60, month_total: 60 });
+    expect(await screen.findByText("1 a 25 de 60")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Anterior" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Próxima" }));
+    await waitFor(() => expect(conta.ultimoBody).toMatchObject({ p_limit: 25, p_offset: 25 }));
+    expect(await screen.findByText("26 a 50 de 60")).toBeInTheDocument();
+  });
+
+  it("busca sem resultado diz que nada foi encontrado, sem fingir que o mês está vazio", async () => {
+    monta({ canWithdraw: false, canRefund: false }, { ...extrato, movements: [], total: 0 });
+    expect(await screen.findByText("Nada encontrado")).toBeInTheDocument();
+    expect(screen.queryByText("Sem movimentos no mês")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Buscar no extrato")).toBeInTheDocument();
+  });
+
   it("mostra saldo, ciclo, dívida e os movimentos com o efeito no saldo", async () => {
     monta({ canWithdraw: false, canRefund: false });
     // O disponível é o NOSSO (liberado − dívida − saques, no teto do gateway), não o saldo bruto.

@@ -840,28 +840,56 @@ import type { AccountStatement } from "./account.logic";
 
 export const accountKeys = {
   all: ["partner-account"] as const,
-  statement: (companyId: string, from: string, to: string) =>
-    [...accountKeys.all, companyId, from, to] as const,
+  statement: (companyId: string, from: string, to: string, page = 0, pageSize = 25, search = "", kinds: string[] | null = null) =>
+    [...accountKeys.all, companyId, from, to, page, pageSize, search, kinds] as const,
 };
 
 /**
  * Extrato estilo conta bancária de uma empresa (RPC `partner_account_statement`): cabeçalho com
  * saldo real do gateway, ciclo de transferência e dívida; movimentos com venda, estorno, dívida,
  * acerto, repasse e saque. hub_admin lê qualquer empresa; membro precisa de `finance:read`.
+ *
+ * O servidor pagina, busca e filtra (09/12/2026): vem uma página por vez, com o total do filtro e
+ * a soma do mês inteiro. `placeholderData` segura a página anterior na tela enquanto a próxima
+ * chega, para a tabela não piscar a cada troca.
  */
-export function usePartnerAccountStatement(args: { companyId?: string; from: string; to: string }) {
+export function usePartnerAccountStatement(args: {
+  companyId?: string;
+  from: string;
+  to: string;
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  kinds?: string[] | null;
+}) {
+  const page = args.page ?? 0;
+  const pageSize = args.pageSize ?? 25;
+  const search = (args.search ?? "").trim();
+  const kinds = args.kinds ?? null;
   return useQuery({
-    queryKey: accountKeys.statement(args.companyId ?? "none", args.from, args.to),
+    queryKey: accountKeys.statement(args.companyId ?? "none", args.from, args.to, page, pageSize, search, kinds),
     enabled: !!args.companyId,
     queryFn: async (): Promise<AccountStatement> => {
       const rpc = supabase.rpc.bind(supabase) as unknown as (
         fn: "partner_account_statement",
-        a: { p_company_id: string; p_from: string; p_to: string },
+        a: {
+          p_company_id: string;
+          p_from: string;
+          p_to: string;
+          p_limit: number;
+          p_offset: number;
+          p_search: string | null;
+          p_kinds: string[] | null;
+        },
       ) => PromiseLike<{ data: AccountStatement | null; error: { message: string } | null }>;
       const { data, error } = await rpc("partner_account_statement", {
         p_company_id: args.companyId!,
         p_from: args.from,
         p_to: args.to,
+        p_limit: pageSize,
+        p_offset: page * pageSize,
+        p_search: search || null,
+        p_kinds: kinds,
       });
       if (error) throw new Error(error.message);
       if (!data) throw new Error("Extrato vazio.");

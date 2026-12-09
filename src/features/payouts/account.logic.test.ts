@@ -182,3 +182,12 @@ describe("antecipação no extrato (E0.3.14)", () => {
     expect(MOVEMENT_LABEL.anticipation_spot).toBe("Antecipação pedida");
   });
 });
+
+describe("MOVEMENT_FILTERS", () => {
+  it("cada tipo de movimento mora em exatamente um grupo do filtro", async () => {
+    const { MOVEMENT_FILTERS, MOVEMENT_LABEL } = await import("./account.logic");
+    const agrupados = MOVEMENT_FILTERS.flatMap((f) => f.kinds ?? []);
+    expect([...agrupados].sort()).toEqual(Object.keys(MOVEMENT_LABEL).sort());
+    expect(MOVEMENT_FILTERS[0].kinds).toBeNull();
+  });
+});
