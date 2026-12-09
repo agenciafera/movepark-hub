@@ -10,7 +10,7 @@
 --   3. `anon` LÊ os quatro preços e a data, e NÃO lê `research_source`. O SELECT da tabela é
 --      por coluna desde o Q-021: coluna nova nasce fora do grant, e quem esquece a linha de
 --      grant derruba a vitrine inteira em 42501 (foi o bug da 20261103091500);
---   4. a fonte é rastro de auditoria, não conteúdo, e por isso fica fora do grant público;
+--   4. a coluna da fonte fica fora do grant público (ver o item 7 para a porta que a publica);
 --   5. a VALIDADE: preço de terceiro vale 90 dias e some da vitrine quando vence
 --      (20261111091500). Preço velho na tela é o que torna a comparação indefensável, e a
 --      data ao lado não conserta o número. O painel continua vendo o vencido, que é onde
@@ -18,11 +18,15 @@
 --   6. `anon` NÃO executa as duas manager_*. As três funções mudaram de assinatura e foram
 --      recriadas, e função nova neste projeto nasce com `anon=X` por default privilege: o
 --      `revoke ... from public` não alcança esse grant. Os advisors pegaram em 30/08/2026.
+--   7. a fonte sai por UMA porta, `prospect_researched_sources` (20261211530000), e só das
+--      fichas que a vitrine mostra com preço válido. É o que alimenta `fonte_da_linha` do
+--      /precos.json. A coluna segue fora do grant: fonte de ficha despublicada, vencida ou
+--      sem preço não vaza pelo PostgREST nem pela função.
 --
 -- Roda em transação com rollback.
 
 begin;
-select plan(16);
+select plan(21);
 
 -- ── fixtures ────────────────────────────────────────────────────────────────────────
 -- Geo no Atlântico Sul para não colidir com destino do seed: `nearest_destination` varre
@@ -111,7 +115,7 @@ select ok(
 
 select ok(
   not has_column_privilege('anon', 'public.prospect_location', 'research_source', 'SELECT'),
-  'anon NÃO lê a fonte: é rastro de auditoria, não conteúdo da página'
+  'anon NÃO lê a coluna da fonte: a porta pública é a RPC prospect_researched_sources'
 );
 
 select ok(
@@ -169,6 +173,65 @@ select is(
     where id = '11111111-1111-1111-1111-111111111111'),
   1,
   'mas o lote continua na página: vence o preço, não a ficha'
+);
+
+-- ── 17 a 21. a fonte pública do índice ──────────────────────────────────────────────
+select ok(
+  has_function_privilege('anon', 'public.prospect_researched_sources()', 'EXECUTE'),
+  'anon executa prospect_researched_sources: é o build que chama, sem chave'
+);
+
+select is(
+  (select count(*)::int from public.prospect_researched_sources()
+    where prospect_id = '11111111-1111-1111-1111-111111111111'),
+  0,
+  'fonte de preço vencido não sai: ela acompanharia um número que a vitrine já escondeu'
+);
+
+do $$
+begin
+  update public.prospect_location
+     set researched_daily_brl = 22.90,
+         researched_at = current_date - 3,
+         research_source = '  Site do lote, consultado nesta semana.  '
+   where id = '11111111-1111-1111-1111-111111111111';
+end $$;
+
+set local role anon;
+select is(
+  (select research_source from public.prospect_researched_sources()
+    where prospect_id = '11111111-1111-1111-1111-111111111111'),
+  'Site do lote, consultado nesta semana.',
+  'anon lê a fonte da ficha publicada com preço válido, sem os espaços das pontas'
+);
+reset role;
+
+do $$
+begin
+  update public.prospect_location
+     set researched_daily_brl = null
+   where id = '11111111-1111-1111-1111-111111111111';
+end $$;
+
+select is(
+  (select count(*)::int from public.prospect_researched_sources()
+    where prospect_id = '11111111-1111-1111-1111-111111111111'),
+  0,
+  'ficha pesquisada que ficou sem preço não publica a fonte'
+);
+
+do $$
+begin
+  update public.prospect_location
+     set researched_daily_brl = 22.90, is_published = false
+   where id = '11111111-1111-1111-1111-111111111111';
+end $$;
+
+select is(
+  (select count(*)::int from public.prospect_researched_sources()
+    where prospect_id = '11111111-1111-1111-1111-111111111111'),
+  0,
+  'ficha despublicada não publica a fonte'
 );
 
 select * from finish();

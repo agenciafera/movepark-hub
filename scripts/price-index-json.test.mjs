@@ -1,6 +1,36 @@
 import { describe, expect, it } from "vitest";
 
-import { PRICE_INDEX_VERSION, buildPriceIndexJson } from "./price-index-json.mjs";
+import CONTRATO from "./fixtures/precos-json-contrato-2026-12-09.json";
+import { PRICE_INDEX_VERSION, TIPOS_DE_FONTE, buildPriceIndexJson } from "./price-index-json.mjs";
+
+/**
+ * O formato do /precos.json que estava no ar em 09/12/2026, antes de o índice ganhar linha
+ * pesquisada: cada caminho do JSON e os tipos que ele assumia. É o contrato que quem já lê o
+ * arquivo conhece. Campo novo é livre; campo antigo não some nem troca de tipo. O retrato
+ * mora em `fixtures/precos-json-contrato-2026-12-09.json` (importado como CONTRATO).
+ */
+
+/** Caminho -> conjunto de tipos, no mesmo formato do arquivo de contrato. */
+function formato(valor) {
+  const out = {};
+  const marca = (p, t) => (out[p] ??= new Set()).add(t);
+  const anda = (v, p) => {
+    if (v === null) return marca(p, "null");
+    if (Array.isArray(v)) {
+      marca(p, "array");
+      for (const x of v) anda(x, `${p}[]`);
+      return;
+    }
+    if (typeof v === "object") {
+      marca(p, "object");
+      for (const [k, x] of Object.entries(v)) anda(x, p ? `${p}.${k}` : k);
+      return;
+    }
+    marca(p, typeof v);
+  };
+  anda(valor, "");
+  return out;
+}
 
 const SITE = "https://movepark.co";
 const urlDestino = (d) => `/estacionamentos/${d.public_slug ?? d.slug}`;
@@ -92,6 +122,68 @@ const catalogo = [
     state: "PE",
   },
 ];
+
+/** Preço pesquisado de lote mapeado, na forma que o gerador do build entrega. */
+function pesquisadoFake() {
+  return {
+    // Praça COM parceiro: o lote entra depois das vagas de parceiro.
+    "aeroporto-internacional-de-sao-paulo-guarulhos": [
+      {
+        name: "Park 222",
+        public_name: "Park 222 - Estacionamento Guarulhos",
+        slug: "park-222",
+        path: "/estacionamentos/aeroporto-guarulhos/park-222",
+        distance_km: 2.35,
+        researched_at: "2026-11-26",
+        source: "Site do Park 222, consultado em 26/11/2026.",
+        totals: { daily: 18.99, weekly: 126, biweekly: null, monthly: null },
+      },
+    ],
+    // Praça SEM parceiro: é o preço pesquisado que a tira da lista de cobertura.
+    "aeroporto-de-recife": [
+      {
+        name: "Estapar",
+        public_name: "Estapar - Aeroporto do Recife",
+        slug: "estapar",
+        path: "/estacionamentos/aeroporto-recife/estapar",
+        distance_km: 0.4,
+        researched_at: "2026-11-30",
+        source: "Estapar Reserva, simulado em 30/11/2026.",
+        totals: { daily: 60, weekly: 259, biweekly: null, monthly: null },
+      },
+      // Sem fonte: fica fora, mesmo com preço e data.
+      {
+        name: "Lote sem fonte",
+        slug: "lote-sem-fonte",
+        path: "/estacionamentos/aeroporto-recife/lote-sem-fonte",
+        distance_km: 1,
+        researched_at: "2026-11-30",
+        source: null,
+        totals: { daily: 10, weekly: null, biweekly: null, monthly: null },
+      },
+      // Sem data: fica fora.
+      {
+        name: "Lote sem data",
+        slug: "lote-sem-data",
+        path: "/estacionamentos/aeroporto-recife/lote-sem-data",
+        distance_km: 1,
+        researched_at: null,
+        source: "Site do lote.",
+        totals: { daily: 10, weekly: null, biweekly: null, monthly: null },
+      },
+      // Pesquisado, mas o estacionamento não publica preço: fica fora.
+      {
+        name: "Lote sem preço",
+        slug: "lote-sem-preco",
+        path: "/estacionamentos/aeroporto-recife/lote-sem-preco",
+        distance_km: 1,
+        researched_at: "2026-11-30",
+        source: "Site do lote, que não publica tabela.",
+        totals: { daily: null, weekly: null, biweekly: null, monthly: null },
+      },
+    ],
+  };
+}
 
 function build(extra = {}) {
   return buildPriceIndexJson({
@@ -206,7 +298,14 @@ describe("buildPriceIndexJson", () => {
   });
 
   it("conta destinos, locais e vagas do próprio recorte", () => {
-    expect(build().counts).toEqual({ destinations: 1, locations: 2, units: 2 });
+    expect(build().counts).toEqual({
+      destinations: 1,
+      locations: 2,
+      units: 2,
+      partner_units: 2,
+      researched_units: 0,
+      brands: 2,
+    });
   });
 
   it("declara a cobertura sem reserva online no índice completo", () => {
@@ -244,7 +343,149 @@ describe("buildPriceIndexJson", () => {
     });
     expect(j.days).toEqual([1, 7, 15, 30]);
     expect(j.destinations).toEqual([]);
-    expect(j.counts).toEqual({ destinations: 0, locations: 0, units: 0 });
+    expect(j.counts).toMatchObject({ destinations: 0, locations: 0, units: 0 });
     expect(j.html_url).toBe(`${SITE}/precos`);
+  });
+
+  describe("contrato com quem já lê o arquivo (retrato de 09/12/2026)", () => {
+    it("sem linha pesquisada, nenhum caminho antigo some nem troca de tipo", () => {
+      const novo = formato(build());
+      for (const [caminho, tipos] of Object.entries(CONTRATO.shape)) {
+        expect(novo[caminho], `sumiu: ${caminho}`).toBeDefined();
+        const antes = new Set(tipos.split("|"));
+        for (const t of novo[caminho]) {
+          expect(antes.has(t), `${caminho} virou ${t}, era ${tipos}`).toBe(true);
+        }
+      }
+    });
+
+    it("com linha pesquisada, toda linha continua com todos os campos antigos", () => {
+      const j = build({ researched: pesquisadoFake() });
+      const prefixo = "destinations[].units[].";
+      const campos = Object.keys(CONTRATO.shape)
+        .filter((c) => c.startsWith(prefixo) && !c.slice(prefixo.length).includes("."))
+        .map((c) => c.slice(prefixo.length).replace("[]", ""));
+      expect(campos).toContain("price_updated_at");
+      for (const u of j.destinations.flatMap((d) => d.units)) {
+        for (const campo of new Set(campos)) expect(u, campo).toHaveProperty(campo);
+      }
+    });
+
+    it("a linha de parceiro é a mesma com ou sem pesquisa ao lado", () => {
+      const sem = build().destinations[0].units;
+      const com = build({ researched: pesquisadoFake() }).destinations[0].units;
+      expect(com.filter((u) => u.parceira)).toEqual(sem);
+    });
+
+    it("version não sobe: os campos novos são aditivos", () => {
+      expect(build({ researched: pesquisadoFake() }).version).toBe(CONTRATO.version);
+    });
+  });
+
+  describe("fonte e data por linha", () => {
+    it("linha de parceiro se declara: painel, motor de reservas e a data do retrato", () => {
+      const [u] = build().destinations[0].units;
+      expect(u).toMatchObject({
+        parceira: true,
+        tipo_fonte: "painel_parceira",
+        data_coleta: "2026-09-16T10:00:00.000Z",
+        checkout_mode: "internal",
+      });
+      expect(u.fonte_da_linha).toContain("Motor de reservas");
+    });
+
+    it("lote mapeado entra depois do parceiro, com fonte, data e sem link de reserva", () => {
+      const [gru] = build({ researched: pesquisadoFake() }).destinations;
+      const lote = gru.units.at(-1);
+      expect(lote).toMatchObject({
+        parceira: false,
+        tipo_fonte: "tabela_oficial_operadora",
+        fonte_da_linha: "Site do Park 222, consultado em 26/11/2026.",
+        data_coleta: "2026-11-26",
+        company_slug: null,
+        company_name: "Park 222",
+        location_name: "Park 222 - Estacionamento Guarulhos",
+        checkout_mode: null,
+        distance_m: 2350,
+        // A ficha do lote, que não vende. Nunca /p/ nem checkout.
+        url: `${SITE}/estacionamentos/aeroporto-guarulhos/park-222`,
+      });
+      // days do fake é [1, 7]: diária e semanal, com o R$/dia calculado.
+      expect(lote.prices).toEqual([
+        { days: 1, total: 18.99, old_total: null, per_day: 18.99 },
+        { days: 7, total: 126, old_total: null, per_day: 18 },
+      ]);
+    });
+
+    it("toda linha do arquivo tem tipo_fonte conhecido, fonte e data", () => {
+      const j = build({ researched: pesquisadoFake() });
+      for (const u of j.destinations.flatMap((d) => d.units)) {
+        expect(Object.keys(TIPOS_DE_FONTE)).toContain(u.tipo_fonte);
+        expect(u.fonte_da_linha).toBeTruthy();
+        expect(u.data_coleta).toBeTruthy();
+      }
+      expect(j.source_types).toEqual(TIPOS_DE_FONTE);
+    });
+
+    it("linha pesquisada sem preço, sem data ou sem fonte fica fora", () => {
+      const j = build({ researched: pesquisadoFake() });
+      const rec = j.destinations.find((d) => d.code === "REC");
+      expect(rec.units.map((u) => u.company_name)).toEqual(["Estapar"]);
+    });
+
+    it("praça só com preço pesquisado sai da lista de cobertura e entra em destinations", () => {
+      const j = build({ researched: pesquisadoFake() });
+      expect(j.destinations.map((d) => d.code)).toEqual(["GRU", "REC"]);
+      expect(j.destinations_without_online_booking).toEqual([]);
+      const rec = j.destinations[1];
+      expect(rec.online_booking).toBe(false);
+      expect(j.destinations[0].online_booking).toBe(true);
+      // Não existe tabela de preços em HTML para ela: aponta para a página do destino.
+      expect(rec.prices_url).toBe(`${SITE}/estacionamentos/aeroporto-recife`);
+      expect(rec.prices_json_url).toBe(`${SITE}/estacionamentos/aeroporto-recife/precos.json`);
+      // O "mais barato com reserva" é vazio; o do mercado responde.
+      expect(rec.cheapest).toEqual([]);
+      expect(rec.cheapest_market[0]).toMatchObject({
+        days: 1,
+        total: 60,
+        company_name: "Estapar",
+        parceira: false,
+        data_coleta: "2026-11-30",
+      });
+    });
+
+    it("cheapest segue só com parceiro, e cheapest_market compara a praça inteira", () => {
+      const [gru] = build({ researched: pesquisadoFake() }).destinations;
+      expect(gru.cheapest.map((c) => c.company_name)).toEqual(["Aeropark", "Aeropark"]);
+      expect(gru.cheapest_market.map((c) => [c.days, c.company_name, c.parceira])).toEqual([
+        [1, "Park 222", false],
+        [7, "Park 222", false],
+      ]);
+    });
+
+    it("no empate, o mercado fica com o parceiro", () => {
+      const researched = pesquisadoFake();
+      researched["aeroporto-internacional-de-sao-paulo-guarulhos"][0].totals.daily = 30;
+      const [gru] = build({ researched }).destinations;
+      expect(gru.cheapest_market[0]).toMatchObject({ days: 1, total: 30, parceira: true });
+    });
+
+    it("conta as linhas por natureza e as marcas", () => {
+      expect(build({ researched: pesquisadoFake() }).counts).toEqual({
+        destinations: 2,
+        locations: 4,
+        units: 4,
+        partner_units: 2,
+        researched_units: 2,
+        brands: 4,
+      });
+    });
+
+    it("recorte de praça só com preço pesquisado também responde", () => {
+      const j = build({ researched: pesquisadoFake(), scope: "aeroporto-recife" });
+      expect(j.destinations).toHaveLength(1);
+      expect(j.html_url).toBe(`${SITE}/estacionamentos/aeroporto-recife`);
+      expect(j.markdown_url).toBe(`${SITE}/estacionamentos/aeroporto-recife.md`);
+    });
   });
 });

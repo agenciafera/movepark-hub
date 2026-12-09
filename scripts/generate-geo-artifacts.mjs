@@ -261,6 +261,7 @@ for (let i = 0; i < destinations.length; i += 6) {
       prospectsPorDestino.set(
         d.slug,
         (cards ?? []).map((p) => ({
+          id: p.id,
           name: p.public_name ?? p.name,
           /** A marca sozinha ("AeroPark Confins"), para caber na frase da resposta. */
           shortName: p.name,
@@ -284,6 +285,19 @@ for (let i = 0; i < destinations.length; i += 6) {
     }),
   );
 }
+
+/**
+ * A fonte de cada preço pesquisado, para o `fonte_da_linha` do precos.json. Vem de uma RPC
+ * própria porque a coluna fica fora do grant público: a função devolve só a fonte das fichas
+ * que a vitrine mostra com preço válido. Se ela falhar, o índice sai só com parceiro, que é
+ * o lado seguro: linha pesquisada sem fonte não entra no arquivo.
+ */
+const fontePorLote = new Map(
+  ((await rpc("prospect_researched_sources").catch(() => [])) ?? []).map((f) => [
+    f.prospect_id,
+    f.research_source,
+  ]),
+);
 
 const hoje = new Date().toISOString().slice(0, 10);
 /** A mesma data em pt-BR, para prosa. O ISO fica só no frontmatter. */
@@ -886,21 +900,46 @@ function tabelaTopMarkdown(dest, limit = 5) {
   // Uma marca de tempo para todos os arquivos deste build: dois números com datas
   // diferentes no mesmo retrato seria o oposto do que o índice promete.
   const geradoEm = new Date().toISOString();
+
+  // Preço pesquisado de lote mapeado, por destino, no formato que o módulo do índice espera.
+  // Quem decide se a linha entra (preço, data e fonte, os três) é o módulo, não este script.
+  const researched = Object.fromEntries(
+    destinations.map((d) => [
+      d.slug,
+      (prospectsPorDestino.get(d.slug) ?? []).map((p) => ({
+        name: p.shortName,
+        public_name: p.name,
+        slug: p.slug,
+        path: `${cDestino(d)}/${p.slug}`,
+        distance_km: p.distance_km,
+        researched_at: p.researched_at,
+        source: fontePorLote.get(p.id) ?? null,
+        totals: {
+          daily: p.researched[0],
+          weekly: p.researched[1],
+          biweekly: p.researched[2],
+          monthly: p.researched[3],
+        },
+      })),
+    ]),
+  );
+
   const comum = {
     priceIndex,
     destinations,
+    researched,
     siteUrl: SITE_URL,
     generatedAt: geradoEm,
     urlDestino: cDestino,
     urlPrecos: cPrecos,
   };
 
-  fs.writeFileSync(
-    path.join(DIST, "precos.json"),
-    `${JSON.stringify(buildPriceIndexJson(comum), null, 2)}\n`,
-  );
+  const indice = buildPriceIndexJson(comum);
+  fs.writeFileSync(path.join(DIST, "precos.json"), `${JSON.stringify(indice, null, 2)}\n`);
 
-  for (const dest of destinosComPreco) {
+  // Um arquivo por destino que está no índice, com parceiro ou só com preço pesquisado.
+  const noIndice = new Set(indice.destinations.map((d) => d.slug));
+  for (const dest of destinations.filter((d) => noIndice.has(pubSlug(d)))) {
     const payload = buildPriceIndexJson({ ...comum, scope: pubSlug(dest) });
     escreverNoDestino(dest, "precos.json", `${JSON.stringify(payload, null, 2)}\n`);
   }

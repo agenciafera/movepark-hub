@@ -785,7 +785,7 @@ export function datasetSchema(args: {
     "@type": "Dataset",
     name: "Índice Movepark de Preços",
     description:
-      "Quanto custa estacionar perto de cada aeroporto atendido pela Movepark, em 1, 7, 15 e 30 diárias, com o preço de balcão ao lado. Os valores saem do motor de reservas, os mesmos do checkout, e mudam quando a tabela do parceiro muda.",
+      "Quanto custa estacionar perto de cada aeroporto que a Movepark cobre, em 1, 7, 15 e 30 diárias. Vaga de parceiro traz o preço do motor de reservas, o mesmo do checkout, com o balcão ao lado. Estacionamento sem reserva pela Movepark traz o preço pesquisado no canal dele. No JSON, cada linha declara a fonte e a data da coleta.",
     url: `${SITE_URL}/precos`,
     license: "https://creativecommons.org/licenses/by/4.0/",
     isAccessibleForFree: true,

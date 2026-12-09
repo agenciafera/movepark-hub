@@ -210,8 +210,8 @@ Tietê. Testes: `maisBarato.logic.test.ts` (praça de parceiro único com os nú
 
 | Arquivo | Conteúdo |
 |---|---|
-| `/precos.json` | o índice inteiro: todos os destinos precificados, cada unidade, cada duração, mais a lista de destinos publicados **sem** reserva online |
-| `/estacionamentos/<destino>/precos.json` | o mesmo payload recortado num destino, ao lado do `precos.md` daquele aeroporto |
+| `/precos.json` | o índice inteiro: cada destino com pelo menos uma linha de preço (vaga de parceiro ou lote mapeado com preço pesquisado), cada duração, mais a lista de destinos publicados que não têm linha nenhuma |
+| `/estacionamentos/<destino>/precos.json` | o mesmo payload recortado num destino. Existe para todo destino que está no índice, inclusive o que só tem preço pesquisado |
 
 ### Por que não é rota da Public API
 
@@ -222,7 +222,7 @@ Tietê. Testes: `maisBarato.logic.test.ts` (praça de parceiro único com os nú
    Conteúdo 24 quer.
 2. **O gateway é tenant-scoped por princípio** (§1, princípio 2): toda chave pertence
    a uma `company` e só enxerga o dado dela. O índice é cross-tenant por definição.
-3. **Custo e latência.** São 39 KB planos na borda do Cloudflare: nenhuma ida ao
+3. **Custo e latência.** São 188 KB planos na borda do Cloudflare (39 KB até 09/12/2026, antes das linhas pesquisadas): nenhuma ida ao
    Postgres, nenhum `simulate_price` por requisição, nada entrando na contabilidade de
    rate-limit por chave.
 4. **Uma fonte, três formatos.** Página, gêmeo Markdown e JSON saem do **mesmo retrato
@@ -251,18 +251,86 @@ gate `bun run test` (o projeto `unit` do Vitest passou a incluir
 
 ```
 { version: 1, index, scope: "all" | "<slug do destino>", generated_at,
-  currency: "BRL", source, attribution, license, usage, methodology_url, html_url,
-  markdown_url, days: int[], counts: { destinations, locations, units },
+  currency: "BRL", source, source_types, attribution, license, usage, methodology_url,
+  html_url, markdown_url, days: int[],
+  counts: { destinations, locations, units, partner_units, researched_units, brands },
   destinations: [{ slug, code, name, short_name, type, city, state,
-    url, prices_url, prices_json_url,
+    url, prices_url, prices_json_url, online_booking,
     cheapest: [{ days, total, per_day, company_name, parking_type_name, url }],
+    cheapest_market: [{ days, total, per_day, company_name, parking_type_name, url,
+                        parceira, tipo_fonte, data_coleta }],
     units: [{ company_slug, company_name, location_slug, location_name,
               parking_type_code, parking_type_name, url, checkout_mode,
               distance_m, has_shuttle, shuttle_minutes, shuttle_frequency_minutes,
               review_avg, review_count, min_stay_days, price_updated_at,
-              prices: [{ days, total, old_total, per_day }] }] }],
+              prices: [{ days, total, old_total, per_day }],
+              parceira, tipo_fonte, fonte_da_linha, data_coleta }] }],
   destinations_without_online_booking: [{ slug, code, name, type, city, state, url }] }
 ```
+
+### Fonte e data por linha (09/12/2026)
+
+Pedido do ClickUp `17tn9ea5y6p` ("o índice só mostra quem reserva na Movepark; o do concorrente
+mostra o mercado inteiro, com fonte"). O arquivo tinha 6 destinos e 21 linhas, todas de parceiro,
+e deixava 20 praças na lista de cobertura sem número nenhum. O preço pesquisado dos lotes
+mapeados já estava no banco e nas páginas; faltava no JSON. No primeiro retrato com a mudança:
+**20 destinos, 83 linhas (21 de parceiro e 62 pesquisadas), 65 marcas, 100% das linhas com
+`tipo_fonte` e `data_coleta`**. Recife e Fortaleza entraram em `destinations`.
+
+Toda linha de `units` se declara por quatro campos novos, todos aditivos (`version` segue 1):
+
+| Campo | Linha de parceiro | Linha pesquisada (lote mapeado, ADR-010) |
+|---|---|---|
+| `parceira` | `true` | `false` |
+| `tipo_fonte` | `painel_parceira` | `tabela_oficial_operadora` |
+| `fonte_da_linha` | texto fixo: motor de reservas da Movepark | o `research_source` da ficha, por extenso |
+| `data_coleta` | o `generated_at` do retrato (o motor foi consultado no build) | o `researched_at` da ficha (data, sem hora) |
+
+Regras da linha pesquisada:
+
+- **Só entra completa:** pelo menos um valor, a data e a fonte. Faltou um dos três, a linha
+  fica fora do arquivo (`linhasPesquisadas`). Se a RPC da fonte falhar no build, o índice sai
+  só com parceiro, que é o lado seguro.
+- **Nunca gera link de reserva.** A `url` é a ficha do lote, que não tem botão de compra, e
+  `checkout_mode` é `null`. Os campos de catálogo que lote mapeado não tem saem nulos
+  (`company_slug`, `parking_type_*`, `has_shuttle`, `min_stay_days`, `price_updated_at`): nulo
+  aqui é "não conferimos", e a data da linha está em `data_coleta`.
+- **Validade de 90 dias**, a mesma das páginas: a `destination_prospect_cards` já devolve nulo
+  no vencido, então a linha some do arquivo no build seguinte ao vencimento.
+- **Durações:** 1, 7, 15 e 30 diárias leem as quatro colunas `researched_*`. Duração que o
+  estacionamento não publica sai com `total: null`.
+- **`tipo_fonte` é derivado da regra de pesquisa, sem coluna própria.** O preço de lote mapeado
+  é sempre conferido no canal do próprio estacionamento (é o que as páginas já afirmam), então
+  toda linha pesquisada é `tabela_oficial_operadora`. `levantamento_terceiro` está no vocabulário
+  (`source_types`, o mesmo do índice do concorrente, para um agente comparar os dois sem
+  traduzir) e não tem linha. Se um dia a pesquisa aceitar fonte de terceiro, isso vira coluna
+  em `prospect_location`.
+
+O que mudou em volta:
+
+- **`destinations` passou a incluir praça sem parceiro** que tenha linha pesquisada, depois das
+  praças com reserva online. `online_booking` diz qual é qual, e nessas praças `prices_url`
+  aponta para a página do destino (a tabela em HTML `/estacionamentos/<destino>/precos` só
+  existe onde há parceiro). `destinations_without_online_booking` ficou só com quem não tem
+  linha nenhuma.
+- **`cheapest` continua só com parceiro** (o menor preço que dá para reservar). O menor da praça
+  inteira está em `cheapest_market`, com `parceira` em cada entrada; empate fica com o parceiro,
+  a mesma regra da página "mais barato".
+- **`counts.units` conta todas as linhas**; `partner_units` e `researched_units` separam, e
+  `brands` conta marcas distintas.
+- **A fonte saiu por uma porta só.** `research_source` segue fora do grant público de
+  `prospect_location`. A RPC `prospect_researched_sources()` (security definer, migration
+  `20261211530000_fonte_publica_do_preco_pesquisado.sql`) devolve a fonte só das fichas que a
+  vitrine mostra com preço válido. Isto revê a decisão de 07/11/2026 de tratar a fonte só como
+  rastro de auditoria; ver [lote-mapeado-vitrine.md](./lote-mapeado-vitrine.md). pgTAP em
+  `prospect_preco_pesquisado.test.sql`.
+- **Contrato travado em teste.** `scripts/fixtures/precos-json-contrato-2026-12-09.json` é o
+  formato do arquivo que estava no ar antes da mudança (caminho e tipo de cada campo). O teste
+  reprova campo antigo que suma ou troque de tipo, e exige que a linha de parceiro seja idêntica
+  com ou sem pesquisa ao lado.
+
+Fora desta entrega: a tabela em HTML `/estacionamentos/<destino>/precos` para praça sem
+parceiro (hoje ela exige vaga vendável) e as linhas pesquisadas no gêmeo `precos.md`.
 
 - **`price_updated_at` é o campo de desempate**, o que o Conteúdo 24 pede: a data da
   tabela *daquele parceiro*, por unidade, não uma data global do arquivo. O
@@ -274,7 +342,7 @@ gate `bun run test` (o projeto `unit` do Vitest passou a incluir
 - `per_day` vem calculado para o agente não errar a divisão.
 - `version` sobe só em mudança incompatível; campo novo é aditivo.
 - `destinations_without_online_booking` só existe no índice completo. Sem ele o JSON
-  diria "6 aeroportos" e calaria sobre os outros 20 que a Movepark cobre, que é a
+  calaria sobre os destinos publicados que ainda não têm linha de preço, que é a
   leitura errada de cobertura. O gêmeo Markdown traz a mesma lista, só de aeroporto,
   porque lá o bloco é editorial.
 - `license` repete a **CC BY 4.0** que o `Dataset` (JSON-LD) da página `/precos` já
@@ -348,3 +416,5 @@ Sem coleta manual e sem tabela própria: o índice é um retrato do motor a cada
 Push na `main` (ou rebuild por webhook) republica tudo, incluindo os gêmeos Markdown
 e o `precos.json`.
 Parceiro novo com preço entra sozinho; destino sem unidade precificada sai sozinho.
+Preço pesquisado entra quando um `hub_admin` grava a pesquisa na ficha (`prospect_location`
+tem trigger de rebuild) e sai sozinho no build seguinte aos 90 dias.

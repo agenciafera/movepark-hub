@@ -719,6 +719,14 @@ para `anon` e a seção some inteira (foi exatamente o bug da `20261103091500`).
 e a data entram no grant; **`research_source` fica fora**, porque é rastro de auditoria, não
 conteúdo. Quem precisa dele é o admin, que lê pela RPC security definer.
 
+**Revisto em 09/12/2026:** a coluna continua fora do grant, mas a fonte passou a ser publicada
+no `/precos.json`, no campo `fonte_da_linha` de cada linha pesquisada. A porta é a RPC
+`prospect_researched_sources()` (security definer, migration `20261211530000`), que devolve a
+fonte só de ficha publicada, não convertida, com preço e dentro dos 90 dias. Consequência para
+quem escreve `research_source`: **o texto agora é lido por gente de fora**. Escreva como já se
+escreve hoje (onde foi conferido, em que data e o que o canal publica), sem anotação interna.
+Ver [indice-precos.md](./indice-precos.md) § "Fonte e data por linha".
+
 ### Na tela
 
 O grupo de preço pesquisado é um `<tbody>` próprio dentro da mesma `<table>`, sob o rótulo

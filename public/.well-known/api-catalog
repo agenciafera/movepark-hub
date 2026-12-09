@@ -11,7 +11,7 @@
         {
           "href": "https://movepark.co/precos.json",
           "type": "application/json",
-          "title": "Índice Movepark de Preços (JSON datado, leitura pública sem chave)"
+          "title": "Índice Movepark de Preços (JSON datado, com fonte e data por linha, leitura pública sem chave)"
         },
         {
           "href": "https://movepark.co/.well-known/mcp/server-card.json",
