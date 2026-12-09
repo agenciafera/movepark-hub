@@ -180,6 +180,8 @@ on conflict (scope) do nothing;
 -- Operação, Operação com valores e Financeiro ficam de fora.
 insert into public.company_role_scope (role, scope)
 values
+  ('owner', 'prospects:read'),
+  ('owner', 'prospects:write'),
   ('manager', 'prospects:read'),
   ('manager', 'prospects:write')
 on conflict (role, scope) do nothing;

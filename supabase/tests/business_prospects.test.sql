@@ -15,7 +15,7 @@ select has_column('public'::name, 'business_prospect'::name, 'status'::name, 'Co
 select has_column('public'::name, 'business_prospect_note'::name, 'content'::name, 'Coluna content existe');
 
 -- ── 2. Constraints ───────────────────────────────────────────────────────
-select has_unique('public'::name, 'business_prospect'::name, 'business_prospect_cnpj_key'::name, 'CNPJ é unique');
+select col_is_unique('public'::name, 'business_prospect'::name, 'cnpj'::name, 'CNPJ é unique');
 
 -- Conversão exige carimbo
 prepare violate_converted_pair as
@@ -52,26 +52,26 @@ select has_function('public'::name, 'manager_business_prospect_import_csv'::name
 
 -- ── 5. Escopos ───────────────────────────────────────────────────────────
 select is(
-  (select count(*)::int from public.api_scope where name = 'prospects:read'),
+  (select count(*)::int from public.api_scope where scope = 'prospects:read'),
   1,
   'Escopo prospects:read existe'
 );
 
 select is(
-  (select count(*)::int from public.api_scope where name = 'prospects:write'),
+  (select count(*)::int from public.api_scope where scope = 'prospects:write'),
   1,
   'Escopo prospects:write existe'
 );
 
 -- Manager tem acesso
 select is(
-  (select count(*)::int from public.company_role_scope where role = 'manager' and scope_name = 'prospects:read'),
+  (select count(*)::int from public.company_role_scope where role = 'manager' and scope = 'prospects:read'),
   1,
   'Manager tem prospects:read'
 );
 
 select is(
-  (select count(*)::int from public.company_role_scope where role = 'manager' and scope_name = 'prospects:write'),
+  (select count(*)::int from public.company_role_scope where role = 'manager' and scope = 'prospects:write'),
   1,
   'Manager tem prospects:write'
 );

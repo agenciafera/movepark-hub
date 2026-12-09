@@ -439,7 +439,13 @@ comment on function public.manager_business_prospect_import_csv is
 
 -- ── 6. Conceder funções a authenticated ─────────────────────────────────
 -- As funções são SECURITY DEFINER e checam is_hub_admin(), então authenticated
--- pode executá-las (o gate é interno). anon fica fora por default.
+-- pode executá-las (o gate é interno). anon e public ficam revogados explicitamente.
+
+revoke execute on function public.manager_business_prospects from public, anon;
+revoke execute on function public.manager_business_prospect_detail from public, anon;
+revoke execute on function public.manager_business_prospect_save from public, anon;
+revoke execute on function public.manager_business_prospect_add_note from public, anon;
+revoke execute on function public.manager_business_prospect_import_csv from public, anon;
 
 grant execute on function public.manager_business_prospects to authenticated;
 grant execute on function public.manager_business_prospect_detail to authenticated;
