@@ -706,8 +706,8 @@ para a metade Virapark (o mascarado `ho**********.***.br` é nacional, não de C
 
 Com a opção A, o lote soma R$ 4.741,45, R$ 741,45 acima do teto de R$ 4.000, e pede um depósito de
 R$ 3.348,73. Com a B, soma R$ 4.097,45 e pede R$ 2.704,73, mas exige exceção ao filtro de aposta, como a do
-`odiariodemogi.net.br`, que não vira precedente. Guarulhos sozinho cabe no saldo atual se a metade
-Virapark ficar para janeiro. O link de Guarulhos vai para `/estacionamentos/aeroporto-guarulhos` com a
+`odiariodemogi.net.br`, que não vira precedente. Se a metade Virapark ficar para janeiro, Guarulhos
+sozinho pede só R$ 289,73 de depósito. O link de Guarulhos vai para `/estacionamentos/aeroporto-guarulhos` com a
 âncora "estacionamento aeroporto Guarulhos"; o de Viracopos vai para `/estacionamentos/aeroporto-viracopos`
 com "estacionamento aeroporto Viracopos", ao lado de "Virapark" para o `virapark.com.br`.
 
