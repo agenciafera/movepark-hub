@@ -11238,7 +11238,7 @@ export type Database = {
       }
       manager_business_prospect_save: {
         Args: {
-          p_id: string
+          p_id: string | null
           p_data: Json
         }
         Returns: string

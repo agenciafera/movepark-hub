@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
+import type { Json } from "@/types/database";
 import type { ProspectStatus, BusinessProspect, BusinessProspectNote } from "@/types/domain";
 
 // ── Query keys ───────────────────────────────────────────────────────────
