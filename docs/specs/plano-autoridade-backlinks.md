@@ -684,24 +684,32 @@ de Guarulhos para quem sai do Alto Tietê nas férias, está em
 [`docs/imprensa/whitepress-2026-11/odiariodemogi-guarulhos.md`](../imprensa/whitepress-2026-11/odiariodemogi-guarulhos.md),
 com âncora de marca para `/estacionamentos/aeroporto-guarulhos` e uma parcial para o post de fim de ano. **Pedido 1910400, pago em 12/11/2026** pelo projeto 204794, já com o artigo (rascunho 1758103, verificado na hora) e em andamento com o publicador. Saldo do WhitePress depois das duas compras de novembro: R$ 1.392,72.
 
+**Foco só em Guarulhos e Viracopos (decisão do Diego em 09/12/2026).** Até nova ordem, a compra vai só
+para as duas praças: Guarulhos com a metade Movepark e Viracopos com a metade Virapark. Curitiba e Confins
+saem dos lotes (o `bemparana.com.br`, o `maringapost.com.br`, o `cgn.inf.br`, o `em.com.br` e o
+`bhaz.com.br` ficam parados na seção 4.1), e a busca por portal de Guarulhos da Conteúdo 85 volta a ser a
+prioridade.
+
 **Dezembro ([Conteúdo 69](https://app.clickup.com/t/17tn9e9gfhb)), seleção de 09/12/2026, aguarda aprovação.**
 Conferido na base do WhitePress e no Semrush no mesmo dia. O saldo do WhitePress é de R$ 1.392,72. O
 `carpemundi.com.br` foi antecipado para novembro, e o `maladeaventuras.com` segue fora, porque só aceita
-artigo do publicador.
+artigo do publicador. A busca por nome "guarulhos" na base devolveu sete portais: o
+`guarulhoshoje.com.br` é o único de qualidade alta ou premium; os outros têm qualidade baixa, AS
+abaixo de 30 ou custam R$ 4.915. A busca por "campinas" não trouxe portal novo com qualidade e preço
+para a metade Virapark (o mascarado `ho**********.***.br` é nacional, não de Campinas).
 
 | Metade | Site | Preço | AS (Semrush) | Tráfego orgânico (Semrush) | Oferta | Ponto de atenção |
 |---|---|---|---|---|---|---|
-| Movepark, Curitiba | `bemparana.com.br` (Curitiba) | R$ 1.771,00 | 54 | 176,8 mil; 169 mil palavras-chave, estáveis (Ahrefs 201 mil) | artigo próprio, até 2 links dofollow, âncora exata aceita, longo prazo, sem marcação de patrocinado | publica patrocinado de aposta sem marcação (texto da 7games de 20/03/2025); o Semrush mostra -95% de tráfego no mês, sem queda nas palavras-chave |
-| Virapark, Viracopos | `rapidonoar.com.br` (Limeira e Piracicaba) | R$ 2.415,00 | 37 | 41,4 mil (+24%); 10,4 mil palavras-chave | artigo próprio, vários links dofollow, âncora exata aceita, longo prazo, marcação "parceiro" conforme o artigo | publica patrocinado de aposta ("Parimatch análise completa"); a praça é a região de Limeira e Piracicaba, que usa Viracopos, e não Campinas |
+| Movepark, Guarulhos | `guarulhoshoje.com.br` (Guarulhos) | R$ 1.682,45 | 36 | 29,9 mil (-2%); 9,9 mil palavras-chave, estáveis | artigo próprio, até 3 links dofollow para o anunciante, longo prazo (12 meses), sem marcação de patrocinado | nenhum: a busca por aposta e cassino no site só trouxe notícia, e o portal não linka o `movepark.co` |
+| Virapark, Viracopos (opção A) | `sampi.net.br` (rede de jornais do interior de SP) | R$ 3.059,00 | 51 | 473,1 mil (+8,6%); 62 mil palavras-chave | até 3 links dofollow para o `virapark.com.br` e 1 para outro domínio, longo prazo (12 meses), sem marcação | passa da metade de cerca de R$ 2.000; a busca por aposta só trouxe notícia |
+| Virapark, Viracopos (opção B) | `rapidonoar.com.br` (Limeira e Piracicaba) | R$ 2.415,00 | 37 | 41,4 mil (+24%); 10,4 mil palavras-chave | artigo próprio, vários links dofollow, âncora exata aceita, longo prazo | publica patrocinado de aposta ("Parimatch análise completa"), o filtro da seção 4; só com exceção do Diego |
 
-Os dois somam R$ 4.186,00, pouco acima do teto de R$ 4.000, e pedem um depósito de R$ 2.793,28. **Os
-dois caem no filtro de patrocinado de aposta da seção 4**, o mesmo da exceção do `odiariodemogi.net.br`,
-que não vira precedente. A compra só sai com nova exceção do Diego. Sem ela, sobra o `maringapost.com.br`
-(Maringá, R$ 1.932,00, AS 40, 84 mil de tráfego com -53% no mês e só 2,5 mil palavras-chave), que não
-mostrou patrocinado de aposta, e a metade Virapark de dezembro fica sem site. O `bemparana.com.br` sai
-mais barato que o `maringapost.com.br`, é da própria praça e tem o dobro do tráfego. O link de Curitiba vai
-para `/estacionamentos/aeroporto-curitiba` (o `/aeroporto-afonso-pena` da tabela da seção 4.1 é 301 para
-ela), com a âncora "estacionamento aeroporto Curitiba".
+Com a opção A, o lote soma R$ 4.741,45, R$ 741,45 acima do teto de R$ 4.000, e pede um depósito de
+R$ 3.348,73. Com a B, soma R$ 4.097,45 e pede R$ 2.704,73, mas exige exceção ao filtro de aposta, como a do
+`odiariodemogi.net.br`, que não vira precedente. Guarulhos sozinho cabe no saldo atual se a metade
+Virapark ficar para janeiro. O link de Guarulhos vai para `/estacionamentos/aeroporto-guarulhos` com a
+âncora "estacionamento aeroporto Guarulhos"; o de Viracopos vai para `/estacionamentos/aeroporto-viracopos`
+com "estacionamento aeroporto Viracopos", ao lado de "Virapark" para o `virapark.com.br`.
 
 **De novembro a janeiro,** cada lote abre com o teto de R$ 4.000 e a divisão entre os projetos
 (Conteúdo 68, 69 e o de janeiro). Como está na seção 4.1, os três meses passam do teto (R$ 4.826,55,
