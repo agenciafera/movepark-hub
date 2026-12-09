@@ -335,7 +335,7 @@ O que mudou em volta:
 ganha a página quando tem pelo menos um lote mapeado com preço pesquisado dentro dos 90 dias.
 
 - **Quem decide quais praças têm página** é a RPC `prospect_researched_sources()`, que desde a
-  migration `20261211560000_fonte_do_preco_pesquisado_com_destino.sql` devolve também o destino
+  migration `20261211570000_fonte_do_preco_pesquisado_com_destino.sql` devolve também o destino
   de cada linha. Uma chamada serve as três listas que precisam concordar:
   `fetchAllPrecosPaths` (`routes.tsx`, páginas do build), `getPrecosRoutes` (`vite.config.ts`,
   sitemap, com `lastmod` igual à pesquisa mais recente) e os links entre as páginas de preço.

@@ -204,7 +204,7 @@ select is(
   'Site do lote, consultado nesta semana.',
   'anon lê a fonte da ficha publicada com preço válido, sem os espaços das pontas'
 );
--- 20261211560000: a linha diz de qual destino é, para o site saber quais praças têm página
+-- 20261211570000: a linha diz de qual destino é, para o site saber quais praças têm página
 -- de preços sem uma chamada por destino.
 select is(
   (select s.destination_public_slug from public.prospect_researched_sources() s
