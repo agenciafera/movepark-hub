@@ -11,7 +11,6 @@
  */
 
 import { createClient } from "@supabase/supabase-js";
-import { parse } from "csv-parse/sync";
 import { readFileSync, existsSync } from "fs";
 import { resolve } from "path";
 
@@ -29,6 +28,67 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 // Caminho do CSV: argumento ou padrão
 const CSV_PATH_ARG = process.argv[2];
 const DEFAULT_CSV_PATH = resolve(process.cwd(), "scripts", "data", "gru_leads_b2b.csv");
+
+/**
+ * Parser simples de CSV que respeita campos entre aspas.
+ * Suficiente para o CSV fixo de leads.
+ */
+function parseCSV(content: string): Array<Record<string, string>> {
+  const lines = content.split("\n").filter((line) => line.trim());
+  if (lines.length < 2) return [];
+
+  const headers = parseLine(lines[0]);
+  const records: Array<Record<string, string>> = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const values = parseLine(lines[i]);
+    if (values.length === headers.length) {
+      const record: Record<string, string> = {};
+      for (let j = 0; j < headers.length; j++) {
+        record[headers[j]] = values[j];
+      }
+      records.push(record);
+    }
+  }
+
+  return records;
+}
+
+/**
+ * Faz parse de uma linha CSV respeitando aspas.
+ */
+function parseLine(line: string): string[] {
+  const result: string[] = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+    const next = line[i + 1];
+
+    if (char === '"') {
+      if (inQuotes && next === '"') {
+        // Aspas escapadas ""
+        current += '"';
+        i++;
+      } else {
+        // Toggle aspas
+        inQuotes = !inQuotes;
+      }
+    } else if (char === "," && !inQuotes) {
+      // Fim do campo
+      result.push(current.trim());
+      current = "";
+    } else {
+      current += char;
+    }
+  }
+
+  // Último campo
+  result.push(current.trim());
+
+  return result;
+}
 
 function parseBoolean(value: string | undefined): boolean | null {
   if (!value || value === "não encontrado" || value === "") return null;
@@ -59,12 +119,7 @@ async function main() {
   console.log(`📄 Arquivo: ${csvPath}\n`);
 
   const csvContent = readFileSync(csvPath, "utf-8");
-  
-  const records = parse(csvContent, {
-    columns: true,
-    skip_empty_lines: true,
-    trim: true,
-  });
+  const records = parseCSV(csvContent);
 
   console.log(`📊 ${records.length} leads encontrados no CSV\n`);
 
