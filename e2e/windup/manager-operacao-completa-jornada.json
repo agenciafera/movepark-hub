@@ -121,6 +121,25 @@
       }
     },
     {
+      "url": "**/rpc/marketing_channel_summary*",
+      "json": {
+        "source": "all",
+        "from": "2026-11-09",
+        "to": "2026-12-08",
+        "compare_from": "2026-10-10",
+        "compare_to": "2026-11-08",
+        "totals": {
+          "bookings": 0,
+          "paid": 0,
+          "revenue": 0,
+          "prev_paid": 0,
+          "prev_revenue": 0
+        },
+        "channels": [],
+        "by_week": []
+      }
+    },
+    {
       "url": "**/rest/v1/**",
       "json": []
     },
