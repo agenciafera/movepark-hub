@@ -137,6 +137,11 @@ const SO_NA_TELA: string[] = [
   "rpc:operator_create_api_key", // api-keys
   "rpc:operator_delete_addon", // addons
   "rpc:operator_delete_coupon", // coupons
+  "rpc:manager_business_prospects", // business-prospects (09/12/2026: prospecção B2B interna, sem tool)
+  "rpc:manager_business_prospect_detail", // business-prospects (09/12/2026: prospecção B2B interna, sem tool)
+  "rpc:manager_business_prospect_save", // business-prospects (09/12/2026: prospecção B2B interna, sem tool)
+  "rpc:manager_business_prospect_add_note", // business-prospects (09/12/2026: prospecção B2B interna, sem tool)
+  "rpc:manager_business_prospect_import_csv", // business-prospects (09/12/2026: prospecção B2B interna, sem tool)
   "rpc:operator_delete_discount", // discounts
   "rpc:operator_list_api_keys", // api-keys
   "rpc:operator_location_occupancy", // availability

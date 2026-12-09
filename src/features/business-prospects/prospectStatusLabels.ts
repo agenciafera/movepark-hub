@@ -11,8 +11,8 @@ export const prospectStatusLabel: Record<ProspectStatus, string> = {
 
 export const prospectStatusTone: Record<ProspectStatus, BadgeTone> = {
   novo: "pending",
-  contatado: "info",
+  contatado: "active",
   em_negociacao: "pending",
-  ganho: "success",
-  perdido: "muted",
+  ganho: "confirmed",
+  perdido: "cancelled",
 };

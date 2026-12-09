@@ -24,7 +24,11 @@ const FEATURES = join(process.cwd(), "src", "features");
  * rede. Uma mutation nova entra aqui só com data e motivo, e sai no commit que
  * escreve o teste.
  */
-const SEM_TESTE: string[] = [];
+const SEM_TESTE: string[] = [
+  "business-prospects:useSaveBusinessProspect", // 09/12/2026: prospecção B2B interna
+  "business-prospects:useAddProspectNote", // 09/12/2026: prospecção B2B interna
+  "business-prospects:useImportProspectsCSV", // 09/12/2026: prospecção B2B interna
+];
 
 /** Todo `api.ts` / `*Api.ts` de feature, onde os hooks de dados moram. */
 function arquivosDeApi(dir: string): string[] {

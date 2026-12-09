@@ -170,16 +170,16 @@ create policy business_prospect_note_admin_all on public.business_prospect_note
 -- Adiciona escopos ao catálogo para controle de acesso no Manager.
 -- São só-internos (assignable_to_api_key = false): não vão para chave de API.
 
-insert into public.api_scope (name, description, assignable_to_api_key, is_platform_scope)
+insert into public.api_scope (scope, module, description, assignable_to_api_key, is_platform_scope)
 values
-  ('prospects:read', 'Ler leads de prospecção B2B', false, false),
-  ('prospects:write', 'Criar e editar leads de prospecção B2B', false, false)
-on conflict (name) do nothing;
+  ('prospects:read', 'prospects', 'Ler leads de prospecção B2B', false, false),
+  ('prospects:write', 'prospects', 'Criar e editar leads de prospecção B2B', false, false)
+on conflict (scope) do nothing;
 
 -- Papéis que têm acesso: owner (todos) e manager (tudo operacional).
 -- Operação, Operação com valores e Financeiro ficam de fora.
-insert into public.company_role_scope (role, scope_name)
+insert into public.company_role_scope (role, scope)
 values
   ('manager', 'prospects:read'),
   ('manager', 'prospects:write')
-on conflict (role, scope_name) do nothing;
+on conflict (role, scope) do nothing;

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { toast } from "sonner";
-import { Copy, Link as LinkIcon, MessageCircle } from "@phosphor-icons/react";
+import { Copy, Link as LinkIcon, ChatCircle } from "@phosphor-icons/react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -206,7 +206,7 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
             {/* Apontamentos */}
             <div className="rounded-sm border border-hairline p-4">
               <div className="mb-3 flex items-center gap-2">
-                <MessageCircle className="h-5 w-5 text-muted-steel" />
+                <ChatCircle className="h-5 w-5 text-muted-steel" />
                 <h3 className="text-title-sm text-ink">Apontamentos</h3>
                 <span className="text-body-sm text-muted">({data.notes.length})</span>
               </div>
