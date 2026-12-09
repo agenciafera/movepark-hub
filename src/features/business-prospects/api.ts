@@ -117,7 +117,7 @@ export function useBusinessProspectDetail(prospectId: string | null) {
       });
 
       if (error) throw error;
-      return data as ProspectDetail;
+      return data as unknown as ProspectDetail;
     },
     enabled: !!prospectId,
   });
@@ -133,10 +133,11 @@ export function useSaveBusinessProspect() {
     mutationFn: async (data: SaveProspectData) => {
       const { data: prospectId, error } = await supabase.rpc("manager_business_prospect_save", {
         p_id: data.id ?? null,
-        p_data: data,
+        p_data: data as unknown as Json,
       });
 
       if (error) throw error;
+      if (!prospectId) throw new Error("Falha ao salvar prospect");
       return prospectId as string;
     },
     onSuccess: () => {
