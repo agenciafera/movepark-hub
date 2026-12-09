@@ -106,9 +106,15 @@ select set_eq(
     -- gravada (ou um booleano): não há redirecionamento para URL vinda da requisição. A tabela
     -- marketing_link não abre escrita a ninguém além delas.
     'marketing_link_click',
-    'marketing_message_open'
+    'marketing_message_open',
+    -- 09/12/2026 (20261211530000): fonte do preço pesquisado no /precos.json. Quem chama é o
+    -- gerador do build, pela anon key (scripts/generate-geo-artifacts.mjs). Definer porque a
+    -- coluna `research_source` segue fora do grant de anon; a função não recebe parâmetro e só
+    -- devolve a fonte das fichas que a vitrine já mostra com preço válido (destino e ficha
+    -- publicados, não convertida, pesquisa dentro dos 90 dias). Ver indice-precos.md.
+    'prospect_researched_sources'
   ],
-  'as SECURITY DEFINER alcançáveis por anon são exatamente estas 26'
+  'as SECURITY DEFINER alcançáveis por anon são exatamente estas 27'
 );
 
 -- ── nenhuma rotina de cron é chamável pela anon key ──────────────────────────
