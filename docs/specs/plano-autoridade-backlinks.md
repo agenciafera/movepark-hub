@@ -707,7 +707,14 @@ para a metade Virapark (o mascarado `ho**********.***.br` é nacional, não de C
 Com a opção A, o lote soma R$ 4.741,45, R$ 741,45 acima do teto de R$ 4.000, e pede um depósito de
 R$ 3.348,73. Com a B, soma R$ 4.097,45 e pede R$ 2.704,73, mas exige exceção ao filtro de aposta, como a do
 `odiariodemogi.net.br`, que não vira precedente. Se a metade Virapark ficar para janeiro, Guarulhos
-sozinho pede só R$ 289,73 de depósito. O link de Guarulhos vai para `/estacionamentos/aeroporto-guarulhos` com a
+sozinho pede só R$ 289,73 de depósito.
+
+**Decisão do Diego em 09/12/2026: Viracopos fica para janeiro.** O lote de dezembro é só o
+`guarulhoshoje.com.br` (R$ 1.682,45, metade Movepark), com depósito de R$ 289,73 sobre o saldo. A metade
+Virapark de dezembro não sai, e o `sampi.net.br` e o `rapidonoar.com.br` voltam a ser avaliados quando o
+lote de janeiro abrir, ainda com a mesma escolha (o `sampi.net.br` passa da metade e o
+`rapidonoar.com.br` publica patrocinado de aposta). A compra do `guarulhoshoje.com.br` ainda depende do
+artigo próprio, revisado antes do pedido, e do depósito. O link de Guarulhos vai para `/estacionamentos/aeroporto-guarulhos` com a
 âncora "estacionamento aeroporto Guarulhos"; o de Viracopos vai para `/estacionamentos/aeroporto-viracopos`
 com "estacionamento aeroporto Viracopos", ao lado de "Virapark" para o `virapark.com.br`.
 
