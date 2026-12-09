@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { useSaveBusinessProspect, useAddProspectNote, useImportProspectsCSV } from "./api";
 import { supabase } from "@/lib/supabase";
-import type { ReactNode } from "react";
 
 vi.mock("@/lib/supabase", () => ({
   supabase: {
