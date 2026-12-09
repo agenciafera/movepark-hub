@@ -50,3 +50,23 @@ Deno.test("pareceChaveSecreta não confunde a publishable", () => {
   assertEquals(pareceChaveSecreta("pk_live_abc"), false);
   assertEquals(pareceChaveSecreta("sk_live_abc"), true);
 });
+
+// Google Pay (08/12/2026): só aparece ligado e com o id da conta Pagar.me; em produção, com o id do Google.
+Deno.test("google_pay: desligado, incompleto ou produção sem merchant_id = null", () => {
+  assertEquals(montarConfigPublica("pk_x", null).google_pay, null);
+  assertEquals(montarConfigPublica("pk_x", null, JSON.stringify({ enabled: false, gateway_merchant_id: "acc_a1" })).google_pay, null);
+  assertEquals(montarConfigPublica("pk_x", null, JSON.stringify({ enabled: true, gateway_merchant_id: "sk_errado" })).google_pay, null);
+  assertEquals(
+    montarConfigPublica("pk_x", null, JSON.stringify({ enabled: true, environment: "PRODUCTION", gateway_merchant_id: "acc_a1" })).google_pay,
+    null,
+  );
+  const ligado = montarConfigPublica(
+    "pk_x",
+    null,
+    JSON.stringify({ enabled: true, environment: "PRODUCTION", merchant_id: "BCR2DN", gateway_merchant_id: "acc_a1", allowed_card_networks: ["VISA", "XPTO"] }),
+  ).google_pay;
+  assertEquals(ligado?.environment, "PRODUCTION");
+  assertEquals(ligado?.merchant_id, "BCR2DN");
+  assertEquals(ligado?.allowed_card_networks, ["VISA"]);
+  assertEquals(ligado?.merchant_name, "Movepark");
+});

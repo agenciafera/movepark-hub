@@ -747,3 +747,43 @@ Deno.test("recebedor lido traz a configuração de antecipação", async () => {
   });
   assertEquals(r.anticipationSettings?.delay, 29);
 });
+
+Deno.test("buildCardOrderBody: Google Pay vai como payload cifrado, com split e parcelas", () => {
+  const body = buildCardOrderBody({
+    externalCode: "MP-GP1",
+    amountCents: 20000,
+    customer: { name: "Cliente", email: "c@ex.com", document: "39053344705", type: "individual" },
+    items: [{ amount: 20000, description: "Reserva MP-GP1", quantity: 1 }],
+    split: [
+      { recipientId: "rp_partner", amount: 17000, type: "flat", liable: true, chargeProcessingFee: true, chargeRemainderFee: true },
+      { recipientId: "rp_mp", amount: 3000, type: "flat", liable: false, chargeProcessingFee: false, chargeRemainderFee: false },
+    ],
+    card: {
+      googlePay: {
+        signature: "sig",
+        intermediateSigningKey: { signedKey: "sk-json", signatures: ["s1"] },
+        protocolVersion: "ECv2",
+        signedMessage: "msg-json",
+        merchantIdentifier: "acc_teste",
+      },
+    },
+    billingAddress: { zip_code: "80020310", line_1: "123, Rua XV, Centro", city: "Curitiba", state: "PR", country: "BR" },
+    installments: 2,
+  }) as Record<string, any>;
+  const cc = body.payments[0].credit_card;
+  assertEquals(body.payments[0].payment_method, "credit_card");
+  assertEquals(cc.installments, 2);
+  assertEquals(cc.payload.type, "google_pay");
+  assertEquals(cc.payload.google_pay, {
+    signature: "sig",
+    intermediate_signing_key: { signed_key: "sk-json", signatures: ["s1"] },
+    version: "ECv2",
+    signed_message: "msg-json",
+    merchant_identifier: "acc_teste",
+  });
+  // Sem cartão digitado: nem token nem card_id. O endereço segue no cliente, para o antifraude.
+  assertEquals(cc.card, undefined);
+  assertEquals(cc.card_id, undefined);
+  assertEquals(body.customer.address.zip_code, "80020310");
+  assertEquals(body.payments[0].split.length, 2);
+});

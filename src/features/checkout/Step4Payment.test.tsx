@@ -23,6 +23,26 @@ const policy: InstallmentPolicy = {
   absorb: "customer",
 };
 
+const googlePayCfg = vi.hoisted(() => ({ value: null as null | Record<string, unknown> }));
+// O botão real depende do `pay.js` do Google; aqui ele devolve na hora o que a carteira devolveria.
+vi.mock("./GooglePayButton", () => ({
+  GooglePayButton: (p: { totalCents: number; onPaymentData: (d: unknown) => void }) => (
+    <button
+      type="button"
+      data-total={p.totalCents}
+      onClick={() =>
+        p.onPaymentData({
+          token: '{"protocolVersion":"ECv2"}',
+          brand: "visa",
+          last4: "4242",
+          billingAddress: { zip_code: "80020310", line_1: "Rua XV, 123, Centro", city: "Curitiba", state: "PR", country: "BR" },
+        })
+      }
+    >
+      Google Pay
+    </button>
+  ),
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 const savedCards = vi.hoisted(() => ({ data: [] as { id: string; brand: string; last4: string }[] }));
 vi.mock("@/features/payment-methods/api", () => ({ useMyPaymentMethods: () => savedCards }));
@@ -53,7 +73,7 @@ vi.mock("./api", async (importOriginal) => {
       isPending: false,
     }),
     usePaymentConfig: () => ({
-      data: { public_key: "pk_test_x", installment_policy: policy },
+      data: { public_key: "pk_test_x", installment_policy: policy, google_pay: googlePayCfg.value },
       isLoading: false,
     }),
     useCreateCardCharge: () => ({ mutateAsync: cardMutate, isPending: false }),
@@ -660,5 +680,47 @@ describe("Step4Payment: parcelamento da reserva", () => {
     const opcao2 = await screen.findByRole("option", { name: /2x de R\$/ });
     expect(norm(opcao2.textContent)).toContain("juros de 2,99% a.m.");
     expect(screen.queryByRole("option", { name: /7x de R\$/ })).not.toBeInTheDocument();
+  });
+
+  // Google Pay (08/12/2026): mesmo pedido de cartão, com o token da carteira e o endereço dela.
+  it("Google Pay desligado: o botão não aparece", async () => {
+    googlePayCfg.value = null;
+    const user = userEvent.setup();
+    renderWithProviders(
+      <Step4Payment bookingId="bk-1" bookingCode="MP-GP1" totalAmount={100} customerTaxId="04810388417" termsAccepted paymentStatus={null} onBack={() => {}} />,
+    );
+    await user.click(screen.getByRole("tab", { name: /Cartão/i }));
+    expect(screen.queryByRole("button", { name: "Google Pay" })).not.toBeInTheDocument();
+  });
+
+  it("Google Pay ligado: cobra com o token da carteira, sem tokenizar cartão", async () => {
+    vi.mocked(tokenizeCard).mockClear();
+    cardMutate.mockClear();
+    googlePayCfg.value = {
+      environment: "TEST",
+      merchant_id: null,
+      merchant_name: "Movepark",
+      gateway_merchant_id: "acc_teste",
+      allowed_card_networks: ["VISA"],
+    };
+    const user = userEvent.setup();
+    renderWithProviders(
+      <Step4Payment bookingId="bk-1" bookingCode="MP-GP1" totalAmount={100} customerTaxId="04810388417" termsAccepted paymentStatus={null} onBack={() => {}} />,
+    );
+    await user.click(screen.getByRole("tab", { name: /Cartão/i }));
+    const botao = screen.getByRole("button", { name: "Google Pay" });
+    expect(botao).toHaveAttribute("data-total", "10000");
+    await user.click(botao);
+    await waitFor(() => expect(cardMutate).toHaveBeenCalled());
+    expect(cardMutate).toHaveBeenCalledWith({
+      booking_code: "MP-GP1",
+      installments: 1,
+      google_pay_token: '{"protocolVersion":"ECv2"}',
+      billing_address: { zip_code: "80020310", line_1: "Rua XV, 123, Centro", city: "Curitiba", state: "PR", country: "BR" },
+      brand: "visa",
+      last4: "4242",
+    });
+    expect(tokenizeCard).not.toHaveBeenCalled();
+    googlePayCfg.value = null;
   });
 });

@@ -625,6 +625,36 @@ installment_policy }` — o `app_setting` é bloqueado por RLS pro consumidor. *
 checkout grava `payment_method` (provider=pagarme, `card_id`, brand/last4 — nunca PAN). Coluna nova:
 `payment.installments` (migration `20260702000000`).
 
+### Google Pay no cartão (08/12/2026)
+
+A carteira do Google entra **no mesmo pedido de cartão** (`POST /orders`, `payment_method: credit_card`):
+split em `payments[].split`, parcelamento revalidado na Edge, IP e endereço para o antifraude, rastro e
+trava de envio iguais. Só muda de onde vem o cartão: no lugar do `card.token`, vai
+`credit_card.payload = { type: "google_pay", google_pay: { signature, intermediate_signing_key,
+version, signed_message, merchant_identifier } }`, que a **Pagar.me decifra** (doc "Google Pay™" da API
+v5). O número do cartão não passa pela Movepark nem pelo navegador.
+
+- **Config:** `app_setting.google_pay` (JSON): `enabled`, `environment` (`TEST`/`PRODUCTION`),
+  `merchant_id` (do Google Pay & Wallet Console, obrigatório em produção), `merchant_name`,
+  `gateway_merchant_id` (id da conta Pagar.me, `acc_`) e `allowed_card_networks`. Lida por
+  `_shared/payments/google-pay.ts` (`parseGooglePayConfig`): desligada ou incompleta vira `null`, e o
+  botão não aparece. Nasceu **desligada** (migration `20261211470000_google_pay_config.sql`).
+- **Front:** `get-payment-config` devolve `google_pay`; o checkout carrega o `pay.js` oficial só com
+  ela ligada, pergunta `isReadyToPay` e mostra o botão do Google abaixo do "Pagar com cartão", com o
+  valor da parcela escolhida (juros incluídos). Pede endereço de cobrança completo à carteira
+  (`src/lib/google-pay.ts`); se vier incompleto, usa o endereço do formulário.
+- **Edge:** `create-card-charge` aceita `google_pay_token` (exclusivo com `card_token` e
+  `payment_method_id`), exige `billing_address`, completa o token com o `gateway_merchant_id` e grava
+  `wallet: "google_pay"` no rastro de recusa. Só vale na compra da reserva (troca de datas e upgrade
+  recusam) e **nunca** salva o cartão.
+- **Ligar em produção:** criar o comerciante no Google Pay & Wallet Console (aprovação do Google com
+  prints do checkout), pôr o id em `merchant_id`, `environment = PRODUCTION`, `enabled = true`.
+- **Aberto:** a doc da Pagar.me não diz se o split por recebedor vale para carteira. A primeira venda
+  real tem que ser conferida no extrato do recebedor, como no MP-6CFA4B (17/09/2026).
+- **Apple Pay** ficou para depois: exige conta paga de desenvolvedor Apple, certificados na Pagar.me
+  (`/apple-pay/key-pairs` e `/apple-pay/certificates`, vencem a cada 25 meses), arquivo de verificação
+  do domínio e validação de sessão do comerciante a cada compra.
+
 ### Reconciliação do split + extrato de repasses (E0.3.3)
 
 **Reconciliação INTERNA** (nossos registros, confirmada pelos webhooks — sem Balance API). A RPC

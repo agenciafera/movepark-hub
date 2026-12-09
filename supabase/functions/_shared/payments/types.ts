@@ -206,6 +206,19 @@ export interface PixChargeInput {
   idempotencyKey?: string;
 }
 
+/**
+ * Token cifrado que o Google Pay devolve em `paymentMethodData.tokenizationData.token` (ECv2). Quem
+ * decifra é a Pagar.me: o backend só repassa. `merchantIdentifier` é o id da conta Pagar.me (`acc_`),
+ * o mesmo `gatewayMerchantId` que o navegador mandou ao Google.
+ */
+export interface GooglePayPayload {
+  signature: string;
+  intermediateSigningKey: { signedKey: string; signatures: string[] };
+  protocolVersion: string;
+  signedMessage: string;
+  merchantIdentifier: string;
+}
+
 /** Cobrança com cartão de crédito (E0.1.3). Token é single-use; cartão salvo usa cardId. */
 export interface CardChargeInput {
   externalCode: string;
@@ -218,8 +231,11 @@ export interface CardChargeInput {
    * cai inteiro na conta da chave de API (modelo de custódia). Ver `app_setting.pagarme_split_enabled`.
    */
   split?: SplitRule[];
-  /** token (tokenização client-side, single-use) OU cardId (cartão salvo). */
-  card: { cardToken?: string; cardId?: string };
+  /**
+   * token (tokenização client-side, single-use) OU cardId (cartão salvo) OU googlePay (carteira
+   * Google Pay, 08/12/2026). Exatamente um dos três.
+   */
+  card: { cardToken?: string; cardId?: string; googlePay?: GooglePayPayload };
   /**
    * Endereço de cobrança. O antifraude exige em cartão (`validation_error | billing`, medido em
    * 17/09/2026) e ele não entra no token: vai junto do token no pedido. Cartão salvo já tem o dele.

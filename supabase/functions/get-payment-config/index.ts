@@ -4,7 +4,7 @@
 // A public key é publishable — seguro expor. verify_jwt = false no deploy.
 //
 // GET /functions/v1/get-payment-config
-// → { public_key, installment_policy }
+// → { public_key, installment_policy, google_pay }  (google_pay: null quando desligado)
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { montarConfigPublica } from "./logic.ts";
@@ -30,15 +30,19 @@ Deno.serve(async (req: Request) => {
     { auth: { persistSession: false } },
   );
 
-  const { data: setting } = await admin
+  const { data: settings } = await admin
     .from("app_setting")
-    .select("value")
-    .eq("key", "card_installment_policy")
-    .maybeSingle();
+    .select("key, value")
+    .in("key", ["card_installment_policy", "google_pay"]);
+  const valor = (key: string) => settings?.find((s) => s.key === key)?.value ?? null;
 
   // A rota e aberta: o corpo abaixo e publico. O montarConfigPublica recusa chave
   // com cara de secreta, para um erro de configuracao nao virar vazamento. Ver logic.ts.
-  const config = montarConfigPublica(Deno.env.get("PAGARME_PUBLIC_KEY"), setting?.value);
+  const config = montarConfigPublica(
+    Deno.env.get("PAGARME_PUBLIC_KEY"),
+    valor("card_installment_policy"),
+    valor("google_pay"),
+  );
 
   return new Response(
     JSON.stringify(config),

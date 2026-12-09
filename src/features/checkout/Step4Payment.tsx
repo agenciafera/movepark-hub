@@ -42,6 +42,9 @@ import { isValidCnpj, isValidCpf } from "@/lib/documents";
 import { useAuth } from "@/auth/context";
 import { useProfile, useUpdateProfile } from "@/features/profile/api";
 import { CardEntryFields } from "./CardEntry";
+import { GooglePayButton } from "./GooglePayButton";
+import { buildBillingAddress } from "./billingAddress.logic";
+import type { readPaymentData } from "@/lib/google-pay";
 import { useCardEntry } from "./useCardEntry";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAcceptTerms } from "@/features/legal/api";
@@ -275,6 +278,63 @@ export function Step4Payment({
     }
   }
 
+  /**
+   * Google Pay (08/12/2026): a carteira já devolveu o token. Segue o mesmo caminho do cartão novo
+   * (documento, aceite, rastro, trava de envio), com o endereço que a carteira mandou. Se ele vier
+   * incompleto, vale o endereço do formulário, porque o antifraude não aceita cartão sem endereço.
+   */
+  async function payGooglePay(dados: NonNullable<ReturnType<typeof readPaymentData>>) {
+    if (!comecaEnvio()) return;
+    const ctx = { saved_card: false, installments, brand: dados.brand, wallet: "google_pay" };
+    let stage: CardFailureStage = "validation";
+    logCheckoutEvent(bookingCode, "client:card_attempt", null, ctx);
+    try {
+      if (!(await persistTaxId())) {
+        logCheckoutEvent(bookingCode, "client:card_validation", null, { ...ctx, message: "documento" });
+        return;
+      }
+      const doFormulario = buildBillingAddress({
+        cep: entry.cep,
+        number: entry.addrNumber,
+        complement: entry.addrComplement,
+        ...entry.addr,
+      });
+      const endereco = dados.billingAddress ?? doFormulario.address;
+      if (!endereco) {
+        const message = "Confira o endereço do cartão no formulário acima e tente de novo.";
+        logCheckoutEvent(bookingCode, "client:card_validation", null, { ...ctx, message: "endereco_google_pay" });
+        toast.error(message);
+        return;
+      }
+      await garantirAceite();
+      trackPayment("card", installments);
+      stage = "charge";
+      const res = await card.mutateAsync({
+        booking_code: bookingCode,
+        installments,
+        google_pay_token: dados.token,
+        billing_address: endereco,
+        ...(dados.brand ? { brand: dados.brand } : {}),
+        ...(dados.last4 ? { last4: dados.last4 } : {}),
+      });
+      if (res.status === "unconfirmed") {
+        toast.warning(res.message ?? CARD_CONFIRMING_NOTE, { duration: 15000 });
+        await qc.invalidateQueries({ queryKey: ["checkout-booking", bookingCode] });
+        return;
+      }
+      logCheckoutEvent(bookingCode, "client:card_charge_ok", null, ctx);
+      toast.success("Pagamento aprovado. Confirmando…");
+    } catch (err) {
+      const ev = cardFailureEvent(stage, err, ctx);
+      logCheckoutEvent(bookingCode, ev.kind, ev.httpStatus, ev.detail);
+      const af = antifraudOutcome(err);
+      if (af) setAntifraude(af);
+      toast.error(err instanceof Error ? err.message : "Pagamento recusado");
+    } finally {
+      terminaEnvio();
+    }
+  }
+
   function copyPix() {
     if (!pixPayload) return;
     navigator.clipboard.writeText(pixPayload);
@@ -471,6 +531,16 @@ export function Step4Payment({
               <Button type="submit" className="w-full" disabled={busy || antifraude === "limit"}>
                 {paying || card.isPending ? "Processando…" : waitingForConfirmation ? "Confirmando…" : "Pagar com cartão"}
               </Button>
+
+              {config.data?.google_pay && chosen && (
+                <GooglePayButton
+                  config={config.data.google_pay}
+                  totalCents={chosen.option.totalCents}
+                  disabled={busy || antifraude === "limit"}
+                  onPaymentData={(dados) => void payGooglePay(dados)}
+                  onError={(message) => toast.error(message)}
+                />
+              )}
             </form>
           )}
         </TabsContent>

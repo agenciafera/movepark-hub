@@ -2,6 +2,7 @@ import {
   parseInstallmentPolicy,
   type InstallmentPolicy,
 } from "../_shared/payments/installments.ts";
+import { type GooglePayConfig, parseGooglePayConfig } from "../_shared/payments/google-pay.ts";
 
 /**
  * Monta o corpo público de `/get-payment-config`.
@@ -22,6 +23,8 @@ import {
 export type ConfigPublica = {
   public_key: string;
   installment_policy: InstallmentPolicy;
+  /** Google Pay (08/12/2026). null = desligado, e o checkout não mostra o botão. */
+  google_pay: GooglePayConfig | null;
 };
 
 /** Prefixos que o Pagar.me usa em chave secreta, incluindo a de teste. */
@@ -35,10 +38,12 @@ export function pareceChaveSecreta(valor: string): boolean {
 export function montarConfigPublica(
   publicKey: string | undefined,
   settingValue: string | null | undefined,
+  googlePayValue?: string | null,
 ): ConfigPublica {
   const bruta = (publicKey ?? "").trim();
   return {
     public_key: pareceChaveSecreta(bruta) ? "" : bruta,
     installment_policy: parseInstallmentPolicy(settingValue),
+    google_pay: parseGooglePayConfig(googlePayValue),
   };
 }

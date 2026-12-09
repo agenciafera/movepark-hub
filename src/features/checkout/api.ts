@@ -1,4 +1,5 @@
 import * as React from "react";
+import type { GooglePayConfig } from "@/lib/google-pay";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { resolveParkingLogo, type ParkingLogo } from "@/lib/parkingLogo";
@@ -557,6 +558,8 @@ export function useCreatePixCharge() {
 export type PaymentConfig = {
   public_key: string;
   installment_policy: InstallmentPolicy;
+  /** Google Pay (08/12/2026). null = desligado, e o botão não aparece. */
+  google_pay: GooglePayConfig | null;
 };
 
 /** Config pública de pagamento (public key + política de parcelamento) — Edge get-payment-config. */
@@ -574,6 +577,7 @@ export function usePaymentConfig() {
       return {
         public_key: body.public_key ?? "",
         installment_policy: parseInstallmentPolicy(body.installment_policy),
+        google_pay: body.google_pay?.gateway_merchant_id ? (body.google_pay as GooglePayConfig) : null,
       };
     },
   });
@@ -584,6 +588,8 @@ export type CardChargeArgs = {
   installments: number;
   card_token?: string;
   payment_method_id?: string;
+  /** Token da carteira Google Pay (`tokenizationData.token`), no lugar de card_token (08/12/2026). */
+  google_pay_token?: string;
   save_card?: boolean;
   holder_name?: string;
   brand?: string;

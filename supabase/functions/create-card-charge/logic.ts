@@ -1,6 +1,38 @@
 // Lógica pura de create-card-charge (testável sem rede): parsing do payload, itens e extração do card id.
 
-import type { BillingAddress, ChargeItem } from "../_shared/payments/types.ts";
+import type { BillingAddress, ChargeItem, GooglePayPayload } from "../_shared/payments/types.ts";
+
+/** Token do Google Pay sem o id da conta, que a Edge completa a partir de `app_setting.google_pay`. */
+export type GooglePayToken = Omit<GooglePayPayload, "merchantIdentifier">;
+
+/**
+ * Lê o token do Google Pay (`paymentMethodData.tokenizationData.token`), que chega como string JSON
+ * ou já como objeto. Só confere o formato ECv2: a assinatura quem valida é a Pagar.me.
+ */
+export function parseGooglePayToken(raw: unknown): GooglePayToken | null {
+  let v: unknown = raw;
+  if (typeof v === "string") {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      return null;
+    }
+  }
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const key = (o.intermediateSigningKey ?? {}) as Record<string, unknown>;
+  const sigs = Array.isArray(key.signatures) ? key.signatures.filter((x) => typeof x === "string") : [];
+  const ok = (x: unknown): x is string => typeof x === "string" && x.length > 0;
+  if (!ok(o.signature) || !ok(o.protocolVersion) || !ok(o.signedMessage) || !ok(key.signedKey) || !sigs.length) {
+    return null;
+  }
+  return {
+    signature: o.signature,
+    intermediateSigningKey: { signedKey: key.signedKey, signatures: sigs as string[] },
+    protocolVersion: o.protocolVersion,
+    signedMessage: o.signedMessage,
+  };
+}
 
 /** Reais (numeric) → centavos (inteiro), como o gateway espera. */
 export function reaisToCents(amount: number): number {
@@ -13,6 +45,8 @@ export interface CardInput {
   cardToken: string | null;
   /** id do payment_method salvo (cartão reusado) — exclusivo com cardToken. */
   paymentMethodId: string | null;
+  /** Token do Google Pay (08/12/2026), exclusivo com os outros dois. Nunca é salvo como cartão. */
+  googlePay: GooglePayToken | null;
   installments: number;
   saveCard: boolean;
   /** Obrigatório com card_token (antifraude); cartão salvo já tem o dele no gateway. */
@@ -51,11 +85,15 @@ export function parseCardInput(body: unknown): { input: CardInput | null; error?
   const cardToken = typeof b.card_token === "string" && b.card_token.trim() ? b.card_token.trim() : null;
   const paymentMethodId =
     typeof b.payment_method_id === "string" && b.payment_method_id.trim() ? b.payment_method_id.trim() : null;
-  if (!cardToken && !paymentMethodId) {
+  const temGooglePay = b.google_pay_token != null && b.google_pay_token !== "";
+  const googlePay = temGooglePay ? parseGooglePayToken(b.google_pay_token) : null;
+  if (temGooglePay && !googlePay) return { input: null, error: "Token do Google Pay inválido." };
+  const fontes = [cardToken, paymentMethodId, googlePay].filter(Boolean).length;
+  if (fontes === 0) {
     return { input: null, error: "Informe card_token (cartão novo) ou payment_method_id (salvo)." };
   }
-  if (cardToken && paymentMethodId) {
-    return { input: null, error: "Use card_token OU payment_method_id, não os dois." };
+  if (fontes > 1) {
+    return { input: null, error: "Use só um entre card_token, payment_method_id e google_pay_token." };
   }
 
   const num = (v: unknown): number | null =>
@@ -63,7 +101,8 @@ export function parseCardInput(body: unknown): { input: CardInput | null; error?
   const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
 
   const billing = parseBillingAddress(b.billing_address);
-  if (cardToken && !billing.address) {
+  // O antifraude exige endereço em cartão novo, e o Google Pay é cartão novo: o endereço vem da carteira.
+  if ((cardToken || googlePay) && !billing.address) {
     return { input: null, error: billing.error ?? "Informe o endereço de cobrança do cartão." };
   }
 
@@ -72,6 +111,10 @@ export function parseCardInput(body: unknown): { input: CardInput | null; error?
   const up = parseFareUpgrade(b.fare_upgrade);
   if (up.error) return { input: null, error: up.error };
   if (dc.value && up.value) return { input: null, error: "Use date_change OU fare_upgrade, não os dois." };
+  // O Google Pay entra só na compra do checkout; troca de datas e upgrade seguem no cartão digitado.
+  if (googlePay && (dc.value || up.value)) {
+    return { input: null, error: "Google Pay vale só para o pagamento da reserva." };
+  }
   // Reunião de 26/11/2026: o upgrade de tarifa aceita PIX e cartão, sem parcelamento.
   if (up.value && installments !== 1) return { input: null, error: "O upgrade de tarifa no cartão é à vista." };
 
@@ -80,8 +123,10 @@ export function parseCardInput(body: unknown): { input: CardInput | null; error?
       bookingCode,
       cardToken,
       paymentMethodId,
+      googlePay,
       installments,
-      saveCard: b.save_card === true,
+      // O cartão da carteira não vira cartão salvo: quem guarda é o Google.
+      saveCard: b.save_card === true && !googlePay,
       billingAddress: billing.address ?? null,
       dateChange: dc.value,
       fareUpgrade: up.value,

@@ -394,8 +394,26 @@ function mapGatewaySplit(split: SplitRule[]) {
 
 /** Monta o body do POST /orders para CARTÃO de crédito (parcelado) com split. */
 export function buildCardOrderBody(input: CardChargeInput): Record<string, unknown> {
-  // Cartão novo → token (single-use); cartão salvo → card_id.
-  const cardRef = input.card.cardId
+  // Cartão novo → token (single-use); cartão salvo → card_id; Google Pay → payload cifrado, que a
+  // Pagar.me decifra (doc "Google Pay™" da API v5). O endereço da carteira vai em `customer.address`.
+  const gp = input.card.googlePay;
+  const cardRef = gp
+    ? {
+        payload: {
+          type: "google_pay",
+          google_pay: {
+            signature: gp.signature,
+            intermediate_signing_key: {
+              signed_key: gp.intermediateSigningKey.signedKey,
+              signatures: gp.intermediateSigningKey.signatures,
+            },
+            version: gp.protocolVersion,
+            signed_message: gp.signedMessage,
+            merchant_identifier: gp.merchantIdentifier,
+          },
+        },
+      }
+    : input.card.cardId
     ? { card_id: input.card.cardId }
     : {
         card: {

@@ -9,6 +9,7 @@ import {
   parseBillingAddress,
   parseCardInput,
   parseFareUpgrade,
+  parseGooglePayToken,
   reaisToCents,
 } from "./logic.ts";
 
@@ -30,7 +31,7 @@ Deno.test("parseCardInput: exige card_token OU payment_method_id (não ambos)", 
   );
   assertEquals(
     parseCardInput({ booking_code: "MP-1", installments: 1, card_token: "t", payment_method_id: "p" }).error,
-    "Use card_token OU payment_method_id, não os dois.",
+    "Use só um entre card_token, payment_method_id e google_pay_token.",
   );
 });
 
@@ -51,6 +52,7 @@ Deno.test("parseCardInput: cartão novo válido normaliza os campos", () => {
     bookingCode: "MP-9",
     cardToken: "token_abc",
     paymentMethodId: null,
+    googlePay: null,
     installments: 3,
     saveCard: true,
     billingAddress: { zip_code: "80020310", line_1: "123, Rua XV, Centro", city: "Curitiba", state: "PR", country: "BR" },
@@ -187,4 +189,52 @@ Deno.test("buildFareUpgradeItems: uma linha só, sem juros, soma igual à cobran
   assertEquals(buildFareUpgradeItems("MP-1", "Flex", 1290), [
     { amount: 1290, description: "Upgrade Tarifa Flex · MP-1", quantity: 1 },
   ]);
+});
+
+// Google Pay (08/12/2026): o token é o `tokenizationData.token` da carteira, uma string JSON ECv2.
+const GP_TOKEN = JSON.stringify({
+  signature: "MEQ-assinatura",
+  intermediateSigningKey: { signedKey: "{\"keyValue\":\"abc\"}", signatures: ["MEY-sig"] },
+  protocolVersion: "ECv2",
+  signedMessage: "{\"encryptedMessage\":\"xyz\"}",
+});
+const ENDERECO = { zip_code: "80020310", line_1: "123, Rua XV, Centro", city: "Curitiba", state: "PR" };
+
+Deno.test("parseGooglePayToken: aceita string ou objeto ECv2 e recusa o que falta", () => {
+  const t = parseGooglePayToken(GP_TOKEN);
+  assertEquals(t?.protocolVersion, "ECv2");
+  assertEquals(t?.intermediateSigningKey.signatures, ["MEY-sig"]);
+  assertEquals(parseGooglePayToken(JSON.parse(GP_TOKEN))?.signature, "MEQ-assinatura");
+  assertEquals(parseGooglePayToken("não é json"), null);
+  assertEquals(parseGooglePayToken({ ...JSON.parse(GP_TOKEN), signedMessage: "" }), null);
+  assertEquals(parseGooglePayToken({ ...JSON.parse(GP_TOKEN), intermediateSigningKey: { signedKey: "k", signatures: [] } }), null);
+});
+
+Deno.test("parseCardInput: Google Pay é a terceira fonte do cartão, exclusiva e com endereço", () => {
+  const ok = parseCardInput({ booking_code: "MP-1", installments: 3, google_pay_token: GP_TOKEN, billing_address: ENDERECO, save_card: true });
+  assertEquals(ok.error, undefined);
+  assertEquals(ok.input?.googlePay?.signature, "MEQ-assinatura");
+  // O cartão da carteira nunca vira cartão salvo.
+  assertEquals(ok.input?.saveCard, false);
+
+  assertEquals(
+    parseCardInput({ booking_code: "MP-1", installments: 1, google_pay_token: GP_TOKEN, card_token: "tok", billing_address: ENDERECO }).error,
+    "Use só um entre card_token, payment_method_id e google_pay_token.",
+  );
+  assertEquals(
+    parseCardInput({ booking_code: "MP-1", installments: 1, google_pay_token: "{}", billing_address: ENDERECO }).error,
+    "Token do Google Pay inválido.",
+  );
+  // Sem endereço o antifraude recusa: a Edge barra antes do gateway.
+  assertEquals(parseCardInput({ booking_code: "MP-1", installments: 1, google_pay_token: GP_TOKEN }).input, null);
+  assertEquals(
+    parseCardInput({
+      booking_code: "MP-1",
+      installments: 1,
+      google_pay_token: GP_TOKEN,
+      billing_address: ENDERECO,
+      fare_upgrade: { target_tier: "flex", expected_delta_cents: 1000 },
+    }).error,
+    "Google Pay vale só para o pagamento da reserva.",
+  );
 });

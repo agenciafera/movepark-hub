@@ -14,7 +14,11 @@
 //
 // POST /functions/v1/create-card-charge
 // Authorization: Bearer <JWT>
-// { booking_code, card_token? | payment_method_id?, installments, save_card?, holder_name?, brand?, last4?, exp_month?, exp_year?, billing_address? (obrigatório com card_token),
+// Google Pay (08/12/2026): `google_pay_token` (o tokenizationData.token da carteira) no lugar de
+// card_token, com o endereço que a carteira devolveu. Mesmo pedido de cartão, com o payload cifrado
+// que a Pagar.me decifra; só vale com `app_setting.google_pay.enabled` e só na compra da reserva.
+//
+// { booking_code, card_token? | payment_method_id? | google_pay_token?, installments, save_card?, holder_name?, brand?, last4?, exp_month?, exp_year?, billing_address? (obrigatório com card_token),
 //   date_change?: { check_in_at, check_out_at, expected_delta_cents },
 //   fare_upgrade?: { target_tier: "flex" | "superflex", expected_delta_cents } }
 //
@@ -71,6 +75,8 @@ import {
   needsCommissionFreeze,
 } from "../_shared/payments/commission.ts";
 import { chargeFailureDetail, invalidCardField } from "../_shared/payments/pagarme.ts";
+import type { CardChargeInput } from "../_shared/payments/types.ts";
+import { parseGooglePayConfig } from "../_shared/payments/google-pay.ts";
 import { normalizeBrand } from "../_shared/payments/card-brand.ts";
 import { CHARGE_IN_PROGRESS_MESSAGE, claimChargeLock } from "../_shared/payments/charge-lock.ts";
 import { voidOpenPixCharges } from "../_shared/payments/open-pix.ts";
@@ -181,7 +187,12 @@ async function handle(req: Request, lock: LockSlot): Promise<Response> {
       bookingId: (booking as unknown as { id: string }).id,
       kind: "charge_rejected",
       httpStatus: status,
-      request: { method: "card", installments: input.installments, saved_card: Boolean(input.paymentMethodId) },
+      request: {
+        method: "card",
+        installments: input.installments,
+        saved_card: Boolean(input.paymentMethodId),
+        ...(input.googlePay ? { wallet: "google_pay" } : {}),
+      },
       response: extra?.response ?? null,
       note: error,
     });
@@ -478,9 +489,18 @@ async function handle(req: Request, lock: LockSlot): Promise<Response> {
     return await recusar(422, "Cliente sem telefone (com DDD) para a cobrança. Informe o telefone no checkout.");
   }
 
-  // 7. Resolve o cartão: salvo (card_id) ou novo (token).
-  let cardRef: { cardToken?: string; cardId?: string };
-  if (input.paymentMethodId) {
+  // 7. Resolve o cartão: salvo (card_id), novo (token) ou Google Pay (payload cifrado + id da conta).
+  let cardRef: CardChargeInput["card"];
+  if (input.googlePay) {
+    const { data: gpSetting } = await admin
+      .from("app_setting")
+      .select("value")
+      .eq("key", "google_pay")
+      .maybeSingle();
+    const gp = parseGooglePayConfig(gpSetting?.value);
+    if (!gp) return await recusar(409, "Google Pay indisponível no momento. Use o cartão ou o PIX.");
+    cardRef = { googlePay: { ...input.googlePay, merchantIdentifier: gp.gateway_merchant_id } };
+  } else if (input.paymentMethodId) {
     const { data: pm } = await admin
       .from("payment_method")
       .select("provider_token")
