@@ -43,7 +43,7 @@ Isso atualiza `src/types/database.ts` com os novos tipos (`business_prospect`, `
 bun install
 ```
 
-Isso instala a dependência `csv-parse` necessária para o script de importação.
+O script de importação não tem dependências externas (usa apenas Node.js nativo).
 
 ### 4. Importar os 13 leads do GRU
 
