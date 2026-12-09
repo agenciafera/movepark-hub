@@ -1153,6 +1153,21 @@ idêntica):
   dezembro de 2026" num post de preço de VCP.
 - Leitura do teste: reservas de 15+ diárias do Virapark em 07/12 e 14/12 (subtarefa do card).
 
+## Conferências com data marcada
+
+Post de calendário publica preço para uma janela futura, então ele vence antes da janela chegar. Cada
+um entra aqui com o mês em que precisa ser conferido, e a rodada daquele mês só fecha depois de
+passar por ele.
+
+| Mês da conferência | Post | O que conferir | Origem |
+| --- | --- | --- | --- |
+| Janeiro de 2027 | `estacionamento-aeroporto-carnaval` | Totais de 4, 5, 6 e 7 diárias de cada parceiro das cinco praças (GRU, CGH, VCP, CNF, CWB) pelo `simulate_price`, contra a consulta de 08/12/2026 gravada no post. Conferir também as datas de tabela citadas por unidade, a tarifa oficial de GRU e VCP e as quatro do bloco de outras praças (GIG, SSA, REC, BSB, lidas em 30/11/2026 para entradas de dezembro, duas delas com tarifa dinâmica). Fazer antes da janela de compra do feriado (saída de 5 a 10/02/2027) | [Conteúdo 95](https://app.clickup.com/t/17tn9e9x0ph), migrations `20261211410000` e `20261211480200` |
+
+O post do Carnaval cita parceiro com nome, total e data de tabela em várias tabelas e no resumo, e
+as faixas de 7 diárias (Pare Seguro e Aerovalet em Guarulhos) são o trecho que mais depende de
+tabela. Qualquer virada de parceiro dessas praças antes de janeiro já o coloca na varredura normal
+do passo 2; a linha acima garante a conferência mesmo sem virada.
+
 ## O procedimento, para a próxima rodada
 
 > Desde 12/11/2026 o método mora na skill `.claude/skills/frescor-de-preco/SKILL.md`, que cobre
@@ -1172,6 +1187,8 @@ idêntica):
    esperada, de queda em página viva, que é trabalho.
 5. Antes de consolidar qualquer par, **meça os dois lados na janela mais recente**. O vencedor é o
    que tem impressão, e não o que foi escrito por último.
+6. Passe pela tabela "Conferências com data marcada" e faça as linhas do mês, mesmo que nenhum
+   parceiro tenha virado tabela.
 
 ## Armadilha de coleta, agora fechada no código
 
