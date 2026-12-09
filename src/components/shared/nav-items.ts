@@ -22,7 +22,6 @@ export const managerSections: Section[] = [
       { to: "/manager", label: "Dashboard", shortLabel: "Início", icon: SquaresFour },
       { to: "/manager/companies", label: "Empresas", icon: Buildings },
       { to: "/manager/partners", label: "Parceiros", icon: Handshake },
-      { to: "/manager/prospeccao", label: "Prospecção", icon: UsersThree },
       { to: "/manager/destinations", label: "Destinos", icon: Airplane },
       { to: "/manager/lotes-mapeados", label: "Lotes mapeados", icon: MapTrifold },
       { to: "/manager/pesquisa-de-preco", label: "Pesquisa de preço", icon: MagnifyingGlass },

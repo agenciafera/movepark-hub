@@ -1,13 +1,13 @@
 # Prospecção B2B
 
-> **Área:** Manager > Prospecção (`/manager/prospeccao`)
+> **Área:** Manager > Parceiros > aba Prospecção (`/manager/partners`)
 > **Status:** implementado em 09/12/2026
 > **Tabelas:** `business_prospect`, `business_prospect_note`
 > **Escopos:** `prospects:read`, `prospects:write` (somente Manager e Owner)
 
 ## O que é
 
-Área de prospecção B2B no painel Manager, separada das solicitações de cadastro de parceiros (`company_onboarding`) e dos lotes mapeados na vitrine (`prospect_location`).
+Área de prospecção B2B integrada ao módulo "Parceiros" do Manager, em aba separada das solicitações de cadastro (`company_onboarding`) e dos lotes mapeados na vitrine (`prospect_location`).
 
 Guarda leads de estacionamentos coletados pela prospecção ativa da Movepark, incluindo:
 - Dados públicos de CNPJ (razão social, situação cadastral, data de abertura, endereço)
@@ -81,9 +81,11 @@ Novas planilhas de prospecção podem ser importadas pela mesma RPC ou pelo pain
 
 ## Interface
 
-### `/manager/prospeccao`
+### Manager > Parceiros > aba "Prospecção"
 
-Lista de leads com:
+A área de prospecção está integrada como uma aba dentro de `/manager/partners`, ao lado da aba "Solicitações" (cadastros vindos do formulário de parceiros).
+
+**Aba "Prospecção"** - Lista de leads com:
 - Filtros: status comercial, aeroporto
 - Colunas: empresa, CNPJ, aeroporto, contato, status, quantidade de apontamentos, data de criação
 - Clique na linha abre o drawer de detalhamento

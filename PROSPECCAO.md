@@ -8,10 +8,10 @@ Este documento explica como usar e testar o módulo de prospecção B2B no Movep
 ✅ Tabela `business_prospect_note` para apontamentos do time comercial
 ✅ Enum `prospect_status` com 5 status (novo, contatado, em_negociacao, ganho, perdido)
 ✅ 5 RPCs `SECURITY DEFINER` para gerenciar leads e notas
-✅ Página `/manager/prospeccao` com lista e filtros
+✅ Integração no módulo Parceiros (`/manager/partners`) como aba "Prospecção"
 ✅ Drawer de detalhamento com todos os campos e apontamentos
 ✅ Escopos `prospects:read` e `prospects:write` (Manager e Owner)
-✅ Script de importação idempotente do CSV por CNPJ
+✅ Script de importação idempotente do CSV (agora dentro do repositório)
 ✅ Testes pgTAP cobrindo constraints, RLS e escopos
 ✅ Spec completa em `docs/specs/prospeccao-b2b.md`
 
@@ -76,10 +76,11 @@ Você deve ver algo como:
 ### 5. Acessar a página
 
 1. Faça login com uma conta `hub_admin` (ex: `developer@fera.ag`)
-2. Vá para **Manager > Prospecção** (`/manager/prospeccao`)
-3. Você deve ver os 13 leads do GRU
-4. Clique em qualquer lead para abrir o drawer de detalhamento
-5. Teste adicionar um apontamento
+2. Vá para **Manager > Parceiros** (`/manager/partners`)
+3. Clique na aba **"Prospecção"**
+4. Você deve ver os 13 leads do GRU
+5. Clique em qualquer lead para abrir o drawer de detalhamento
+6. Teste adicionar um apontamento
 
 ### 6. Rodar os testes
 
@@ -175,7 +176,9 @@ function AdicionarNota({ prospectId }: { prospectId: string }) {
 │   ├── prospectStatusLabels.ts                    # Labels e cores de status
 │   └── ProspectDrawer.tsx                         # Drawer de detalhamento
 ├── src/routes/manager/
-│   └── prospeccao.tsx                             # Página de listagem
+│   └── partners.tsx                               # Página com tabs (Solicitações + Prospecção)
+├── scripts/data/
+│   └── gru_leads_b2b.csv                          # CSV dos 13 leads (versionado)
 ├── docs/specs/
 │   └── prospeccao-b2b.md                          # Especificação completa
 └── PROSPECCAO.md                                  # Este arquivo

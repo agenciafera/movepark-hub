@@ -1,8 +1,10 @@
 /**
- * Script de importação dos leads B2B do GRU (gru_leads_b2b_export_c137.csv)
+ * Script de importação dos leads B2B do GRU
  * 
  * Uso:
- *   bun run scripts/import-gru-leads.ts
+ *   bun run scripts/import-gru-leads.ts [caminho-do-csv]
+ * 
+ * Se não fornecer o caminho, usa scripts/data/gru_leads_b2b.csv por padrão.
  * 
  * O script é idempotente por CNPJ: rodadas futuras atualizam os existentes
  * e adicionam novos sem duplicar.
@@ -10,7 +12,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { parse } from "csv-parse/sync";
-import { readFileSync } from "fs";
+import { readFileSync, existsSync } from "fs";
 import { resolve } from "path";
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || process.env.PUBLIC_SUPABASE_URL;
@@ -23,6 +25,10 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
 }
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+
+// Caminho do CSV: argumento ou padrão
+const CSV_PATH_ARG = process.argv[2];
+const DEFAULT_CSV_PATH = resolve(process.cwd(), "scripts", "data", "gru_leads_b2b.csv");
 
 function parseBoolean(value: string | undefined): boolean | null {
   if (!value || value === "não encontrado" || value === "") return null;
@@ -40,10 +46,18 @@ function parseDate(value: string | undefined): string | null {
 }
 
 async function main() {
-  console.log("📋 Importando leads B2B do GRU...\n");
+  const csvPath = CSV_PATH_ARG || DEFAULT_CSV_PATH;
 
-  // Lê o CSV
-  const csvPath = resolve(process.cwd(), "uploads", "gru_leads_b2b_export_c137.csv");
+  if (!existsSync(csvPath)) {
+    console.error(`❌ Arquivo CSV não encontrado: ${csvPath}`);
+    console.error("\nUso: bun run scripts/import-gru-leads.ts [caminho-do-csv]");
+    console.error(`Padrão: ${DEFAULT_CSV_PATH}`);
+    process.exit(1);
+  }
+
+  console.log("📋 Importando leads B2B do GRU...");
+  console.log(`📄 Arquivo: ${csvPath}\n`);
+
   const csvContent = readFileSync(csvPath, "utf-8");
   
   const records = parse(csvContent, {
