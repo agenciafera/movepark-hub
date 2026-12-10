@@ -25,7 +25,7 @@ Este documento explica como usar e testar o módulo de prospecção B2B no Movep
 supabase db reset
 ```
 
-Isso aplica todas as migrations incluindo as duas novas (`20261209214353_business_prospects.sql` e `20261209214424_business_prospects_rpcs.sql`).
+Isso aplica todas as migrations incluindo as duas novas (`20261211630000_business_prospects.sql` e `20261211631000_business_prospects_rpcs.sql`).
 
 **Se você não tem Supabase local**, as migrations precisam ser aplicadas em staging/produção por alguém com acesso.
 
@@ -165,8 +165,8 @@ function AdicionarNota({ prospectId }: { prospectId: string }) {
 
 ```
 ├── supabase/migrations/
-│   ├── 20261209214353_business_prospects.sql      # Tabelas, enum, RLS
-│   └── 20261209214424_business_prospects_rpcs.sql # RPCs
+│   ├── 20261211630000_business_prospects.sql      # Tabelas, enum, RLS
+│   └── 20261211631000_business_prospects_rpcs.sql # RPCs
 ├── supabase/tests/
 │   └── business_prospects.test.sql                # Testes pgTAP
 ├── scripts/

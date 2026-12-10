@@ -140,6 +140,6 @@ Quando o lead vira parceiro, o `converted_company_id` é preenchido com a `compa
 ## Referências
 
 - **ADR-005**: Permissões por escopo + papéis fixos
-- **Migration base**: `20261209214353_business_prospects.sql`
-- **Migration RPCs**: `20261209214424_business_prospects_rpcs.sql`
+- **Migration base**: `20261211630000_business_prospects.sql`
+- **Migration RPCs**: `20261211631000_business_prospects_rpcs.sql`
 - **Teste**: `supabase/tests/business_prospects.test.sql`

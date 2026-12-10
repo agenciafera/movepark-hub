@@ -101,7 +101,7 @@ select hasnt_column('public','prospect_location','is_24h',
 -- não entra em booking, fare, cupom ou payout, e o robô nem escreve na ficha: quem aplica é
 -- um hub_admin.
 --
--- `business_prospect` entrou em 09/12/2026 (`20261209214353_business_prospects`) e é a terceira,
+-- `business_prospect` entrou em 09/12/2026 (`20261211630000_business_prospects`) e é a terceira,
 -- pelo mesmo critério: é prospecção B2B interna (como company_onboarding), não transação.
 -- A FK opcional permite cruzar lead comercial com presença no site, mas não envolve reserva,
 -- pagamento ou comissão.
