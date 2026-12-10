@@ -1,4 +1,6 @@
 import * as React from "react";
+import { Pager } from "@/components/shared/Pager";
+import { usePagedList } from "@/hooks/usePagedList";
 import { EnvelopeSimple } from "@phosphor-icons/react";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -27,6 +29,8 @@ export default function ManagerEmails() {
   const lista = useEmailEvents({ recipient, onlyProblems: soProblemas });
   const eventos = lista.data ?? [];
   const comProblema = React.useMemo(() => resumoPorDestinatario(eventos), [eventos]);
+  // A consulta traz os 300 eventos mais recentes do filtro; a tabela mostra 25 por vez.
+  const pagina = usePagedList(eventos, { resetKey: `${recipient}|${soProblemas}` });
 
   return (
     <div className="flex flex-col gap-6">
@@ -113,7 +117,7 @@ export default function ManagerEmails() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {eventos.map((e) => {
+                  {pagina.rows.map((e) => {
                     const rotulo = eventoRotulo(e);
                     return (
                       <TableRow key={e.id}>
@@ -134,6 +138,7 @@ export default function ManagerEmails() {
                 </TableBody>
               </Table>
             </div>
+            <Pager page={pagina.page} pageSize={pagina.pageSize} total={pagina.total} onPage={pagina.setPage} />
           </section>
         </>
       )}

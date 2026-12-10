@@ -3,6 +3,9 @@ import { toast } from "sonner";
 import { ArrowSquareOut, Check, Warning, X } from "@phosphor-icons/react";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { ListSearch } from "@/components/shared/ListSearch";
+import { Pager } from "@/components/shared/Pager";
+import { usePagedList } from "@/hooks/usePagedList";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -63,7 +66,9 @@ export default function ManagerPesquisaDePreco() {
     }
   }
 
-  const linhas = fila.data ?? [];
+  const linhas = React.useMemo(() => fila.data ?? [], [fila.data]);
+  // A fila junta a pesquisa de todos os lotes: busca por lote ou destino e 25 por vez.
+  const pagina = usePagedList(linhas, { texto: (r) => `${r.prospect_name} ${r.destination_name ?? ""}` });
 
   return (
     <div className="flex flex-col gap-6">
@@ -83,7 +88,15 @@ export default function ManagerPesquisaDePreco() {
           description="O robô roda aos domingos e avisa aqui quando achar preço novo."
         />
       ) : (
-        <div className="rounded-xl border border-line bg-surface">
+        <>
+        <ListSearch
+          value={pagina.busca}
+          onChange={pagina.setBusca}
+          placeholder="Buscar por lote ou destino"
+          label="Buscar na fila de pesquisa de preço"
+        />
+        {pagina.total === 0 && <EmptyState title="Nada encontrado" description="Nenhum lote da fila bate com a busca." />}
+        <div className={pagina.total === 0 ? "hidden" : "rounded-xl border border-line bg-surface"}>
           <Table>
             <TableHeader>
               <TableRow>
@@ -94,7 +107,7 @@ export default function ManagerPesquisaDePreco() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {linhas.map((row) => {
+              {pagina.rows.map((row) => {
                 const semPreco = row.status === "failed";
                 const ocupado = emCurso === row.id;
 
@@ -209,6 +222,8 @@ export default function ManagerPesquisaDePreco() {
             </TableBody>
           </Table>
         </div>
+        <Pager page={pagina.page} pageSize={pagina.pageSize} total={pagina.total} onPage={pagina.setPage} />
+        </>
       )}
     </div>
   );

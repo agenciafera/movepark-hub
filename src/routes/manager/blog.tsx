@@ -18,6 +18,8 @@ import {
 import { useAdminBlogPosts, useDeleteBlogPost } from "@/features/blog/api";
 import { BlogPostForm } from "@/features/blog/BlogPostForm";
 import { BlogTaxonomyDialog } from "@/features/blog/BlogTaxonomyDialog";
+import { Pager } from "@/components/shared/Pager";
+import { usePagedList } from "@/hooks/usePagedList";
 import { formatDate } from "@/lib/format";
 import type { BlogPostWithDestination } from "@/types/domain";
 
@@ -42,6 +44,8 @@ export default function ManagerBlog() {
         p.tags.some((t) => t.name.toLowerCase().includes(termo)),
     );
   }, [data, busca]);
+  // 190 posts em dezembro de 2026 e crescendo toda semana: a tela mostra 25 por vez.
+  const pagina = usePagedList(posts, { resetKey: busca });
 
   function openCreate() {
     setEditing(null);
@@ -113,7 +117,7 @@ export default function ManagerBlog() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {posts.map((post) => (
+            {pagina.rows.map((post) => (
               <TableRow key={post.id}>
                 <TableCell>
                   <span className="text-title-sm text-ink">{post.title}</span>
@@ -158,6 +162,7 @@ export default function ManagerBlog() {
       ) : (
         <EmptyState title="Nenhum post encontrado." />
       )}
+      <Pager page={pagina.page} pageSize={pagina.pageSize} total={pagina.total} onPage={pagina.setPage} />
 
       <BlogPostForm open={formOpen} onOpenChange={setFormOpen} post={editing} />
       <BlogTaxonomyDialog open={taxonomiaOpen} onOpenChange={setTaxonomiaOpen} />

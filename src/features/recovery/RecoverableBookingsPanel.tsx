@@ -15,6 +15,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { ListSearch } from "@/components/shared/ListSearch";
+import { Pager } from "@/components/shared/Pager";
+import { usePagedList } from "@/hooks/usePagedList";
 import { formatBRL, formatDateTime } from "@/lib/format";
 import { downloadCsv, toCsv } from "@/lib/csv";
 import { fetchRecoverableBookings, useRecoverableBookings } from "./api";
@@ -43,7 +46,12 @@ export function RecoverableBookingsPanel({
 }) {
   const { data, isLoading, error } = useRecoverableBookings(companyId);
   const [busy, setBusy] = React.useState(false);
-  const rows = data ?? [];
+  const rows = React.useMemo(() => data ?? [], [data]);
+  // Busca por pessoa, telefone, e-mail, código ou unidade, e 25 por vez. O CSV segue com a lista inteira.
+  const pagina = usePagedList(rows, {
+    texto: (r) =>
+      `${r.customer_name ?? ""} ${r.customer_phone ?? ""} ${r.customer_email ?? ""} ${r.code} ${r.location_name ?? ""}`,
+  });
 
   async function baixar() {
     setBusy(true);
@@ -99,7 +107,15 @@ export function RecoverableBookingsPanel({
           description="Quando alguém começar uma reserva, não pagar e ainda tiver a viagem pela frente, a pessoa aparece aqui."
         />
       ) : (
-        <Card className="overflow-x-auto p-0">
+        <>
+        <ListSearch
+          value={pagina.busca}
+          onChange={pagina.setBusca}
+          placeholder="Buscar por nome, telefone ou código"
+          label="Buscar na lista de recuperação"
+        />
+        {pagina.total === 0 && <EmptyState title="Nada encontrado" description="Ninguém da lista bate com a busca." />}
+        <Card className={pagina.total === 0 ? "hidden" : "overflow-x-auto p-0"}>
           <Table>
             <TableHeader>
               <TableRow>
@@ -113,7 +129,7 @@ export function RecoverableBookingsPanel({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((r) => {
+              {pagina.rows.map((r) => {
                 const fone = formatRecoveryPhone(r.customer_phone);
                 const wa = whatsappLink(r.customer_phone);
                 return (
@@ -180,6 +196,8 @@ export function RecoverableBookingsPanel({
             </TableBody>
           </Table>
         </Card>
+        <Pager page={pagina.page} pageSize={pagina.pageSize} total={pagina.total} onPage={pagina.setPage} />
+        </>
       )}
     </div>
   );

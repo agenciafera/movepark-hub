@@ -865,25 +865,40 @@ export type MensagemDaCampanha = {
   marketing_link: Array<{ click_count: number | null }> | null;
 };
 
-export function useCampaignMessages(campaignId: string) {
+/** Linhas por página do histórico de mensagens da campanha. */
+export const CAMPAIGN_MESSAGES_PAGE_SIZE = 25;
+
+/**
+ * Histórico de mensagens de uma campanha, uma página por vez (10/12/2026). Antes vinham as 200
+ * mais recentes e o resto ficava inalcançável. A busca é pelo destinatário (e-mail ou telefone) e
+ * vai ao servidor; `total` é a contagem do filtro inteiro.
+ */
+export function useCampaignMessages(campaignId: string, opts: { page?: number; search?: string } = {}) {
+  const page = opts.page ?? 0;
+  // Escapa os curingas do ILIKE: "joao_silva" tem que achar o sublinhado, não qualquer letra.
+  const termo = (opts.search ?? "").trim().replace(/[\\%_]/g, (c) => `\\${c}`);
   return useQuery({
-    queryKey: marketingKeys.messages(campaignId),
+    queryKey: [...marketingKeys.messages(campaignId), page, termo] as const,
     enabled: Boolean(campaignId),
     staleTime: 15_000,
-    queryFn: async () => {
+    placeholderData: (anterior) => anterior,
+    queryFn: async (): Promise<{ rows: MensagemDaCampanha[]; total: number }> => {
       // delivered_at, read_at e provider_status são de 20261211250000; opened_at e marketing_link de
       // 20261211310000. Fora do database.ts (regenerar os tipos hoje reescreve o arquivo inteiro com
       // outro gerador): a leitura vai sem tipo.
       const colunas: string =
         "id, channel, status, to_address, subject, error, sent_at, created_at, delivered_at, read_at, opened_at, provider_status, marketing_link(click_count)";
-      const { data, error } = await supabase
+      let q = supabase
         .from("marketing_message")
-        .select(colunas)
-        .eq("campaign_id", campaignId)
+        .select(colunas, { count: "exact" })
+        .eq("campaign_id", campaignId);
+      if (termo) q = q.ilike("to_address", `%${termo}%`);
+      const { data, error, count } = await q
         .order("created_at", { ascending: false })
-        .limit(200);
+        .order("id", { ascending: false })
+        .range(page * CAMPAIGN_MESSAGES_PAGE_SIZE, (page + 1) * CAMPAIGN_MESSAGES_PAGE_SIZE - 1);
       if (error) throw error;
-      return (data ?? []) as unknown as MensagemDaCampanha[];
+      return { rows: (data ?? []) as unknown as MensagemDaCampanha[], total: count ?? 0 };
     },
   });
 }

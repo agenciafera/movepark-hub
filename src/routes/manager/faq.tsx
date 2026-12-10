@@ -2,6 +2,8 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import { Faders, MagnifyingGlass, Plus } from "@phosphor-icons/react";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { Pager } from "@/components/shared/Pager";
+import { usePagedList } from "@/hooks/usePagedList";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -27,6 +29,10 @@ export default function ManagerFaq() {
     query,
     categorySlug: categorySlug === "all" ? undefined : categorySlug,
   });
+
+  // Mais de 300 perguntas em dezembro de 2026: a tabela mostra 25 por vez.
+  const todas = React.useMemo(() => list.data ?? [], [list.data]);
+  const pagina = usePagedList(todas, { resetKey: `${query}|${scope}|${categorySlug}` });
 
   const [formOpen, setFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<Faq | null>(null);
@@ -98,11 +104,12 @@ export default function ManagerFaq() {
       </div>
 
       <FaqAdminTable
-        rows={list.data}
+        rows={list.data ? pagina.rows : undefined}
         isLoading={list.isLoading}
         showScope
         onEdit={openEdit}
       />
+      <Pager page={pagina.page} pageSize={pagina.pageSize} total={pagina.total} onPage={pagina.setPage} />
 
       <FaqForm
         open={formOpen}

@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import { Star } from "@phosphor-icons/react";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { Pager } from "@/components/shared/Pager";
+import { usePagedList } from "@/hooks/usePagedList";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -91,6 +93,9 @@ export default function OperatorReviews() {
   const { effectiveCompanyIds } = useAuth();
   const companyId = effectiveCompanyIds[0];
   const { data, isLoading } = useOperatorReviews(companyId);
+  // Cada avaliação é um cartão alto: 10 por vez.
+  const todas = React.useMemo(() => data ?? [], [data]);
+  const pagina = usePagedList(todas, { pageSize: 10 });
 
   return (
     <div className="flex flex-col gap-6">
@@ -110,9 +115,10 @@ export default function OperatorReviews() {
         />
       ) : (
         <div className="flex flex-col gap-3">
-          {(data ?? []).map((r) => (
+          {pagina.rows.map((r) => (
             <ReviewRow key={r.id} r={r} companyId={companyId} />
           ))}
+          <Pager page={pagina.page} pageSize={pagina.pageSize} total={pagina.total} onPage={pagina.setPage} />
         </div>
       )}
     </div>
