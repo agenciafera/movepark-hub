@@ -1,6 +1,8 @@
 -- pgTAP: E2.2.1 — snapshot de preço. create_booking_atomic persiste booking.price_breakdown
 -- (imutável) com o total final, base_price, estratégia, dias e line_items. Transação com rollback.
 
+-- Datas relativas a hoje (10/12/2026): as fixas de dezembro venceram e a criação de reserva
+-- recusa entrada no passado. `current_date + 30` é a antiga 2026-12-10; o resto mantém a distância.
 begin;
 select plan(8);
 
@@ -15,7 +17,7 @@ begin
   insert into public.profiles(id, role) values (u,'customer') on conflict (id) do nothing;
   select id into v_lpt from public.location_parking_type where capacity > 0 and is_active limit 1;
   update public.location_parking_type set capacity = 5 where id = v_lpt;
-  r := public.create_booking_atomic(u, v_lpt, '2026-12-10T12:00:00Z', '2026-12-12T12:00:00Z');
+  r := public.create_booking_atomic(u, v_lpt, (((current_date + 30)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 32)::timestamp + time '12:00:00') at time zone 'UTC'));
   perform set_config('test.bk', r::text, false);
 end $$;
 
