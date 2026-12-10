@@ -1153,6 +1153,83 @@ idêntica):
   dezembro de 2026" num post de preço de VCP.
 - Leitura do teste: reservas de 15+ diárias do Virapark em 07/12 e 14/12 (subtarefa do card).
 
+## Rodada extra de 10/12/2026: a Aerovalet Congonhas sobe a tabela
+
+**O que mudou.** A vaga coberta da Aerovalet em Congonhas (lpt `6b468aae`, espelhada do WL,
+`checkout_mode` external) virou tabela no white-label em 02/12/2026, e o espelho copiou às 23h21 UTC
+(`mirror_sampled_at`). Saiu a tabela de 28/10/2026: R$ 28,90 de 1 a 6 diárias, R$ 25,90 de 7 a 16,
+R$ 19,90 de 17 a 29 e R$ 14,90 a partir de 30 (R$ 181,30 na semana, R$ 447,00 no mês), balcão de
+R$ 39,05. Entrou: R$ 43,98 de 1 a 6, R$ 38,48 de 7 a 12, pacote de R$ 500,35 de 13 a 17, pacote de
+R$ 692,80 de 18 a 30 e R$ 714,55 em 31; balcão 20% acima (R$ 52,78 em 1 diária). O Plenty Park
+Congonhas segue na tabela de 17/11/2026 (R$ 31,90 de 3 a 6, R$ 195,30 em 7, R$ 507,00 em 30, mínimo
+de 3 diárias). Toda cifra saiu de `simulate_price` lido em 10/12/2026, nas duas unidades, de 1 a 31.
+Pedido da sessão de conteúdo (Conteúdo 104), com o corpo pt do Top 3 de Congonhas
+(`20261211596000`) como referência.
+
+**Gravado.** `20261211597000_frescor_aerovalet_cgh_dezembro.sql`, 20 campos: 12 em pt (`body_md`,
+`excerpt` e `meta_description` de preco-estacionamento-aeroporto-congonhas e de
+estacionamento-barato-aeroporto-congonhas; `body_md` e `meta_description` de
+deixar-o-carro-no-aeroporto-de-congonhas; `body_md` do guia-completo de Congonhas, do
+quanto-custa-deixar-o-carro-no-aeroporto, do estacionamento-aeroporto-fim-de-ano e do
+voo-atrasou-estacionamento-aeroporto) e 8 em en/es (`body_md` e `excerpt` do Top 3 de Congonhas,
+`body_md` do aeroporto-de-congonhas-informacoes-completas e do quanto-custa). Aplicada por `pg_net`
+do commit `75745852`, com trava de md5 do arquivo e par no ledger; leitura de volta idêntica nos 20
+(e os 3 campos lidos e mantidos seguem com o md5 de antes). Os originais estão guardados fora da pasta
+temporária, na pasta de notas da sessão (`frescor-aerovalet-cgh-2026-12-10/orig`).
+
+**Procurado.** Os valores do `before` do espelho e seus múltiplos de 1 a 31 diárias nos dois formatos
+(66 valores, de R$ 14,90 a R$ 779,86), o balcão de R$ 39,05, as diferenças derivadas, a data 28/10/2026
+por extenso e numérica perto de Aerovalet ou Congonhas, e frases sem cifra que davam a Aerovalet como
+a mais barata da praça. As FAQs de Congonhas (pt, en, es) já estavam na tabela nova desde 09/12, e o
+Top 3 pt veio pronto da `20261211596000`.
+
+**O que mudou de sentido.**
+- "O Aerovalet sai mais barato em todas as durações que o Plenty Park atende" inverteu: o Plenty Park
+  é o parceiro mais barato de 3 diárias em diante, com exceção de 26 a 29 diárias, quando o pacote de
+  R$ 692,80 da Aerovalet fica abaixo. A Aerovalet passa a ser a única parceira que aceita 1 e 2
+  diárias.
+- Piso da diária avulsa: era "R$ 28,90 no Aerovalet, o menor da região"; virou R$ 35,00 no The
+  Parking (consulta de 27/11/2026). No post de estacionamento barato, a Aerovalet saiu do top 5 por
+  diária (entrou o Express Parking, R$ 40,00) e o menor valor por dia passou ao Plenty Park em 30
+  diárias (R$ 16,90).
+- Faixa de preço de Congonhas: "R$ 14,90 a R$ 28,90" virou "R$ 16,90 a R$ 35,00" (barato) e a diária
+  avulsa da praça "R$ 35,00 a R$ 55,00" (preço); o pacote de 30 diárias vai de R$ 507,00 a R$ 692,80.
+- Fim de ano: "diferença de R$ 24,00" entre os parceiros em 12 diárias virou "o Plenty Park sai
+  R$ 126,96 mais barato", com o aviso do mínimo de 3 diárias. Voo atrasado: a linha de Congonhas passa
+  a mostrar o Plenty primeiro e a Aerovalet a R$ 269,36, R$ 307,84 e R$ 38,48.
+- Top 3 en/es reescritos como o pt: semana R$ 74,06 e mês R$ 185,80 a favor do Plenty; balcão R$ 52,78
+  contra online R$ 43,98.
+- Madrugada: entre os pátios 24 horas, o mais em conta na diária avulsa passou a ser o Express
+  Parking; a Aerovalet vem depois, a R$ 43,98.
+- Deixar o carro: "três diárias" agora sai R$ 9,80 mais barato no pacote oficial (R$ 85,90) que no
+  Plenty (R$ 95,70); a frase "Aerovalet mais barato em todas as durações" saiu.
+
+**Corrigido de passagem.**
+- Preço: a diária da Aerovalet era chamada de "a mais alta da praça", o que não era verdade; o texto
+  agora diz que ela fica na parte de cima da faixa.
+- Informações completas en/es: distâncias arredondadas trocadas pelas medidas no banco (738 e 863 m).
+- Quanto custa (pt, en, es): a linha de Congonhas datava tudo em 05/09/2026; passou a separar a
+  Aerovalet (02/12) e o Plenty (17/11) do resto (05/09).
+
+**Resíduos justificados.** R$ 35,00, R$ 245,00 e R$ 525,00 são do The Parking (diária de 27/11/2026
+vezes 1, 7 e 15); R$ 280,00 é o Express Parking em 7 diárias; R$ 181,30 e R$ 388,50 são o oficial de
+Campo Grande; R$ 28,90 é o Decolar Park (26/11/2026); R$ 19,90 e R$ 25,90 nas linhas de Curitiba e
+Campo Grande do quanto-custa; R$ 420,00 é o Econômico 3 de Confins; R$ 245,00 no voo-atrasou é a
+BePark de Confins. Os acertos de "28 de outubro de 2026" e R$ 19,90 perto de Aerovalet são de
+Guarulhos (frase histórica e Aeropark), fora desta rodada.
+
+### Aberto
+
+- `guia-completo-dos-estacionamentos-proximos-ao-aeroporto-de-congonhas`: a `meta_description` cita
+  "R$ 32,54 em setembro de 2026", valor que não bate com nenhuma tabela conhecida de setembro. Ficou
+  como estava; precisa de fonte ou de troca.
+- O quanto-custa cita o oficial de Congonhas "a partir de R$ 39,90 com reserva" (05/09/2026), e o Top 3
+  cita R$ 44,90 para a mesma data. Reler a tabela da Estapar e alinhar os dois.
+- Distâncias arredondadas (740 e 860 m) seguem no fim de ano e no deixar-o-carro; são fato de ficha e
+  batem com o banco no arredondamento.
+- Confirmar no HTML do build seguinte a linha "Preços conferidos no motor de reservas em 2 de dezembro
+  de 2026" num post de preço de Congonhas.
+
 ## Conferências com data marcada
 
 Post de calendário publica preço para uma janela futura, então ele vence antes da janela chegar. Cada
