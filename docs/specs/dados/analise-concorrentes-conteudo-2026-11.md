@@ -122,6 +122,17 @@ origem dos números).
 | 15 | Guias antigos dos aeroportos viram "primeira vez no aeroporto" | primeira vez no aeroporto de <cidade> | atualizar | GRU, CGH, VCP, CWB e CNF, todos de 2024 com 6 mil a 12 mil caracteres. Slugs não mudam |
 | 16 | Consolidar os Top 3 antigos de Curitiba e Congonhas | (a do vencedor) | consolidar | 7,6 mil e 7,4 mil caracteres disputando com o Top 5 da praça. 301 pelo `BLOG_CONSOLIDATED_SLUGS` |
 
+**Pauta 16, resolvida em 10/12/2026 sem 301.** Pelos cliques de 16 meses (baseline de 29/08/2026),
+os dois Top 3 venceram com folga: 359 cliques em CWB contra 19 do post barato, e 514 em CGH, onde o
+post barato só nasceu em 09/2026. O Search Console de outubro mostrou que nenhum outro post das duas
+praças disputa "melhor": as consultas "melhor/qual o melhor estacionamento aeroporto ..." caem no
+Top 3 (CGH em 9,7) ou na página do aeroporto, e o post barato só aparece nelas na posição 40 ou
+pior. Os perdedores de "melhor" em CWB já estavam em 301 para o Top 3 desde a consolidação de agosto.
+Então não havia perdedor a redirecionar: o Top 5 "mais baratos" é dono de outra intenção ("barato"),
+e mandá-lo para 301 apagaria a única página da praça nesse cluster. O trabalho virou reescrever os
+dois Top 3 como donos únicos de "melhor estacionamento no aeroporto de Curitiba/Congonhas", com mais
+de 3.800 palavras cada, slug mantido (migrations `20261211595000` e `20261211596000`).
+
 **Fora das subtarefas, de propósito:**
 
 - **Ranking nacional de preço por aeroporto** (oficial × particular, 22+ aeroportos). Já é a
