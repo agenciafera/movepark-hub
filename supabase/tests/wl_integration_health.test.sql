@@ -11,6 +11,8 @@
 --   5. a reconciliação deixa carimbo de leitura boa e de erro;
 --   6. a saúde acusa entrega falha, e só hub_admin a lê.
 
+-- Datas relativas a hoje (10/12/2026): data fixa vence, e a criação de reserva recusa entrada no
+-- passado. `current_date + N` guarda a distância que a data fixa tinha de 10/12/2026.
 begin;
 select plan(22);
 
@@ -38,7 +40,7 @@ begin
    where id = v_lpt;
 
   -- 01:00 UTC de 01/05 é 22:00 de 30/04 em São Paulo.
-  r := public.create_booking_atomic(cust, v_lpt, '2027-05-01T01:00:00Z', '2027-05-05T01:00:00Z');
+  r := public.create_booking_atomic(cust, v_lpt, (((current_date + 142)::timestamp + time '01:00:00') at time zone 'UTC'), (((current_date + 146)::timestamp + time '01:00:00') at time zone 'UTC'));
   perform set_config('test.bk', r ->> 'booking_id', false);
   perform set_config('test.cust', cust::text, false);
   perform set_config('test.admin', admin::text, false);
@@ -48,10 +50,10 @@ end $$;
 -- ── 1. fuso ──────────────────────────────────────────────────────────────────
 select is(
   (select payload->>'start_date' from public.wl_delivery where event_id = current_setting('test.bk') || ':reserve'),
-  '2027-04-30', 'entrada às 22h de São Paulo vai ao WL com o dia de São Paulo');
+  to_char(current_date + 141, 'YYYY-MM-DD'), 'entrada às 22h de São Paulo vai ao WL com o dia de São Paulo');
 select is(
   (select payload->>'end_date' from public.wl_delivery where event_id = current_setting('test.bk') || ':reserve'),
-  '2027-05-04', 'a saída também vai no dia de São Paulo');
+  to_char(current_date + 145, 'YYYY-MM-DD'), 'a saída também vai no dia de São Paulo');
 
 -- ── 2. ordem e concessão ─────────────────────────────────────────────────────
 update public.booking set status = 'cancelled', deleted_at = now() where id = current_setting('test.bk')::uuid;

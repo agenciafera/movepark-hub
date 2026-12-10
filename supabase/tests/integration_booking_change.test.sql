@@ -12,6 +12,8 @@
 --   6. Só o service_role grava o código.
 --   0. A entrega da confirmação, que passou a gravar pela mesma RPC, grava o primeiro código.
 
+-- Datas relativas a hoje (10/12/2026): data fixa vence, e a criação de reserva recusa entrada no
+-- passado. `current_date + N` guarda a distância que a data fixa tinha de 10/12/2026.
 begin;
 select plan(20);
 
@@ -37,7 +39,7 @@ begin
   insert into public.vehicle (profile_id, license_plate) values (u, 'AAA1A11');
   insert into public.vehicle (profile_id, license_plate) values (u, 'BBB2B22');
 
-  r := public.create_booking_atomic(u, v_lpt, '2027-03-10T12:00:00Z', '2027-03-15T12:00:00Z');
+  r := public.create_booking_atomic(u, v_lpt, (((current_date + 90)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 95)::timestamp + time '12:00:00') at time zone 'UTC'));
   perform set_config('test.bid', r ->> 'booking_id', false);
   perform set_config('test.conn', v_conn::text, false);
   perform set_config('test.uid', u::text, false);
@@ -61,7 +63,7 @@ select is(
   1, 'fixture: só a entrega inicial, já entregue');
 
 -- ── 1. Troca de data enfileira ────────────────────────────────────────────────────────────
-update public.booking set check_out_at = '2027-03-17T12:00:00Z' where id = current_setting('test.bid')::uuid;
+update public.booking set check_out_at = (((current_date + 97)::timestamp + time '12:00:00') at time zone 'UTC') where id = current_setting('test.bid')::uuid;
 
 select is(
   (select count(*)::int from public.integration_delivery
@@ -70,7 +72,7 @@ select is(
 select is(
   (select (payload -> 'previous' ->> 'check_out_at')::timestamptz from public.integration_delivery
     where booking_id = current_setting('test.bid')::uuid and status = 'pending'),
-  '2027-03-15T12:00:00Z'::timestamptz, 'o payload guarda a saída que a cancela tem');
+  (((current_date + 95)::timestamp + time '12:00:00') at time zone 'UTC'), 'o payload guarda a saída que a cancela tem');
 select is(
   (select payload -> 'previous' ->> 'plate' from public.integration_delivery
     where booking_id = current_setting('test.bid')::uuid and status = 'pending'),
@@ -81,7 +83,7 @@ select ok(
   'o alerta de demora sai em 15 minutos, como na confirmação');
 
 -- ── 2. Sem duplicar ───────────────────────────────────────────────────────────────────────
-update public.booking set check_out_at = '2027-03-18T12:00:00Z' where id = current_setting('test.bid')::uuid;
+update public.booking set check_out_at = (((current_date + 98)::timestamp + time '12:00:00') at time zone 'UTC') where id = current_setting('test.bid')::uuid;
 select is(
   (select count(*)::int from public.integration_delivery
     where booking_id = current_setting('test.bid')::uuid and status = 'pending'),
@@ -104,7 +106,7 @@ select is(
   'false', 'retentativa da mesma entrega não grava de novo');
 
 update public.integration_delivery set status = 'delivered' where id = current_setting('test.d1')::uuid;
-update public.booking set check_in_at = '2027-03-11T12:00:00Z' where id = current_setting('test.bid')::uuid;
+update public.booking set check_in_at = (((current_date + 91)::timestamp + time '12:00:00') at time zone 'UTC') where id = current_setting('test.bid')::uuid;
 select set_config('test.d2',
   (select id::text from public.integration_delivery where booking_id = current_setting('test.bid')::uuid and status = 'pending'),
   false);

@@ -6,6 +6,8 @@
 --
 -- Roda com: supabase test db. Ver README.md.
 
+-- Datas relativas a hoje (10/12/2026): data fixa vence, e a criação de reserva recusa entrada no
+-- passado. `current_date + N` guarda a distância que a data fixa tinha de 10/12/2026.
 begin;
 select plan(8);
 
@@ -64,7 +66,7 @@ begin
   perform public.redeem_referral_code(v_code);
   perform set_config('request.jwt.claims', '', true);
 
-  r  := public.create_booking_atomic(u_new, v_lpt, '2027-05-10T12:00:00Z', '2027-05-12T12:00:00Z');
+  r  := public.create_booking_atomic(u_new, v_lpt, (((current_date + 151)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 153)::timestamp + time '12:00:00') at time zone 'UTC'));
   b1 := (r ->> 'booking_id')::uuid;
   update public.booking set total_amount = 100, status = 'completed' where id = b1;
 

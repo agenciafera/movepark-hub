@@ -3,6 +3,8 @@
 -- cupom continua, a diferença é da vaga (divide como a reserva) e a tarifa nunca volta.
 -- Rodar com: supabase test db (ver README.md).
 
+-- Datas relativas a hoje (10/12/2026): data fixa vence, e a criação de reserva recusa entrada no
+-- passado. `current_date + N` guarda a distância que a data fixa tinha de 10/12/2026.
 begin;
 select plan(24);
 
@@ -25,7 +27,7 @@ begin
   update public.location set tolerance_minutes = 60
     where id = (select location_id from public.location_parking_type where id = v_lpt);
   -- 5 diárias: toda tabela vende; o teste troca a tabela guardada logo abaixo.
-  r := public.create_booking_atomic(u, v_lpt, '2027-02-10T12:00:00Z', '2027-02-15T12:00:00Z');
+  r := public.create_booking_atomic(u, v_lpt, (((current_date + 62)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 67)::timestamp + time '12:00:00') at time zone 'UTC'));
   update public.booking set status = 'confirmed' where id = (r ->> 'booking_id')::uuid;
   perform set_config('test.bid', r ->> 'booking_id', false);
   perform set_config('test.uid', u::text, false);
@@ -49,29 +51,29 @@ update public.booking_item set unit_price = 100, subtotal = 100
 delete from public.booking_item where booking_id = current_setting('test.bid')::uuid and item_type = 'add_on';
 
 select is(
-  public.reprice_booking_dates(current_setting('test.bid')::uuid, '2027-02-20T12:00:00Z', '2027-02-22T12:00:00Z') ->> 'delta_cents',
+  public.reprice_booking_dates(current_setting('test.bid')::uuid, (((current_date + 72)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 74)::timestamp + time '12:00:00') at time zone 'UTC')) ->> 'delta_cents',
   '0', 'mudar só o dia, mesma duração: diferença zero');
 select is(
-  public.reprice_booking_dates(current_setting('test.bid')::uuid, '2027-02-20T12:00:00Z', '2027-02-22T12:00:00Z') ->> 'price_source',
+  public.reprice_booking_dates(current_setting('test.bid')::uuid, (((current_date + 72)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 74)::timestamp + time '12:00:00') at time zone 'UTC')) ->> 'price_source',
   'compra', 'usa a tabela guardada na compra');
 select is(
-  (public.reprice_booking_dates(current_setting('test.bid')::uuid, '2027-02-10T12:00:00Z', '2027-02-14T12:00:00Z') ->> 'delta_cents')::int,
+  (public.reprice_booking_dates(current_setting('test.bid')::uuid, (((current_date + 62)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 66)::timestamp + time '12:00:00') at time zone 'UTC')) ->> 'delta_cents')::int,
   6000, 'alongar 2 para 4 diárias cobra 160 - 100 pela tabela da compra');
 select is(
-  (public.reprice_booking_dates(current_setting('test.bid')::uuid, '2027-02-10T12:00:00Z', '2027-02-15T12:00:00Z') ->> 'delta_cents')::int,
+  (public.reprice_booking_dates(current_setting('test.bid')::uuid, (((current_date + 62)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 67)::timestamp + time '12:00:00') at time zone 'UTC')) ->> 'delta_cents')::int,
   5000, 'pacote: 5 diárias custam 150');
 select is(
-  (public.reprice_booking_dates(current_setting('test.bid')::uuid, '2027-02-10T12:00:00Z', '2027-02-12T12:30:00Z') ->> 'days')::int,
+  (public.reprice_booking_dates(current_setting('test.bid')::uuid, (((current_date + 62)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 64)::timestamp + time '12:30:00') at time zone 'UTC')) ->> 'days')::int,
   2, 'tolerância de 60 min: 2 diárias e 30 min contam 2');
 select is(
-  public.reprice_booking_dates(current_setting('test.bid')::uuid, '2027-02-10T12:00:00Z', '2027-02-11T12:00:00Z') ->> 'reason',
+  public.reprice_booking_dates(current_setting('test.bid')::uuid, (((current_date + 62)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 63)::timestamp + time '12:00:00') at time zone 'UTC')) ->> 'reason',
   'Nesta unidade o mínimo é de 2 diárias.', 'abaixo do mínimo da tabela: diz qual é o mínimo');
 
 -- Encurtar segue a tabela: de 5 (pacote 150) para 4 (160) cobra 10.
 update public.booking set price_breakdown = price_breakdown || '{"days": 5}'::jsonb
  where id = current_setting('test.bid')::uuid;
 select is(
-  (public.reprice_booking_dates(current_setting('test.bid')::uuid, '2027-02-10T12:00:00Z', '2027-02-14T12:00:00Z') ->> 'delta_cents')::int,
+  (public.reprice_booking_dates(current_setting('test.bid')::uuid, (((current_date + 62)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 66)::timestamp + time '12:00:00') at time zone 'UTC')) ->> 'delta_cents')::int,
   1000, 'encurtar pode cobrar quando a estadia menor custa mais (decisão de 17/11/2026)');
 update public.booking set price_breakdown = price_breakdown || '{"days": 2}'::jsonb
  where id = current_setting('test.bid')::uuid;
@@ -90,10 +92,10 @@ begin
   perform set_config('test.cid', v_cid::text, false);
 end $$;
 select is(
-  (public.reprice_booking_dates(current_setting('test.bid')::uuid, '2027-02-10T12:00:00Z', '2027-02-14T12:00:00Z') ->> 'delta_cents')::int,
+  (public.reprice_booking_dates(current_setting('test.bid')::uuid, (((current_date + 62)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 66)::timestamp + time '12:00:00') at time zone 'UTC')) ->> 'delta_cents')::int,
   5400, 'cupom de 10% refeito sobre o novo valor: (160 - 16) - (100 - 10)');
 select is(
-  (public.reprice_booking_dates(current_setting('test.bid')::uuid, '2027-02-20T12:00:00Z', '2027-02-22T12:00:00Z') ->> 'delta_cents')::int,
+  (public.reprice_booking_dates(current_setting('test.bid')::uuid, (((current_date + 72)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 74)::timestamp + time '12:00:00') at time zone 'UTC')) ->> 'delta_cents')::int,
   0, 'com cupom, mudar só o dia continua sem custo');
 
 -- Cupom fixo (15) fica como foi dado.
@@ -101,19 +103,19 @@ update public.coupon set discount_type = 'fixed', discount_value = 15 where id =
 update public.booking_coupon set discount_applied = 15 where booking_id = current_setting('test.bid')::uuid;
 update public.booking set total_amount = 85 where id = current_setting('test.bid')::uuid;
 select is(
-  (public.reprice_booking_dates(current_setting('test.bid')::uuid, '2027-02-10T12:00:00Z', '2027-02-14T12:00:00Z') ->> 'delta_cents')::int,
+  (public.reprice_booking_dates(current_setting('test.bid')::uuid, (((current_date + 62)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 66)::timestamp + time '12:00:00') at time zone 'UTC')) ->> 'delta_cents')::int,
   6000, 'cupom fixo mantido: (160 - 15) - (100 - 15)');
 
 -- Sem tabela guardada (reserva antiga): diferença entre as durações pela tabela de hoje.
 update public.booking set price_by_days = null where id = current_setting('test.bid')::uuid;
 select is(
-  public.reprice_booking_dates(current_setting('test.bid')::uuid, '2027-02-20T12:00:00Z', '2027-02-22T12:00:00Z') ->> 'price_source',
+  public.reprice_booking_dates(current_setting('test.bid')::uuid, (((current_date + 72)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 74)::timestamp + time '12:00:00') at time zone 'UTC')) ->> 'price_source',
   'hoje', 'reserva sem tabela guardada usa a tabela de hoje');
 -- (5 diárias: a unidade do fixture pode ter estadia mínima na tabela de hoje.)
 update public.booking set price_breakdown = price_breakdown || '{"days": 5}'::jsonb
  where id = current_setting('test.bid')::uuid;
 select is(
-  (public.reprice_booking_dates(current_setting('test.bid')::uuid, '2027-02-20T12:00:00Z', '2027-02-25T12:00:00Z') ->> 'delta_cents')::int,
+  (public.reprice_booking_dates(current_setting('test.bid')::uuid, (((current_date + 72)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 77)::timestamp + time '12:00:00') at time zone 'UTC')) ->> 'delta_cents')::int,
   0, 'mesmo pela tabela de hoje, mudar só o dia não custa nada');
 update public.booking set price_breakdown = price_breakdown || '{"days": 2}'::jsonb
  where id = current_setting('test.bid')::uuid;
@@ -124,9 +126,9 @@ update public.booking
          jsonb_build_object('1', null, '2', 100, '3', 140, '4', 160, '5', 150))
  where id = current_setting('test.bid')::uuid;
 select is(
-  (public.apply_paid_date_change(current_setting('test.bid')::uuid, '2027-02-10T12:00:00Z', '2027-02-14T12:00:00Z',
+  (public.apply_paid_date_change(current_setting('test.bid')::uuid, (((current_date + 62)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 66)::timestamp + time '12:00:00') at time zone 'UTC'),
      current_setting('test.uid')::uuid, true, 'staff',
-     public.reprice_booking_dates(current_setting('test.bid')::uuid, '2027-02-10T12:00:00Z', '2027-02-14T12:00:00Z')) ->> 'delta_cents')::int,
+     public.reprice_booking_dates(current_setting('test.bid')::uuid, (((current_date + 62)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 66)::timestamp + time '12:00:00') at time zone 'UTC'))) ->> 'delta_cents')::int,
   6000, 'apply devolve a mesma diferença da cotação');
 select is(
   (select total_amount from public.booking where id = current_setting('test.bid')::uuid),
@@ -154,7 +156,7 @@ begin
       date_change_check_in_at, date_change_check_out_at)
     values (current_setting('test.bid')::uuid, 'pagarme', 60, 'paid', 'date_change', 'pix',
       '[{"role": "partner", "amount": 5100}, {"role": "movepark", "amount": 900}]'::jsonb, false, now(),
-      '2027-02-10T12:00:00Z', '2027-02-14T12:00:00Z');
+      (((current_date + 62)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 66)::timestamp + time '12:00:00') at time zone 'UTC'));
 end $$;
 select is(
   public.payout_owed_cents(current_setting('test.company')::uuid) - current_setting('test.owed_antes')::bigint,

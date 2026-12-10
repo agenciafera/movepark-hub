@@ -5,6 +5,8 @@
 -- 2. Unidade de checkout externo não reserva pelo Hub por nenhum caminho.
 -- Transação com rollback, sobre o banco vivo.
 
+-- Datas relativas a hoje (10/12/2026): data fixa vence, e a criação de reserva recusa entrada no
+-- passado. `current_date + N` guarda a distância que a data fixa tinha de 10/12/2026.
 begin;
 select plan(7);
 
@@ -33,7 +35,7 @@ begin
   update public.location_parking_type set wl_category_slug = 'gates-cat', wl_product_slug = 'gates-prod' where id = v_lpt;
   update public.location_parking_type set capacity = 50 where id = v_lpt;
 
-  r := public.create_booking_atomic(cust, v_lpt, '2027-02-01T12:00:00Z', '2027-02-03T12:00:00Z');
+  r := public.create_booking_atomic(cust, v_lpt, (((current_date + 53)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 55)::timestamp + time '12:00:00') at time zone 'UTC'));
   perform set_config('test.bk', r ->> 'booking_id', false);
   perform set_config('test.cust', cust::text, false);
 end $$;
@@ -57,7 +59,7 @@ begin
     values (cust2,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','gates-cust2@ex.com',now(),now());
   insert into public.profiles(id, role) values (cust2,'customer') on conflict (id) do nothing;
   select lpt.id into v_lpt from public.location_parking_type lpt where lpt.wl_category_slug = 'gates-cat';
-  r := public.create_booking_atomic(cust2, v_lpt, '2027-02-10T12:00:00Z', '2027-02-11T12:00:00Z');
+  r := public.create_booking_atomic(cust2, v_lpt, (((current_date + 62)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 63)::timestamp + time '12:00:00') at time zone 'UTC'));
   perform set_config('test.bk2', r ->> 'booking_id', false);
 end $$;
 update public.booking set status = 'cancelled', deleted_at = now() where id = current_setting('test.bk2')::uuid;
@@ -84,7 +86,7 @@ select cmp_ok((select count(*)::int from public.location where checkout_mode = '
   'existe unidade externa no banco (senão o teste seguinte seria vazio)');
 select throws_ok(
   format($f$select public.create_booking_atomic(%L::uuid, (select lpt.id from public.location_parking_type lpt join public.location l on l.id = lpt.location_id
-      where l.checkout_mode = 'external' and lpt.is_active and l.deleted_at is null limit 1), '2027-03-01T12:00:00Z', '2027-03-02T12:00:00Z')$f$,
+      where l.checkout_mode = 'external' and lpt.is_active and l.deleted_at is null limit 1), (((current_date + 81)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 82)::timestamp + time '12:00:00') at time zone 'UTC'))$f$,
     current_setting('test.cust')),
   'P0001', 'Esta unidade reserva pelo site do estacionamento.',
   'unidade de checkout externo não reserva pelo miolo (cobre chat, MCP e API)');
