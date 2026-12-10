@@ -569,8 +569,15 @@ export function usePaymentConfig() {
     staleTime: 5 * 60_000,
     queryFn: async (): Promise<PaymentConfig> => {
       const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/get-payment-config`;
+      // O JWT vai junto para a Edge decidir se o Google Pay aparece (só testadores, até o Google
+      // aprovar). Sem sessão, a config sai igual para todo mundo.
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
       const res = await fetch(url, {
-        headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
+        headers: {
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
       });
       if (!res.ok) throw new Error(`Falha ao carregar config de pagamento (HTTP ${res.status})`);
       const body = await res.json();

@@ -2,7 +2,11 @@ import {
   parseInstallmentPolicy,
   type InstallmentPolicy,
 } from "../_shared/payments/installments.ts";
-import { type GooglePayConfig, parseGooglePayConfig } from "../_shared/payments/google-pay.ts";
+import {
+  type GooglePayConfig,
+  googlePayLiberado,
+  parseGooglePayConfig,
+} from "../_shared/payments/google-pay.ts";
 
 /**
  * Monta o corpo público de `/get-payment-config`.
@@ -39,11 +43,13 @@ export function montarConfigPublica(
   publicKey: string | undefined,
   settingValue: string | null | undefined,
   googlePayValue?: string | null,
+  isTester = false,
 ): ConfigPublica {
   const bruta = (publicKey ?? "").trim();
+  const gp = parseGooglePayConfig(googlePayValue);
   return {
     public_key: pareceChaveSecreta(bruta) ? "" : bruta,
     installment_policy: parseInstallmentPolicy(settingValue),
-    google_pay: parseGooglePayConfig(googlePayValue),
+    google_pay: googlePayLiberado(gp, isTester) ? gp : null,
   };
 }

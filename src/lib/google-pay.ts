@@ -6,6 +6,8 @@
 // script oficial `pay.js`, que só acontece quando a config está ligada.
 
 export type GooglePayConfig = {
+  /** Quem vê o botão: só testadores até o Google aprovar, depois todos. Quem filtra é a Edge. */
+  audience?: "testers" | "all";
   environment: "TEST" | "PRODUCTION";
   merchant_id: string | null;
   merchant_name: string;
