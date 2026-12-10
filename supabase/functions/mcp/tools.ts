@@ -403,6 +403,59 @@ export const MANAGER_TOOLS: ToolDef[] = [
       ["thread_id", "texto"],
     ),
   },
+  // Pesquisa de preço de lote mapeado (ADR-012, 10/12/2026). As mesmas RPCs da tela
+  // /manager/pesquisa-de-preco. Aplicar e desfazer mudam preço publicado no site, então só
+  // executam com `confirm: true`; sem ele devolvem o que fariam.
+  {
+    name: "price_research_list_pending",
+    scope: "price-research:read",
+    description:
+      "Propostas de preço de lote mapeado que o robô não publicou sozinho, cada uma com o motivo da revisão, o trecho da página lida, a origem e o preço publicado hoje para comparar.",
+    inputSchema: obj({}),
+  },
+  {
+    name: "price_research_list_recent",
+    scope: "price-research:read",
+    description:
+      "Preços pesquisados que entraram nas fichas nos últimos dias, com quem publicou (robô ou pessoa), o valor anterior e se ainda dá para desfazer.",
+    inputSchema: obj({ days: { type: "integer", description: "Janela em dias, de 1 a 90. Padrão 30." } }),
+  },
+  {
+    name: "price_research_coverage",
+    scope: "price-research:read",
+    description:
+      "Cobertura da pesquisa de preço por praça: fichas, com preço, sem preço, nunca tentadas, vencidas, último sucesso e o motivo de falha mais comum.",
+    inputSchema: obj({}),
+  },
+  {
+    name: "price_research_decide",
+    scope: "price-research:write",
+    description:
+      "Aplica ou recusa uma proposta da fila de revisão. Aplicar publica o preço na página do destino: sem confirm=true a tool só devolve o que seria publicado, para a pessoa confirmar.",
+    inputSchema: obj(
+      {
+        id: { type: "string", description: "Id da proposta (de price_research_list_pending)." },
+        action: { type: "string", enum: ["apply", "reject"] },
+        note: { type: "string", description: "Motivo da decisão, opcional." },
+        confirm: { type: "boolean", description: "true depois que uma pessoa confirmou a aplicação." },
+      },
+      ["id", "action"],
+    ),
+  },
+  {
+    name: "price_research_revert",
+    scope: "price-research:write",
+    description:
+      "Desfaz a publicação mais recente de uma ficha e devolve o preço, a data e a fonte anteriores. Sem confirm=true a tool só devolve o que seria restaurado, para a pessoa confirmar.",
+    inputSchema: obj(
+      {
+        id: { type: "string", description: "Id da publicação (de price_research_list_recent, com pode_desfazer=true)." },
+        note: { type: "string", description: "Motivo, opcional." },
+        confirm: { type: "boolean", description: "true depois que uma pessoa confirmou." },
+      },
+      ["id"],
+    ),
+  },
   // Automação de marketing inteira (segmento, campanha, cupom, leads e disparo), em três escopos de
   // plataforma. Registro único em _shared/marketing. Spec: docs/specs/marketing-mcp.md.
   ...MARKETING_TOOLS,

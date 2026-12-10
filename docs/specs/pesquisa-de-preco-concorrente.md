@@ -228,6 +228,16 @@ mesma ficha. Pesquisa nova numa ficha com pendente aberta substitui a pendente.
 - **Cobertura por praça** (`manager_price_research_coverage`): fichas, com preço, sem preço,
   nunca tentadas, vencidas, último sucesso e a falha mais comum.
 
+## Ferramentas de IA (ADR-012)
+
+Tudo que a tela faz um agente faz pelo MCP do Manager (`/mcp/manager`, interno, sem card
+público, só com chave de plataforma), pelas mesmas RPCs: `price_research_list_pending`,
+`price_research_list_recent` e `price_research_coverage` (escopo `price-research:read`),
+`price_research_decide` e `price_research_revert` (escopo `price-research:write`). Aplicar e
+desfazer mudam preço publicado, então só executam com `confirm: true`; sem ele devolvem o que
+fariam, para a pessoa confirmar. A decisão fica assinada com o nome da chave na nota. As RPCs
+aceitam `service_role` desde a `20261211620000_pesquisa_de_preco_mcp.sql`.
+
 ## Alerta
 
 No fim da passada o robô grava `app_setting.price_research_last_run` (fichas elegíveis,
@@ -302,5 +312,3 @@ Cobertura, por SQL: `select * from manager_price_research_coverage();` (como hub
 - **Tabela em imagem ou PDF não é lida.**
 - **O nome da ficha precisa aparecer na página.** Lote cujo site usa outra marca fica sempre
   para revisão. É o comportamento desejado, e o custo é a revisão manual dessas fichas.
-- **A pesquisa de preço não tem ferramenta de IA** (ADR-012): revisar, desfazer e cobertura
-  estão na lista `SO_NA_TELA`, com data.

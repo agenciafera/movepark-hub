@@ -20,7 +20,7 @@
 -- Roda em transação com rollback.
 
 begin;
-select plan(33);
+select plan(37);
 
 do $$
 declare
@@ -320,6 +320,28 @@ select ok(
   not has_function_privilege('anon', 'public.price_research_housekeeping(integer)', 'EXECUTE')
     and not has_function_privilege('authenticated', 'public.price_research_housekeeping(integer)', 'EXECUTE'),
   'a faxina é só do robô'
+);
+
+-- ── 34 a 37. o MCP do Manager (ADR-012) ─────────────────────────────────────────────
+select is(
+  (select count(*)::int from public.api_scope
+    where scope in ('price-research:read', 'price-research:write') and is_platform_scope),
+  2,
+  'os dois escopos da pesquisa de preço são de plataforma'
+);
+select is(
+  (select count(*)::int from public.company_role_scope
+    where scope in ('price-research:read', 'price-research:write')),
+  0,
+  'e não entram em papel de empresa'
+);
+select lives_ok(
+  $$select set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true)$$,
+  'assume o service_role, que é quem o servidor MCP usa'
+);
+select lives_ok(
+  $$select count(*) from public.manager_price_research_coverage()$$,
+  'o servidor MCP lê a cobertura pela mesma RPC da tela'
 );
 
 select * from finish();

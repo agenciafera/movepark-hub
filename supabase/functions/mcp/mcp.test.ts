@@ -356,6 +356,8 @@ Deno.test("toda tool do Manager exige escopo de plataforma", () => {
     "inbox:notes",
     // Dashboard (08/12/2026): 20261211440100_canal_de_aquisicao (is_platform_scope).
     "dashboard:read",
+    // Pesquisa de preço (10/12/2026): 20261211620000_pesquisa_de_preco_mcp (is_platform_scope).
+    "price-research:read", "price-research:write",
   ]);
   for (const t of MANAGER_TOOLS) {
     assertEquals(typeof t.scope, "string", `${t.name} sem escopo`);
@@ -418,4 +420,25 @@ Deno.test("notas internas da conversa só existem no Manager, no escopo inbox:no
   assertEquals(lista?.scope, "inbox:notes");
   assertEquals(grava?.scope, "inbox:notes");
   assertEquals(grava?.inputSchema.required, ["thread_id", "texto"]);
+});
+
+Deno.test("pesquisa de preço: leitura e escrita em escopos separados, só no Manager", () => {
+  // Quem só lê a fila e a cobertura não aplica nem desfaz preço publicado.
+  const leitura = listTools("manager", ["price-research:read"]).map((t) => t.name).sort();
+  assertEquals(leitura, ["price_research_coverage", "price_research_list_pending", "price_research_list_recent"]);
+  assertEquals(isToolCallable("manager", "price_research_decide", ["price-research:read"]), false);
+  assertEquals(isToolCallable("manager", "price_research_revert", ["price-research:write"]), true);
+  for (const superficie of ["public", "partner", "customer"] as const) {
+    assertEquals(findTool(superficie, "price_research_decide"), null);
+  }
+});
+
+Deno.test("pesquisa de preço: aplicar e desfazer aceitam confirm, e a ação é lista fechada", () => {
+  const decide = findTool("manager", "price_research_decide")!;
+  const props = (decide.inputSchema as { properties: Record<string, { enum?: string[] }> }).properties;
+  assertEquals(props.action.enum, ["apply", "reject"]);
+  assertEquals("confirm" in props, true);
+  assertEquals(missingRequired(decide, { id: "x" }), "action");
+  const revert = findTool("manager", "price_research_revert")!;
+  assertEquals("confirm" in (revert.inputSchema as { properties: Record<string, unknown> }).properties, true);
 });

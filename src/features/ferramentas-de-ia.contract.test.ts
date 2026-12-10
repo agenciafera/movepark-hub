@@ -122,11 +122,6 @@ const SO_NA_TELA: string[] = [
   "rpc:manager_location_address_audit", // location-address-audit
   "rpc:manager_location_address_dismiss", // location-address-audit
   "rpc:manager_location_address_scan", // location-address-audit
-  "rpc:manager_price_research_decide", // price-research
-  "rpc:manager_price_research_pending", // price-research
-  "rpc:manager_price_research_recent", // price-research. 10/12/2026: irmã da fila acima, que já é só de tela; a tool da pesquisa de preço entra com as três de uma vez
-  "rpc:manager_price_research_coverage", // price-research. 10/12/2026: idem
-  "rpc:manager_price_research_revert", // price-research. 10/12/2026: idem; desfazer preço publicado é ação de gente, com confirmação
   "rpc:manager_prospect_location_delete", // prospect-locations
   "rpc:manager_prospect_location_precheck", // prospect-locations
   "rpc:manager_prospect_location_save", // prospect-locations
