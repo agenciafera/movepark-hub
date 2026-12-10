@@ -122,8 +122,6 @@ const SO_NA_TELA: string[] = [
   "rpc:manager_location_address_audit", // location-address-audit
   "rpc:manager_location_address_dismiss", // location-address-audit
   "rpc:manager_location_address_scan", // location-address-audit
-  "rpc:manager_price_research_decide", // price-research
-  "rpc:manager_price_research_pending", // price-research
   "rpc:manager_prospect_location_delete", // prospect-locations
   "rpc:manager_prospect_location_precheck", // prospect-locations
   "rpc:manager_prospect_location_save", // prospect-locations

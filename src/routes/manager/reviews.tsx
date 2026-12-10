@@ -3,6 +3,9 @@ import { toast } from "sonner";
 import { Star } from "@phosphor-icons/react";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { ListSearch } from "@/components/shared/ListSearch";
+import { Pager } from "@/components/shared/Pager";
+import { usePagedList } from "@/hooks/usePagedList";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +31,12 @@ export default function ManagerReviews() {
   const [onlyUnpublished, setOnlyUnpublished] = React.useState(false);
   const { scopedLocationIds } = useManagerFilters();
   const { data, isLoading } = useAllReviews(onlyUnpublished, scopedLocationIds);
+  // Avaliação nasce de cada estadia: busca por autor, unidade, empresa ou comentário, 25 por vez.
+  const todas = React.useMemo(() => data ?? [], [data]);
+  const pagina = usePagedList(todas, {
+    texto: (r) => `${r.author_name ?? ""} ${r.location_name ?? ""} ${r.company_name ?? ""} ${r.comment ?? ""}`,
+    resetKey: onlyUnpublished,
+  });
   const setPublished = useSetReviewPublished();
 
   async function toggle(r: ManagerReview) {
@@ -67,7 +76,15 @@ export default function ManagerReviews() {
           title={onlyUnpublished ? "Nenhuma avaliação despublicada" : "Ainda sem avaliações"}
         />
       ) : (
-        <div className="overflow-x-auto rounded-md border border-hairline">
+        <>
+        <ListSearch
+          value={pagina.busca}
+          onChange={pagina.setBusca}
+          placeholder="Buscar por autor, unidade ou comentário"
+          label="Buscar nas avaliações"
+        />
+        {pagina.total === 0 && <EmptyState title="Nada encontrado" description="Nenhuma avaliação bate com a busca." />}
+        <div className={pagina.total === 0 ? "hidden" : "overflow-x-auto rounded-md border border-hairline"}>
           <Table>
             <TableHeader>
               <TableRow>
@@ -81,7 +98,7 @@ export default function ManagerReviews() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(data ?? []).map((r) => (
+              {pagina.rows.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell>
                     <RatingStars value={r.rating} size="sm" />
@@ -119,6 +136,8 @@ export default function ManagerReviews() {
             </TableBody>
           </Table>
         </div>
+        <Pager page={pagina.page} pageSize={pagina.pageSize} total={pagina.total} onPage={pagina.setPage} />
+        </>
       )}
     </div>
   );

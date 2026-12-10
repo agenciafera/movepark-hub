@@ -2,6 +2,8 @@
 -- do helper (SECURITY DEFINER só service_role) e a RLS (dono vê o próprio; terceiro não).
 -- Rodar com: supabase test db (ver README.md).
 
+-- Datas relativas a hoje (10/12/2026): as fixas de dezembro venceram e a criação de reserva
+-- recusa entrada no passado. `current_date + 30` é a antiga 2026-12-10; o resto mantém a distância.
 begin;
 select plan(9);
 
@@ -29,7 +31,7 @@ begin
   insert into public.profiles(id, role) values (u, 'customer') on conflict (id) do nothing;
   select id into v_lpt from public.location_parking_type where capacity > 0 and is_active limit 1;
   update public.location_parking_type set capacity = 10 where id = v_lpt;
-  r := public.create_booking_atomic(u, v_lpt, '2026-12-10T12:00:00Z', '2026-12-12T12:00:00Z');
+  r := public.create_booking_atomic(u, v_lpt, (((current_date + 30)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 32)::timestamp + time '12:00:00') at time zone 'UTC'));
   perform set_config('test.u', u::text, false);
   perform set_config('test.bid', r ->> 'booking_id', false);
 end $$;

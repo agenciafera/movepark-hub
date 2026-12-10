@@ -11,6 +11,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { Pager } from "@/components/shared/Pager";
+import { usePagedList } from "@/hooks/usePagedList";
 import {
   Table,
   TableBody,
@@ -63,6 +65,9 @@ export function LeadTable({ leads, isLoading, savedColumns, onSaveColumns }: Pro
     });
     return copia;
   }, [leads, ordem]);
+  // Mais de mil leads em dezembro de 2026: a lista mostra 50 por vez. A busca é a do topo da
+  // tela, que vai ao servidor; trocar a ordenação volta para a primeira página.
+  const pagina = usePagedList(ordenados, { pageSize: 50, resetKey: ordem ? `${ordem.key}|${ordem.asc}` : "" });
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
 
@@ -144,7 +149,7 @@ export function LeadTable({ leads, isLoading, savedColumns, onSaveColumns }: Pro
               </TableRow>
             </TableHeader>
             <TableBody>
-              {ordenados.map((lead) => (
+              {pagina.rows.map((lead) => (
                 <TableRow key={lead.id}>
                   {colunas.map((col) => (
                     <TableCell
@@ -174,6 +179,7 @@ export function LeadTable({ leads, isLoading, savedColumns, onSaveColumns }: Pro
           </Table>
         </div>
       )}
+      <Pager page={pagina.page} pageSize={pagina.pageSize} total={pagina.total} onPage={pagina.setPage} />
     </div>
   );
 }

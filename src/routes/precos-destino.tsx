@@ -407,7 +407,7 @@ export default function PrecosDestinoPage() {
           <section className="mt-10">
             <h2 className="text-display-sm text-ink">Sem reserva online pela Movepark</h2>
             <p className="mt-2 text-pretty text-body-md text-body">
-              Preços que a Movepark conferiu em cada estacionamento, com a data da pesquisa. A
+              Preços que a Movepark pesquisou para cada estacionamento, com a data da pesquisa. A
               reserva é com o próprio estacionamento, e o valor pode ter mudado desde então.
             </p>
             <TabelaPrecoPesquisado rows={pesquisados} days={days} />

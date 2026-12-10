@@ -6,6 +6,8 @@
 -- dedupa (mesmo usuário, mesma vaga, mesmas datas) e devolveria a reserva anterior,
 -- mascarando o efeito da tolerância.
 
+-- Datas relativas a hoje (10/12/2026): as fixas de dezembro venceram e a criação de reserva
+-- recusa entrada no passado. `current_date + 30` é a antiga 2026-12-10; o resto mantém a distância.
 begin;
 select plan(5);
 
@@ -39,16 +41,16 @@ begin
 
   -- A) sem tolerância: 2 dias e 30 minutos cobram 3 diárias (o arredondamento de sempre)
   update public.location set tolerance_minutes = 0 where id = v_loc;
-  r := public.create_booking_atomic(u, v_lpt, '2026-12-10T12:00:00Z', '2026-12-12T12:30:00Z');
+  r := public.create_booking_atomic(u, v_lpt, (((current_date + 30)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 32)::timestamp + time '12:30:00') at time zone 'UTC'));
   perform set_config('test.sem_tolerancia', r::text, false);
 
   -- B) tolerância de 60: a MESMA duração (2 dias e 30 minutos) cobra 2 diárias
   update public.location set tolerance_minutes = 60 where id = v_loc;
-  r := public.create_booking_atomic(u, v_lpt, '2026-12-14T12:00:00Z', '2026-12-16T12:30:00Z');
+  r := public.create_booking_atomic(u, v_lpt, (((current_date + 34)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 36)::timestamp + time '12:30:00') at time zone 'UTC'));
   perform set_config('test.com_tolerancia', r::text, false);
 
   -- C) além da tolerância: 2 dias e 90 minutos com tolerância 60 volta a cobrar 3
-  r := public.create_booking_atomic(u, v_lpt, '2026-12-18T12:00:00Z', '2026-12-20T13:30:00Z');
+  r := public.create_booking_atomic(u, v_lpt, (((current_date + 38)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 40)::timestamp + time '13:30:00') at time zone 'UTC'));
   perform set_config('test.alem_tolerancia', r::text, false);
 end $$;
 

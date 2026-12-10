@@ -8,7 +8,11 @@
 
 export type GooglePayEnvironment = "TEST" | "PRODUCTION";
 
+export type GooglePayAudience = "testers" | "all";
+
 export type GooglePayConfig = {
+  /** Quem vê o botão. "testers" = só `is_tester()`. */
+  audience: GooglePayAudience;
   environment: GooglePayEnvironment;
   /** Id de comerciante do Google. Opcional em TEST. */
   merchant_id: string | null;
@@ -46,10 +50,17 @@ export function parseGooglePayConfig(raw: unknown): GooglePayConfig | null {
     : [];
 
   return {
+    audience: o.audience === "all" ? "all" : "testers",
     environment,
     merchant_id: merchantId,
     merchant_name: typeof o.merchant_name === "string" && o.merchant_name.trim() ? o.merchant_name.trim() : "Movepark",
     gateway_merchant_id: gateway,
     allowed_card_networks: redes.length ? redes : ["VISA", "MASTERCARD"],
   };
+}
+
+/** O Google Pay vale para este comprador? Fora do público, o botão some e a cobrança recusa. */
+export function googlePayLiberado(cfg: GooglePayConfig | null, isTester: boolean): boolean {
+  if (!cfg) return false;
+  return cfg.audience === "all" || isTester;
 }

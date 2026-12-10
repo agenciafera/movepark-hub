@@ -11413,21 +11413,69 @@ export type Database = {
           atual_researched_at: string
           atual_weekly_brl: number
           biweekly_brl: number
+          confidence: number
           created_at: string
           daily_brl: number
           destination_name: string
           evidence: string
           fetched_at: string
           id: string
+          min_stay_days: number
           model: string
           monthly_brl: number
           notes: string
           prospect_location_id: string
           prospect_name: string
+          review_reason: string
+          source_type: string
           source_url: string
           status: string
           weekly_brl: number
         }[]
+      }
+      manager_price_research_coverage: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          com_preco: number
+          country: string
+          destination_code: string
+          destination_name: string
+          falha_mais_comum: string
+          fichas: number
+          nunca_tentadas: number
+          sem_preco: number
+          ultimo_sucesso: string
+          vencem_em_30_dias: number
+          vencidas: number
+        }[]
+      }
+      manager_price_research_recent: {
+        Args: { p_days?: number }
+        Returns: {
+          anterior_daily_brl: number
+          anterior_researched_at: string
+          anterior_weekly_brl: number
+          biweekly_brl: number
+          confidence: number
+          daily_brl: number
+          decided_at: string
+          destination_name: string
+          evidence: string
+          fetched_at: string
+          id: string
+          monthly_brl: number
+          pode_desfazer: boolean
+          prospect_location_id: string
+          prospect_name: string
+          published_by: string
+          source_type: string
+          source_url: string
+          weekly_brl: number
+        }[]
+      }
+      manager_price_research_revert: {
+        Args: { p_id: string; p_note?: string }
+        Returns: undefined
       }
       manager_prospect_location_delete: {
         Args: { p_id: string }
@@ -12628,6 +12676,7 @@ export type Database = {
           destination_slug: string
           prospect_id: string
           research_source: string
+          research_source_type: string
           researched_at: string
         }[]
       }

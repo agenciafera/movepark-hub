@@ -16,6 +16,9 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { ListSearch } from "@/components/shared/ListSearch";
+import { Pager } from "@/components/shared/Pager";
+import { useDebounced } from "@/hooks/useDebounced";
 import {
   Table,
   TableBody,
@@ -33,6 +36,7 @@ import { SimulacaoDaCampanha } from "@/features/marketing/SimulacaoDaCampanha";
 import {
   useCampaign,
   useCampaignCost,
+  CAMPAIGN_MESSAGES_PAGE_SIZE,
   useCampaignMessages,
   useDispatchConfig,
   useRunCampaign,
@@ -68,7 +72,14 @@ export default function ManagerMarketingCampaign() {
   const salvar = useSaveCampaign();
   const executar = useRunCampaign();
   const config = useDispatchConfig();
-  const mensagens = useCampaignMessages(id);
+  // Histórico paginado no servidor, com busca pelo destinatário.
+  const [buscaMsg, setBuscaMsg] = React.useState("");
+  const buscaMsgServidor = useDebounced(buscaMsg.trim(), 300);
+  const [paginaMsg, setPaginaMsg] = React.useState(0);
+  React.useEffect(() => setPaginaMsg(0), [buscaMsgServidor, id]);
+  const mensagens = useCampaignMessages(id, { page: paginaMsg, search: buscaMsgServidor });
+  const linhasMsg = mensagens.data?.rows ?? [];
+  const totalMsg = mensagens.data?.total ?? 0;
   const gasto = useCampaignCost(id);
   const simular = useSimulateCampaign();
   const testar = useSendCampaignTest();
@@ -466,13 +477,23 @@ export default function ManagerMarketingCampaign() {
           )}
           {mensagens.isLoading ? (
             <Skeleton className="h-64 w-full" />
-          ) : (mensagens.data ?? []).length === 0 ? (
+          ) : totalMsg === 0 && buscaMsgServidor === "" ? (
             <EmptyState
               title="Nada enviado ainda"
               description="Execute a campanha para ver aqui cada mensagem e o que aconteceu com ela."
             />
           ) : (
-            <Panel className="p-0">
+            <>
+            <ListSearch
+              value={buscaMsg}
+              onChange={setBuscaMsg}
+              placeholder="Buscar por e-mail ou telefone"
+              label="Buscar nas mensagens da campanha"
+            />
+            {totalMsg === 0 && (
+              <EmptyState title="Nada encontrado" description="Nenhuma mensagem desta campanha foi para esse destinatário." />
+            )}
+            <Panel className={totalMsg === 0 ? "hidden" : "p-0"}>
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
@@ -487,7 +508,7 @@ export default function ManagerMarketingCampaign() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {(mensagens.data ?? []).map((m) => (
+                    {linhasMsg.map((m) => (
                       <TableRow key={m.id}>
                         <TableCell className="text-muted">
                           {m.channel === "email" ? "E-mail" : "WhatsApp"}
@@ -510,6 +531,8 @@ export default function ManagerMarketingCampaign() {
                 </Table>
               </div>
             </Panel>
+            <Pager page={paginaMsg} pageSize={CAMPAIGN_MESSAGES_PAGE_SIZE} total={totalMsg} onPage={setPaginaMsg} />
+            </>
           )}
         </TabsContent>
       </Tabs>

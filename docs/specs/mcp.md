@@ -334,6 +334,11 @@ o filtro do handler, o teste mostra o que volta a vazar.
 | `inbox_resume_conversation` | `inbox:resume` | Fora da janela de 24 horas do WhatsApp, manda ao telefone da conversa o modelo aprovado `movepark_retomar_atendimento` e grava a fala nela (07/12/2026). Mesma regra do botão "Retomar conversa" da tela (`_shared/inbox-retomada.ts`). O telefone sai da conversa, nunca do argumento. Escopo de plataforma que nenhuma chave tem por padrão |
 | `inbox_list_notes` | `inbox:notes` | Lista as notas internas da equipe numa conversa (08/12/2026). A mesma RPC da aba "Nota interna" da tela (`inbox_notes`). O cliente e a Mia não as veem |
 | `inbox_add_note` | `inbox:notes` | Grava uma nota interna na conversa, assinada com o nome da chave (`inbox_note_add`). Fica só no Hub, nunca vai ao cliente. Escopo de plataforma que nenhuma chave tem por padrão |
+| `price_research_list_pending` | `price-research:read` | Propostas de preço de lote mapeado que o robô não publicou sozinho, com o motivo da revisão, o trecho e o preço publicado hoje (`manager_price_research_pending`, 10/12/2026) |
+| `price_research_list_recent` | `price-research:read` | Preços que entraram nas fichas nos últimos `days` dias, com quem publicou, o valor anterior e `pode_desfazer` (`manager_price_research_recent`) |
+| `price_research_coverage` | `price-research:read` | Cobertura por praça: fichas, com e sem preço, nunca tentadas, vencidas, último sucesso e falha mais comum (`manager_price_research_coverage`) |
+| `price_research_decide` | `price-research:write` | Aplica ou recusa uma proposta (`manager_price_research_decide`). Aplicar publica preço no site: sem `confirm: true` devolve só o que seria publicado |
+| `price_research_revert` | `price-research:write` | Desfaz a publicação mais recente de uma ficha (`manager_price_research_revert`). Sem `confirm: true` devolve só o que seria restaurado. Os dois escopos são de plataforma e nenhuma chave nasce com eles. Ver [pesquisa-de-preco-concorrente.md](./pesquisa-de-preco-concorrente.md) |
 
 **Marketing (desde 25/11/2026):** as 31 tools `marketing_*` (o módulo de Automação inteiro:
 segmento, campanha, cupom, leads, análises e disparo) entram nesta superfície em três escopos de

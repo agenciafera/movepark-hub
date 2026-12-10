@@ -2,6 +2,8 @@
 -- Spec: docs/specs/fares.md ("catálogo muda o futuro, nunca o passado").
 -- Transação com rollback, sobre o banco vivo.
 
+-- Datas relativas a hoje (10/12/2026): data fixa vence, e a criação de reserva recusa entrada no
+-- passado. `current_date + N` guarda a distância que a data fixa tinha de 10/12/2026.
 begin;
 select plan(4);
 
@@ -21,24 +23,24 @@ begin
      and c.status = 'active' and c.onboarding_status = 'active' and pr.strategy = 'uniform_by_duration'
    order by c.name, lpt.capacity desc limit 1;
   update public.location set is_listed = true where id = (select location_id from public.location_parking_type where id = v_lpt);
-  r := public.create_booking_atomic(cust, v_lpt, '2027-04-10T12:00:00Z', '2027-04-12T12:00:00Z');
+  r := public.create_booking_atomic(cust, v_lpt, (((current_date + 121)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 123)::timestamp + time '12:00:00') at time zone 'UTC'));
   perform set_config('test.bk', r ->> 'booking_id', false);
 end $$;
 
 select is((select fare_cancel_until from public.booking where id = current_setting('test.bk')::uuid),
-  '2027-04-09T12:00:00Z'::timestamptz, 'Básica nasce com a janela de 24h do catálogo');
+  (((current_date + 120)::timestamp + time '12:00:00') at time zone 'UTC'), 'Básica nasce com a janela de 24h do catálogo');
 
 -- A reserva tem 48h (comprada assim); o catálogo continua em 24h. Trocar a data mantém as 48h.
-update public.booking set fare_cancel_until = '2027-04-08T12:00:00Z' where id = current_setting('test.bk')::uuid;
+update public.booking set fare_cancel_until = (((current_date + 119)::timestamp + time '12:00:00') at time zone 'UTC') where id = current_setting('test.bk')::uuid;
 select lives_ok(
-  format('select public.change_booking_dates(%L::uuid, %L, %L)', current_setting('test.bk'), '2027-04-20T12:00:00Z', '2027-04-22T12:00:00Z'),
+  format('select public.change_booking_dates(%L::uuid, %L, %L)', current_setting('test.bk'), (((current_date + 131)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 133)::timestamp + time '12:00:00') at time zone 'UTC')),
   'troca de data numa reserva pendente');
 select is((select fare_cancel_until from public.booking where id = current_setting('test.bk')::uuid),
-  '2027-04-18T12:00:00Z'::timestamptz, 'a janela da reserva (48h) acompanha a data nova, não a do catálogo (24h)');
+  (((current_date + 129)::timestamp + time '12:00:00') at time zone 'UTC'), 'a janela da reserva (48h) acompanha a data nova, não a do catálogo (24h)');
 
 -- Reserva sem janela (tarifa sem cancelamento grátis) segue sem janela depois da troca.
 update public.booking set fare_cancel_until = null where id = current_setting('test.bk')::uuid;
-select is((select (public.change_booking_dates(current_setting('test.bk')::uuid, '2027-04-25T12:00:00Z', '2027-04-27T12:00:00Z') is not null)
+select is((select (public.change_booking_dates(current_setting('test.bk')::uuid, (((current_date + 136)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 138)::timestamp + time '12:00:00') at time zone 'UTC')) is not null)
              and (select fare_cancel_until from public.booking where id = current_setting('test.bk')::uuid) is null),
   true, 'reserva sem cancelamento grátis continua sem janela depois da troca');
 

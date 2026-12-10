@@ -63,10 +63,20 @@ Deno.test("google_pay: desligado, incompleto ou produção sem merchant_id = nul
   const ligado = montarConfigPublica(
     "pk_x",
     null,
-    JSON.stringify({ enabled: true, environment: "PRODUCTION", merchant_id: "BCR2DN", gateway_merchant_id: "acc_a1", allowed_card_networks: ["VISA", "XPTO"] }),
+    JSON.stringify({ enabled: true, audience: "all", environment: "PRODUCTION", merchant_id: "BCR2DN", gateway_merchant_id: "acc_a1", allowed_card_networks: ["VISA", "XPTO"] }),
   ).google_pay;
   assertEquals(ligado?.environment, "PRODUCTION");
   assertEquals(ligado?.merchant_id, "BCR2DN");
   assertEquals(ligado?.allowed_card_networks, ["VISA"]);
   assertEquals(ligado?.merchant_name, "Movepark");
+});
+
+// Google Pay só para testadores (10/12/2026): até o Google aprovar os prints, o cliente comum não vê.
+Deno.test("google_pay: público testers só sai para testador; ausente vale testers", () => {
+  const cfg = JSON.stringify({ enabled: true, merchant_id: "BCR2DN", gateway_merchant_id: "acc_a1" });
+  assertEquals(montarConfigPublica("pk_x", null, cfg).google_pay, null);
+  assertEquals(montarConfigPublica("pk_x", null, cfg, false).google_pay, null);
+  assertEquals(montarConfigPublica("pk_x", null, cfg, true).google_pay?.audience, "testers");
+  const todos = JSON.stringify({ enabled: true, audience: "all", gateway_merchant_id: "acc_a1" });
+  assertEquals(montarConfigPublica("pk_x", null, todos, false).google_pay?.audience, "all");
 });

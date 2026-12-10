@@ -647,8 +647,15 @@ v5). O número do cartão não passa pela Movepark nem pelo navegador.
   `payment_method_id`), exige `billing_address`, completa o token com o `gateway_merchant_id` e grava
   `wallet: "google_pay"` no rastro de recusa. Só vale na compra da reserva (troca de datas e upgrade
   recusam) e **nunca** salva o cartão.
-- **Ligar em produção:** criar o comerciante no Google Pay & Wallet Console (aprovação do Google com
-  prints do checkout), pôr o id em `merchant_id`, `environment = PRODUCTION`, `enabled = true`.
+- **Público (10/12/2026):** `audience` = `"testers"` (padrão quando ausente) ou `"all"`. Com
+  `testers`, a `get-payment-config` só devolve `google_pay` para quem `is_tester()` com o JWT do próprio
+  usuário (o front manda o `Authorization`; a resposta vira `private, no-store`) e a `create-card-charge`
+  recusa a carteira para quem não é testador (`googlePayLiberado`). Serve para tirar os prints que o
+  Google exige sem nenhum cliente ver o botão.
+- **Estado em 10/12/2026:** comerciante criado no Google Pay & Wallet Console, `merchant_id =
+  BCR2DN6D6DNNLTD4`, `enabled = true`, `audience = testers`, `environment = TEST`, à espera da
+  aprovação dos prints.
+- **Ligar em produção (depois da aprovação do Google):** `environment = PRODUCTION`, `audience = all`.
 - **Aberto:** a doc da Pagar.me não diz se o split por recebedor vale para carteira. A primeira venda
   real tem que ser conferida no extrato do recebedor, como no MP-6CFA4B (17/09/2026).
 - **Apple Pay** ficou para depois: exige conta paga de desenvolvedor Apple, certificados na Pagar.me

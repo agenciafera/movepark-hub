@@ -52,7 +52,7 @@ export const TIPOS_DE_FONTE = {
     "estacionamento (site, página de tarifas ou sistema de reserva dele), na data de data_coleta.",
   levantamento_terceiro:
     "Lote sem reserva pela Movepark, com valor levantado em fonte que não é o canal do " +
-    "estacionamento. Nenhuma linha usa este tipo hoje.",
+    "estacionamento (um índice público de preços, com a atribuição em fonte_da_linha).",
 };
 
 const FONTE_DO_MOTOR =
@@ -109,7 +109,9 @@ function pesquisadaJson(r, dias, siteUrl) {
       };
     }),
     parceira: false,
-    tipo_fonte: "tabela_oficial_operadora",
+    // Preço que veio de índice de terceiro nunca sai como tabela do próprio lote.
+    tipo_fonte:
+      r.source_type === "aggregated_index" ? "levantamento_terceiro" : "tabela_oficial_operadora",
     fonte_da_linha: r.source.trim(),
     data_coleta: r.researched_at,
   };

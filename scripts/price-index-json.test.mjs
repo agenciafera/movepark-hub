@@ -394,6 +394,13 @@ describe("buildPriceIndexJson", () => {
       expect(u.fonte_da_linha).toContain("Motor de reservas");
     });
 
+    it("preço que veio de índice de terceiro nunca sai como tabela do próprio lote", () => {
+      const researched = pesquisadoFake();
+      researched["aeroporto-internacional-de-sao-paulo-guarulhos"][0].source_type = "aggregated_index";
+      const [gru] = build({ researched }).destinations;
+      expect(gru.units.at(-1).tipo_fonte).toBe("levantamento_terceiro");
+    });
+
     it("lote mapeado entra depois do parceiro, com fonte, data e sem link de reserva", () => {
       const [gru] = build({ researched: pesquisadoFake() }).destinations;
       const lote = gru.units.at(-1);

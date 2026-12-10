@@ -76,7 +76,7 @@ import {
 } from "../_shared/payments/commission.ts";
 import { chargeFailureDetail, invalidCardField } from "../_shared/payments/pagarme.ts";
 import type { CardChargeInput } from "../_shared/payments/types.ts";
-import { parseGooglePayConfig } from "../_shared/payments/google-pay.ts";
+import { googlePayLiberado, parseGooglePayConfig } from "../_shared/payments/google-pay.ts";
 import { normalizeBrand } from "../_shared/payments/card-brand.ts";
 import { CHARGE_IN_PROGRESS_MESSAGE, claimChargeLock } from "../_shared/payments/charge-lock.ts";
 import { voidOpenPixCharges } from "../_shared/payments/open-pix.ts";
@@ -498,7 +498,13 @@ async function handle(req: Request, lock: LockSlot): Promise<Response> {
       .eq("key", "google_pay")
       .maybeSingle();
     const gp = parseGooglePayConfig(gpSetting?.value);
-    if (!gp) return await recusar(409, "Google Pay indisponível no momento. Use o cartão ou o PIX.");
+    // Público "testers": confere com o JWT do comprador (a service role conta como testador).
+    const { data: tester } = gp?.audience === "testers"
+      ? await userClient.rpc("is_tester")
+      : { data: true };
+    if (!gp || !googlePayLiberado(gp, tester === true)) {
+      return await recusar(409, "Google Pay indisponível no momento. Use o cartão ou o PIX.");
+    }
     cardRef = { googlePay: { ...input.googlePay, merchantIdentifier: gp.gateway_merchant_id } };
   } else if (input.paymentMethodId) {
     const { data: pm } = await admin

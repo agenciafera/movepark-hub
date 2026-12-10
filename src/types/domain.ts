@@ -132,8 +132,14 @@ export type PriceResearchRow = {
   prospect_location_id: string;
   prospect_name: string;
   destination_name: string;
-  status: "pending" | "failed";
+  status: "pending";
   source_url: string | null;
+  /** De onde o preço saiu: site do lote, índice de terceiro ou tabela oficial. */
+  source_type: PriceResearchSourceType | null;
+  /** Por que a proposta não foi publicada sozinha. */
+  review_reason: string | null;
+  confidence: number | null;
+  min_stay_days: number | null;
   fetched_at: string | null;
   daily_brl: number | null;
   weekly_brl: number | null;
@@ -149,6 +155,46 @@ export type PriceResearchRow = {
   atual_biweekly_brl: number | null;
   atual_monthly_brl: number | null;
   atual_researched_at: string | null;
+};
+
+export type PriceResearchSourceType = "own_site" | "aggregated_index" | "official_table";
+
+/** Preço que entrou na ficha nos últimos dias, com o valor anterior para desfazer. */
+export type PriceResearchRecentRow = {
+  id: string;
+  prospect_location_id: string;
+  prospect_name: string;
+  destination_name: string;
+  published_by: "auto" | "manual" | null;
+  decided_at: string | null;
+  source_url: string | null;
+  source_type: PriceResearchSourceType | null;
+  fetched_at: string | null;
+  daily_brl: number | null;
+  weekly_brl: number | null;
+  biweekly_brl: number | null;
+  monthly_brl: number | null;
+  evidence: string | null;
+  confidence: number | null;
+  anterior_daily_brl: number | null;
+  anterior_weekly_brl: number | null;
+  anterior_researched_at: string | null;
+  pode_desfazer: boolean;
+};
+
+/** Cobertura da pesquisa de preço numa praça. */
+export type PriceResearchCoverageRow = {
+  destination_code: string | null;
+  destination_name: string;
+  country: string | null;
+  fichas: number;
+  com_preco: number;
+  sem_preco: number;
+  vencidas: number;
+  vencem_em_30_dias: number;
+  nunca_tentadas: number;
+  ultimo_sucesso: string | null;
+  falha_mais_comum: string | null;
 };
 
 export type ProspectLocationAdminRow = {

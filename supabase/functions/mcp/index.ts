@@ -956,6 +956,85 @@ async function atorDaChave(admin: any, apiKeyId: string | null) {
   return { kind: "api_key" as const, id: apiKeyId, label: `${nome} (MCP)` };
 }
 
+/**
+ * Pesquisa de preço de lote mapeado, pelas mesmas RPCs da tela /manager/pesquisa-de-preco.
+ *
+ * Aplicar e desfazer mudam um preço publicado no site. A IA propõe e a pessoa confirma
+ * (ADR-012): sem `confirm: true` a chamada devolve o que faria e não grava nada.
+ */
+async function callPriceResearch(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  name: string,
+  a: Record<string, unknown>,
+  ator: string,
+): Promise<unknown> {
+  const pendentes = async () => {
+    const { data, error } = await admin.rpc("manager_price_research_pending");
+    if (error) throw new Error(error.message);
+    return (data ?? []) as Record<string, unknown>[];
+  };
+  const recentes = async (dias: number) => {
+    const { data, error } = await admin.rpc("manager_price_research_recent", { p_days: dias });
+    if (error) throw new Error(error.message);
+    return (data ?? []) as Record<string, unknown>[];
+  };
+  const nota = `${typeof a.note === "string" && a.note.trim() ? `${a.note.trim()} ` : ""}(por ${ator})`;
+
+  if (name === "price_research_list_pending") return { propostas: await pendentes() };
+  if (name === "price_research_list_recent") {
+    const dias = Math.min(90, Math.max(1, Math.round(Number(a.days) || 30)));
+    return { publicacoes: await recentes(dias) };
+  }
+  if (name === "price_research_coverage") {
+    const { data, error } = await admin.rpc("manager_price_research_coverage");
+    if (error) throw new Error(error.message);
+    return { pracas: data ?? [] };
+  }
+  if (name === "price_research_decide") {
+    const id = String(a.id ?? "");
+    const action = a.action === "apply" ? "apply" : a.action === "reject" ? "reject" : null;
+    if (!action) throw new Error("action precisa ser apply ou reject.");
+    if (action === "apply" && a.confirm !== true) {
+      const proposta = (await pendentes()).find((p) => p.id === id);
+      if (!proposta) throw new Error("Proposta não encontrada na fila de revisão.");
+      return {
+        confirmacao_necessaria: true,
+        aviso:
+          "Aplicar publica este preço na página do destino. Mostre a proposta à pessoa e chame de novo com confirm=true se ela confirmar.",
+        proposta,
+      };
+    }
+    const { error } = await admin.rpc("manager_price_research_decide", {
+      p_id: id,
+      p_action: action,
+      p_note: nota,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true, id, resultado: action === "apply" ? "aplicada" : "recusada" };
+  }
+  if (name === "price_research_revert") {
+    const id = String(a.id ?? "");
+    if (a.confirm !== true) {
+      const publicacao = (await recentes(90)).find((p) => p.id === id);
+      if (!publicacao) throw new Error("Publicação não encontrada nos últimos 90 dias.");
+      if (publicacao.pode_desfazer !== true) {
+        throw new Error("Só a publicação mais recente da ficha, com valor anterior guardado, pode ser desfeita.");
+      }
+      return {
+        confirmacao_necessaria: true,
+        aviso:
+          "Desfazer devolve à página o preço, a data e a fonte anteriores. Mostre à pessoa e chame de novo com confirm=true se ela confirmar.",
+        publicacao,
+      };
+    }
+    const { error } = await admin.rpc("manager_price_research_revert", { p_id: id, p_note: nota });
+    if (error) throw new Error(error.message);
+    return { ok: true, id, resultado: "desfeita" };
+  }
+  throw new Error(`Tool desconhecida: ${name}`);
+}
+
 async function callManager(
   // deno-lint-ignore no-explicit-any
   admin: any,
@@ -995,6 +1074,9 @@ async function callManager(
     });
     if (error) throw new Error(error.message);
     return { nota: data };
+  }
+  if (name.startsWith("price_research_")) {
+    return callPriceResearch(admin, name, a, (await atorDaChave(admin, apiKeyId)).label);
   }
   // Leitura: sai antes do bloco de escrita do blog, que assume `ok`/`message`.
   if (name === "get_acquisition_channels") {

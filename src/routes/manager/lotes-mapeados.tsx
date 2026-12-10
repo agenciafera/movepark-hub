@@ -18,6 +18,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { Pager } from "@/components/shared/Pager";
+import { usePagedList } from "@/hooks/usePagedList";
 import {
   Select,
   SelectContent,
@@ -143,6 +145,8 @@ export default function ManagerLotesMapeados() {
   const allRows = list.data ?? [];
   const rows = onlyMissingPlaceId ? allRows.filter((r) => !r.google_place_id) : allRows;
   const missingPlaceIdCount = allRows.filter((r) => !r.google_place_id).length;
+  // 159 fichas em dezembro de 2026 e a lista só cresce: 25 por vez. A busca segue no servidor.
+  const pagina = usePagedList(rows, { resetKey: `${destinationId}|${state}|${search}|${onlyMissingPlaceId}` });
 
   return (
     <div className="flex flex-col gap-6">
@@ -230,7 +234,7 @@ export default function ManagerLotesMapeados() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((row) => {
+              {pagina.rows.map((row) => {
                 const converted = row.state === "converted";
                 const noAddress = !row.address;
                 const distance = metersLabel(row.distance_m);
@@ -378,6 +382,7 @@ export default function ManagerLotesMapeados() {
           </Table>
         </div>
       )}
+      <Pager page={pagina.page} pageSize={pagina.pageSize} total={pagina.total} onPage={pagina.setPage} />
 
       <ProspectLocationForm open={formOpen} prospect={editing} onOpenChange={setFormOpen} />
 

@@ -4,6 +4,8 @@
 -- (booking permanece), isolamento (não toca em outro usuário) e a guarda "só consumidor".
 -- Roda com: supabase test db (stack local — ver README.md). Transação + rollback.
 
+-- Datas relativas a hoje (10/12/2026): data fixa vence, e a criação de reserva recusa entrada no
+-- passado. `current_date + N` guarda a distância que a data fixa tinha de 10/12/2026.
 begin;
 select plan(11);
 
@@ -41,7 +43,7 @@ begin
    where id = v_lpt;
 
   -- Reserva de u1 (a venda que deve ser PRESERVADA, só anonimizada).
-  r := public.create_booking_atomic(u1, v_lpt, '2027-01-10T12:00:00Z', '2027-01-12T12:00:00Z');
+  r := public.create_booking_atomic(u1, v_lpt, (((current_date + 31)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 33)::timestamp + time '12:00:00') at time zone 'UTC'));
   update public.booking
      set customer_name='Maria Silva', customer_email='del-u1@ex.com', customer_phone='+5511999990001',
          notes='deixar na vaga 3', status='completed'

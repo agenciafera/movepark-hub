@@ -11,6 +11,8 @@
 -- Valores esperados validados contra o banco vivo (transação + rollback).
 -- Roda com: supabase test db. Ver README.md.
 
+-- Datas relativas a hoje (10/12/2026): data fixa vence, e a criação de reserva recusa entrada no
+-- passado. `current_date + N` guarda a distância que a data fixa tinha de 10/12/2026.
 begin;
 select plan(21);
 
@@ -88,12 +90,12 @@ begin
    where id = v_lpt;
 
   -- u1: reserva faturável concluída → cashback
-  r  := public.create_booking_atomic(u1, v_lpt, '2027-03-10T12:00:00Z', '2027-03-12T12:00:00Z');
+  r  := public.create_booking_atomic(u1, v_lpt, (((current_date + 90)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 92)::timestamp + time '12:00:00') at time zone 'UTC'));
   b1 := (r ->> 'booking_id')::uuid;
   update public.booking set total_amount = 100, status = 'completed' where id = b1;
 
   -- u1: reserva de valor 0 concluída → NÃO credita
-  r  := public.create_booking_atomic(u1, v_lpt, '2027-05-10T12:00:00Z', '2027-05-12T12:00:00Z');
+  r  := public.create_booking_atomic(u1, v_lpt, (((current_date + 151)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 153)::timestamp + time '12:00:00') at time zone 'UTC'));
   b0 := (r ->> 'booking_id')::uuid;
   update public.booking set total_amount = 0, status = 'completed' where id = b0;
 
@@ -105,7 +107,7 @@ begin
 
   -- 1ª reserva concluída de u_new dispara a recompensa dos dois lados
   perform set_config('request.jwt.claims', '', true);
-  r := public.create_booking_atomic(u_new, v_lpt, '2027-04-10T12:00:00Z', '2027-04-12T12:00:00Z');
+  r := public.create_booking_atomic(u_new, v_lpt, (((current_date + 121)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 123)::timestamp + time '12:00:00') at time zone 'UTC'));
   update public.booking set total_amount = 100, status = 'completed'
    where id = (r ->> 'booking_id')::uuid;
 

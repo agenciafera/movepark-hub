@@ -1,6 +1,8 @@
 -- pgTAP: E2.8-e — Tarifas de flexibilidade (Básica/Flex/Superflex). Cobre schema, seed, RLS,
 -- get_unit_fares e a criação de reserva com Tarifa (snapshot de preço/janela). Transação + rollback.
 
+-- Datas relativas a hoje (10/12/2026): as fixas de dezembro venceram e a criação de reserva
+-- recusa entrada no passado. `current_date + 30` é a antiga 2026-12-10; o resto mantém a distância.
 begin;
 select plan(20);
 
@@ -57,9 +59,9 @@ begin
   select id into v_lpt from public.location_parking_type where capacity > 0 and is_active limit 1;
   update public.location_parking_type set capacity = 10 where id = v_lpt;
 
-  r_basica := public.create_booking_atomic(u, v_lpt, '2026-12-10T12:00:00Z', '2026-12-12T12:00:00Z');
-  r_flex   := public.create_booking_atomic(u, v_lpt, '2026-12-10T12:00:00Z', '2026-12-12T12:00:00Z', p_fare_tier => 'flex');
-  r_super  := public.create_booking_atomic(u, v_lpt, '2026-12-10T12:00:00Z', '2026-12-12T12:00:00Z', p_fare_tier => 'superflex');
+  r_basica := public.create_booking_atomic(u, v_lpt, (((current_date + 30)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 32)::timestamp + time '12:00:00') at time zone 'UTC'));
+  r_flex   := public.create_booking_atomic(u, v_lpt, (((current_date + 30)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 32)::timestamp + time '12:00:00') at time zone 'UTC'), p_fare_tier => 'flex');
+  r_super  := public.create_booking_atomic(u, v_lpt, (((current_date + 30)::timestamp + time '12:00:00') at time zone 'UTC'), (((current_date + 32)::timestamp + time '12:00:00') at time zone 'UTC'), p_fare_tier => 'superflex');
   perform set_config('test.basica', r_basica::text, false);
   perform set_config('test.flex', r_flex::text, false);
   perform set_config('test.super', r_super::text, false);
@@ -82,12 +84,12 @@ select is(
 -- Flex: janela de cancelamento = check_in − 24h
 select is(
   (select fare_cancel_until from public.booking where id = (current_setting('test.flex')::jsonb ->> 'booking_id')::uuid),
-  '2026-12-09T12:00:00Z'::timestamptz, 'Flex: fare_cancel_until = check_in − 24h');
+  (((current_date + 29)::timestamp + time '12:00:00') at time zone 'UTC'), 'Flex: fare_cancel_until = check_in − 24h');
 
 -- Superflex: janela = check_in − 1 min
 select is(
   (select fare_cancel_until from public.booking where id = (current_setting('test.super')::jsonb ->> 'booking_id')::uuid),
-  '2026-12-10T11:59:00Z'::timestamptz, 'Superflex: fare_cancel_until = check_in − 1 min');
+  (((current_date + 30)::timestamp + time '11:59:00') at time zone 'UTC'), 'Superflex: fare_cancel_until = check_in − 1 min');
 
 select * from finish();
 rollback;

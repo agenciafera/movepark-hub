@@ -263,8 +263,16 @@ Regras **fixas** do projeto, não sugestões. Se algo conflitar com elas, **siga
   não tinham tabela de preço nenhuma** (ela só renderiza com unidade vendável) e a página ficava
   muda na consulta com intenção de compra. Nada disso vira `Offer` no JSON-LD, entra em `booking`,
   `fare`, cupom ou payout, nem passa perto do motor de preço, e na tela o grupo é separado do
-  parceiro sob "sem reserva online", com a data ao lado do valor (ADR-009). Ver
-  [`docs/specs/lote-mapeado-vitrine.md`](docs/specs/lote-mapeado-vitrine.md).
+  parceiro sob "sem reserva online", com a data ao lado do valor (ADR-009). **Desde 10/12/2026
+  quem pesquisa e publica esse preço é o robô** (Edge `prospect-price-research`, diária), sem
+  aprovação manual: a proposta que passa na validação entra na ficha por
+  `price_research_auto_apply` (só `service_role`), com URL, trecho, data, origem
+  (`research_source_type`) e o valor anterior guardado para desfazer; a que não passa espera
+  revisão de um hub_admin. O robô **não consulta o `robots.txt`** (decisão de produto) e **nunca
+  contorna login, captcha, bloqueio por IP ou ban**: recusa de acesso vira `fetch_blocked`. Só
+  praça brasileira e só preço em real. Ver
+  [`docs/specs/lote-mapeado-vitrine.md`](docs/specs/lote-mapeado-vitrine.md) e
+  [`docs/specs/pesquisa-de-preco-concorrente.md`](docs/specs/pesquisa-de-preco-concorrente.md).
   Épico **E0.17**; decidido em Q-022.
 
 - **ADR-011 · Integração com sistema de terceiro vive no Hub, nunca no n8n.** Cancela, pátio,
