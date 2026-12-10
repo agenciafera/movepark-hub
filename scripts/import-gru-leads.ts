@@ -1,11 +1,14 @@
 /**
  * Script de importação dos leads B2B do GRU
- * 
+ *
  * Uso:
- *   bun run scripts/import-gru-leads.ts [caminho-do-csv]
- * 
+ *   bun run scripts/import-gru-leads.ts [caminho-do-csv] [--dry-run]
+ *
  * Se não fornecer o caminho, usa scripts/data/gru_leads_b2b.csv por padrão.
- * 
+ *
+ * --dry-run lê e valida o CSV (colunas, CNPJ, duplicatas) sem tocar no banco,
+ * então não precisa das variáveis do Supabase.
+ *
  * O script é idempotente por CNPJ: rodadas futuras atualizam os existentes
  * e adicionam novos sem duplicar.
  */
@@ -14,26 +17,21 @@ import { createClient } from "@supabase/supabase-js";
 import { readFileSync, existsSync } from "fs";
 import { resolve } from "path";
 
-const SUPABASE_URL = process.env.VITE_SUPABASE_URL || process.env.PUBLIC_SUPABASE_URL;
-const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
-  console.error("❌ Faltam variáveis de ambiente:");
-  console.error("   VITE_SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY");
-  process.exit(1);
-}
-
-const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
-
-// Caminho do CSV: argumento ou padrão
-const CSV_PATH_ARG = process.argv[2];
+// Caminho do CSV: primeiro argumento que não é flag, ou o padrão
+const CSV_PATH_ARG = process.argv.slice(2).find((arg) => !arg.startsWith("--"));
 const DEFAULT_CSV_PATH = resolve(process.cwd(), "scripts", "data", "gru_leads_b2b.csv");
+
+const REQUIRED_COLUMNS = ["nome_fantasia", "cnpj", "aeroporto"] as const;
 
 /**
  * Parser robusto de CSV que respeita campos entre aspas, incluindo quebras de linha.
  * Processa o conteúdo caractere a caractere mantendo estado de aspas.
  */
-function parseCSV(content: string): Array<Record<string, string>> {
+function parseCSV(content: string): {
+  headers: string[];
+  records: Array<Record<string, string>>;
+  malformed: Array<{ line: number; columns: number }>;
+} {
   const rows: string[][] = [];
   const fields: string[] = [];
   let currentField = "";
@@ -105,11 +103,12 @@ function parseCSV(content: string): Array<Record<string, string>> {
     }
   }
 
-  if (rows.length < 2) return [];
+  if (rows.length === 0) return { headers: [], records: [], malformed: [] };
 
   // Primeira linha é o cabeçalho
   const headers = rows[0];
   const records: Array<Record<string, string>> = [];
+  const malformed: Array<{ line: number; columns: number }> = [];
 
   // Demais linhas são dados
   for (let r = 1; r < rows.length; r++) {
@@ -120,10 +119,51 @@ function parseCSV(content: string): Array<Record<string, string>> {
         record[headers[j]] = values[j];
       }
       records.push(record);
+    } else {
+      // Registro com número de colunas diferente do cabeçalho: aponta em vez de descartar calado
+      malformed.push({ line: r + 1, columns: values.length });
     }
   }
 
-  return records;
+  return { headers, records, malformed };
+}
+
+/** Confere formato e dígitos verificadores de um CNPJ escrito como 00.000.000/0000-00. */
+function isValidCnpj(value: string): boolean {
+  if (!/^\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}$/.test(value)) return false;
+  const digits = value.replace(/\D/g, "").split("").map(Number);
+  if (digits.every((d) => d === digits[0])) return false;
+  const dv = (base: number[]) => {
+    const weights = base.length === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const sum = base.reduce((acc, d, i) => acc + d * weights[i], 0);
+    const rest = sum % 11;
+    return rest < 2 ? 0 : 11 - rest;
+  };
+  return dv(digits.slice(0, 12)) === digits[12] && dv(digits.slice(0, 13)) === digits[13];
+}
+
+/** Valida o CSV inteiro e devolve a lista de problemas (vazia = ok). */
+function validate(parsed: ReturnType<typeof parseCSV>): string[] {
+  const problems: string[] = [];
+  for (const col of REQUIRED_COLUMNS) {
+    if (!parsed.headers.includes(col)) problems.push(`coluna obrigatória ausente: ${col}`);
+  }
+  for (const m of parsed.malformed) {
+    problems.push(`registro ${m.line} tem ${m.columns} colunas (cabeçalho tem ${parsed.headers.length})`);
+  }
+  const seen = new Map<string, number>();
+  parsed.records.forEach((r, i) => {
+    const n = i + 1;
+    if (!r.nome_fantasia) problems.push(`lead ${n}: nome_fantasia vazio`);
+    if (!r.cnpj) problems.push(`lead ${n}: cnpj vazio`);
+    else if (!isValidCnpj(r.cnpj)) problems.push(`lead ${n}: cnpj inválido "${r.cnpj}"`);
+    if (r.cnpj) {
+      const prev = seen.get(r.cnpj);
+      if (prev) problems.push(`lead ${n}: cnpj ${r.cnpj} repete o lead ${prev}`);
+      else seen.set(r.cnpj, n);
+    }
+  });
+  return problems;
 }
 
 function parseBoolean(value: string | undefined): boolean | null {
@@ -158,18 +198,38 @@ async function main() {
   else console.log();
 
   const csvContent = readFileSync(csvPath, "utf-8");
-  const records = parseCSV(csvContent);
+  const parsed = parseCSV(csvContent);
+  const { records } = parsed;
 
   console.log(`📊 ${records.length} leads encontrados no CSV\n`);
+
+  const problems = validate(parsed);
+  if (problems.length > 0) {
+    console.error("❌ CSV com problemas:");
+    problems.forEach((p) => console.error(`   - ${p}`));
+    process.exit(1);
+  }
 
   if (isDryRun) {
     console.log("CNPJs encontrados:");
     records.forEach((r, i) => {
-      console.log(`  ${i + 1}. ${r.cnpj} - ${r.nome_fantasia}`);
+      const linhas = (r.mensagem_sugerida ?? "").split("\n").length;
+      console.log(`  ${i + 1}. ${r.cnpj} - ${r.nome_fantasia} (mensagem: ${linhas} linhas)`);
     });
     console.log("\n✅ Validação concluída (nada foi gravado)");
     return;
   }
+
+  // Só a gravação precisa do banco: o dry-run termina antes daqui
+  const SUPABASE_URL = process.env.VITE_SUPABASE_URL || process.env.PUBLIC_SUPABASE_URL;
+  const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
+    console.error("❌ Faltam variáveis de ambiente:");
+    console.error("   VITE_SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY");
+    console.error("   (para só validar o CSV, rode com --dry-run)");
+    process.exit(1);
+  }
+  const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 
   // Transforma em formato da RPC
   const leads = records.map((row: any) => ({
