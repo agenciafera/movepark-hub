@@ -299,12 +299,12 @@ Regras da linha pesquisada:
   no vencido, então a linha some do arquivo no build seguinte ao vencimento.
 - **Durações:** 1, 7, 15 e 30 diárias leem as quatro colunas `researched_*`. Duração que o
   estacionamento não publica sai com `total: null`.
-- **`tipo_fonte` é derivado da regra de pesquisa, sem coluna própria.** O preço de lote mapeado
-  é sempre conferido no canal do próprio estacionamento (é o que as páginas já afirmam), então
-  toda linha pesquisada é `tabela_oficial_operadora`. `levantamento_terceiro` está no vocabulário
-  (`source_types`, o mesmo do índice do concorrente, para um agente comparar os dois sem
-  traduzir) e não tem linha. Se um dia a pesquisa aceitar fonte de terceiro, isso vira coluna
-  em `prospect_location`.
+- **`tipo_fonte` vem de `prospect_location.research_source_type`** (desde 10/12/2026). Preço
+  lido no canal do próprio estacionamento (`own_site`, `official_table`) sai como
+  `tabela_oficial_operadora`; preço que veio de índice de terceiro (`aggregated_index`) sai
+  como `levantamento_terceiro`, com a atribuição em `fonte_da_linha`. O vocabulário
+  (`source_types`) é o mesmo do índice do concorrente, para um agente comparar os dois sem
+  traduzir. Ver [pesquisa-de-preco-concorrente.md](./pesquisa-de-preco-concorrente.md).
 
 O que mudou em volta:
 

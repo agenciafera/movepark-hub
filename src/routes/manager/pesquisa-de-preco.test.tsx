@@ -4,14 +4,20 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/test/utils";
 import type { PriceResearchRow } from "@/types/domain";
 
-const { rows, decideMutate } = vi.hoisted(() => ({
+const { rows, recentes, pracas, decideMutate, revertMutate } = vi.hoisted(() => ({
   rows: { current: [] as unknown[] },
+  recentes: { current: [] as unknown[] },
+  pracas: { current: [] as unknown[] },
   decideMutate: vi.fn(),
+  revertMutate: vi.fn(),
 }));
 
 vi.mock("@/features/price-research/api", () => ({
   usePriceResearchPending: () => ({ data: rows.current, isLoading: false }),
+  usePriceResearchRecent: () => ({ data: recentes.current, isLoading: false }),
+  usePriceResearchCoverage: () => ({ data: pracas.current, isLoading: false }),
   useDecidePriceResearch: () => ({ mutateAsync: decideMutate, isPending: false }),
+  useRevertPriceResearch: () => ({ mutateAsync: revertMutate, isPending: false }),
 }));
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -26,6 +32,10 @@ function proposta(over: Partial<PriceResearchRow> = {}): PriceResearchRow {
     destination_name: "Aeroporto de Confins",
     status: "pending",
     source_url: "https://exemplo.com.br/precos",
+    source_type: "own_site",
+    review_reason: "O valor de diária variou 75% contra o publicado.",
+    confidence: 0.9,
+    min_stay_days: null,
     fetched_at: "2026-11-12T10:00:00Z",
     daily_brl: 34.9,
     weekly_brl: 169.3,
@@ -48,7 +58,11 @@ describe("ManagerPesquisaDePreco", () => {
   beforeEach(() => {
     decideMutate.mockReset();
     decideMutate.mockResolvedValue(undefined);
+    revertMutate.mockReset();
+    revertMutate.mockResolvedValue(undefined);
     rows.current = [proposta()];
+    recentes.current = [];
+    pracas.current = [];
   });
 
   it("mostra o que está publicado ao lado do que o robô achou", () => {
@@ -87,29 +101,74 @@ describe("ManagerPesquisaDePreco", () => {
     );
   });
 
-  it("tentativa sem preço explica o motivo e não oferece Aplicar", () => {
-    // O robô registra a falha para alguém saber que a ficha vai ficar sem preço quando
-    // a validade vencer. Aplicar não faz sentido: não há número.
-    rows.current = [
-      proposta({
-        status: "failed",
-        daily_brl: null,
+  it("diz por que a proposta não foi publicada sozinha", () => {
+    // Sem o motivo, quem revisa não sabe o que conferir antes de aplicar.
+    renderWithProviders(<ManagerPesquisaDePreco />);
+    expect(screen.getByText("O valor de diária variou 75% contra o publicado.")).toBeInTheDocument();
+  });
+
+  it("preço de índice de terceiro aparece marcado como tal", () => {
+    rows.current = [proposta({ source_type: "aggregated_index" })];
+    renderWithProviders(<ManagerPesquisaDePreco />);
+    expect(screen.getByText("Índice de terceiro")).toBeInTheDocument();
+  });
+
+  it("publicação do robô aparece com o valor anterior e pode ser desfeita", async () => {
+    recentes.current = [
+      {
+        id: "a1",
+        prospect_location_id: "p2",
+        prospect_name: "Lote Recife",
+        destination_name: "Aeroporto do Recife",
+        published_by: "auto",
+        decided_at: "2026-12-10T05:00:00Z",
+        source_url: "https://lote.com.br/tarifas",
+        source_type: "own_site",
+        fetched_at: "2026-12-10T05:00:00Z",
+        daily_brl: 40,
         weekly_brl: null,
-        evidence: null,
-        notes: "O robots.txt do site não libera a leitura desta página.",
-      }),
+        biweekly_brl: null,
+        monthly_brl: null,
+        evidence: "Diária R$ 40,00",
+        confidence: 0.95,
+        anterior_daily_brl: 38,
+        anterior_weekly_brl: null,
+        anterior_researched_at: "2026-09-01",
+        pode_desfazer: true,
+      },
     ];
     renderWithProviders(<ManagerPesquisaDePreco />);
-    expect(
-      screen.getByText("O robots.txt do site não libera a leitura desta página."),
-    ).toBeInTheDocument();
-    expect(screen.queryByLabelText("Aplicar preço de Park Confins")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Recusar proposta de Park Confins")).toBeInTheDocument();
+    expect(screen.getByText("Publicado pelo robô")).toBeInTheDocument();
+    expect(screen.getByText(/Diária: R\$\s*38,00/)).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("Desfazer preço de Lote Recife"));
+    await waitFor(() => expect(revertMutate).toHaveBeenCalledWith({ id: "a1" }));
+  });
+
+  it("cobertura mostra, por praça, quantas fichas têm preço e a falha mais comum", () => {
+    pracas.current = [
+      {
+        destination_code: "REC",
+        destination_name: "Aeroporto do Recife",
+        country: "BR",
+        fichas: 6,
+        com_preco: 2,
+        sem_preco: 4,
+        vencidas: 0,
+        vencem_em_30_dias: 0,
+        nunca_tentadas: 1,
+        ultimo_sucesso: null,
+        falha_mais_comum: "no_site",
+      },
+    ];
+    renderWithProviders(<ManagerPesquisaDePreco />);
+    expect(screen.getByText("Sem site")).toBeInTheDocument();
+    expect(screen.getByText("(1 sem tentativa)")).toBeInTheDocument();
+    expect(screen.getByText("Nunca")).toBeInTheDocument();
   });
 
   it("fila vazia diz quando o robô volta, em vez de tabela sem linha", () => {
     rows.current = [];
     renderWithProviders(<ManagerPesquisaDePreco />);
-    expect(screen.getByText("Nada para decidir agora")).toBeInTheDocument();
+    expect(screen.getByText("Nada para revisar agora")).toBeInTheDocument();
   });
 });

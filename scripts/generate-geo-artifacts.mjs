@@ -295,7 +295,7 @@ for (let i = 0; i < destinations.length; i += 6) {
 const fontePorLote = new Map(
   ((await rpc("prospect_researched_sources").catch(() => [])) ?? []).map((f) => [
     f.prospect_id,
-    f.research_source,
+    { source: f.research_source, type: f.research_source_type ?? "own_site" },
   ]),
 );
 
@@ -999,7 +999,8 @@ function tabelaTopMarkdown(dest, limit = 5) {
         path: `${cDestino(d)}/${p.slug}`,
         distance_km: p.distance_km,
         researched_at: p.researched_at,
-        source: fontePorLote.get(p.id) ?? null,
+        source: fontePorLote.get(p.id)?.source ?? null,
+        source_type: fontePorLote.get(p.id)?.type ?? "own_site",
         totals: {
           daily: p.researched[0],
           weekly: p.researched[1],
@@ -1393,7 +1394,7 @@ function tabelaTopMarkdown(dest, limit = 5) {
       linhas.push(
         "## Sem reserva online pela Movepark",
         "",
-        "Preços que a Movepark conferiu em cada estacionamento, com a data da pesquisa. A reserva é com o próprio estacionamento, e o valor pode ter mudado desde então.",
+        "Preços que a Movepark pesquisou para cada estacionamento, com a data da pesquisa. A reserva é com o próprio estacionamento, e o valor pode ter mudado desde então.",
         "",
         `| Estacionamento | ${DIAS_PESQUISA.map(durLabel).join(" | ")} | Pesquisado em |`,
         `| --- | ${DIAS_PESQUISA.map(() => "---").join(" | ")} | --- |`,

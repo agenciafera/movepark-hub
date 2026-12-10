@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { waitFor } from "@testing-library/react";
 import { falha, renderMutation, rpc } from "@/test/msw/supabase";
-import { useDecidePriceResearch, usePriceResearchPending } from "./api";
+import {
+  useDecidePriceResearch,
+  usePriceResearchPending,
+  usePriceResearchRecent,
+  useRevertPriceResearch,
+} from "./api";
 
 /**
  * Contrato de rede da fila do robô de pesquisa de preço.
@@ -100,5 +105,24 @@ describe("useDecidePriceResearch", () => {
 
     const { result } = renderMutation(() => useDecidePriceResearch());
     await expect(result.current.mutateAsync({ id: "r-1", action: "apply" })).rejects.toThrow();
+  });
+});
+
+describe("usePriceResearchRecent e useRevertPriceResearch", () => {
+  it("converte os preços publicados e os anteriores para número", async () => {
+    rpc("manager_price_research_recent", {
+      json: [{ id: "a-1", daily_brl: "40.00", anterior_daily_brl: "38.00", confidence: "0.95" }],
+    });
+    const { result } = renderMutation(() => usePriceResearchRecent());
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data![0].daily_brl).toBe(40);
+    expect(result.current.data![0].anterior_daily_brl).toBe(38);
+  });
+
+  it("desfazer deixa a recusa do servidor chegar na tela", async () => {
+    // "Só a aplicação mais recente pode ser desfeita": engolir isso viraria um clique mudo.
+    falha("rpc", "manager_price_research_revert", 400, "Só a aplicação mais recente pode ser desfeita.");
+    const { result } = renderMutation(() => useRevertPriceResearch());
+    await expect(result.current.mutateAsync({ id: "a-1" })).rejects.toBeTruthy();
   });
 });

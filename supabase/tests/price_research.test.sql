@@ -1,23 +1,26 @@
 -- pgTAP: robô de pesquisa de preço de concorrente (E0.17 · ADR-009 / ADR-010).
--- Migration: 20261112090000_robo_de_pesquisa_de_preco.sql
+-- Migrations: 20261112090000_robo_de_pesquisa_de_preco.sql e
+--             20261211610000_pesquisa_de_preco_automatica.sql
 -- Spec: docs/specs/pesquisa-de-preco-concorrente.md
 --
 -- O que este arquivo protege, em ordem de importância:
---   1. o robô NÃO publica. A proposta existe sem tocar em `prospect_location`, e o preço da
---      ficha só muda quando alguém aplica. É a regra que sustenta a defesa do número
---      publicado: quem afirma o preço do concorrente é uma pessoa, não um modelo;
+--   1. gravar proposta NÃO publica. O preço da ficha só muda por uma das duas portas: alguém
+--      aplica, ou o robô chama `price_research_auto_apply`, que confere de novo moeda, praça,
+--      trecho de prova e ausência de motivo de revisão (desde 10/12/2026);
 --   2. aplicar substitui os QUATRO valores, a data e a fonte de uma vez. Meia aplicação
 --      deixaria diária de novembro e semanal de agosto sob um `researched_at` só, e a data
 --      publicada passaria a mentir sobre metade da linha;
 --   3. proposta sem valor, ou sem fonte e data, não é aplicável: do outro lado a constraint
 --      da `prospect_location` recusaria, e o erro chegaria como 23514 sem explicação;
 --   4. uma proposta aberta por lote, senão a passada seguinte cria a segunda;
---   5. cliente nenhum sem hub_admin lê ou decide.
+--   5. cliente nenhum sem hub_admin lê ou decide;
+--   6. toda publicação guarda o valor anterior, e desfazer devolve preço, data e fonte;
+--   7. pendente velha expira, e a cobertura por praça é consultável.
 --
 -- Roda em transação com rollback.
 
 begin;
-select plan(15);
+select plan(33);
 
 do $$
 declare
@@ -64,7 +67,7 @@ select is(
   (select researched_daily_brl from public.prospect_location
     where id = '22222222-2222-2222-2222-222222222222'),
   30.00::numeric,
-  'proposta gravada NÃO muda o preço publicado: o robô propõe, não publica'
+  'proposta gravada NÃO muda o preço publicado: publicar é um passo à parte'
 );
 
 -- ── 4. uma proposta aberta por lote ─────────────────────────────────────────────────
@@ -178,6 +181,145 @@ select ok(
   not has_function_privilege(
     'anon', 'public.manager_price_research_decide(uuid, text, text)', 'EXECUTE'),
   'anon NÃO decide'
+);
+
+-- ── 15 a 17. a aplicação guarda o que havia antes ───────────────────────────────────
+select results_eq(
+  $$select published_by, (previous->>'daily_brl')::numeric, previous->>'research_source'
+      from public.prospect_price_research where id = '33333333-3333-3333-3333-333333333333'$$,
+  $$values ('manual'::text, 30.00::numeric, 'tabela de balcão, conferida à mão'::text)$$,
+  'a aplicação manual registra quem publicou e o valor anterior'
+);
+select throws_ok(
+  $$insert into public.prospect_price_research (prospect_location_id, status, failure_kind, notes)
+    values ('22222222-2222-2222-2222-222222222222', 'failed', 'motivo_inventado', 'x')$$,
+  '23514',
+  null,
+  'failure_kind é lista fechada'
+);
+select ok(
+  public.price_research_failure_is_permanent('no_site')
+    and not public.price_research_failure_is_permanent('fetch_error'),
+  'sem site é falha permanente; site fora do ar é temporária'
+);
+
+-- ── 18 a 23. publicação automática: a segunda porta ─────────────────────────────────
+insert into public.prospect_price_research
+  (id, prospect_location_id, status, source_url, source_type, fetched_at,
+   daily_brl, currency, evidence, confidence)
+values
+  ('55555555-5555-5555-5555-555555555555', '22222222-2222-2222-2222-222222222222',
+   'pending', 'https://exemplo.com.br/tarifas', 'own_site', now(),
+   6.00, 'EUR', '6€ por dia', 0.95);
+
+select throws_ok(
+  $$select public.price_research_auto_apply('55555555-5555-5555-5555-555555555555')$$,
+  'P0001',
+  null,
+  'preço em euro nunca é publicado como real'
+);
+
+update public.prospect_price_research
+   set currency = 'BRL', daily_brl = 36.00, evidence = 'Diária R$ 36,00',
+       review_reason = 'O valor de diária variou 75% contra o publicado.'
+ where id = '55555555-5555-5555-5555-555555555555';
+select throws_ok(
+  $$select public.price_research_auto_apply('55555555-5555-5555-5555-555555555555')$$,
+  'P0001',
+  null,
+  'proposta marcada para revisão não é publicada sozinha'
+);
+
+update public.prospect_price_research set review_reason = null, evidence = null
+ where id = '55555555-5555-5555-5555-555555555555';
+select throws_ok(
+  $$select public.price_research_auto_apply('55555555-5555-5555-5555-555555555555')$$,
+  'P0001',
+  null,
+  'sem trecho de prova não há publicação automática'
+);
+
+update public.prospect_price_research set evidence = 'Diária R$ 36,00'
+ where id = '55555555-5555-5555-5555-555555555555';
+select lives_ok(
+  $$select public.price_research_auto_apply('55555555-5555-5555-5555-555555555555')$$,
+  'proposta em reais, com prova e sem motivo de revisão é publicada'
+);
+select results_eq(
+  $$select p.researched_daily_brl, p.research_source, p.research_source_type, r.published_by,
+           (r.previous->>'daily_brl')::numeric
+      from public.prospect_location p
+      join public.prospect_price_research r on r.id = '55555555-5555-5555-5555-555555555555'
+     where p.id = '22222222-2222-2222-2222-222222222222'$$,
+  $$values (36.00::numeric, 'https://exemplo.com.br/tarifas'::text, 'own_site'::text,
+            'auto'::text, 34.90::numeric)$$,
+  'a publicação automática grava URL, origem, autor e o valor anterior'
+);
+select ok(
+  not has_function_privilege('authenticated', 'public.price_research_auto_apply(uuid)', 'EXECUTE')
+    and not has_function_privilege('anon', 'public.price_research_auto_apply(uuid)', 'EXECUTE'),
+  'só o robô (service_role) chama a publicação automática'
+);
+
+-- ── 24 a 27. desfazer ───────────────────────────────────────────────────────────────
+select throws_ok(
+  $$select public.manager_price_research_revert('33333333-3333-3333-3333-333333333333')$$,
+  'P0001',
+  null,
+  'só a aplicação mais recente da ficha pode ser desfeita'
+);
+select ok(
+  (select pode_desfazer from public.manager_price_research_recent(30)
+    where id = '55555555-5555-5555-5555-555555555555'),
+  'a publicação recente aparece na lista, com desfazer disponível'
+);
+select lives_ok(
+  $$select public.manager_price_research_revert('55555555-5555-5555-5555-555555555555')$$,
+  'hub_admin desfaz a publicação automática'
+);
+select results_eq(
+  $$select p.researched_daily_brl, p.researched_weekly_brl, p.research_source, r.status
+      from public.prospect_location p
+      join public.prospect_price_research r on r.id = '55555555-5555-5555-5555-555555555555'
+     where p.id = '22222222-2222-2222-2222-222222222222'$$,
+  $$values (34.90::numeric, 169.30::numeric, 'https://exemplo.com.br/precos'::text,
+            'reverted'::text)$$,
+  'desfazer devolve os valores e a fonte anteriores'
+);
+
+-- ── 28 a 30. pendente velha e cobertura ─────────────────────────────────────────────
+insert into public.prospect_price_research
+  (id, prospect_location_id, status, source_url, fetched_at, daily_brl, currency, evidence,
+   review_reason, created_at)
+values
+  ('66666666-6666-6666-6666-666666666666', '22222222-2222-2222-2222-222222222222',
+   'pending', 'https://exemplo.com.br/precos', now() - interval '40 days', 37.00, 'BRL',
+   'Diária R$ 37,00', 'Confiança da leitura abaixo do mínimo.', now() - interval '40 days');
+select lives_ok($$select public.price_research_housekeeping(30)$$, 'a faxina roda');
+select is(
+  (select status from public.prospect_price_research
+    where id = '66666666-6666-6666-6666-666666666666'),
+  'expired',
+  'pendente com mais de 30 dias expira em vez de ficar na fila para sempre'
+);
+select results_eq(
+  $$select fichas, com_preco, sem_preco from public.manager_price_research_coverage()
+     where destination_code = 'ZZ1'$$,
+  $$values (1, 1, 0)$$,
+  'a cobertura por praça conta fichas com e sem preço'
+);
+
+-- ── 31 e 32. grants das funções novas ───────────────────────────────────────────────
+select ok(
+  not has_function_privilege('anon', 'public.manager_price_research_revert(uuid, text)', 'EXECUTE')
+    and not has_function_privilege('anon', 'public.manager_price_research_recent(integer)', 'EXECUTE')
+    and not has_function_privilege('anon', 'public.manager_price_research_coverage()', 'EXECUTE'),
+  'anon NÃO desfaz, não lê as publicações nem a cobertura'
+);
+select ok(
+  not has_function_privilege('anon', 'public.price_research_housekeeping(integer)', 'EXECUTE')
+    and not has_function_privilege('authenticated', 'public.price_research_housekeeping(integer)', 'EXECUTE'),
+  'a faxina é só do robô'
 );
 
 select * from finish();

@@ -702,9 +702,11 @@ Vence o **preço**, não a ficha: a linha do lote continua na página com endere
 link, só sem tarifa. Sumir com a ficha seria esconder um estacionamento que existe.
 
 Por que 90 e não 30 (o prazo da nota do Google): é calibragem, não princípio. Tabela de
-estacionamento não muda toda semana, e não existe robô que revalide isso. São 145 fichas
-mapeadas e a reconferência é manual, uma a uma, na fonte. Trinta dias esvaziariam a página antes
-de alguém conseguir dar a volta na lista.
+estacionamento não muda toda semana. Quando o prazo foi definido a reconferência era manual, uma
+a uma, e trinta dias esvaziariam a página antes de alguém dar a volta na lista. Desde
+10/12/2026 quem reconfere é o robô, que pesquisa e publica sozinho
+([pesquisa-de-preco-concorrente.md](./pesquisa-de-preco-concorrente.md)); o prazo de 90 dias
+ficou.
 
 O painel **não** filtra. `manager_prospect_locations` continua devolvendo o valor vencido com a
 data, e a lista marca "Preço vencido" na linha: é lá que alguém reconfere, e esconder o número
