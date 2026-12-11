@@ -1,8 +1,8 @@
 # Prospecção B2B
 
-> **Área:** Manager > Parceiros > aba Prospecção (`/manager/partners`)
-> **Status:** implementado em 09/12/2026
-> **Tabelas:** `business_prospect`, `business_prospect_note`
+> **Área:** Manager > Parceiros > aba Prospecção (`/manager/partners`) e tela do vendedor (`/manager/vendas`)
+> **Status:** implementado em 09/12/2026; kanban, vendedor, responsável e lembretes em 11/12/2026
+> **Tabelas:** `business_prospect`, `business_prospect_note`, `business_prospect_reminder`, `platform_member_scope`
 > **Escopos:** `prospects:read`, `prospects:write` (escopo de plataforma: só a equipe Movepark)
 
 ## O que é
@@ -30,7 +30,9 @@ Guarda leads de estacionamentos coletados pela prospecção ativa da Movepark, i
 | `razao_social` | `text` | Razão social do CNPJ |
 | `aeroporto` | `text NOT NULL` | Tag de aeroporto (GRU, VCP, CGH...) ou texto livre |
 | `destination_id` | `uuid` | FK para `destination` quando o aeroporto for destino cadastrado |
-| `status` | `prospect_status` | Status comercial: novo, contatado, em_negociacao, ganho, perdido |
+| `status` | `prospect_status` | Etapa da negociação, que é a coluna do kanban (ver abaixo) |
+| `status_changed_at` | `timestamptz NOT NULL` | Quando o lead entrou na etapa atual (trigger) |
+| `responsible_id` | `uuid` | Vendedor responsável (FK `auth.users`, ON DELETE SET NULL) |
 | `socio_admin` | `text` | Nome do sócio-administrador (QSA público) |
 | `whatsapp_comercial` | `text` | WhatsApp comercial do estacionamento |
 | `tel_cnpj` | `text` | Telefone cadastrado no CNPJ |
@@ -55,15 +57,41 @@ Apontamentos do time comercial sobre o lead.
 | `content` | `text NOT NULL` | Texto do apontamento |
 | `author_id` | `uuid NOT NULL` | FK para `auth.users` (ON DELETE RESTRICT) |
 
-## Status comercial
+### `business_prospect_reminder`
 
-Enum `prospect_status`:
+Lembretes do lead, avisados **só na tela** (decisão de 11/12/2026: nada de e-mail nem WhatsApp).
 
-- **`novo`**: lead ainda não contatado
-- **`contatado`**: primeira abordagem feita
-- **`em_negociacao`**: negociando proposta
-- **`ganho`**: virou parceiro (convertido em `company`)
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `prospect_id` | `uuid NOT NULL` | FK para `business_prospect` (ON DELETE CASCADE) |
+| `due_at` | `timestamptz NOT NULL` | Quando fazer |
+| `content` | `text NOT NULL` | O que fazer (não pode ser vazio) |
+| `done_at` / `done_by` | `timestamptz` / `uuid` | Conclusão; reabrir limpa os dois |
+| `created_by` | `uuid` | Quem criou |
+
+### `platform_member_scope`
+
+Escopo de plataforma concedido a uma **pessoa** (`user_id`, `scope`, `granted_by`). Um trigger
+recusa escopo que não seja `is_platform_scope`. Cada um lê as próprias linhas; escrita só por RPC.
+
+## Etapas da negociação
+
+Enum `prospect_status`, na ordem das colunas do kanban (migration `20261211680000`, que renomeou
+`contatado` para `primeiro_contato` e criou `reuniao` e `proposta_enviada`):
+
+- **`novo`**: lead ainda não abordado
+- **`primeiro_contato`**: primeira abordagem feita
+- **`reuniao`**: reunião ou visita marcada ou feita
+- **`proposta_enviada`**: proposta na mão do estacionamento
+- **`em_negociacao`**: negociando condições
+- **`ganho`**: fechou (a conversão em `company` continua manual)
 - **`perdido`**: recusou ou não deu sequência
+
+**O movimento é livre**: qualquer etapa vai para qualquer etapa, inclusive para trás, porque quem
+conduz a negociação é o vendedor. É a diferença para o kanban de Solicitações, que só aceita os
+movimentos da máquina de estados do onboarding. Toda troca de etapa carimba `status_changed_at` e
+deixa um apontamento automático "Etapa: X → Y" com o autor (trigger
+`business_prospect_status_changed`; troca sem usuário logado, como importação, não gera apontamento).
 
 ## Importação do CSV
 
@@ -74,7 +102,7 @@ bun scripts/import-gru-leads.ts --dry-run   # valida o CSV, sem banco
 bun scripts/import-gru-leads.ts --json      # imprime a carga da RPC
 ```
 
-A RPC `manager_business_prospect_import_csv` é **idempotente por CNPJ**: atualiza se já existe, cria se não existe. Ela exige `is_hub_admin()`, que lê `auth.uid()`, então **recusa a service role**: quem importa é um `hub_admin` (passo a passo em `PROSPECCAO.md`).
+A RPC `manager_business_prospect_import_csv` é **idempotente por CNPJ**: atualiza se já existe, cria se não existe. Ela exige `is_hub_admin()`, que lê `auth.uid()`, então **recusa a service role**: quem importa é um `hub_admin` (passo a passo em `PROSPECCAO.md`). O vendedor não importa.
 
 ### Rodadas futuras
 
@@ -86,11 +114,28 @@ Novas planilhas de prospecção podem ser importadas pela mesma RPC ou pelo pain
 
 A área de prospecção está integrada como uma aba dentro de `/manager/partners`, ao lado da aba "Solicitações" (cadastros vindos do formulário de parceiros).
 
-**Aba "Prospecção"** - Lista de leads com:
-- Filtros: status comercial, aeroporto
-- Colunas: empresa, CNPJ, aeroporto, contato, status, quantidade de apontamentos, data de criação
-- Clique na linha abre o drawer de detalhamento
-- Botão **Novo lead** abre o mesmo formulário da edição, vazio, para cadastrar lead que chegou fora da planilha
+**Aba "Prospecção"** (`ProspectWorkspace`, o mesmo componente da tela do vendedor):
+- **Kanban** (padrão) ou **lista**, no mesmo alternador da aba Solicitações. No kanban, arrastar o
+  card muda a etapa na hora (otimista, volta se o banco recusar). O card mostra nome, aeroporto,
+  responsável, próximo lembrete (atrasado em vermelho, hoje em destaque), quantidade de
+  apontamentos e há quantos dias está na etapa. Dentro da coluna, lembrete vencido vem primeiro.
+- **Filtros**: busca por nome ou CNPJ, responsável (todos, meus, sem responsável ou uma pessoa),
+  aeroporto, etapa (só na lista) e **Lembretes pendentes**, que mostra só os leads com lembrete
+  atrasado ou de hoje e traz a contagem no botão.
+- Lista: empresa e CNPJ, aeroporto, etapa, responsável, próximo lembrete, contato, criação.
+- Botão **Novo lead** abre o mesmo formulário da edição, vazio, para cadastrar lead que chegou fora da planilha.
+- Botão **Vendedores** (só admin): dá acesso de vendedor pelo e-mail de uma conta que já existe e
+  tira o acesso. Tirar o acesso deixa os leads daquela pessoa sem responsável.
+
+### Tela do vendedor (`/manager/vendas`)
+
+O vendedor tem papel `customer` e os escopos de plataforma `prospects:read` e `prospects:write`.
+Ele entra pelo login normal e cai direto aqui (`postLoginPath`); se abrir `/manager`, o
+`RequireRole` o manda para cá sem mensagem de erro. A tela tem só um cabeçalho (marca, nome, Sair)
+e a área de trabalho da prospecção. Ela fica **fora do `ManagerLayout`** de propósito: o menu do
+Manager busca reservas, conversas e financeiro, que o vendedor não pode ver. A guarda é
+`RequirePlatformScope scope="prospects:read"`; o admin também abre a tela. Todos os vendedores
+veem e movem todos os leads; o responsável serve para filtrar.
 
 ### Drawer de detalhamento
 
@@ -104,12 +149,21 @@ Mostra todas as colunas do lead em grupos:
 - **Observações**: texto livre
 - **Apontamentos**: lista cronológica com autor, data/hora e texto. Campo para adicionar novo apontamento.
 
-O botão **Editar** troca a leitura pelo formulário (`ProspectForm`), com todos os campos acima mais o status comercial e o destino no site. Regras do formulário (`prospectForm.logic.ts`):
+No topo, antes dos dados da empresa, ficam dois blocos de trabalho:
+- **Negociação**: etapa e responsável trocam ali mesmo, sem abrir o formulário. No celular é o
+  único jeito de mover o lead, porque o arrastar e soltar nativo não existe em tela de toque.
+  Trocar o responsável regrava o lead inteiro a partir do que já está salvo (a RPC de salvar
+  apaga o campo que não vem).
+- **Lembretes**: lista com os abertos primeiro, caixa para concluir ou reabrir, botão de apagar e
+  formulário com data e hora (sugestão: amanhã às 9h) e o que fazer.
+
+O botão **Editar** troca a leitura pelo formulário (`ProspectForm`), com todos os campos acima mais a etapa, o responsável e o destino no site. Regras do formulário (`prospectForm.logic.ts`):
 
 - **Obrigatórios:** nome fantasia, CNPJ com dígito verificador válido e sigla do aeroporto. O CNPJ é gravado sempre formatado (`00.000.000/0000-00`) e a sigla em maiúscula, como a importação grava, porque a unicidade é do texto do CNPJ.
 - **Payload completo:** `manager_business_prospect_save` grava `p_data->>'campo'` direto na maioria das colunas, então campo omitido no update vira null. O formulário manda sempre todos os campos; texto vazio vira null.
 - **Booleanos de três estados** (Não informado, Sim, Não), porque a planilha tem campo sem resposta.
 - **O que não se apaga por aqui:** `destination_id` e `data_abertura` usam coalesce na RPC. Por isso a opção "Sem destino" só aparece enquanto o lead não tem destino.
+- **Responsável:** só entre quem tem `prospects:write` ou é hub_admin (a RPC recusa outro com `22023`). A RPC só mexe em `responsible_id` quando a chave vem no payload, então uma tela antiga não apaga o responsável; o formulário manda sempre a chave e pode limpá-la.
 - **Erros legíveis:** CNPJ repetido (`23505`) vira "Já existe um lead com esse CNPJ"; o formulário continua aberto com o que foi digitado.
 - Conversão (`converted_company_id`, `converted_at`) e `prospect_location_id` não passam pelo formulário.
 
@@ -117,7 +171,7 @@ O botão **Editar** troca a leitura pelo formulário (`ProspectForm`), com todos
 
 **Escopos:**
 - `prospects:read`: listar e ver detalhes de leads
-- `prospects:write`: criar, editar leads e adicionar apontamentos
+- `prospects:write`: criar, editar e mover leads, criar lembretes e adicionar apontamentos
 
 **Papéis:** nenhum. Os dois são **escopo de plataforma** (`api_scope.is_platform_scope = true`,
 migration `20261211670000_prospects_escopo_de_plataforma.sql`), porque prospecção é trabalho da
@@ -129,9 +183,28 @@ de toda empresa parceira; ninguém de empresa chegava a ler lead, porque RPC e R
 `is_hub_admin()`, mas o catálogo dizia o contrário e uma tela futura que confiasse em
 `member_has_scope` abriria a base.
 
-**RLS:** todas as tabelas têm uma única policy `_admin_all` que exige `is_hub_admin()`. Não existe papel de parceiro aqui: são leads da Movepark, não submissão de terceiro.
+**Quem tem:** hub_admin sempre (implícito), e o vendedor por `platform_member_scope`, concedido
+por `manager_prospect_seller_grant(email)` (só hub_admin; a conta precisa existir) e retirado por
+`manager_prospect_seller_revoke(user_id)`. O gate no servidor é `has_platform_scope(scope)`; no
+front, `useAuth().hasPlatformScope(scope)`, alimentado por `my_platform_scopes()` no carregamento
+da sessão.
 
-**RPCs:** todas são `SECURITY DEFINER` e checam `is_hub_admin()` na entrada.
+**RLS:** as tabelas de lead, apontamento e lembrete têm uma única policy `_admin_all` que exige `is_hub_admin()`. O vendedor não lê tabela nenhuma direto: tudo passa pelas RPCs. Não existe papel de parceiro aqui: são leads da Movepark, não submissão de terceiro.
+
+**RPCs:** todas são `SECURITY DEFINER`, nenhuma é executável por `anon`, e checam na entrada:
+
+| RPC | Gate |
+|---|---|
+| `manager_business_prospects`, `manager_business_prospect_detail`, `manager_prospect_team` | `prospects:read` |
+| `manager_business_prospect_save`, `_add_note`, `_move`, `_reminder_add`, `_reminder_set_done`, `_reminder_delete` | `prospects:write` |
+| `manager_business_prospect_import_csv`, `manager_prospect_seller_grant`, `manager_prospect_seller_revoke` | `is_hub_admin()` |
+
+O detalhe devolve a empresa convertida, o destino e o lote mapeado **só com identificação**
+(id, nome, slug), nunca a linha inteira: a função é SECURITY DEFINER e passaria por cima do corte
+de coluna que esconde de `authenticated` o segredo de webhook e a comissão da empresa e o telefone
+do lote (migration `20261211690000`).
+
+pgTAP: `business_prospects.test.sql` e `prospeccao_vendedor.test.sql`.
 
 ## Ligação com outras áreas
 
@@ -145,12 +218,12 @@ Um lead pode estar ligado a um lote mapeado na vitrine via `prospect_location_id
 
 Quando o lead vira parceiro, o `converted_company_id` é preenchido com a `company` criada, e o `converted_at` é carimbado.
 
-**A conversão não é automática:** o time comercial marca o lead como "ganho" e preenche o campo quando a empresa entrar no onboarding. A criação da `company` continua sendo feita pela rota `/seja-parceiro` ou pelo Manager.
+**A conversão não é automática:** o time comercial move o lead para "Ganho" e preenche o campo quando a empresa entrar no onboarding. A criação da `company` continua sendo feita pela rota `/seja-parceiro` ou pelo Manager.
 
 ## Próximos passos
 
 1. **Importação por arquivo na tela**: permitir upload de CSV direto no Manager
-2. **Relatório de conversão**: quantos leads viraram parceiros, por aeroporto e status
+2. **Relatório de conversão**: quantos leads viraram parceiros, por aeroporto e etapa
 3. **Integração com CRM externo** (se houver)
 
 ## Referências
@@ -158,5 +231,8 @@ Quando o lead vira parceiro, o `converted_company_id` é preenchido com a `compa
 - **ADR-005**: Permissões por escopo + papéis fixos
 - **Migration base**: `20261211630000_business_prospects.sql`
 - **Migration RPCs**: `20261211631000_business_prospects_rpcs.sql`
+- **Escopo de plataforma**: `20261211670000_prospects_escopo_de_plataforma.sql`
+- **Kanban, vendedor, responsável e lembretes**: `20261211680000_prospeccao_kanban_vendedor.sql`
+- **Detalhe sem coluna restrita**: `20261211690000_prospect_detalhe_sem_colunas_restritas.sql`
 - **No Movepark HUB desde 10/12/2026**: as duas migrations aplicadas e os 13 leads do GRU importados pela RPC, chamada como `hub_admin` (`created_by` = `developer@fera.ag`). A segunda rodada deu 0 criados e 13 atualizados, então a contagem segue 13. Os leads entraram sem `destination_id`: a importação não liga `aeroporto` ao destino.
 - **Teste**: `supabase/tests/business_prospects.test.sql`

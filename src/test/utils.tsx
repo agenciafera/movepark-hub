@@ -23,6 +23,7 @@ export function mockSession(role: UserRole, overrides?: Partial<Session>): Sessi
     companyRoles: role === "company_operator" ? { "company-1": "owner" } : {},
     companyScopes: {},
     isTester: false,
+    platformScopes: [],
     ...overrides,
   };
 }
@@ -41,6 +42,7 @@ export function mockAuth(overrides?: Partial<AuthContextValue>): AuthContextValu
     isCompanyOwner: false,
     // Default permissivo: o contexto fake autoriza tudo; testes de permissão sobrescrevem.
     hasScope: () => true,
+    hasPlatformScope: () => false,
     signInWithGoogle: vi.fn(),
     sendEmailOtp: vi.fn(),
     verifyEmailOtp: vi.fn(),

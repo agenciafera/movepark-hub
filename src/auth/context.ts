@@ -37,6 +37,11 @@ export type AuthContextValue = {
    * uma). É o gate único de permissão no front (rotas via RequireScope, seções e ações).
    */
   hasScope: (scope: string, companyId?: string) => boolean;
+  /**
+   * Tem o escopo de PLATAFORMA (ex.: `prospects:write` do vendedor)? hub_admin → sempre true.
+   * Não depende de empresa.
+   */
+  hasPlatformScope: (scope: string) => boolean;
   signInWithGoogle: (redirectTo?: string) => Promise<void>;
   /** Dispara OTP por e-mail (cria conta se primeiro acesso). */
   sendEmailOtp: (email: string) => Promise<void>;

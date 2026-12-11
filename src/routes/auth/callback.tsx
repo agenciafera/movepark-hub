@@ -22,7 +22,7 @@ export default function AuthCallbackPage() {
     if (!session || !effectiveRole) return;
     // Esta página só existe no retorno do Google: é o único lugar que sabe o canal.
     void recordLoginChannel("google");
-    navigate(postLoginPath(effectiveRole, next), { replace: true });
+    navigate(postLoginPath(effectiveRole, next, session.platformScopes), { replace: true });
   }, [session, effectiveRole, navigate, next]);
 
   return (

@@ -15,8 +15,13 @@ async function loadSession(): Promise<Session | null> {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return null;
 
-  const [{ data: profile }, { data: links }, { data: roleScopes }, { data: isTester }] =
-    await Promise.all([
+  const [
+    { data: profile },
+    { data: links },
+    { data: roleScopes },
+    { data: isTester },
+    { data: platformScopes },
+  ] = await Promise.all([
       supabase
         .from("profiles")
         .select("id, full_name, first_name, last_name, role")
@@ -33,6 +38,8 @@ async function loadSession(): Promise<Session | null> {
       // Testador enxerga rascunho no site (16/09/2026). `is_tester` ainda não está em
       // `database.ts` (o gen types vem saindo incompleto), por isso o cast.
       (supabase.rpc.bind(supabase) as unknown as (fn: "is_tester") => PromiseLike<{ data: boolean | null }>)("is_tester"),
+      // Escopos de plataforma da pessoa (vendedor da prospecção, 11/12/2026). Erro vira lista vazia.
+      supabase.rpc("my_platform_scopes"),
     ]);
 
   // Mapa papel → escopos (dono já vem com todos no seed).
@@ -59,6 +66,7 @@ async function loadSession(): Promise<Session | null> {
     companyRoles,
     companyScopes,
     isTester: isTester === true,
+    platformScopes: Array.isArray(platformScopes) ? platformScopes : [],
   };
 }
 
@@ -151,6 +159,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [session, effectiveCompanyIds],
   );
 
+  // Escopo de plataforma (ADR-005): da equipe Movepark, não de empresa. hub_admin sempre tem.
+  const hasPlatformScope = React.useCallback(
+    (scope: string): boolean => {
+      if (!session) return false;
+      if (session.role === "hub_admin") return true;
+      return session.platformScopes.includes(scope);
+    },
+    [session],
+  );
+
   function setImpersonatedCompanyId(id: string | null) {
     writeStored(IMPERSONATION_KEY, id);
     setImpersonatedCompanyIdState(id);
@@ -175,6 +193,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       companyRoleFor,
       isCompanyOwner,
       hasScope,
+      hasPlatformScope,
       switchCompany(companyId) {
         if (!session?.companyIds.includes(companyId)) return;
         setActiveCompanyId(companyId);
@@ -242,7 +261,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [session, isLoading, effectiveImpersonation, scopedCompanyId, effectiveRole, canImpersonate, companyRoleFor, isCompanyOwner, hasScope],
+    [session, isLoading, effectiveImpersonation, scopedCompanyId, effectiveRole, canImpersonate, companyRoleFor, isCompanyOwner, hasScope, hasPlatformScope],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

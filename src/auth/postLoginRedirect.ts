@@ -1,5 +1,8 @@
 import type { UserRole } from "@/types/domain";
 
+/** Tela do vendedor (só a prospecção). */
+export const SALES_PATH = "/manager/vendas";
+
 /**
  * Aceita só caminhos internos seguros como destino de redirect, evitando
  * open redirect: precisa começar com "/" e NÃO pode ser protocol-relative
@@ -17,10 +20,16 @@ export function isSafeNext(next: string | null): next is string {
  * usuário clicou "Reservar agora") tem prioridade para qualquer role — desde que
  * seja um caminho interno seguro; sem ele, cai no painel padrão de cada papel.
  */
-export function postLoginPath(role: UserRole | null, next: string | null): string {
+export function postLoginPath(
+  role: UserRole | null,
+  next: string | null,
+  platformScopes: string[] = [],
+): string {
   if (isSafeNext(next)) return next;
   if (role === "hub_admin") return "/manager";
   if (role === "company_operator") return "/operator";
+  // Vendedor da prospecção: papel de cliente, mas o trabalho dele é o kanban (11/12/2026).
+  if (platformScopes.includes("prospects:read")) return SALES_PATH;
   return "/"; // customer
 }
 

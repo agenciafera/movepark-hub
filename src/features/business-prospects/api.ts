@@ -8,6 +8,7 @@ export const businessProspectsKeys = {
   all: ["business-prospects"] as const,
   list: (filters?: ProspectFilters) => [...businessProspectsKeys.all, "list", filters] as const,
   detail: (id: string) => [...businessProspectsKeys.all, "detail", id] as const,
+  team: () => [...businessProspectsKeys.all, "team"] as const,
 };
 
 // ── Types ────────────────────────────────────────────────────────────────
@@ -28,11 +29,42 @@ export interface ProspectListItem {
   whatsapp_comercial: string | null;
   email: string | null;
   status: ProspectStatus;
+  /** Quando o lead entrou na etapa atual. */
+  status_changed_at: string;
+  responsible_id: string | null;
+  responsible_name: string | null;
   converted_company_id: string | null;
   converted_at: string | null;
   created_at: string;
   updated_at: string;
   note_count: number;
+  open_reminder_count: number;
+  /** Lembrete aberto mais próximo (pode estar no passado, aí está atrasado). */
+  next_reminder_at: string | null;
+}
+
+export interface ProspectPerson {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+}
+
+export interface ProspectReminder {
+  id: string;
+  due_at: string;
+  content: string;
+  done_at: string | null;
+  created_at: string;
+  author: ProspectPerson;
+}
+
+/** Quem pode ser responsável: vendedores e equipe com acesso de admin. */
+export interface ProspectTeamMember {
+  user_id: string;
+  full_name: string | null;
+  email: string;
+  is_admin: boolean;
+  is_seller: boolean;
 }
 
 export interface ProspectDetail {
@@ -40,6 +72,7 @@ export interface ProspectDetail {
     destination?: any;
     company?: any;
     prospect_location?: any;
+    responsible?: ProspectPerson | null;
   };
   notes: Array<
     BusinessProspectNote & {
@@ -50,6 +83,7 @@ export interface ProspectDetail {
       };
     }
   >;
+  reminders: ProspectReminder[];
 }
 
 export interface SaveProspectData {
@@ -80,6 +114,7 @@ export interface SaveProspectData {
   prospect_location_id?: string | null;
   situacao_cadastral?: string | null;
   data_abertura?: string | null;
+  responsible_id?: string | null;
 }
 
 // ── Hooks ────────────────────────────────────────────────────────────────
@@ -188,5 +223,137 @@ export function useImportProspectsCSV() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: businessProspectsKeys.all });
     },
+  });
+}
+
+/**
+ * Move o lead para outra etapa do kanban. A troca aparece na hora (otimista) e volta se o banco
+ * recusar; o apontamento "Etapa: X → Y" nasce no banco.
+ */
+export function useMoveProspect() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: ProspectStatus }) => {
+      const { error } = await supabase.rpc("manager_business_prospect_move", {
+        p_prospect_id: id,
+        p_status: status,
+      });
+      if (error) throw error;
+    },
+    onMutate: async ({ id, status }) => {
+      await qc.cancelQueries({ queryKey: businessProspectsKeys.all });
+      const snapshot = qc.getQueriesData<ProspectListItem[]>({
+        queryKey: [...businessProspectsKeys.all, "list"],
+      });
+      const now = new Date().toISOString();
+      for (const [key, list] of snapshot) {
+        if (!list) continue;
+        qc.setQueryData<ProspectListItem[]>(
+          key,
+          list.map((p) => (p.id === id ? { ...p, status, status_changed_at: now } : p)),
+        );
+      }
+      return { snapshot };
+    },
+    onError: (_err, _vars, ctx) => {
+      for (const [key, list] of ctx?.snapshot ?? []) qc.setQueryData(key, list);
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: businessProspectsKeys.all });
+    },
+  });
+}
+
+/** Equipe da prospecção, para o filtro e o campo de responsável. */
+export function useProspectTeam() {
+  return useQuery({
+    queryKey: businessProspectsKeys.team(),
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("manager_prospect_team");
+      if (error) throw error;
+      return (data ?? []) as ProspectTeamMember[];
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Cria lembrete no lead. */
+export function useAddProspectReminder() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (v: { prospectId: string; dueAt: string; content: string }) => {
+      const { data, error } = await supabase.rpc("manager_business_prospect_reminder_add", {
+        p_prospect_id: v.prospectId,
+        p_due_at: v.dueAt,
+        p_content: v.content,
+      });
+      if (error) throw error;
+      return data as string;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: businessProspectsKeys.all }),
+  });
+}
+
+/** Conclui ou reabre um lembrete. */
+export function useSetProspectReminderDone() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (v: { reminderId: string; done: boolean }) => {
+      const { error } = await supabase.rpc("manager_business_prospect_reminder_set_done", {
+        p_reminder_id: v.reminderId,
+        p_done: v.done,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: businessProspectsKeys.all }),
+  });
+}
+
+/** Apaga um lembrete. */
+export function useDeleteProspectReminder() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (reminderId: string) => {
+      const { error } = await supabase.rpc("manager_business_prospect_reminder_delete", {
+        p_reminder_id: reminderId,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: businessProspectsKeys.all }),
+  });
+}
+
+/** Dá acesso de vendedor a uma conta que já existe (só admin). */
+export function useGrantProspectSeller() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (email: string) => {
+      const { data, error } = await supabase.rpc("manager_prospect_seller_grant", {
+        p_email: email,
+      });
+      if (error) throw error;
+      return data as string;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: businessProspectsKeys.team() }),
+  });
+}
+
+/** Tira o acesso de vendedor (só admin). Os leads dele ficam sem responsável. */
+export function useRevokeProspectSeller() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (userId: string) => {
+      const { error } = await supabase.rpc("manager_prospect_seller_revoke", {
+        p_user_id: userId,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: businessProspectsKeys.all }),
   });
 }

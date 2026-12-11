@@ -6,8 +6,6 @@ import {
   Handshake,
   Kanban,
   List,
-  MagnifyingGlass,
-  Plus,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -17,13 +15,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -44,17 +35,10 @@ import {
   type PartnersFilters as Filters,
 } from "@/features/onboarding/partnersFilters.logic";
 import { onboardingStatusLabel, onboardingStatusTone } from "@/features/onboarding/status";
-import type { OnboardingStatus, PartnerApplication, ProspectStatus } from "@/types/domain";
+import type { OnboardingStatus, PartnerApplication } from "@/types/domain";
 
 // Prospecção
-import { useBusinessProspects } from "@/features/business-prospects/api";
-import type { ProspectFilters, ProspectListItem } from "@/features/business-prospects/api";
-import { ProspectDrawer } from "@/features/business-prospects/ProspectDrawer";
-import { ProspectCreateSheet } from "@/features/business-prospects/ProspectCreateSheet";
-import {
-  prospectStatusLabel,
-  prospectStatusTone,
-} from "@/features/business-prospects/prospectStatusLabels";
+import { ProspectWorkspace } from "@/features/business-prospects/ProspectWorkspace";
 
 type PartnersView = "kanban" | "list";
 
@@ -275,171 +259,6 @@ function SolicitacoesTab() {
   );
 }
 
-// ── Aba de Prospecção ────────────────────────────────────────────────────
-function ProspeccaoFilters({
-  filters,
-  onChange,
-  resultCount,
-}: {
-  filters: ProspectFilters;
-  onChange: (f: ProspectFilters) => void;
-  resultCount: number;
-}) {
-  const statusOptions: Array<{ value: ProspectStatus; label: string }> = [
-    { value: "novo", label: "Novo" },
-    { value: "contatado", label: "Contatado" },
-    { value: "em_negociacao", label: "Em negociação" },
-    { value: "ganho", label: "Ganho" },
-    { value: "perdido", label: "Perdido" },
-  ];
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <Select
-          value={filters.status ?? "todos"}
-          onValueChange={(v) => onChange({ ...filters, status: v === "todos" ? null : (v as ProspectStatus) })}
-        >
-          <SelectTrigger className="w-48">
-            <SelectValue placeholder="Todos os status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="todos">Todos os status</SelectItem>
-            {statusOptions.map((opt) => (
-              <SelectItem key={opt.value} value={opt.value}>
-                {opt.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        {(filters.status || filters.aeroporto) && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => onChange({ status: null, aeroporto: null })}
-          >
-            Limpar filtros
-          </Button>
-        )}
-      </div>
-
-      {resultCount > 0 && (
-        <p className="text-body-sm text-muted">
-          {resultCount} {resultCount === 1 ? "lead encontrado" : "leads encontrados"}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function ProspeccaoTab() {
-  const [filters, setFilters] = React.useState<ProspectFilters>({});
-  const { data, isLoading } = useBusinessProspects(filters);
-  const [selected, setSelected] = React.useState<ProspectListItem | null>(null);
-  const [drawerOpen, setDrawerOpen] = React.useState(false);
-  const [creating, setCreating] = React.useState(false);
-
-  const prospects = data ?? [];
-
-  function openDrawer(prospect: ProspectListItem) {
-    setSelected(prospect);
-    setDrawerOpen(true);
-  }
-
-  const content = isLoading ? (
-    <Skeleton className="h-64 w-full" />
-  ) : prospects.length === 0 ? (
-    <EmptyState
-      icon={<MagnifyingGlass className="h-10 w-10" />}
-      title={filters.status || filters.aeroporto ? "Nada com esses filtros" : "Nenhum lead"}
-      description={
-        filters.status || filters.aeroporto
-          ? "Ajuste ou limpe os filtros para ver outros leads"
-          : "Importe a planilha ou cadastre um lead pelo botão Novo lead"
-      }
-    />
-  ) : (
-    <div className="overflow-x-auto rounded-md border border-hairline">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Empresa</TableHead>
-            <TableHead>CNPJ</TableHead>
-            <TableHead>Aeroporto</TableHead>
-            <TableHead>Contato</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Apontamentos</TableHead>
-            <TableHead>Criado em</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {prospects.map((p) => (
-            <TableRow key={p.id} className="cursor-pointer" onClick={() => openDrawer(p)}>
-              <TableCell className="font-medium text-ink">
-                <div className="flex flex-col">
-                  <span>{p.nome_fantasia}</span>
-                  {p.razao_social && (
-                    <span className="text-caption text-muted">{p.razao_social}</span>
-                  )}
-                </div>
-              </TableCell>
-              <TableCell>
-                <span className="font-mono text-caption">{p.cnpj}</span>
-              </TableCell>
-              <TableCell>{p.aeroporto}</TableCell>
-              <TableCell>
-                <div className="flex flex-col">
-                  {p.whatsapp_comercial && (
-                    <span className="text-caption">{p.whatsapp_comercial}</span>
-                  )}
-                  {p.email && <span className="text-caption text-muted">{p.email}</span>}
-                  {!p.whatsapp_comercial && !p.email && (
-                    <span className="text-caption text-muted">-</span>
-                  )}
-                </div>
-              </TableCell>
-              <TableCell>
-                <Badge tone={prospectStatusTone[p.status]}>{prospectStatusLabel[p.status]}</Badge>
-              </TableCell>
-              <TableCell>
-                <span className="text-body-sm text-muted">{p.note_count}</span>
-              </TableCell>
-              <TableCell>
-                <span className="text-caption text-muted">{fmtDate(p.created_at)}</span>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
-  );
-
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex justify-end">
-        <Button size="sm" onClick={() => setCreating(true)} className="gap-1.5">
-          <Plus className="h-4 w-4" />
-          Novo lead
-        </Button>
-      </div>
-
-      {!isLoading && prospects.length > 0 && (
-        <Card>
-          <CardContent className="p-4">
-            <ProspeccaoFilters filters={filters} onChange={setFilters} resultCount={prospects.length} />
-          </CardContent>
-        </Card>
-      )}
-
-      {content}
-
-      <ProspectDrawer prospect={selected} open={drawerOpen} onOpenChange={setDrawerOpen} />
-      <ProspectCreateSheet open={creating} onOpenChange={setCreating} />
-    </div>
-  );
-}
-
 // ── Componente principal ─────────────────────────────────────────────────
 export default function ManagerPartners() {
   return (
@@ -458,7 +277,7 @@ export default function ManagerPartners() {
           <SolicitacoesTab />
         </TabsContent>
         <TabsContent value="prospeccao" className="mt-6">
-          <ProspeccaoTab />
+          <ProspectWorkspace />
         </TabsContent>
       </Tabs>
     </div>

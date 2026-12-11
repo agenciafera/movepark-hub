@@ -32,7 +32,9 @@ const LEAD: BusinessProspect = {
   ja_mapeado_antes: false,
   fontes: "Google",
   observacoes: "obs",
-  status: "contatado",
+  status: "primeiro_contato",
+  status_changed_at: "2026-12-10T00:00:00Z",
+  responsible_id: "seller-1",
   prospect_location_id: null,
   situacao_cadastral: "ATIVA",
   data_abertura: "2020-01-02",
@@ -54,6 +56,7 @@ describe("prospectForm.logic", () => {
       "converted_at",
       "converted_company_id",
       "prospect_location_id",
+      "status_changed_at",
     ]);
     const esperado = Object.fromEntries(Object.entries(LEAD).filter(([k]) => !fora.has(k)));
     expect(payload).toEqual(esperado);
@@ -148,7 +151,7 @@ describe("prospectForm.logic", () => {
       "Já existe um lead com esse CNPJ",
     );
     expect(saveErrorMessage({ code: "PERM1", message: "Acesso negado" })).toBe(
-      "Só a equipe Movepark pode editar leads",
+      "Você não tem permissão para editar leads",
     );
     expect(saveErrorMessage(new Error("boom"))).toBe("boom");
   });

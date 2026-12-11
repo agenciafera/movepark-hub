@@ -14,6 +14,7 @@ function Harness({ roles }: { roles: UserRole[] }) {
       <Route path="/login" element={<div>LOGIN</div>} />
       <Route path="/manager" element={<div>MANAGER</div>} />
       <Route path="/operator" element={<div>OPERATOR</div>} />
+      <Route path="/manager/vendas" element={<div>VENDAS</div>} />
       <Route path="/" element={<div>HOME</div>} />
     </Routes>
   );
@@ -50,6 +51,18 @@ describe("RequireRole", () => {
       route: "/protegido",
     });
     expect(screen.getByText("MANAGER")).toBeInTheDocument();
+  });
+
+  it("vendedor da prospecção abrindo o Manager → vai para a tela de vendas", () => {
+    renderWithProviders(<Harness roles={["hub_admin"]} />, {
+      auth: mockAuth({
+        session: mockSession("customer"),
+        effectiveRole: "customer",
+        hasPlatformScope: (s) => s === "prospects:read",
+      }),
+      route: "/protegido",
+    });
+    expect(screen.getByText("VENDAS")).toBeInTheDocument();
   });
 
   it("customer numa rota restrita → fallback /", () => {

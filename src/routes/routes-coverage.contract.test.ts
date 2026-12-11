@@ -59,6 +59,11 @@ const SEM_COBERTURA: string[] = [
   // escrever o cenário (abrir a página como hub_admin, ver a lista e o convite, sem mandar mensagem).
   "/manager/marketing/assistente",
   "/manager/marketing/assistente/:conversa",
+  // 11/12/2026: tela do vendedor da prospecção. O cenário precisa de uma conta com escopo de
+  // plataforma prospects:read, que a fixture do Windup não tem, e de plano escrito à mão (o planner
+  // está deslogado). Sai daqui no commit que escrever o cenário: abrir como vendedor, ver o kanban
+  // e mover um card entre etapas.
+  "/manager/vendas",
 ];
 
 /** Uma URL cobre uma rota quando os segmentos casam, com `:param` como coringa. */

@@ -20,6 +20,15 @@ describe("postLoginPath", () => {
     expect(postLoginPath("customer", null)).toBe("/");
   });
 
+  it("manda o vendedor da prospecção (cliente com prospects:read) para a tela dele", () => {
+    expect(postLoginPath("customer", null, ["prospects:read", "prospects:write"])).toBe(
+      "/manager/vendas",
+    );
+    // next continua tendo prioridade, e escopo de plataforma não muda o destino de admin.
+    expect(postLoginPath("customer", "/checkout/abc", ["prospects:read"])).toBe("/checkout/abc");
+    expect(postLoginPath("hub_admin", null, ["prospects:read"])).toBe("/manager");
+  });
+
   it("cai em / quando o role ainda não carregou e não há next", () => {
     expect(postLoginPath(null, null)).toBe("/");
   });

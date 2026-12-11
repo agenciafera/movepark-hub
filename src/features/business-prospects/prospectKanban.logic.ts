@@ -1,0 +1,148 @@
+import type { ProspectStatus } from "@/types/domain";
+import type { ProspectListItem } from "./api";
+import { PROSPECT_STAGES, prospectStatusLabel } from "./prospectStatusLabels";
+
+/**
+ * Regras do kanban de prospecção. Diferente do de Solicitações, o movimento é livre: qualquer
+ * etapa vai para qualquer etapa, porque quem conduz a negociação é o vendedor.
+ */
+
+export type ProspectColumn = {
+  status: ProspectStatus;
+  label: string;
+  prospects: ProspectListItem[];
+};
+
+/** Situação do próximo lembrete, para o selo do card. */
+export type ReminderState = "atrasado" | "hoje" | "futuro";
+
+/** Data local (aaaa-mm-dd) de um instante, no fuso de quem olha a tela. */
+function localDay(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Atrasado: já passou da hora. Hoje: ainda hoje, mais tarde. Futuro: outro dia. Sem lembrete
+ * aberto, null.
+ */
+export function reminderState(nextReminderAt: string | null, now: Date): ReminderState | null {
+  if (!nextReminderAt) return null;
+  const due = new Date(nextReminderAt);
+  if (due.getTime() <= now.getTime()) return "atrasado";
+  if (localDay(due) === localDay(now)) return "hoje";
+  return "futuro";
+}
+
+/** Dias inteiros desde que o lead entrou na etapa atual. */
+export function daysInStage(statusChangedAt: string, now: Date): number {
+  const ms = now.getTime() - new Date(statusChangedAt).getTime();
+  return Math.max(0, Math.floor(ms / 86_400_000));
+}
+
+/** Ordem dentro da coluna: lembrete vencido primeiro, depois o mais próximo, depois o resto. */
+function byUrgency(a: ProspectListItem, b: ProspectListItem): number {
+  const ra = a.next_reminder_at ? new Date(a.next_reminder_at).getTime() : Infinity;
+  const rb = b.next_reminder_at ? new Date(b.next_reminder_at).getTime() : Infinity;
+  if (ra !== rb) return ra - rb;
+  return a.nome_fantasia.localeCompare(b.nome_fantasia, "pt-BR");
+}
+
+/** Uma coluna por etapa, na ordem da negociação, inclusive as vazias. */
+export function groupByStage(prospects: ProspectListItem[]): ProspectColumn[] {
+  return PROSPECT_STAGES.map((status) => ({
+    status,
+    label: prospectStatusLabel[status],
+    prospects: prospects.filter((p) => p.status === status).sort(byUrgency),
+  }));
+}
+
+/** Soltar na própria coluna não faz nada; em qualquer outra, move. */
+export function canMoveTo(from: ProspectStatus, to: ProspectStatus): boolean {
+  return from !== to;
+}
+
+/** "all": todos. "mine": do usuário logado. "none": sem responsável. Senão, o id de alguém. */
+export type ResponsibleFilter = "all" | "mine" | "none" | (string & {});
+
+export type BoardFilters = {
+  responsible: ResponsibleFilter;
+  aeroporto: string | null;
+  status: ProspectStatus | null;
+  /** Só leads com lembrete atrasado ou de hoje. */
+  onlyDue: boolean;
+  search: string;
+};
+
+export const EMPTY_BOARD_FILTERS: BoardFilters = {
+  responsible: "all",
+  aeroporto: null,
+  status: null,
+  onlyDue: false,
+  search: "",
+};
+
+export function hasActiveFilters(f: BoardFilters): boolean {
+  return (
+    f.responsible !== "all" || !!f.aeroporto || !!f.status || f.onlyDue || f.search.trim() !== ""
+  );
+}
+
+function normalize(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+export function filterProspects(
+  prospects: ProspectListItem[],
+  f: BoardFilters,
+  ctx: { userId: string | null; now: Date },
+): ProspectListItem[] {
+  const q = normalize(f.search.trim());
+  const digits = f.search.replace(/\D/g, "");
+  return prospects.filter((p) => {
+    if (f.responsible === "mine" && p.responsible_id !== ctx.userId) return false;
+    if (f.responsible === "none" && p.responsible_id) return false;
+    if (
+      f.responsible !== "all" &&
+      f.responsible !== "mine" &&
+      f.responsible !== "none" &&
+      p.responsible_id !== f.responsible
+    )
+      return false;
+    if (f.aeroporto && p.aeroporto !== f.aeroporto) return false;
+    if (f.status && p.status !== f.status) return false;
+    if (f.onlyDue) {
+      const st = reminderState(p.next_reminder_at, ctx.now);
+      if (st !== "atrasado" && st !== "hoje") return false;
+    }
+    if (q) {
+      const hay = normalize(`${p.nome_fantasia} ${p.razao_social ?? ""}`);
+      const cnpjHit = digits.length >= 3 && p.cnpj.replace(/\D/g, "").includes(digits);
+      if (!hay.includes(q) && !cnpjHit) return false;
+    }
+    return true;
+  });
+}
+
+/** Aeroportos presentes na lista, em ordem, para o filtro. */
+export function airportsOf(prospects: ProspectListItem[]): string[] {
+  return [...new Set(prospects.map((p) => p.aeroporto))].sort();
+}
+
+/** Quantos leads têm lembrete atrasado ou de hoje. */
+export function dueCount(prospects: ProspectListItem[], now: Date): number {
+  return prospects.filter((p) => {
+    const st = reminderState(p.next_reminder_at, now);
+    return st === "atrasado" || st === "hoje";
+  }).length;
+}
+
+/** Nome curto de uma pessoa: nome completo ou, sem ele, o começo do e-mail. */
+export function personLabel(fullName: string | null | undefined, email?: string | null): string {
+  const n = fullName?.trim();
+  if (n) return n;
+  if (email) return email.split("@")[0];
+  return "Sem nome";
+}

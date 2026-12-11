@@ -29,7 +29,9 @@ const LEAD = {
   ja_mapeado_antes: false,
   fontes: "Google",
   observacoes: "obs antiga",
-  status: "contatado",
+  status: "primeiro_contato",
+  status_changed_at: "2026-12-10T00:00:00Z",
+  responsible_id: "seller-1",
   prospect_location_id: null,
   situacao_cadastral: "ATIVA",
   data_abertura: "2020-01-02",
@@ -40,13 +42,39 @@ const LEAD = {
   updated_at: "2026-12-10T00:00:00Z",
 } satisfies BusinessProspect;
 
-const ITEM = { ...LEAD, destination_name: null, note_count: 0 } as ProspectListItem;
+const ITEM: ProspectListItem = {
+  ...LEAD,
+  destination_name: null,
+  note_count: 0,
+  responsible_name: "Vendedora Teste",
+  open_reminder_count: 0,
+  next_reminder_at: null,
+};
 
 const mutateAsync = vi.fn();
+const addReminder = vi.hoisted(() => vi.fn());
 vi.mock("./api", () => ({
-  useBusinessProspectDetail: () => ({ data: { prospect: LEAD, notes: [] }, isLoading: false }),
+  useBusinessProspectDetail: () => ({
+    data: { prospect: LEAD, notes: [], reminders: [] },
+    isLoading: false,
+  }),
   useAddProspectNote: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useSaveBusinessProspect: () => ({ mutateAsync, isPending: false }),
+  useMoveProspect: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useProspectTeam: () => ({
+    data: [
+      {
+        user_id: "seller-1",
+        full_name: "Vendedora Teste",
+        email: "vendedora@exemplo.com",
+        is_admin: false,
+        is_seller: true,
+      },
+    ],
+  }),
+  useAddProspectReminder: () => ({ mutateAsync: addReminder, isPending: false }),
+  useSetProspectReminderDone: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDeleteProspectReminder: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/features/destinations/api", () => ({
   useAdminDestinations: () => ({ data: [] }),
@@ -94,7 +122,8 @@ describe("ProspectDrawer: edição", () => {
         endereco_cnpj_bate: true,
         ja_mapeado_antes: false,
         candidato_contato_direto_decisor: null,
-        status: "contatado",
+        status: "primeiro_contato",
+        responsible_id: "seller-1",
       }),
     );
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Lead atualizado"));
@@ -171,5 +200,43 @@ describe("ProspectCreateSheet", () => {
     expect(screen.getByText("Informe o CNPJ")).toBeTruthy();
     expect(screen.getByText("Informe o aeroporto")).toBeTruthy();
     expect(mutateAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe("ProspectDrawer: negociação e lembretes", () => {
+  beforeEach(() => {
+    addReminder.mockReset().mockResolvedValue("rem-1");
+    toast.success.mockClear();
+    toast.error.mockClear();
+  });
+
+  it("mostra a etapa e o responsável no topo, sem abrir o formulário", () => {
+    renderWithProviders(<ProspectDrawer prospect={ITEM} open onOpenChange={() => {}} />);
+    expect(screen.getByRole("heading", { name: "Negociação" })).toBeTruthy();
+    expect(screen.getByLabelText("Etapa").textContent).toContain("Primeiro contato");
+    expect(screen.getByLabelText("Responsável").textContent).toContain("Vendedora Teste");
+  });
+
+  it("cria lembrete com a data em instante e o texto aparado", async () => {
+    renderWithProviders(<ProspectDrawer prospect={ITEM} open onOpenChange={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Quando"), { target: { value: "2030-01-15T09:30" } });
+    fireEvent.change(screen.getByLabelText("O que fazer"), {
+      target: { value: "  Ligar para o sócio  " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Criar lembrete" }));
+
+    await waitFor(() => expect(addReminder).toHaveBeenCalledTimes(1));
+    expect(addReminder).toHaveBeenCalledWith({
+      prospectId: "lead-1",
+      dueAt: new Date(2030, 0, 15, 9, 30).toISOString(),
+      content: "Ligar para o sócio",
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Lembrete criado"));
+  });
+
+  it("não cria lembrete sem texto", () => {
+    renderWithProviders(<ProspectDrawer prospect={ITEM} open onOpenChange={() => {}} />);
+    const btn = screen.getByRole("button", { name: "Criar lembrete" }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
   });
 });

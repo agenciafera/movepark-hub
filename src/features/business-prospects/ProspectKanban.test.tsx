@@ -1,0 +1,97 @@
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { ProspectListItem } from "./api";
+import { ProspectKanban } from "./ProspectKanban";
+
+const NOW = new Date(2026, 11, 11, 14, 0);
+
+function lead(over: Partial<ProspectListItem>): ProspectListItem {
+  return {
+    id: "id",
+    nome_fantasia: "Lote",
+    razao_social: null,
+    cnpj: "11.222.333/0001-81",
+    aeroporto: "GRU",
+    destination_id: null,
+    destination_name: null,
+    whatsapp_comercial: null,
+    email: null,
+    status: "novo",
+    status_changed_at: new Date(2026, 11, 8, 14, 0).toISOString(),
+    responsible_id: null,
+    responsible_name: null,
+    converted_company_id: null,
+    converted_at: null,
+    created_at: new Date(2026, 11, 1).toISOString(),
+    updated_at: new Date(2026, 11, 1).toISOString(),
+    note_count: 0,
+    open_reminder_count: 0,
+    next_reminder_at: null,
+    ...over,
+  };
+}
+
+const LEADS = [
+  lead({
+    id: "a",
+    nome_fantasia: "Park A",
+    responsible_name: "Ana",
+    next_reminder_at: new Date(2026, 11, 10, 9, 0).toISOString(),
+  }),
+  lead({ id: "b", nome_fantasia: "Park B", status: "proposta_enviada", note_count: 3 }),
+];
+
+describe("ProspectKanban", () => {
+  it("monta as sete colunas e põe cada lead na sua etapa", () => {
+    render(
+      <ProspectKanban prospects={LEADS} onSelect={() => {}} onMove={() => {}} canMove now={NOW} />,
+    );
+    const novo = screen.getByTestId("prospect-col-novo");
+    expect(within(novo).getByText("Park A")).toBeTruthy();
+    expect(
+      within(screen.getByTestId("prospect-col-proposta_enviada")).getByText("Park B"),
+    ).toBeTruthy();
+    expect(within(screen.getByTestId("prospect-col-ganho")).getByText("Nenhum lead")).toBeTruthy();
+  });
+
+  it("o card mostra responsável, lembrete atrasado e há quanto tempo está na etapa", () => {
+    render(
+      <ProspectKanban prospects={LEADS} onSelect={() => {}} onMove={() => {}} canMove now={NOW} />,
+    );
+    const card = screen.getByTestId("prospect-card-a");
+    expect(within(card).getByText("Ana")).toBeTruthy();
+    expect(screen.getByTestId("prospect-reminder-a").textContent).toContain("Lembrete atrasado");
+    expect(within(card).getByText("Há 3 dias nesta etapa")).toBeTruthy();
+    expect(within(screen.getByTestId("prospect-card-b")).getByText("Sem responsável")).toBeTruthy();
+  });
+
+  it("arrastar para qualquer outra etapa move, inclusive direto para Ganho", () => {
+    const onMove = vi.fn();
+    render(
+      <ProspectKanban prospects={LEADS} onSelect={() => {}} onMove={onMove} canMove now={NOW} />,
+    );
+    fireEvent.dragStart(screen.getByTestId("prospect-card-a"));
+    fireEvent.dragOver(screen.getByTestId("prospect-col-ganho"));
+    fireEvent.drop(screen.getByTestId("prospect-col-ganho"));
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }), "ganho");
+  });
+
+  it("soltar na mesma coluna não move", () => {
+    const onMove = vi.fn();
+    render(
+      <ProspectKanban prospects={LEADS} onSelect={() => {}} onMove={onMove} canMove now={NOW} />,
+    );
+    fireEvent.dragStart(screen.getByTestId("prospect-card-a"));
+    fireEvent.drop(screen.getByTestId("prospect-col-novo"));
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("clique abre o lead", () => {
+    const onSelect = vi.fn();
+    render(
+      <ProspectKanban prospects={LEADS} onSelect={onSelect} onMove={() => {}} canMove now={NOW} />,
+    );
+    fireEvent.click(screen.getByTestId("prospect-card-b"));
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: "b" }));
+  });
+});

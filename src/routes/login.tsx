@@ -57,7 +57,7 @@ export default function LoginPage() {
     // é de cliente, o efeito roda de novo e o redirect acontece normalmente.
     if (trocandoConta && effectiveRole !== "customer") return;
     // Login universal: detecta o role e manda pro destino certo (next tem prioridade).
-    navigate(postLoginPath(effectiveRole, next), { replace: true });
+    navigate(postLoginPath(effectiveRole, next, session.platformScopes), { replace: true });
   }, [session, effectiveRole, navigate, next, trocandoConta]);
 
   React.useEffect(() => {

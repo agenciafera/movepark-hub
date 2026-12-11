@@ -1,9 +1,22 @@
 import type { ProspectStatus } from "@/types/domain";
 import type { BadgeTone } from "@/components/ui/badge";
 
+/** Etapas da negociação na ordem das colunas do kanban. */
+export const PROSPECT_STAGES: ProspectStatus[] = [
+  "novo",
+  "primeiro_contato",
+  "reuniao",
+  "proposta_enviada",
+  "em_negociacao",
+  "ganho",
+  "perdido",
+];
+
 export const prospectStatusLabel: Record<ProspectStatus, string> = {
   novo: "Novo",
-  contatado: "Contatado",
+  primeiro_contato: "Primeiro contato",
+  reuniao: "Reunião ou visita",
+  proposta_enviada: "Proposta enviada",
   em_negociacao: "Em negociação",
   ganho: "Ganho",
   perdido: "Perdido",
@@ -11,7 +24,9 @@ export const prospectStatusLabel: Record<ProspectStatus, string> = {
 
 export const prospectStatusTone: Record<ProspectStatus, BadgeTone> = {
   novo: "pending",
-  contatado: "active",
+  primeiro_contato: "active",
+  reuniao: "active",
+  proposta_enviada: "active",
   em_negociacao: "pending",
   ganho: "confirmed",
   perdido: "cancelled",

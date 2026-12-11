@@ -43,6 +43,7 @@ import {
 import { AccountAppShell } from "@/components/shared/AccountAppShell";
 import { CheckoutShell } from "@/components/shared/CheckoutShell";
 import { RequireRole } from "@/auth/RequireRole";
+import { RequirePlatformScope } from "@/auth/RequirePlatformScope";
 import { RequireScope } from "@/auth/RequireScope";
 
 import HomePage from "@/routes/home";
@@ -162,6 +163,7 @@ import ManagerLegal from "@/routes/manager/legal";
 import ManagerFaq from "@/routes/manager/faq";
 import ManagerFaqCategorias from "@/routes/manager/faq-categorias";
 import ManagerPartners from "@/routes/manager/partners";
+import ManagerSales from "@/routes/manager/vendas";
 import ManagerDestinations from "@/routes/manager/destinations";
 import ManagerLotesMapeados from "@/routes/manager/lotes-mapeados";
 import ManagerPesquisaDePreco from "@/routes/manager/pesquisa-de-preco";
@@ -1714,6 +1716,14 @@ export const routes: RouteRecord[] = [
             ],
           },
         ],
+      },
+
+      // Vendedor da prospecção (11/12/2026): papel de cliente com escopo de plataforma
+      // prospects:read. Fica fora do grupo hub_admin e do ManagerLayout de propósito: o menu do
+      // Manager busca reservas e financeiro, que o vendedor não pode ver.
+      {
+        element: <RequirePlatformScope scope="prospects:read" />,
+        children: [{ path: "/manager/vendas", element: <ManagerSales /> }],
       },
 
       // Manager (hub_admin)

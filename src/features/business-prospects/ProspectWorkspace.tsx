@@ -1,0 +1,351 @@
+import * as React from "react";
+import { toast } from "sonner";
+import {
+  BellRinging,
+  Kanban,
+  List,
+  MagnifyingGlass,
+  Plus,
+  UsersThree,
+} from "@phosphor-icons/react";
+import { cn } from "@/lib/utils";
+import { useAuth } from "@/auth/context";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import type { ProspectStatus } from "@/types/domain";
+import {
+  useBusinessProspects,
+  useMoveProspect,
+  useProspectTeam,
+  type ProspectListItem,
+} from "./api";
+import { ProspectDrawer } from "./ProspectDrawer";
+import { ProspectCreateSheet } from "./ProspectCreateSheet";
+import { ProspectKanban } from "./ProspectKanban";
+import { ProspectSellersDialog } from "./ProspectSellersDialog";
+import {
+  EMPTY_BOARD_FILTERS,
+  airportsOf,
+  dueCount,
+  filterProspects,
+  hasActiveFilters,
+  personLabel,
+  reminderState,
+  type BoardFilters,
+} from "./prospectKanban.logic";
+import { PROSPECT_STAGES, prospectStatusLabel, prospectStatusTone } from "./prospectStatusLabels";
+
+type View = "kanban" | "list";
+
+const TODOS = "_todos";
+
+function fmtDate(iso: string | null): string {
+  if (!iso) return "-";
+  return new Date(iso).toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
+function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => void }) {
+  const options: { value: View; label: string; Icon: typeof List }[] = [
+    { value: "kanban", label: "Ver em kanban", Icon: Kanban },
+    { value: "list", label: "Ver em lista", Icon: List },
+  ];
+  return (
+    <div className="inline-flex items-center gap-1 rounded-md bg-surface-pale p-1">
+      {options.map(({ value, label, Icon }) => (
+        <button
+          key={value}
+          type="button"
+          aria-label={label}
+          aria-pressed={view === value}
+          onClick={() => onChange(value)}
+          className={cn(
+            "inline-flex h-8 w-9 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1",
+            view === value ? "bg-ink text-white" : "text-mp-indigo hover:text-ink",
+          )}
+        >
+          <Icon className="h-4 w-4" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Área de trabalho da prospecção B2B: kanban (padrão) ou lista, filtros, novo lead e painel do
+ * lead. Vive na aba Prospecção do Manager e na tela do vendedor (`/manager/vendas`). Só o admin
+ * vê o botão de vendedores.
+ */
+export function ProspectWorkspace({ now }: { now?: Date }) {
+  const { session } = useAuth();
+  const isAdmin = session?.role === "hub_admin";
+  const { data, isLoading } = useBusinessProspects();
+  const { data: team } = useProspectTeam();
+  const move = useMoveProspect();
+
+  const [view, setView] = React.useState<View>("kanban");
+  const [filters, setFilters] = React.useState<BoardFilters>(EMPTY_BOARD_FILTERS);
+  const [selected, setSelected] = React.useState<ProspectListItem | null>(null);
+  const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const [creating, setCreating] = React.useState(false);
+  const [sellersOpen, setSellersOpen] = React.useState(false);
+
+  const clock = now ?? new Date();
+  const all = data ?? [];
+  const visible = filterProspects(all, filters, { userId: session?.userId ?? null, now: clock });
+  const due = dueCount(all, clock);
+  const airports = airportsOf(all);
+
+  function patch(p: Partial<BoardFilters>) {
+    setFilters((f) => ({ ...f, ...p }));
+  }
+
+  function openDrawer(p: ProspectListItem) {
+    setSelected(p);
+    setDrawerOpen(true);
+  }
+
+  function handleMove(p: ProspectListItem, target: ProspectStatus) {
+    move.mutate(
+      { id: p.id, status: target },
+      {
+        onSuccess: () =>
+          toast.success(`${p.nome_fantasia} foi para ${prospectStatusLabel[target]}`),
+        onError: () => toast.error("Não foi possível mover o lead"),
+      },
+    );
+  }
+
+  const filtering = hasActiveFilters(filters);
+
+  const content = isLoading ? (
+    <Skeleton className="h-64 w-full" />
+  ) : all.length === 0 ? (
+    <EmptyState
+      icon={<MagnifyingGlass className="h-10 w-10" />}
+      title="Nenhum lead"
+      description="Cadastre um lead pelo botão Novo lead"
+    />
+  ) : visible.length === 0 ? (
+    <EmptyState
+      icon={<MagnifyingGlass className="h-10 w-10" />}
+      title="Nada com esses filtros"
+      description="Ajuste ou limpe os filtros para ver outros leads"
+    />
+  ) : view === "kanban" ? (
+    <ProspectKanban
+      prospects={visible}
+      onSelect={openDrawer}
+      onMove={handleMove}
+      canMove
+      now={clock}
+    />
+  ) : (
+    <div className="overflow-x-auto rounded-md border border-hairline">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Empresa</TableHead>
+            <TableHead>Aeroporto</TableHead>
+            <TableHead>Etapa</TableHead>
+            <TableHead>Responsável</TableHead>
+            <TableHead>Próximo lembrete</TableHead>
+            <TableHead>Contato</TableHead>
+            <TableHead>Criado em</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {visible.map((p) => {
+            const rem = reminderState(p.next_reminder_at, clock);
+            return (
+              <TableRow key={p.id} className="cursor-pointer" onClick={() => openDrawer(p)}>
+                <TableCell className="font-medium text-ink">
+                  <div className="flex flex-col">
+                    <span>{p.nome_fantasia}</span>
+                    <span className="font-mono text-caption text-muted">{p.cnpj}</span>
+                  </div>
+                </TableCell>
+                <TableCell>{p.aeroporto}</TableCell>
+                <TableCell>
+                  <Badge tone={prospectStatusTone[p.status]}>{prospectStatusLabel[p.status]}</Badge>
+                </TableCell>
+                <TableCell>
+                  <span className="text-body-sm">{p.responsible_name ?? "-"}</span>
+                </TableCell>
+                <TableCell>
+                  <span
+                    className={cn(
+                      "text-caption",
+                      rem === "atrasado" ? "font-medium text-error" : "text-muted",
+                    )}
+                  >
+                    {p.next_reminder_at
+                      ? `${rem === "atrasado" ? "Atrasado · " : rem === "hoje" ? "Hoje · " : ""}${fmtDate(p.next_reminder_at)}`
+                      : "-"}
+                  </span>
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-col">
+                    {p.whatsapp_comercial && (
+                      <span className="text-caption">{p.whatsapp_comercial}</span>
+                    )}
+                    {p.email && <span className="text-caption text-muted">{p.email}</span>}
+                    {!p.whatsapp_comercial && !p.email && (
+                      <span className="text-caption text-muted">-</span>
+                    )}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <span className="text-caption text-muted">{fmtDate(p.created_at)}</span>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <ViewToggle view={view} onChange={setView} />
+        <div className="flex flex-wrap items-center gap-2">
+          {isAdmin && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setSellersOpen(true)}
+              className="gap-1.5"
+            >
+              <UsersThree className="h-4 w-4" />
+              Vendedores
+            </Button>
+          )}
+          <Button size="sm" onClick={() => setCreating(true)} className="gap-1.5">
+            <Plus className="h-4 w-4" />
+            Novo lead
+          </Button>
+        </div>
+      </div>
+
+      {!isLoading && all.length > 0 && (
+        <Card>
+          <CardContent className="flex flex-col gap-3 p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                value={filters.search}
+                onChange={(e) => patch({ search: e.target.value })}
+                placeholder="Buscar por nome ou CNPJ"
+                aria-label="Buscar lead"
+                className="w-full tablet:w-60"
+              />
+              <Select value={filters.responsible} onValueChange={(v) => patch({ responsible: v })}>
+                <SelectTrigger className="w-full tablet:w-52" aria-label="Filtrar por responsável">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos os responsáveis</SelectItem>
+                  <SelectItem value="mine">Meus leads</SelectItem>
+                  <SelectItem value="none">Sem responsável</SelectItem>
+                  {(team ?? [])
+                    .filter((m) => m.user_id !== session?.userId)
+                    .map((m) => (
+                      <SelectItem key={m.user_id} value={m.user_id}>
+                        {personLabel(m.full_name, m.email)}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              {airports.length > 1 && (
+                <Select
+                  value={filters.aeroporto ?? TODOS}
+                  onValueChange={(v) => patch({ aeroporto: v === TODOS ? null : v })}
+                >
+                  <SelectTrigger className="w-full tablet:w-44" aria-label="Filtrar por aeroporto">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={TODOS}>Todos os aeroportos</SelectItem>
+                    {airports.map((a) => (
+                      <SelectItem key={a} value={a}>
+                        {a}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              {view === "list" && (
+                <Select
+                  value={filters.status ?? TODOS}
+                  onValueChange={(v) =>
+                    patch({ status: v === TODOS ? null : (v as ProspectStatus) })
+                  }
+                >
+                  <SelectTrigger className="w-full tablet:w-48" aria-label="Filtrar por etapa">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={TODOS}>Todas as etapas</SelectItem>
+                    {PROSPECT_STAGES.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {prospectStatusLabel[s]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              <Button
+                size="sm"
+                variant={filters.onlyDue ? "primary" : "outline"}
+                aria-pressed={filters.onlyDue}
+                onClick={() => patch({ onlyDue: !filters.onlyDue })}
+                className="gap-1.5"
+              >
+                <BellRinging className="h-4 w-4" />
+                Lembretes pendentes ({due})
+              </Button>
+              {filtering && (
+                <Button size="sm" variant="ghost" onClick={() => setFilters(EMPTY_BOARD_FILTERS)}>
+                  Limpar filtros
+                </Button>
+              )}
+            </div>
+            <p className="text-body-sm text-muted">
+              {visible.length} {visible.length === 1 ? "lead" : "leads"}
+              {filtering ? ` de ${all.length}` : ""}
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {content}
+
+      <ProspectDrawer prospect={selected} open={drawerOpen} onOpenChange={setDrawerOpen} />
+      <ProspectCreateSheet open={creating} onOpenChange={setCreating} />
+      {isAdmin && <ProspectSellersDialog open={sellersOpen} onOpenChange={setSellersOpen} />}
+    </div>
+  );
+}

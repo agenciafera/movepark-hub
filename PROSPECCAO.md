@@ -6,7 +6,7 @@ Este documento explica como usar e testar o módulo de prospecção B2B no Movep
 
 ✅ Tabela `business_prospect` para leads de prospecção
 ✅ Tabela `business_prospect_note` para apontamentos do time comercial
-✅ Enum `prospect_status` com 5 status (novo, contatado, em_negociacao, ganho, perdido)
+✅ Enum `prospect_status` com 7 etapas (novo, primeiro_contato, reuniao, proposta_enviada, em_negociacao, ganho, perdido), que são as colunas do kanban
 ✅ 5 RPCs `SECURITY DEFINER` para gerenciar leads e notas
 ✅ Integração no módulo Parceiros (`/manager/partners`) como aba "Prospecção"
 ✅ Drawer de detalhamento com todos os campos e apontamentos

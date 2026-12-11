@@ -13,6 +13,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAdminDestinations } from "@/features/destinations/api";
+import { useProspectTeam } from "./api";
+import { personLabel } from "./prospectKanban.logic";
 import { cnpjMask } from "@/lib/masks";
 import { cn } from "@/lib/utils";
 import { prospectStatusLabel } from "./prospectStatusLabels";
@@ -185,12 +187,18 @@ export function ProspectForm({ defaultValues, submitLabel, saving, onSubmit, onC
   });
   const { control } = form;
   const { data: destinations } = useAdminDestinations();
+  const { data: team } = useProspectTeam();
 
   // A RPC não apaga destino já gravado (usa coalesce), então "Sem destino" só aparece enquanto
   // o lead não tem um.
   const destinationOptions = [
     ...(defaultValues.destination_id ? [] : [{ value: "", label: "Sem destino" }]),
     ...(destinations ?? []).map((d) => ({ value: d.id, label: d.name })),
+  ];
+
+  const responsibleOptions = [
+    { value: "", label: "Sem responsável" },
+    ...(team ?? []).map((m) => ({ value: m.user_id, label: personLabel(m.full_name, m.email) })),
   ];
 
   return (
@@ -209,8 +217,14 @@ export function ProspectForm({ defaultValues, submitLabel, saving, onSubmit, onC
         <SelectField
           control={control}
           name="status"
-          label="Status"
+          label="Etapa"
           options={PROSPECT_STATUSES.map((s) => ({ value: s, label: prospectStatusLabel[s] }))}
+        />
+        <SelectField
+          control={control}
+          name="responsible_id"
+          label="Responsável"
+          options={responsibleOptions}
         />
         <TextField control={control} name="aeroporto" label="Aeroporto (sigla)" />
         <SelectField

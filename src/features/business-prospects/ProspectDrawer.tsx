@@ -6,7 +6,22 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { useBusinessProspectDetail, useAddProspectNote, useSaveBusinessProspect } from "./api";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  useBusinessProspectDetail,
+  useAddProspectNote,
+  useMoveProspect,
+  useProspectTeam,
+  useSaveBusinessProspect,
+} from "./api";
+import { ProspectReminders } from "./ProspectReminders";
+import { personLabel } from "./prospectKanban.logic";
 import { ProspectForm } from "./ProspectForm";
 import {
   saveErrorMessage,
@@ -14,8 +29,12 @@ import {
   toSavePayload,
   type ProspectFormValues,
 } from "./prospectForm.logic";
-import { prospectStatusLabel, prospectStatusTone } from "./prospectStatusLabels";
+import { PROSPECT_STAGES, prospectStatusLabel, prospectStatusTone } from "./prospectStatusLabels";
 import type { ProspectListItem } from "./api";
+import type { ProspectStatus } from "@/types/domain";
+
+/** Valor do Select para "sem responsável" (o Radix não aceita item com valor vazio). */
+const SEM_RESPONSAVEL = "_";
 
 type Props = {
   prospect: ProspectListItem | null;
@@ -71,6 +90,8 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
   const { data, isLoading } = useBusinessProspectDetail(prospect?.id ?? null);
   const addNote = useAddProspectNote();
   const save = useSaveBusinessProspect();
+  const move = useMoveProspect();
+  const { data: team } = useProspectTeam();
   const [noteContent, setNoteContent] = React.useState("");
   const [editing, setEditing] = React.useState(false);
 
@@ -88,6 +109,32 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
       await save.mutateAsync(toSavePayload(values, prospect.id));
       toast.success("Lead atualizado");
       setEditing(false);
+    } catch (err) {
+      toast.error(saveErrorMessage(err));
+    }
+  }
+
+  async function handleMove(status: ProspectStatus) {
+    if (!prospect) return;
+    try {
+      await move.mutateAsync({ id: prospect.id, status });
+      toast.success(`Lead movido para ${prospectStatusLabel[status]}`);
+    } catch {
+      toast.error("Não foi possível mudar a etapa");
+    }
+  }
+
+  // Trocar o responsável regrava o lead inteiro a partir do que já está salvo, porque a RPC de
+  // salvar apaga campo que não vem no payload.
+  async function handleResponsible(value: string) {
+    if (!prospect || !data) return;
+    const values = {
+      ...toFormValues(data.prospect),
+      responsible_id: value === SEM_RESPONSAVEL ? "" : value,
+    };
+    try {
+      await save.mutateAsync(toSavePayload(values, prospect.id));
+      toast.success("Responsável atualizado");
     } catch (err) {
       toast.error(saveErrorMessage(err));
     }
@@ -163,6 +210,64 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
           </div>
         ) : (
           <div className="flex flex-col gap-6 px-6 pb-8 pt-2">
+            {/* Negociação: etapa e responsável mudam aqui mesmo, sem abrir o formulário. No
+                celular é o único jeito de mover o lead, porque lá o kanban não arrasta. */}
+            <div className="rounded-sm border border-hairline p-4">
+              <h3 className="mb-3 text-title-sm text-ink">Negociação</h3>
+              <div className="grid grid-cols-1 gap-4 tablet:grid-cols-2">
+                <div className="flex flex-col gap-1">
+                  <span id="prospect-stage-label" className="text-caption text-muted-steel">
+                    Etapa
+                  </span>
+                  <Select
+                    value={data.prospect.status}
+                    onValueChange={(v) => handleMove(v as ProspectStatus)}
+                    disabled={move.isPending}
+                  >
+                    <SelectTrigger aria-labelledby="prospect-stage-label">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PROSPECT_STAGES.map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {prospectStatusLabel[s]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span id="prospect-owner-label" className="text-caption text-muted-steel">
+                    Responsável
+                  </span>
+                  <Select
+                    value={data.prospect.responsible_id ?? SEM_RESPONSAVEL}
+                    onValueChange={handleResponsible}
+                    disabled={save.isPending}
+                  >
+                    <SelectTrigger aria-labelledby="prospect-owner-label">
+                      <SelectValue
+                        placeholder={personLabel(
+                          data.prospect.responsible?.full_name,
+                          data.prospect.responsible?.email,
+                        )}
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={SEM_RESPONSAVEL}>Sem responsável</SelectItem>
+                      {(team ?? []).map((m) => (
+                        <SelectItem key={m.user_id} value={m.user_id}>
+                          {personLabel(m.full_name, m.email)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </div>
+
+            <ProspectReminders prospectId={prospect.id} reminders={data.reminders ?? []} />
+
             {/* Dados da empresa */}
             <div className="rounded-sm border border-hairline p-4">
               <h3 className="mb-3 text-title-sm text-ink">Empresa</h3>

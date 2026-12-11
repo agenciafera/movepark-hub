@@ -450,6 +450,11 @@ export type Session = {
   companyScopes: Record<string, string[]>;
   /** Testador (tester_user, ou hub_admin): enxerga unidade em rascunho no site. */
   isTester: boolean;
+  /**
+   * Escopos de PLATAFORMA concedidos à pessoa (platform_member_scope), como o do vendedor da
+   * prospecção. Não inclui os implícitos de hub_admin: para checar, use `hasPlatformScope`.
+   */
+  platformScopes: string[];
 };
 
 /** Membro de uma empresa (retorno de company_list_members). */

@@ -121,6 +121,16 @@ não conta na invariante "o Dono tem todos", que vale sobre o catálogo de empre
 | `prospects:read` | não | Ler leads de prospecção B2B no Manager ([prospeccao-b2b.md](./prospeccao-b2b.md)) |
 | `prospects:write` | não | Criar e editar lead e registrar apontamento na prospecção B2B |
 
+### Pessoa com escopo de plataforma (`platform_member_scope`, 11/12/2026)
+
+Escopo de plataforma também pode ir para uma **pessoa** da equipe Movepark que não é hub_admin,
+como o vendedor da prospecção B2B. A tabela `platform_member_scope (user_id, scope)` guarda a
+concessão, um trigger recusa escopo que não seja `is_platform_scope`, e o gate no servidor é
+`has_platform_scope(scope)` (hub_admin sempre passa). A pessoa continua com papel `customer` em
+`profiles`: não ganha nada de empresa nem do Manager. No front, `useAuth().hasPlatformScope` e a
+guarda `RequirePlatformScope`. Hoje só `prospects:read`/`prospects:write` são concedidos assim,
+pela RPC `manager_prospect_seller_grant` ([prospeccao-b2b.md](./prospeccao-b2b.md)).
+
 ### Chave de plataforma (`api_key.company_id is null`)
 
 `company_id` era NOT NULL, então uma chave da Movepark teria que ser pendurada em algum parceiro, e

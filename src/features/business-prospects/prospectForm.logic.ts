@@ -3,6 +3,7 @@ import { isValidCnpj } from "@/lib/documents";
 import { cnpjMask } from "@/lib/masks";
 import type { BusinessProspect, ProspectStatus } from "@/types/domain";
 import type { SaveProspectData } from "./api";
+import { PROSPECT_STAGES } from "./prospectStatusLabels";
 
 /**
  * Formulário de lead da prospecção (criar e editar).
@@ -10,19 +11,15 @@ import type { SaveProspectData } from "./api";
  * A RPC `manager_business_prospect_save` grava `p_data->>'campo'` direto na maioria das colunas,
  * então campo omitido no update vira null. Por isso o payload sai sempre completo: todo campo de
  * texto e todo booleano vão, vazio vira null. Só `destination_id`, `data_abertura` e
- * `prospect_location_id` usam coalesce na RPC e não se apagam por aqui.
+ * `prospect_location_id` usam coalesce na RPC e não se apagam por aqui. O `responsible_id` só
+ * muda quando a chave vem no payload, e o formulário sempre a manda.
  */
 
 /** Booleano de três estados: os dados importados têm "não informado" de verdade. */
 export type TriState = "" | "sim" | "nao";
 
-export const PROSPECT_STATUSES: ProspectStatus[] = [
-  "novo",
-  "contatado",
-  "em_negociacao",
-  "ganho",
-  "perdido",
-];
+/** As etapas do formulário são as mesmas colunas do kanban. */
+export const PROSPECT_STATUSES: ProspectStatus[] = PROSPECT_STAGES;
 
 const texto = z.string();
 
@@ -36,7 +33,17 @@ export const prospectFormSchema = z.object({
     .refine((v) => isValidCnpj(v), "CNPJ inválido"),
   aeroporto: z.string().trim().min(1, "Informe o aeroporto"),
   destination_id: texto,
-  status: z.enum(["novo", "contatado", "em_negociacao", "ganho", "perdido"]),
+  status: z.enum([
+    "novo",
+    "primeiro_contato",
+    "reuniao",
+    "proposta_enviada",
+    "em_negociacao",
+    "ganho",
+    "perdido",
+  ]),
+  /** Vendedor responsável; vazio é "sem responsável". */
+  responsible_id: texto,
   situacao_cadastral: texto,
   data_abertura: texto,
   endereco: texto,
@@ -106,6 +113,7 @@ export function toFormValues(prospect?: BusinessProspect | null): ProspectFormVa
     aeroporto: p?.aeroporto ?? "",
     destination_id: p?.destination_id ?? "",
     status: p?.status ?? "novo",
+    responsible_id: p?.responsible_id ?? "",
     data_abertura: p?.data_abertura ?? "",
   } as ProspectFormValues;
   for (const k of TEXT_FIELDS) values[k] = p?.[k] ?? "";
@@ -126,6 +134,8 @@ export function toSavePayload(values: ProspectFormValues, id?: string | null): S
     cnpj: cnpjMask(values.cnpj),
     aeroporto: values.aeroporto.trim().toUpperCase(),
     status: values.status,
+    // Vai sempre: a RPC só mexe no responsável quando a chave vem, e aqui ela pode limpar.
+    responsible_id: nullable(values.responsible_id),
     destination_id: nullable(values.destination_id),
     data_abertura: nullable(values.data_abertura),
   };
@@ -139,6 +149,8 @@ export function toSavePayload(values: ProspectFormValues, id?: string | null): S
 export function saveErrorMessage(err: unknown): string {
   const e = err as { code?: string; message?: string } | null;
   if (e?.code === "23505") return "Já existe um lead com esse CNPJ";
-  if (e?.code === "PERM1") return "Só a equipe Movepark pode editar leads";
+  if (e?.code === "PERM1") return "Você não tem permissão para editar leads";
+  if (e?.code === "22023" && e.message?.includes("Responsável"))
+    return "Esse responsável não tem acesso à prospecção";
   return e?.message || "Não foi possível salvar o lead";
 }

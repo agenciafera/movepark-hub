@@ -1378,10 +1378,12 @@ export type Database = {
           outras_empresas_socio: string | null
           prospect_location_id: string | null
           razao_social: string | null
+          responsible_id: string | null
           site: string | null
           situacao_cadastral: string | null
           socio_admin: string | null
           status: Database["public"]["Enums"]["prospect_status"]
+          status_changed_at: string
           tel_cnpj: string | null
           tel_cnpj_difere_do_site: boolean | null
           updated_at: string
@@ -1413,10 +1415,12 @@ export type Database = {
           outras_empresas_socio?: string | null
           prospect_location_id?: string | null
           razao_social?: string | null
+          responsible_id?: string | null
           site?: string | null
           situacao_cadastral?: string | null
           socio_admin?: string | null
           status?: Database["public"]["Enums"]["prospect_status"]
+          status_changed_at?: string
           tel_cnpj?: string | null
           tel_cnpj_difere_do_site?: boolean | null
           updated_at?: string
@@ -1447,10 +1451,12 @@ export type Database = {
           outras_empresas_socio?: string | null
           prospect_location_id?: string | null
           razao_social?: string | null
+          responsible_id?: string | null
           site?: string | null
           situacao_cadastral?: string | null
           socio_admin?: string | null
           status?: Database["public"]["Enums"]["prospect_status"]
+          status_changed_at?: string
           tel_cnpj?: string | null
           tel_cnpj_difere_do_site?: boolean | null
           updated_at?: string
@@ -1516,6 +1522,51 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "business_prospect_note_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "business_prospect"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      business_prospect_reminder: {
+        Row: {
+          content: string
+          created_at: string
+          created_by: string | null
+          done_at: string | null
+          done_by: string | null
+          due_at: string
+          id: string
+          prospect_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          created_at?: string
+          created_by?: string | null
+          done_at?: string | null
+          done_by?: string | null
+          due_at: string
+          id?: string
+          prospect_id: string
+          updated_at?: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          created_by?: string | null
+          done_at?: string | null
+          done_by?: string | null
+          due_at?: string
+          id?: string
+          prospect_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_prospect_reminder_prospect_id_fkey"
             columns: ["prospect_id"]
             isOneToOne: false
             referencedRelation: "business_prospect"
@@ -7294,6 +7345,36 @@ export type Database = {
           },
         ]
       }
+      platform_member_scope: {
+        Row: {
+          created_at: string
+          granted_by: string | null
+          scope: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          granted_by?: string | null
+          scope: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          granted_by?: string | null
+          scope?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_member_scope_scope_fkey"
+            columns: ["scope"]
+            isOneToOne: false
+            referencedRelation: "api_scope"
+            referencedColumns: ["scope"]
+          },
+        ]
+      }
       pricing_hourly_bracket: {
         Row: {
           from_minutes: number
@@ -10912,6 +10993,7 @@ export type Database = {
           tier: Database["public"]["Enums"]["fare_tier"]
         }[]
       }
+      has_platform_scope: { Args: { p_scope: string }; Returns: boolean }
       hold_paid_date_change: {
         Args: {
           p_booking_id: string
@@ -11295,6 +11377,25 @@ export type Database = {
         Args: { p_leads: Json }
         Returns: Json
       }
+      manager_business_prospect_move: {
+        Args: {
+          p_prospect_id: string
+          p_status: Database["public"]["Enums"]["prospect_status"]
+        }
+        Returns: undefined
+      }
+      manager_business_prospect_reminder_add: {
+        Args: { p_content: string; p_due_at: string; p_prospect_id: string }
+        Returns: string
+      }
+      manager_business_prospect_reminder_delete: {
+        Args: { p_reminder_id: string }
+        Returns: undefined
+      }
+      manager_business_prospect_reminder_set_done: {
+        Args: { p_done: boolean; p_reminder_id: string }
+        Returns: undefined
+      }
       manager_business_prospect_save: {
         Args: { p_data: Json; p_id: string }
         Returns: string
@@ -11315,10 +11416,15 @@ export type Database = {
           destination_name: string
           email: string
           id: string
+          next_reminder_at: string
           nome_fantasia: string
           note_count: number
+          open_reminder_count: number
           razao_social: string
+          responsible_id: string
+          responsible_name: string
           status: Database["public"]["Enums"]["prospect_status"]
+          status_changed_at: string
           updated_at: string
           whatsapp_comercial: string
         }[]
@@ -11617,6 +11723,24 @@ export type Database = {
           slug: string
           state: string
           updated_at: string
+        }[]
+      }
+      manager_prospect_seller_grant: {
+        Args: { p_email: string }
+        Returns: string
+      }
+      manager_prospect_seller_revoke: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
+      manager_prospect_team: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          full_name: string
+          is_admin: boolean
+          is_seller: boolean
+          user_id: string
         }[]
       }
       manager_set_platform_coupon_active: {
@@ -12205,6 +12329,10 @@ export type Database = {
         }[]
       }
       my_commission_channels: { Args: { p_company_id: string }; Returns: Json }
+      my_platform_scopes: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       nearest_destination: {
         Args: { p_lat: number; p_lng: number; p_max_km?: number }
         Returns: string
@@ -12790,6 +12918,14 @@ export type Database = {
           researched_at: string
         }[]
       }
+      prospect_responsible_eligible: {
+        Args: { p_user_id: string }
+        Returns: boolean
+      }
+      prospect_status_label: {
+        Args: { p_status: Database["public"]["Enums"]["prospect_status"] }
+        Returns: string
+      }
       public_coupon_offers: { Args: Record<PropertyKey, never>; Returns: Json }
       public_slug_reservado: { Args: { p_slug: string }; Returns: boolean }
       publish_legal_document: {
@@ -13300,7 +13436,9 @@ export type Database = {
         | "canceled"
       prospect_status:
         | "novo"
-        | "contatado"
+        | "primeiro_contato"
+        | "reuniao"
+        | "proposta_enviada"
         | "em_negociacao"
         | "ganho"
         | "perdido"
@@ -13553,7 +13691,9 @@ export const Constants = {
       ],
       prospect_status: [
         "novo",
-        "contatado",
+        "primeiro_contato",
+        "reuniao",
+        "proposta_enviada",
         "em_negociacao",
         "ganho",
         "perdido",
