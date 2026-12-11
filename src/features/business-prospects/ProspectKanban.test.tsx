@@ -133,4 +133,56 @@ describe("ProspectKanban", () => {
     fireEvent.click(screen.getByTestId("prospect-card-b"));
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: "b" }));
   });
+
+  it("o card mostra a data de cadastro do lead, com ano", () => {
+    render(
+      <ProspectKanban prospects={LEADS} now={NOW} onSelect={() => {}} onMove={() => {}} canMove />,
+    );
+    expect(screen.getByTestId("prospect-created-a").textContent).toBe("Cadastrado em 01/12/2026");
+  });
+
+  it("em tela cheia a coluna ocupa a altura e a lista de cards rola por dentro", () => {
+    const { rerender } = render(
+      <ProspectKanban prospects={LEADS} now={NOW} onSelect={() => {}} onMove={() => {}} canMove />,
+    );
+    expect(screen.getByTestId("prospect-kanban").dataset.fullscreen).toBeUndefined();
+    rerender(
+      <ProspectKanban
+        prospects={LEADS}
+        now={NOW}
+        onSelect={() => {}}
+        onMove={() => {}}
+        canMove
+        fullscreen
+      />,
+    );
+    expect(screen.getByTestId("prospect-kanban").className).toContain("h-full");
+    const lista = screen.getByTestId("prospect-card-a").parentElement!;
+    expect(lista.className).toContain("overflow-y-auto");
+    expect(lista.className).not.toContain("min-h-[24rem]");
+  });
+
+  it("o card mostra o WhatsApp e o e-mail tirados do texto da pesquisa", () => {
+    render(
+      <ProspectKanban
+        prospects={[
+          lead({
+            id: "c",
+            whatsapp_comercial: "(11) 92137-6719 (https://wa.me/5511921376719 em site.com.br)",
+            email: "atendimento@site.com.br (site.com.br/contato)",
+          }),
+          lead({ id: "d", whatsapp_comercial: "não encontrado", email: "não encontrado" }),
+        ]}
+        now={NOW}
+        onSelect={() => {}}
+        onMove={() => {}}
+        canMove
+      />,
+    );
+    const c = screen.getByTestId("prospect-contact-c");
+    expect(c.textContent).toContain("(11) 92137-6719");
+    expect(c.textContent).toContain("atendimento@site.com.br");
+    expect(c.textContent).not.toContain("wa.me");
+    expect(screen.queryByTestId("prospect-contact-d")).toBeNull();
+  });
 });

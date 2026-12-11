@@ -1,10 +1,14 @@
 import * as React from "react";
 import {
   BellRinging,
+  CalendarBlank,
   ChatText,
+  Clock,
   CheckCircle,
+  EnvelopeSimple,
   IdentificationCard,
   UserCircle,
+  WhatsappLogo,
   XCircle,
   type Icon,
 } from "@phosphor-icons/react";
@@ -13,6 +17,7 @@ import type { ProspectStatus } from "@/types/domain";
 import type { ProspectListItem } from "./api";
 import { AirportTag } from "./ProspectAirport";
 import { airportColor } from "./prospectAirportColors";
+import { extractEmails, extractPhones } from "./prospectContact.logic";
 import {
   canMoveTo,
   daysInStage,
@@ -27,6 +32,8 @@ type Props = {
   onMove: (p: ProspectListItem, target: ProspectStatus) => void;
   /** Sem permissão de escrita o card não arrasta. */
   canMove: boolean;
+  /** Em tela cheia a coluna ocupa a altura da janela e rola por dentro. */
+  fullscreen?: boolean;
   now?: Date;
 };
 
@@ -66,6 +73,15 @@ function fmtDay(iso: string): string {
   return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 }
 
+/** Data de cadastro do lead no card, com ano: lead antigo e lead novo não se confundem. */
+function fmtCreated(iso: string): string {
+  return new Date(iso).toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
 function stageAge(days: number): string {
   if (days === 0) return "Nesta etapa desde hoje";
   if (days === 1) return "Há 1 dia nesta etapa";
@@ -76,7 +92,14 @@ function stageAge(days: number): string {
  * Kanban da prospecção com arrastar e soltar nativo. O movimento é livre entre etapas. No celular
  * o arrastar não existe, então a etapa também se troca pelo painel do lead.
  */
-export function ProspectKanban({ prospects, onSelect, onMove, canMove, now = new Date() }: Props) {
+export function ProspectKanban({
+  prospects,
+  onSelect,
+  onMove,
+  canMove,
+  fullscreen = false,
+  now = new Date(),
+}: Props) {
   const columns = groupByStage(prospects);
   const [dragging, setDragging] = React.useState<ProspectListItem | null>(null);
   const [over, setOver] = React.useState<ProspectStatus | null>(null);
@@ -89,7 +112,11 @@ export function ProspectKanban({ prospects, onSelect, onMove, canMove, now = new
   }
 
   return (
-    <div className="flex gap-4 overflow-x-auto pb-3" data-testid="prospect-kanban">
+    <div
+      className={cn("flex gap-4 overflow-x-auto pb-3", fullscreen && "h-full items-stretch")}
+      data-testid="prospect-kanban"
+      data-fullscreen={fullscreen || undefined}
+    >
       {columns.map((col) => {
         const isTarget = dragging != null && canMoveTo(dragging.status, col.status);
         const isOver = over === col.status && isTarget;
@@ -112,6 +139,7 @@ export function ProspectKanban({ prospects, onSelect, onMove, canMove, now = new
             onDrop={() => handleDrop(col.status)}
             className={cn(
               "flex w-80 shrink-0 flex-col rounded-lg border border-transparent bg-surface-soft transition-colors",
+              fullscreen && "max-h-full min-h-0",
               outcome?.column,
               isOver && "border-mp-indigo bg-surface-pale",
               isTarget && !isOver && "border-dashed border-hairline",
@@ -137,7 +165,12 @@ export function ProspectKanban({ prospects, onSelect, onMove, canMove, now = new
               </span>
             </div>
 
-            <div className="flex min-h-[24rem] flex-col gap-3 px-3 pb-3">
+            <div
+              className={cn(
+                "flex flex-col gap-3 px-3 pb-3",
+                fullscreen ? "min-h-0 flex-1 overflow-y-auto" : "min-h-[24rem]",
+              )}
+            >
               {col.prospects.length === 0 ? (
                 <p className="rounded-md border border-dashed border-hairline px-2 py-8 text-center text-caption text-muted">
                   Nenhum lead
@@ -145,6 +178,9 @@ export function ProspectKanban({ prospects, onSelect, onMove, canMove, now = new
               ) : (
                 col.prospects.map((p) => {
                   const rem = reminderState(p.next_reminder_at, now);
+                  // WhatsApp e e-mail são o que o comercial procura no card: o primeiro de cada.
+                  const phone = extractPhones(p.whatsapp_comercial)[0];
+                  const mail = extractEmails(p.email)[0];
                   return (
                     <div
                       key={p.id}
@@ -172,18 +208,42 @@ export function ProspectKanban({ prospects, onSelect, onMove, canMove, now = new
                       )}
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <span className="line-clamp-2 font-semibold leading-snug text-body text-ink">
+                        <span className="line-clamp-2 font-semibold leading-normal text-body text-ink">
                           {p.nome_fantasia}
                         </span>
                         <AirportTag code={p.aeroporto} />
                       </div>
 
+                      {(phone || mail) && (
+                        <div
+                          data-testid={`prospect-contact-${p.id}`}
+                          className="flex flex-col gap-1.5 text-body-sm leading-relaxed text-ink"
+                        >
+                          {phone && (
+                            <span className="flex items-center gap-1.5 font-medium">
+                              <WhatsappLogo
+                                size={16}
+                                weight="fill"
+                                className="shrink-0 text-success"
+                              />
+                              {phone.display}
+                            </span>
+                          )}
+                          {mail && (
+                            <span className="flex min-w-0 items-center gap-1.5">
+                              <EnvelopeSimple size={16} className="shrink-0 text-muted" />
+                              <span className="truncate">{mail}</span>
+                            </span>
+                          )}
+                        </div>
+                      )}
+
                       {(p.socio_admin || (rem && p.next_reminder_at)) && (
-                        <div className="flex flex-col items-start gap-2">
+                        <div className="flex flex-col items-start gap-2.5">
                           {p.socio_admin && (
                             <span
                               data-testid={`prospect-socio-${p.id}`}
-                              className="flex w-full min-w-0 items-center gap-1.5 text-body-sm text-body"
+                              className="flex w-full min-w-0 items-center gap-1.5 text-body-sm leading-relaxed text-body"
                             >
                               <IdentificationCard size={16} className="shrink-0 text-muted" />
                               <span className="truncate">Sócio: {p.socio_admin}</span>
@@ -208,7 +268,7 @@ export function ProspectKanban({ prospects, onSelect, onMove, canMove, now = new
                         </div>
                       )}
 
-                      <div className="flex flex-col gap-1.5 border-t border-hairline pt-3 text-caption text-muted">
+                      <div className="flex flex-col gap-2 border-t border-hairline pt-3 text-caption leading-relaxed text-muted">
                         <div className="flex items-center justify-between gap-2">
                           <span className="flex min-w-0 items-center gap-1.5">
                             <UserCircle size={16} className="shrink-0" />
@@ -226,7 +286,17 @@ export function ProspectKanban({ prospects, onSelect, onMove, canMove, now = new
                             </span>
                           )}
                         </div>
-                        <span>{stageAge(daysInStage(p.status_changed_at, now))}</span>
+                        <span className="flex items-center gap-1.5">
+                          <Clock size={16} className="shrink-0" />
+                          {stageAge(daysInStage(p.status_changed_at, now))}
+                        </span>
+                        <span
+                          data-testid={`prospect-created-${p.id}`}
+                          className="flex items-center gap-1.5"
+                        >
+                          <CalendarBlank size={16} className="shrink-0" />
+                          Cadastrado em {fmtCreated(p.created_at)}
+                        </span>
                       </div>
                     </div>
                   );

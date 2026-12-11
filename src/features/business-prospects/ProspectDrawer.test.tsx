@@ -239,4 +239,25 @@ describe("ProspectDrawer: negociação e lembretes", () => {
     const btn = screen.getByRole("button", { name: "Criar lembrete" }) as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
   });
+
+  it("WhatsApp e e-mail ficam no topo: o WhatsApp abre com a mensagem sugerida digitada", () => {
+    renderWithProviders(<ProspectDrawer prospect={ITEM} open onOpenChange={() => {}} />);
+    const wa = screen.getByTestId("prospect-whatsapp-button");
+    expect(wa.getAttribute("href")).toBe("https://wa.me/5511900000000?text=Linha%201%0ALinha%202");
+    expect(wa.getAttribute("target")).toBe("_blank");
+    expect(screen.getByTestId("prospect-email-button").getAttribute("href")).toBe(
+      "mailto:contato@exemplo.com",
+    );
+    // O bloco de contato vem antes da negociação.
+    const contato = screen.getByTestId("prospect-contact");
+    const negociacao = screen.getByText("Negociação");
+    expect(
+      contato.compareDocumentPosition(negociacao) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("data do banco aparece no formato brasileiro", () => {
+    renderWithProviders(<ProspectDrawer prospect={ITEM} open onOpenChange={() => {}} />);
+    expect(screen.getByText("02/01/2020")).toBeTruthy();
+  });
 });

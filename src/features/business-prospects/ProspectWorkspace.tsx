@@ -2,6 +2,8 @@ import * as React from "react";
 import { toast } from "sonner";
 import {
   BellRinging,
+  CornersIn,
+  CornersOut,
   Kanban,
   List,
   MagnifyingGlass,
@@ -42,6 +44,7 @@ import { ProspectDrawer } from "./ProspectDrawer";
 import { ProspectCreateSheet } from "./ProspectCreateSheet";
 import { ProspectKanban } from "./ProspectKanban";
 import { ProspectSellersDialog } from "./ProspectSellersDialog";
+import { useProspectFullscreen } from "./useProspectFullscreen";
 import { AirportFilter, AirportTag } from "./ProspectAirport";
 import {
   EMPTY_BOARD_FILTERS,
@@ -115,6 +118,8 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [creating, setCreating] = React.useState(false);
   const [sellersOpen, setSellersOpen] = React.useState(false);
+  // Tela cheia: com sete colunas de 320px o quadro não cabe ao lado da sidebar do Manager.
+  const { fullscreen, alternar } = useProspectFullscreen();
 
   const clock = now ?? new Date();
   const all = data ?? [];
@@ -191,6 +196,7 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
       onSelect={openDrawer}
       onMove={handleMove}
       canMove
+      fullscreen={fullscreen}
       now={clock}
     />
   ) : (
@@ -261,114 +267,153 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
     </div>
   );
 
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <ViewToggle view={view} onChange={setView} />
+  const toolbar = (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <ViewToggle view={view} onChange={setView} />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={alternar}
+          aria-pressed={fullscreen}
+          title={fullscreen ? "Sair da tela cheia (Esc)" : "Tela cheia"}
+          className="gap-1.5"
+        >
+          {fullscreen ? <CornersIn className="h-4 w-4" /> : <CornersOut className="h-4 w-4" />}
+          {fullscreen ? "Sair da tela cheia" : "Tela cheia"}
+        </Button>
+        {isAdmin && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setSellersOpen(true)}
+            className="gap-1.5"
+          >
+            <UsersThree className="h-4 w-4" />
+            Vendedores
+          </Button>
+        )}
+        <Button size="sm" onClick={() => setCreating(true)} className="gap-1.5">
+          <Plus className="h-4 w-4" />
+          Novo lead
+        </Button>
+      </div>
+    </div>
+  );
+
+  const filterBar = !isLoading && all.length > 0 && (
+    <Card>
+      <CardContent className="flex flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          {isAdmin && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setSellersOpen(true)}
-              className="gap-1.5"
+          <Input
+            value={filters.search}
+            onChange={(e) => patch({ search: e.target.value })}
+            placeholder="Buscar por nome ou CNPJ"
+            aria-label="Buscar lead"
+            className="w-full tablet:w-60"
+          />
+          <Select value={filters.responsible} onValueChange={(v) => patch({ responsible: v })}>
+            <SelectTrigger className="w-full tablet:w-52" aria-label="Filtrar por responsável">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os responsáveis</SelectItem>
+              <SelectItem value="mine">Meus leads</SelectItem>
+              <SelectItem value="none">Sem responsável</SelectItem>
+              {(team ?? [])
+                .filter((m) => m.user_id !== session?.userId)
+                .map((m) => (
+                  <SelectItem key={m.user_id} value={m.user_id}>
+                    {personLabel(m.full_name, m.email)}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+          {view === "list" && (
+            <Select
+              value={filters.status ?? TODOS}
+              onValueChange={(v) => patch({ status: v === TODOS ? null : (v as ProspectStatus) })}
             >
-              <UsersThree className="h-4 w-4" />
-              Vendedores
+              <SelectTrigger className="w-full tablet:w-48" aria-label="Filtrar por etapa">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TODOS}>Todas as etapas</SelectItem>
+                {PROSPECT_STAGES.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {prospectStatusLabel[s]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <Button
+            size="sm"
+            variant={filters.onlyDue ? "primary" : "outline"}
+            aria-pressed={filters.onlyDue}
+            onClick={() => patch({ onlyDue: !filters.onlyDue })}
+            className="gap-1.5"
+          >
+            <BellRinging className="h-4 w-4" />
+            Lembretes pendentes ({due})
+          </Button>
+          {filtering && (
+            <Button size="sm" variant="ghost" onClick={() => setFilters(EMPTY_BOARD_FILTERS)}>
+              Limpar filtros
             </Button>
           )}
-          <Button size="sm" onClick={() => setCreating(true)} className="gap-1.5">
-            <Plus className="h-4 w-4" />
-            Novo lead
-          </Button>
         </div>
-      </div>
+        <AirportFilter
+          airports={airports}
+          selected={activeAirports}
+          onToggle={(code) =>
+            setFilters((f) => ({ ...f, aeroportos: toggleAirport(activeAirports, code) }))
+          }
+          onAll={() => patch({ aeroportos: [] })}
+        />
+        <p className="text-body-sm text-muted">
+          {visible.length} {visible.length === 1 ? "lead" : "leads"}
+          {filtering ? ` de ${all.length}` : ""}
+        </p>
+      </CardContent>
+    </Card>
+  );
 
-      {!isLoading && all.length > 0 && (
-        <Card>
-          <CardContent className="flex flex-col gap-3 p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                value={filters.search}
-                onChange={(e) => patch({ search: e.target.value })}
-                placeholder="Buscar por nome ou CNPJ"
-                aria-label="Buscar lead"
-                className="w-full tablet:w-60"
-              />
-              <Select value={filters.responsible} onValueChange={(v) => patch({ responsible: v })}>
-                <SelectTrigger className="w-full tablet:w-52" aria-label="Filtrar por responsável">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todos os responsáveis</SelectItem>
-                  <SelectItem value="mine">Meus leads</SelectItem>
-                  <SelectItem value="none">Sem responsável</SelectItem>
-                  {(team ?? [])
-                    .filter((m) => m.user_id !== session?.userId)
-                    .map((m) => (
-                      <SelectItem key={m.user_id} value={m.user_id}>
-                        {personLabel(m.full_name, m.email)}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-              {view === "list" && (
-                <Select
-                  value={filters.status ?? TODOS}
-                  onValueChange={(v) =>
-                    patch({ status: v === TODOS ? null : (v as ProspectStatus) })
-                  }
-                >
-                  <SelectTrigger className="w-full tablet:w-48" aria-label="Filtrar por etapa">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={TODOS}>Todas as etapas</SelectItem>
-                    {PROSPECT_STAGES.map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {prospectStatusLabel[s]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-              <Button
-                size="sm"
-                variant={filters.onlyDue ? "primary" : "outline"}
-                aria-pressed={filters.onlyDue}
-                onClick={() => patch({ onlyDue: !filters.onlyDue })}
-                className="gap-1.5"
-              >
-                <BellRinging className="h-4 w-4" />
-                Lembretes pendentes ({due})
-              </Button>
-              {filtering && (
-                <Button size="sm" variant="ghost" onClick={() => setFilters(EMPTY_BOARD_FILTERS)}>
-                  Limpar filtros
-                </Button>
-              )}
-            </div>
-            <AirportFilter
-              airports={airports}
-              selected={activeAirports}
-              onToggle={(code) =>
-                setFilters((f) => ({ ...f, aeroportos: toggleAirport(activeAirports, code) }))
-              }
-              onAll={() => patch({ aeroportos: [] })}
-            />
-            <p className="text-body-sm text-muted">
-              {visible.length} {visible.length === 1 ? "lead" : "leads"}
-              {filtering ? ` de ${all.length}` : ""}
-            </p>
-          </CardContent>
-        </Card>
-      )}
-
-      {content}
-
+  const dialogs = (
+    <>
       <ProspectDrawer prospect={selected} open={drawerOpen} onOpenChange={setDrawerOpen} />
       <ProspectCreateSheet open={creating} onOpenChange={setCreating} />
       {isAdmin && <ProspectSellersDialog open={sellersOpen} onOpenChange={setSellersOpen} />}
+    </>
+  );
+
+  if (fullscreen) {
+    // Sai do shell do Manager: a sidebar e o cabeçalho são a largura que falta para o quadro.
+    return (
+      <>
+        <div
+          data-testid="prospect-fullscreen"
+          className="fixed inset-0 z-50 flex flex-col gap-3 bg-canvas p-4"
+        >
+          <div className="flex items-baseline gap-2">
+            <h1 className="font-semibold text-body text-ink">Prospecção</h1>
+            <span className="text-caption-sm text-muted">quadro em tela cheia</span>
+          </div>
+          {toolbar}
+          {filterBar}
+          <div className="min-h-0 flex-1 overflow-auto">{content}</div>
+        </div>
+        {dialogs}
+      </>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {toolbar}
+      {filterBar}
+      {content}
+      {dialogs}
     </div>
   );
 }

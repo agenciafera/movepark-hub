@@ -74,8 +74,8 @@ export function ProspectReminders({ prospectId, reminders, now = new Date() }: P
   const open = reminders.filter((r) => !r.done_at);
 
   return (
-    <div className="rounded-sm border border-hairline p-4" data-testid="prospect-reminders">
-      <div className="mb-3 flex items-center gap-2">
+    <div className="rounded-md border border-hairline p-5" data-testid="prospect-reminders">
+      <div className="mb-4 flex items-center gap-2">
         <BellRinging className="h-5 w-5 text-muted-steel" />
         <h3 className="text-title-sm text-ink">Lembretes</h3>
         <span className="text-body-sm text-muted">({open.length} em aberto)</span>
@@ -97,10 +97,10 @@ export function ProspectReminders({ prospectId, reminders, now = new Date() }: P
                   aria-label={r.done_at ? "Reabrir lembrete" : "Concluir lembrete"}
                   className="mt-0.5"
                 />
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <span
                     className={cn(
-                      "whitespace-pre-wrap text-body-sm",
+                      "whitespace-pre-wrap text-body-sm leading-relaxed",
                       r.done_at ? "text-muted line-through" : "text-ink",
                     )}
                   >
@@ -131,9 +131,9 @@ export function ProspectReminders({ prospectId, reminders, now = new Date() }: P
         </ul>
       )}
 
-      <form onSubmit={handleAdd} className="flex flex-col gap-2">
-        <div className="grid gap-2 tablet:grid-cols-[13rem_1fr]">
-          <div className="flex flex-col gap-1">
+      <form onSubmit={handleAdd} className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1.5">
             <label htmlFor={dateId} className="text-caption text-muted-steel">
               Quando
             </label>
@@ -143,9 +143,10 @@ export function ProspectReminders({ prospectId, reminders, now = new Date() }: P
               value={when}
               onChange={(e) => setWhen(e.target.value)}
               required
+              className="tablet:max-w-64"
             />
           </div>
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1.5">
             <label htmlFor={textId} className="text-caption text-muted-steel">
               O que fazer
             </label>

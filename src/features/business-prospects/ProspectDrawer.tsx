@@ -20,8 +20,9 @@ import {
   useProspectTeam,
   useSaveBusinessProspect,
 } from "./api";
+import { ProspectContact } from "./ProspectContact";
 import { ProspectReminders } from "./ProspectReminders";
-import { personLabel } from "./prospectKanban.logic";
+import { isoDatesToBR, personLabel } from "./prospectKanban.logic";
 import { ProspectForm } from "./ProspectForm";
 import {
   saveErrorMessage,
@@ -56,20 +57,20 @@ function Field({
   const displayValue = typeof value === "string" ? value : String(value);
 
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex min-w-0 flex-col gap-1">
       <span className="text-caption text-muted-steel">{label}</span>
       {link && displayValue.startsWith("http") ? (
         <a
           href={displayValue}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-body-sm text-mp-indigo hover:underline"
+          className="inline-flex items-center gap-1 break-all text-body-sm leading-relaxed text-mp-indigo hover:underline"
         >
           <LinkIcon className="h-3.5 w-3.5" />
           {displayValue}
         </a>
       ) : (
-        <span className="text-body-sm text-ink">{displayValue}</span>
+        <span className="break-words text-body-sm leading-relaxed text-ink">{displayValue}</span>
       )}
     </div>
   );
@@ -79,9 +80,9 @@ function BoolField({ label, value }: { label: string; value?: boolean | null }) 
   if (value === null || value === undefined) return null;
 
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex min-w-0 flex-col gap-1">
       <span className="text-caption text-muted-steel">{label}</span>
-      <span className="text-body-sm text-ink">{value ? "Sim" : "Não"}</span>
+      <span className="text-body-sm leading-relaxed text-ink">{value ? "Sim" : "Não"}</span>
     </div>
   );
 }
@@ -165,10 +166,12 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full max-w-2xl overflow-y-auto">
+      {/* Mais largo que o padrão (480px) no desktop: é tela de leitura, e em 480px os campos lado a
+          lado cortavam "Sem responsável", a data do lembrete e a razão social. */}
+      <SheetContent className="overflow-y-auto desktop:w-[640px]">
         <SheetHeader>
-          <div className="flex flex-wrap items-start justify-between gap-2 pr-8">
-            <SheetTitle className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-3 pr-10">
+            <SheetTitle className="flex min-w-0 flex-wrap items-center gap-2 text-balance leading-snug">
               {current.nome_fantasia}
               <Badge tone={prospectStatusTone[current.status]}>
                 {prospectStatusLabel[current.status]}
@@ -209,13 +212,19 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
             />
           </div>
         ) : (
-          <div className="flex flex-col gap-6 px-6 pb-8 pt-2">
+          <div className="flex flex-col gap-5 px-6 pb-8 pt-2">
+            <ProspectContact
+              whatsapp={data.prospect.whatsapp_comercial}
+              email={data.prospect.email}
+              message={data.prospect.mensagem_sugerida}
+            />
+
             {/* Negociação: etapa e responsável mudam aqui mesmo, sem abrir o formulário. No
                 celular é o único jeito de mover o lead, porque lá o kanban não arrasta. */}
-            <div className="rounded-sm border border-hairline p-4">
-              <h3 className="mb-3 text-title-sm text-ink">Negociação</h3>
-              <div className="grid grid-cols-1 gap-4 tablet:grid-cols-2">
-                <div className="flex flex-col gap-1">
+            <div className="rounded-md border border-hairline p-5">
+              <h3 className="mb-4 text-title-sm text-ink">Negociação</h3>
+              <div className="grid grid-cols-1 gap-4 desktop:grid-cols-2">
+                <div className="flex min-w-0 flex-col gap-1.5">
                   <span id="prospect-stage-label" className="text-caption text-muted-steel">
                     Etapa
                   </span>
@@ -236,7 +245,7 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="flex flex-col gap-1">
+                <div className="flex min-w-0 flex-col gap-1.5">
                   <span id="prospect-owner-label" className="text-caption text-muted-steel">
                     Responsável
                   </span>
@@ -269,23 +278,26 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
             <ProspectReminders prospectId={prospect.id} reminders={data.reminders ?? []} />
 
             {/* Dados da empresa */}
-            <div className="rounded-sm border border-hairline p-4">
-              <h3 className="mb-3 text-title-sm text-ink">Empresa</h3>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+            <div className="rounded-md border border-hairline p-5">
+              <h3 className="mb-4 text-title-sm text-ink">Empresa</h3>
+              <div className="grid grid-cols-1 gap-x-6 gap-y-5 desktop:grid-cols-2">
                 <Field label="Nome fantasia" value={data.prospect.nome_fantasia} />
                 <Field label="Razão social" value={data.prospect.razao_social} />
                 <Field label="CNPJ" value={data.prospect.cnpj} />
-                <Field label="Situação cadastral" value={data.prospect.situacao_cadastral} />
-                <Field label="Data de abertura" value={data.prospect.data_abertura} />
+                <Field
+                  label="Situação cadastral"
+                  value={isoDatesToBR(data.prospect.situacao_cadastral)}
+                />
+                <Field label="Data de abertura" value={isoDatesToBR(data.prospect.data_abertura)} />
                 <Field label="Aeroporto" value={data.prospect.aeroporto} />
               </div>
             </div>
 
             {/* Localização */}
-            <div className="rounded-sm border border-hairline p-4">
-              <h3 className="mb-3 text-title-sm text-ink">Localização</h3>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-                <div className="col-span-2">
+            <div className="rounded-md border border-hairline p-5">
+              <h3 className="mb-4 text-title-sm text-ink">Localização</h3>
+              <div className="grid grid-cols-1 gap-x-6 gap-y-5 desktop:grid-cols-2">
+                <div className="desktop:col-span-2">
                   <Field label="Endereço" value={data.prospect.endereco} />
                 </div>
                 <Field label="Endereço no CNPJ" value={data.prospect.endereco_no_cnpj} />
@@ -296,13 +308,11 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
               </div>
             </div>
 
-            {/* Contato */}
-            <div className="rounded-sm border border-hairline p-4">
-              <h3 className="mb-3 text-title-sm text-ink">Contato</h3>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-                <Field label="WhatsApp comercial" value={data.prospect.whatsapp_comercial} />
+            {/* Outros contatos: WhatsApp e e-mail ficam no topo, em Falar com o lead. */}
+            <div className="rounded-md border border-hairline p-5">
+              <h3 className="mb-4 text-title-sm text-ink">Outros contatos</h3>
+              <div className="grid grid-cols-1 gap-x-6 gap-y-5 desktop:grid-cols-2">
                 <Field label="Telefone do CNPJ" value={data.prospect.tel_cnpj} />
-                <Field label="E-mail" value={data.prospect.email} />
                 <BoolField
                   label="Tel. CNPJ difere do site"
                   value={data.prospect.tel_cnpj_difere_do_site}
@@ -316,12 +326,12 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
             {(data.prospect.socio_admin ||
               data.prospect.linkedin_socio ||
               data.prospect.outras_empresas_socio) && (
-              <div className="rounded-sm border border-hairline p-4">
-                <h3 className="mb-3 text-title-sm text-ink">Sócio / Decisor</h3>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+              <div className="rounded-md border border-hairline p-5">
+                <h3 className="mb-4 text-title-sm text-ink">Sócio / Decisor</h3>
+                <div className="grid grid-cols-1 gap-x-6 gap-y-5 desktop:grid-cols-2">
                   <Field label="Sócio administrador" value={data.prospect.socio_admin} />
                   <Field label="LinkedIn" value={data.prospect.linkedin_socio} link />
-                  <div className="col-span-2">
+                  <div className="desktop:col-span-2">
                     <Field
                       label="Outras empresas do sócio"
                       value={data.prospect.outras_empresas_socio}
@@ -338,8 +348,8 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
 
             {/* Mensagem sugerida */}
             {data.prospect.mensagem_sugerida && (
-              <div className="rounded-sm border border-hairline p-4">
-                <div className="mb-2 flex items-center justify-between">
+              <div className="rounded-md border border-hairline p-5">
+                <div className="mb-3 flex items-center justify-between gap-2">
                   <h3 className="text-title-sm text-ink">Mensagem sugerida</h3>
                   <Button
                     size="sm"
@@ -351,7 +361,7 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
                     Copiar
                   </Button>
                 </div>
-                <p className="whitespace-pre-wrap text-body-sm text-ink">
+                <p className="whitespace-pre-wrap text-body-sm leading-relaxed text-ink">
                   {data.prospect.mensagem_sugerida}
                 </p>
               </div>
@@ -359,23 +369,27 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
 
             {/* Fontes */}
             {data.prospect.fontes && (
-              <div className="rounded-sm border border-hairline p-4">
-                <h3 className="mb-2 text-title-sm text-ink">Fontes</h3>
-                <p className="text-body-sm text-ink">{data.prospect.fontes}</p>
+              <div className="rounded-md border border-hairline p-5">
+                <h3 className="mb-3 text-title-sm text-ink">Fontes</h3>
+                <p className="whitespace-pre-wrap text-body-sm leading-relaxed text-ink">
+                  {data.prospect.fontes}
+                </p>
               </div>
             )}
 
             {/* Observações */}
             {data.prospect.observacoes && (
-              <div className="rounded-sm border border-hairline p-4">
-                <h3 className="mb-2 text-title-sm text-ink">Observações</h3>
-                <p className="text-body-sm text-ink">{data.prospect.observacoes}</p>
+              <div className="rounded-md border border-hairline p-5">
+                <h3 className="mb-3 text-title-sm text-ink">Observações</h3>
+                <p className="whitespace-pre-wrap text-body-sm leading-relaxed text-ink">
+                  {data.prospect.observacoes}
+                </p>
               </div>
             )}
 
             {/* Apontamentos */}
-            <div className="rounded-sm border border-hairline p-4">
-              <div className="mb-3 flex items-center gap-2">
+            <div className="rounded-md border border-hairline p-5">
+              <div className="mb-4 flex items-center gap-2">
                 <ChatCircle className="h-5 w-5 text-muted-steel" />
                 <h3 className="text-title-sm text-ink">Apontamentos</h3>
                 <span className="text-body-sm text-muted">({data.notes.length})</span>
@@ -385,7 +399,7 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
                 <div className="mb-4 flex flex-col gap-3">
                   {data.notes.map((note) => (
                     <div key={note.id} className="rounded-sm bg-surface-pale p-3">
-                      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+                      <div className="mb-2 flex items-baseline justify-between gap-2">
                         <span className="text-caption font-medium text-ink">
                           {note.author.full_name || note.author.email}
                         </span>
@@ -399,7 +413,9 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
                           })}
                         </span>
                       </div>
-                      <p className="whitespace-pre-wrap text-body-sm text-ink">{note.content}</p>
+                      <p className="whitespace-pre-wrap text-body-sm leading-relaxed text-ink">
+                        {note.content}
+                      </p>
                     </div>
                   ))}
                 </div>

@@ -188,3 +188,12 @@ export function personLabel(fullName: string | null | undefined, email?: string 
   if (email) return email.split("@")[0];
   return "Sem nome";
 }
+
+/**
+ * Datas que a pesquisa gravou no formato do banco (`2026-05-21`) viram `21/05/2026` na tela,
+ * inclusive no meio de um texto ("ATIVA (desde 2026-05-21)"). O resto do texto fica como está.
+ */
+export function isoDatesToBR(value: string | null | undefined): string | null {
+  if (!value) return null;
+  return value.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, "$3/$2/$1");
+}

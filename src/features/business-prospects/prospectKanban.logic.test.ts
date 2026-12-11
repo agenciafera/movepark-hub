@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProspectListItem } from "./api";
 import {
+  isoDatesToBR,
   EMPTY_BOARD_FILTERS,
   airportCounts,
   airportStorageKey,
@@ -177,5 +178,18 @@ describe("auxiliares", () => {
     expect(personLabel("Ana Lima", "ana@x.com")).toBe("Ana Lima");
     expect(personLabel(" ", "ana@x.com")).toBe("ana");
     expect(personLabel(null)).toBe("Sem nome");
+  });
+});
+
+describe("isoDatesToBR", () => {
+  it("troca a data do banco pela brasileira, sozinha ou no meio do texto", () => {
+    expect(isoDatesToBR("2026-05-21")).toBe("21/05/2026");
+    expect(isoDatesToBR("ATIVA (desde 2026-05-21)")).toBe("ATIVA (desde 21/05/2026)");
+  });
+
+  it("deixa texto sem data e valor vazio como estão", () => {
+    expect(isoDatesToBR("ATIVA")).toBe("ATIVA");
+    expect(isoDatesToBR(null)).toBeNull();
+    expect(isoDatesToBR("")).toBeNull();
   });
 });

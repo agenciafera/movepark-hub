@@ -121,12 +121,33 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   card muda a etapa na hora (otimista, volta se o banco recusar). O card mostra nome, aeroporto,
   sócio-administrador (`socio_admin`, quando a pesquisa achou; é com ele que o vendedor fala),
   responsável, próximo lembrete (atrasado em vermelho, hoje em destaque), quantidade de
-  apontamentos e há quantos dias está na etapa. Dentro da coluna, lembrete vencido vem primeiro.
+  apontamentos, há quantos dias está na etapa e a data de cadastro (`created_at`, com ano, para
+  lead antigo não passar por novo). Dentro da coluna, lembrete vencido vem primeiro.
 - **Colunas de desfecho** (11/12/2026): **Fechado** tem ícone, título e contagem em verde e uma
   borda verde no topo da coluna; **Perdido**, o mesmo em vermelho. Os tons são os dos badges de
   status do design system (`success`/`error`), e só o cabeçalho muda: o card é igual nas sete
   colunas. Coluna e card ficaram mais largos e espaçados (coluna `w-80`, card com nome em até
   duas linhas, rodapé separado por linha com responsável, apontamentos e tempo na etapa).
+- **Tela cheia** (11/12/2026): o botão **Tela cheia** tira o quadro do shell do Manager (sidebar e
+  cabeçalho) e as colunas passam a ocupar a altura da janela, rolando por dentro. Não usa a
+  Fullscreen API do navegador, como o quadro de leads do marketing. `Esc` ou o mesmo botão saem,
+  mas o `Esc` que fecha o painel do lead, a janela de vendedores ou um menu de filtro não derruba a
+  tela cheia junto (`useProspectFullscreen`, que ignora o evento já tratado pelo Radix).
+- **Espaçamento**: textos do card e do painel do lead usam entrelinha maior (`leading-relaxed`),
+  porque o vendedor lê observação e apontamento longos ali o dia todo. O painel do lead tem 640px no
+  desktop (o padrão de 480px cortava "Sem responsável", a data do lembrete e a razão social); os
+  campos só ficam lado a lado nessa largura, abaixo dela empilham. O lembrete empilha sempre.
+  Datas que a pesquisa gravou como `2026-05-21` aparecem como `21/05/2026` (`isoDatesToBR`).
+- **Falar com o lead** (11/12/2026): é o primeiro bloco do painel, porque WhatsApp e e-mail são o
+  que o comercial usa para abordar. `whatsapp_comercial` e `email` vieram da pesquisa como texto
+  livre, com o valor e uma nota de onde foi achado ("(11) 92137-6719 (https://wa.me/... em
+  site.com.br)"), às vezes dois números, às vezes "não encontrado". `prospectContact.logic.ts` tira
+  dali os números (DDD + 8 ou 9 dígitos, sem casar pedaço de URL nem 0800) e os e-mails. Cada número
+  ganha um botão **Chamar no WhatsApp**, que abre `wa.me` com a `mensagem_sugerida` do lead já
+  digitada (o vendedor revisa e envia; nada sai sozinho), e cada e-mail um **Enviar e-mail**
+  (`mailto:`), os dois com botão de copiar. A nota da pesquisa continua visível embaixo quando diz
+  algo além do valor ("não confirmado no site"). O card mostra o primeiro WhatsApp e o primeiro
+  e-mail.
 - **Filtros**: busca por nome, sócio ou CNPJ, responsável (todos, meus, sem responsável ou uma pessoa),
   etapa (só na lista) e **Lembretes pendentes**, que mostra só os leads com lembrete atrasado ou
   de hoje e traz a contagem no botão.
