@@ -20,6 +20,8 @@
 // dias (`anticipation_reread_at` nulo), depois da antecipação, e grava a taxa total real, a taxa de
 // antecipação por perna e o crédito do estacionamento quando a Movepark devia pagar e a
 // compensação do split não cobriu. Spec: docs/specs/antecipacao-do-parceiro.md
+// Desde 11/12/2026 a releitura também regrava `partner_release_at`: antecipadas, as parcelas do
+// parceiro mudam de data, e a conta do parceiro libera pela data nova.
 //
 // POST /functions/v1/reconcile-gateway-fees   (header: x-reconcile-gateway-fees-key: <chave> | Authorization: Bearer <jwt hub_admin ou finance:read da empresa>)
 // { booking_id? }   obrigatório na porta do JWT
@@ -36,6 +38,7 @@ import {
   feeRetryCutoffIso,
   feeWindowIso,
   rereadCutoffIso,
+  rereadUpdate,
   rereadUsable,
 } from "./logic.ts";
 import { anticipationFeesByRecipient } from "../_shared/payments/anticipation.ts";
@@ -195,7 +198,7 @@ Deno.serve(async (req: Request) => {
     const masterId = (masterRow?.value ?? "").trim();
     const { data: antigas, error: antigasErr } = await admin
       .from("payment")
-      .select("id, booking_id, provider_charge_id, anticipation_comp_cents, anticipation_credit_cents, booking:booking_id(commission_anticipation_payer)")
+      .select("id, booking_id, provider_charge_id, split, anticipation_comp_cents, anticipation_credit_cents, booking:booking_id(commission_anticipation_payer)")
       .eq("provider", "pagarme")
       .eq("method", "card")
       .eq("status", "paid")
@@ -209,7 +212,6 @@ Deno.serve(async (req: Request) => {
       if (!p.provider_charge_id || !masterId) continue;
       try {
         const result = await gateway.listPayables(p.provider_charge_id);
-        const fee = totalGatewayFeeCents(result.payables);
         const ant = anticipationFeesByRecipient(result.payables, masterId);
         const bk = (Array.isArray(p.booking) ? p.booking[0] : p.booking) as { commission_anticipation_payer?: string | null } | null;
         const payer = bk?.commission_anticipation_payer === "partner" ? "partner" : "movepark";
@@ -227,16 +229,17 @@ Deno.serve(async (req: Request) => {
         });
         // Erro ou lista vazia não fecham a releitura: o rastro fica e a próxima volta tenta de novo.
         if (!rereadUsable(result)) continue;
+        // A data de liberação do parceiro vem junto (11/12/2026): antecipada, a parcela muda de data.
         await admin
           .from("payment")
-          .update({
-            ...(fee == null ? {} : { gateway_fee_cents: fee }),
-            anticipation_fee_partner_cents: ant.partnerCents,
-            anticipation_fee_movepark_cents: ant.moveparkCents,
-            // Soma à parte que não coube no split na cobrança; a trava de reread_at impede somar duas vezes.
-            anticipation_credit_cents: (p.anticipation_credit_cents ?? 0) + falta,
-            anticipation_reread_at: new Date().toISOString(),
-          })
+          .update(rereadUpdate({
+            payables: result.payables,
+            partnerRecipientId: partnerRule((p.split ?? []) as never)?.recipientId ?? null,
+            anticipation: ant,
+            creditBeforeCents: p.anticipation_credit_cents,
+            shortfallCents: falta,
+            nowIso: new Date().toISOString(),
+          }))
           .eq("id", p.id)
           .is("anticipation_reread_at", null);
         reread += 1;

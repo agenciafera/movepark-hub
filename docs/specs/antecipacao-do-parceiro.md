@@ -145,6 +145,8 @@ paga há mais de 31 dias com `anticipation_reread_at` nulo:
 
 - grava `gateway_fee_cents` com o total real (MDR + antecipação) e as duas colunas de antecipação
   por perna;
+- regrava `partner_release_at` com a maior `payment_date` dos recebíveis do parceiro, que depois da
+  antecipação é a data antecipada (~D+29) e não mais a da última parcela original (11/12/2026);
 - **acerto**: se a taxa real do parceiro passou de `anticipation_comp_cents` (a folga não bastou), a
   diferença entra no crédito do parceiro. Se sobrou, fica com o parceiro (custo aceito da folga).
 
@@ -244,3 +246,24 @@ Testes: Deno (`anticipation.test.ts`, `split.test.ts`, `commission.test.ts`, `pa
 `antecipacao_do_parceiro.test.sql` (16); Vitest `anticipation.logic.test.ts`,
 `PayoutSettingsDialog.test.tsx`, `AnticipateNowDialog.test.tsx`, `rule.logic.test.ts`,
 `CommissionRulesCard.test.tsx`, `bookingCommission.logic.test.ts`, `account.logic.test.ts`.
+
+## Liberação depois da antecipação (11/12/2026)
+
+**O que aconteceu.** Até 11/12/2026 a releitura gravava só as taxas. `partner_release_at` continuava
+com a data da primeira leitura, que no parcelado é a da última parcela original, e o razão do
+parceiro (`payout_withdrawable`, `payout_auto_forecast`, extrato) só libera a venda quando essa data
+passa. Resultado: a Pagar.me já tinha antecipado e creditado as parcelas no recebedor do parceiro, a
+Movepark já tinha devolvido a taxa como crédito, e o repasse automático segurava o dinheiro por mais
+um ou dois meses. No repasse de 10/12/2026 a Pare Seguro ficou sem R$ 1.296,20 de sete vendas em 2x e
+3x pagas de 07/11 a 09/11, presas até 07/01 e 11/02/2027.
+
+**Correção.** A releitura passa a regravar `partner_release_at` (`rereadUpdate` em
+`reconcile-gateway-fees/logic.ts`, com teste). As 30 cobranças já relidas (Abbapark, BePark,
+Nationpark e Pare Seguro) receberam a data a partir do próprio rastro da releitura, migration
+`20261211650000`; nenhuma data foi empurrada para depois. Liberado a mais no razão na hora do acerto:
+Pare Seguro R$ 1.481,43, Abbapark R$ 957,20, Nationpark R$ 462,40, BePark R$ 361,60 (esta limitada
+pelo saldo da Pagar.me, R$ 351,02).
+
+**Limite que fica.** A releitura roda com 31 dias de pago, e o repasse libera com 30. Venda parcelada
+paga nas últimas ~24 horas antes do corte do repasse (dia 10, 9h) ainda é relida depois dele e fica
+para o mês seguinte.

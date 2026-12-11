@@ -1,5 +1,10 @@
 import { assertEquals } from "jsr:@std/assert";
-import { BATCH_LIMIT, feeRetryCutoffIso, feeWindowIso } from "./logic.ts";
+import {
+  BATCH_LIMIT,
+  feeRetryCutoffIso,
+  feeWindowIso,
+  rereadUpdate,
+} from "./logic.ts";
 
 Deno.test("feeWindowIso: o recebível não nasce junto com o pagamento", () => {
   const agora = Date.parse("2026-09-11T12:00:00.000Z");
@@ -68,4 +73,44 @@ Deno.test("releitura com erro ou sem recebível não fecha a venda", () => {
   assertEquals(rereadUsable({ httpStatus: 200, payables: [] }), false);
   assertEquals(rereadUsable({ httpStatus: null, payables: [{}] }), false);
   assertEquals(rereadUsable({ httpStatus: 200, payables: [{}] }), true);
+});
+
+// ── Releitura regrava a liberação do parceiro (11/12/2026) ──────────────────
+// MP-B6235E, 3x na Pare Seguro: a Pagar.me antecipou as três parcelas do parceiro para 07/12, mas a
+// releitura só gravava taxas, e a conta do parceiro seguia liberando em 10/02/2027. O repasse de
+// 10/12 deixou R$ 1.296,20 parados em sete vendas assim.
+
+const p = (recipientId: string, installment: number, amountCents: number, feeCents: number, anticipationFeeCents: number, paymentDate: string) => ({
+  id: `${recipientId}-${installment}`, chargeId: "ch_0", recipientId, amountCents, feeCents, anticipationFeeCents,
+  fraudCoverageFeeCents: 0, type: "credit", status: "paid", installment, paymentDate,
+});
+
+Deno.test("rereadUpdate: parcelas antecipadas movem a liberação do parceiro para a data nova", () => {
+  const antecipadas = [
+    p("re_mp", 1, 451, 0, 0, "2026-12-07T03:00:00Z"),
+    p("re_mp", 2, 455, 0, 15, "2026-12-07T03:00:00Z"),
+    p("re_mp", 3, 455, 0, 31, "2026-12-07T03:00:00Z"),
+    p("re_ps", 1, 3327, 178, 3, "2026-12-07T03:00:00Z"),
+    p("re_ps", 2, 3326, 177, 101, "2026-12-07T03:00:00Z"),
+    p("re_ps", 3, 3326, 177, 212, "2026-12-07T03:00:00Z"),
+  ];
+  const u = rereadUpdate({
+    payables: antecipadas, partnerRecipientId: "re_ps",
+    anticipation: { partnerCents: 316, moveparkCents: 46 },
+    creditBeforeCents: null, shortfallCents: 316, nowIso: "2026-12-08T13:30:04.000Z",
+  });
+  assertEquals(u.partner_release_at, "2026-12-07T03:00:00Z");
+  assertEquals(u.gateway_fee_cents, 894);
+  assertEquals(u.anticipation_credit_cents, 316);
+  assertEquals(u.anticipation_reread_at, "2026-12-08T13:30:04.000Z");
+});
+
+Deno.test("rereadUpdate: sem recebível do parceiro, não toca a liberação", () => {
+  const u = rereadUpdate({
+    payables: [p("re_mp", 1, 451, 0, 2, "2026-12-07T03:00:00Z")], partnerRecipientId: "re_ps",
+    anticipation: { partnerCents: 0, moveparkCents: 2 }, creditBeforeCents: 5, shortfallCents: 0,
+    nowIso: "2026-12-08T00:00:00.000Z",
+  });
+  assertEquals("partner_release_at" in u, false);
+  assertEquals(u.anticipation_credit_cents, 5);
 });

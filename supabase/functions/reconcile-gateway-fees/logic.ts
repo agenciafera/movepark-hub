@@ -1,5 +1,8 @@
 // Lógica pura de reconcile-gateway-fees (testável sem rede): a janela da varredura.
 
+import { partnerReleaseAt, totalGatewayFeeCents } from "../_shared/payments/fees.ts";
+import type { GatewayPayable } from "../_shared/payments/types.ts";
+
 /** Cada item do lote é uma chamada ao gateway, e `/payables` tem rate limit. */
 export const BATCH_LIMIT = 25;
 
@@ -60,4 +63,32 @@ export function anticipationShortfallCents(a: {
 export function rereadUsable(result: { httpStatus: number | null | undefined; payables: unknown[] }): boolean {
   const status = result.httpStatus ?? 0;
   return status >= 200 && status < 400 && result.payables.length > 0;
+}
+
+/**
+ * O que a releitura grava na cobrança. Inclui `partner_release_at` (11/12/2026): a antecipação traz
+ * todas as parcelas do parceiro para ~D+29, e sem regravar a data a conta do parceiro seguia presa
+ * à última parcela original. No repasse de 10/12/2026 isso segurou R$ 1.296,20 da Pare Seguro (sete
+ * vendas em 2x e 3x já antecipadas em 07/12) até janeiro e fevereiro, e o mesmo nas outras três
+ * empresas com antecipação ligada. Sem recebível do parceiro, a data fica como está.
+ */
+export function rereadUpdate(a: {
+  payables: GatewayPayable[];
+  partnerRecipientId: string | null | undefined;
+  anticipation: { partnerCents: number; moveparkCents: number };
+  creditBeforeCents: number | null;
+  shortfallCents: number;
+  nowIso: string;
+}): Record<string, unknown> {
+  const fee = totalGatewayFeeCents(a.payables);
+  const release = partnerReleaseAt(a.payables, a.partnerRecipientId);
+  return {
+    ...(fee == null ? {} : { gateway_fee_cents: fee }),
+    ...(release == null ? {} : { partner_release_at: release }),
+    anticipation_fee_partner_cents: a.anticipation.partnerCents,
+    anticipation_fee_movepark_cents: a.anticipation.moveparkCents,
+    // Soma à parte que não coube no split na cobrança; a trava de reread_at impede somar duas vezes.
+    anticipation_credit_cents: (a.creditBeforeCents ?? 0) + a.shortfallCents,
+    anticipation_reread_at: a.nowIso,
+  };
 }
