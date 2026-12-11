@@ -102,6 +102,11 @@ export function withdrawalPatch(input: {
     raw: input.result.raw ?? null,
   };
   if (input.result.fundingEstimatedDate) patch.expected_at = input.result.fundingEstimatedDate;
+  // A taxa que o gateway cobrou de fato, quando ele devolve (11/12/2026). A configurada
+  // (`payout_withdrawal_fee_cents`) é só a expectativa: a Pagar.me não cobrou nada nos saques da
+  // BePark e o razão seguia descontando R$ 3,67 que nunca saíram do recebedor.
+  const fee = input.result.feeCents;
+  if (typeof fee === "number" && Number.isFinite(fee) && fee >= 0) patch.fee_cents = fee;
   const next = input.current
     ? nextWithdrawalStatus(input.current, input.result.status)
     : transferStatusToWithdrawalStatus(input.result.status);

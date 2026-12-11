@@ -190,6 +190,16 @@ do recebedor sai exatamente A. `payout_withdrawal` guarda `amount_cents` = o que
 `fee_cents` = a taxa; a soma é o que saiu do saldo e abate o disponível seguinte. O disponível
 nunca chega já com a taxa descontada; ela só aparece no saque (migration `20261120050000`).
 
+**A taxa gravada é a que o gateway cobrou (11/12/2026).** A configurada é só a expectativa usada
+para calcular A − taxa no pedido. `fee_cents` passa a vir do `fee` que a Pagar.me devolve na
+resposta da transferência (no pedido, na conciliação e no webhook; `withdrawalPatch`), e cai para a
+configurada só quando o gateway não informa. Motivo: a Pagar.me não cobrou taxa nos saques da
+BePark de 10/12 (automático) e 11/12 (manual), e o razão gravava R$ 3,67 nos dois. No manual, os
+R$ 3,67 ficavam no recebedor sem poder ser sacados; no automático, `payout_fee_credit_cents` contava
+R$ 3,67 de taxa a devolver que o gateway nunca cobrou. Quando a taxa real é zero, o valor ao banco
+continua A − taxa esperada e a diferença fica no recebedor, de volta ao disponível. Migration
+`20261211710000` corrigiu as duas linhas pela resposta guardada em `raw`.
+
 ## O que o estacionamento vê de taxa (18/09/2026)
 
 A taxa de processamento do gateway é da Movepark desde 18/09/2026 (payment-split.md) e **não

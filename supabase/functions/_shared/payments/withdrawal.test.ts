@@ -91,3 +91,13 @@ Deno.test("conciliação: sem mudança só atualiza a leitura; erro HTTP não es
   assertEquals(p?.synced_at, "2026-09-18T15:00:00.000Z");
   assertEquals(withdrawalPatch({ result: result({ httpStatus: 500 }), nowIso: "x", current: "processing" }), null);
 });
+
+Deno.test("taxa: grava a que o gateway cobrou, inclusive zero; sem taxa na resposta não mexe", () => {
+  // Regressão BePark 10 e 11/12/2026: a Pagar.me devolveu fee 0 e o razão gravou 367.
+  const zero = withdrawalPatch({ result: result({ feeCents: 0 }), nowIso: "2026-12-11T17:59:52.000Z" });
+  assertEquals(zero?.fee_cents, 0);
+  const cobrada = withdrawalPatch({ result: result({ feeCents: 367 }), nowIso: "x", current: "processing" });
+  assertEquals(cobrada?.fee_cents, 367);
+  const semTaxa = withdrawalPatch({ result: result({ feeCents: null }), nowIso: "x", current: "processing" });
+  assertEquals("fee_cents" in (semTaxa ?? {}), false);
+});

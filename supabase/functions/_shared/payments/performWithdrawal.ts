@@ -141,6 +141,6 @@ export async function performWithdrawal(admin: any, gateway: PaymentGateway, arg
     status,
     requested_cents: args.amountCents,
     amount_cents: toBankCents,
-    fee_cents: feeCents,
+    fee_cents: typeof patch.fee_cents === "number" ? patch.fee_cents : feeCents,
   };
 }

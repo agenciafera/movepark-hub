@@ -54,3 +54,22 @@ Deno.test("performWithdrawal recusa recebedor ausente no gateway com 409", async
   assertEquals(r.ok, false);
   if (!r.ok) assertEquals(r.status, 409);
 });
+
+Deno.test("performWithdrawal grava a taxa que o gateway cobrou, não a configurada", async () => {
+  // Regressão BePark 11/12/2026: o gateway devolveu fee 0 e a linha ficou com 367.
+  const semTaxa = {
+    getRecipientBalance: async () => ({ httpStatus: 200, availableCents: 10000, waitingFundsCents: 0, transferredCents: 0 }),
+    createWithdrawal: async () => ({ httpStatus: 200, transferId: "tr_1", status: "pending_transfer", feeCents: 0, raw: { fee: 0 } }),
+  } as never;
+  const state = { recipient: { id: "r1", external_recipient_id: "re_1", status: "active", gateway_missing_at: null }, teto: { available_cents: 5000, withdrawal_fee_cents: 367 }, rows: [] as Record<string, unknown>[] };
+  const r = await performWithdrawal(fakeAdmin(state), semTaxa, {
+    companyId: "d5337b66-7fab-4704-b746-26654024ae25", amountCents: 5000, force: false, isHubAdmin: false,
+    requestedBy: "u1", origin: "manual", feeBorneBy: "partner",
+  });
+  assertEquals(r.ok, true);
+  if (r.ok) assertEquals(r.fee_cents, 0);
+  const row = state.rows.find((x) => x.external_transfer_id === "tr_1")!;
+  // O valor ao banco já saiu com a taxa esperada descontada; o que sobrou fica no recebedor e
+  // volta ao disponível porque a linha grava taxa 0.
+  assertEquals([row.amount_cents, row.fee_cents], [4633, 0]);
+});
