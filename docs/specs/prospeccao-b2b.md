@@ -70,10 +70,11 @@ Enum `prospect_status`:
 Script `scripts/import-gru-leads.ts` importa leads de um CSV com as colunas do arquivo `gru_leads_b2b_export_c137.csv`.
 
 ```bash
-bun run import:gru-leads
+bun scripts/import-gru-leads.ts --dry-run   # valida o CSV, sem banco
+bun scripts/import-gru-leads.ts --json      # imprime a carga da RPC
 ```
 
-A RPC `manager_business_prospect_import_csv` é **idempotente por CNPJ**: atualiza se já existe, cria se não existe.
+A RPC `manager_business_prospect_import_csv` é **idempotente por CNPJ**: atualiza se já existe, cria se não existe. Ela exige `is_hub_admin()`, que lê `auth.uid()`, então **recusa a service role**: quem importa é um `hub_admin` (passo a passo em `PROSPECCAO.md`).
 
 ### Rodadas futuras
 

@@ -47,29 +47,28 @@ O script de importação não tem dependências externas (usa apenas Node.js nat
 
 ### 4. Importar os 13 leads do GRU
 
-Certifique-se de ter as variáveis de ambiente:
-- `VITE_SUPABASE_URL` ou `PUBLIC_SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
-
-Depois rode:
+Primeiro valide o CSV (não precisa de variável de ambiente nem de banco):
 
 ```bash
-bun run import:gru-leads
+bun scripts/import-gru-leads.ts --dry-run
 ```
 
-Você deve ver algo como:
+A RPC `manager_business_prospect_import_csv` exige `is_hub_admin()`, que lê `auth.uid()`. Com a
+`SUPABASE_SERVICE_ROLE_KEY` não há usuário, então a RPC recusa com "Acesso negado". O caminho que
+funciona é gerar a carga e chamar a RPC como um `hub_admin`:
 
+```bash
+bun scripts/import-gru-leads.ts --json > leads.json
 ```
-📋 Importando leads B2B do GRU...
 
-📊 13 leads encontrados no CSV
+Depois, no SQL do projeto, numa transação, com o `sub` de um usuário `hub_admin`:
 
-✅ Importação concluída!
-
-   📝 Criados: 13
-   🔄 Atualizados: 0
-   ⏭️  Pulados: 0
+```sql
+select set_config('request.jwt.claims', '{"sub":"<uuid do hub_admin>","role":"authenticated"}', true);
+select public.manager_business_prospect_import_csv('<conteúdo de leads.json>'::jsonb);
 ```
+
+O retorno traz `created`, `updated` e `skipped`.
 
 **Rodadas futuras** do mesmo comando atualizam os leads existentes em vez de duplicar (idempotente por CNPJ).
 
