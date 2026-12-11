@@ -133,7 +133,8 @@ export function useSaveBusinessProspect() {
   return useMutation({
     mutationFn: async (data: SaveProspectData) => {
       const { data: prospectId, error } = await supabase.rpc("manager_business_prospect_save", {
-        p_id: data.id ?? null,
+        // O gerador tipa p_id como string (o parâmetro não tem default), mas a RPC lê null como "criar novo".
+        p_id: (data.id ?? null) as string,
         p_data: data as unknown as Json,
       });
 

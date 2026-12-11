@@ -473,10 +473,12 @@ export type Database = {
       business_prospect: {
         Row: {
           aeroporto: string
-          candidato_contato_direto_decisor: boolean
+          candidato_contato_direto_decisor: boolean | null
           cnpj: string
+          converted_at: string | null
           converted_company_id: string | null
           created_at: string
+          created_by: string | null
           data_abertura: string | null
           destination_id: string | null
           email: string | null
@@ -485,7 +487,7 @@ export type Database = {
           endereco_no_cnpj: string | null
           fontes: string | null
           id: string
-          ja_mapeado_antes: boolean
+          ja_mapeado_antes: boolean | null
           linkedin_socio: string | null
           mensagem_sugerida: string | null
           nome_fantasia: string
@@ -506,10 +508,12 @@ export type Database = {
         ComputedFields: never
         Insert: {
           aeroporto: string
-          candidato_contato_direto_decisor?: boolean
+          candidato_contato_direto_decisor?: boolean | null
           cnpj: string
+          converted_at?: string | null
           converted_company_id?: string | null
           created_at?: string
+          created_by?: string | null
           data_abertura?: string | null
           destination_id?: string | null
           email?: string | null
@@ -518,7 +522,7 @@ export type Database = {
           endereco_no_cnpj?: string | null
           fontes?: string | null
           id?: string
-          ja_mapeado_antes?: boolean
+          ja_mapeado_antes?: boolean | null
           linkedin_socio?: string | null
           mensagem_sugerida?: string | null
           nome_fantasia: string
@@ -538,10 +542,12 @@ export type Database = {
         }
         Update: {
           aeroporto?: string
-          candidato_contato_direto_decisor?: boolean
+          candidato_contato_direto_decisor?: boolean | null
           cnpj?: string
+          converted_at?: string | null
           converted_company_id?: string | null
           created_at?: string
+          created_by?: string | null
           data_abertura?: string | null
           destination_id?: string | null
           email?: string | null
@@ -550,7 +556,7 @@ export type Database = {
           endereco_no_cnpj?: string | null
           fontes?: string | null
           id?: string
-          ja_mapeado_antes?: boolean
+          ja_mapeado_antes?: boolean | null
           linkedin_socio?: string | null
           mensagem_sugerida?: string | null
           nome_fantasia?: string
@@ -575,6 +581,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "company"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_prospect_converted_company_id_fkey"
+            columns: ["converted_company_id"]
+            isOneToOne: false
+            referencedRelation: "wl_booking_import_target"
+            referencedColumns: ["company_id"]
           },
           {
             foreignKeyName: "business_prospect_destination_id_fkey"
@@ -619,13 +632,6 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "business_prospect_note_author_id_fkey"
-            columns: ["author_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "business_prospect_note_prospect_id_fkey"
             columns: ["prospect_id"]
@@ -11218,53 +11224,43 @@ export type Database = {
         }[]
       }
       manager_business_prospect_add_note: {
-        Args: {
-          p_prospect_id: string
-          p_content: string
-        }
+        Args: { p_content: string; p_prospect_id: string }
         Returns: string
       }
       manager_business_prospect_detail: {
-        Args: {
-          p_prospect_id: string
-        }
+        Args: { p_prospect_id: string }
         Returns: Json
       }
       manager_business_prospect_import_csv: {
-        Args: {
-          p_leads: Json
-        }
+        Args: { p_leads: Json }
         Returns: Json
       }
       manager_business_prospect_save: {
-        Args: {
-          p_id: string | null
-          p_data: Json
-        }
+        Args: { p_data: Json; p_id: string }
         Returns: string
       }
       manager_business_prospects: {
         Args: {
           p_aeroporto?: string
-          p_status?: Database["public"]["Enums"]["prospect_status"]
           p_destination_id?: string
+          p_status?: Database["public"]["Enums"]["prospect_status"]
         }
         Returns: {
+          aeroporto: string
+          cnpj: string
+          converted_at: string
+          converted_company_id: string
+          created_at: string
+          destination_id: string
+          destination_name: string
+          email: string
           id: string
           nome_fantasia: string
-          razao_social: string | null
-          cnpj: string
-          aeroporto: string
-          destination_id: string | null
-          destination_name: string | null
-          whatsapp_comercial: string | null
-          email: string | null
-          status: Database["public"]["Enums"]["prospect_status"]
-          converted_company_id: string | null
-          converted_at: string | null
-          created_at: string
-          updated_at: string
           note_count: number
+          razao_social: string
+          status: Database["public"]["Enums"]["prospect_status"]
+          updated_at: string
+          whatsapp_comercial: string
         }[]
       }
       manager_company_restricted: {
@@ -13116,12 +13112,6 @@ export type Database = {
         | "finance"
         | "operator_amounts"
       content_locale: "en" | "es"
-      prospect_status:
-        | "novo"
-        | "contatado"
-        | "em_negociacao"
-        | "ganho"
-        | "perdido"
       coupon_audience:
         | "code_only"
         | "public"
@@ -13193,6 +13183,12 @@ export type Database = {
         | "paid"
         | "failed"
         | "canceled"
+      prospect_status:
+        | "novo"
+        | "contatado"
+        | "em_negociacao"
+        | "ganho"
+        | "perdido"
       social_post_kind: "image" | "carousel" | "reel"
       social_post_status:
         | "pending_review"
@@ -13439,6 +13435,13 @@ export const Constants = {
         "paid",
         "failed",
         "canceled",
+      ],
+      prospect_status: [
+        "novo",
+        "contatado",
+        "em_negociacao",
+        "ganho",
+        "perdido",
       ],
       social_post_kind: ["image", "carousel", "reel"],
       social_post_status: [
