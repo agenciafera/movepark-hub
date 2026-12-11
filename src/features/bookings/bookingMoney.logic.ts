@@ -47,6 +47,11 @@ export interface MoneyPaymentLike {
   anticipation_credit_cents?: number | null;
   /** Taxa de antecipação prevista quando o próprio parceiro paga (gravada na cobrança). */
   anticipation_estimate_cents?: number | null;
+  /**
+   * Quem paga a antecipação da perna do parceiro (`booking.commission_anticipation_payer`). Nulo é a
+   * Movepark. Decide se a antecipação dele entra na taxa que o estorno desconta da dívida.
+   */
+  anticipation_payer?: string | null;
 }
 
 export type CustomerLineKind = "parking" | "fare" | "addon" | "discount" | "interest";
@@ -223,8 +228,12 @@ export function buildMoneyBreakdown(
     if (refundedCents > 0) {
       const partnerCents = Math.max(0, payment.refund_partner_cents ?? 0);
       const ratio = chargedCents > 0 ? Math.min(1, refundedCents / chargedCents) : 0;
+      // Ele devolve o que recebeu: a perna menos a taxa da perna dele (11/12/2026, a mesma regra de
+      // `payment_partner_fee_cents`). A antecipação dele só entra quando é ele quem paga; a da
+      // Movepark nunca.
+      const partnerLegFee = partnerFee + (payment.anticipation_payer === "partner" ? antPartnerReal : 0);
       const debtCents = payment.refund_absorbed_by_master && !custody
-        ? Math.round(Math.max(0, partnerGross - partnerFee) * ratio)
+        ? Math.round(Math.max(0, partnerGross - partnerLegFee) * ratio)
         : 0;
       refund = { totalCents: refundedCents, partnerCents, moveparkCents: refundedCents - partnerCents, debtCents };
     }

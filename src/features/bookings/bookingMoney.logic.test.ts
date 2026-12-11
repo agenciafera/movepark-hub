@@ -172,6 +172,40 @@ describe("antecipação do cartão (E0.3.14)", () => {
   });
 });
 
+// A taxa que sai do parceiro é só a da perna dele (11/12/2026). `gateway_fee_cents` é o custo da
+// cobrança inteira depois da releitura; o MP-D1A204 (Pare Seguro) tem 809 = 788 de MDR na perna do
+// parceiro + 18 de antecipação dele + 3 de antecipação da Movepark. O banco desconta a mesma coisa
+// (`payment_partner_fee_cents`, migration 20261211660000).
+describe("taxa só da perna do parceiro (MP-D1A204)", () => {
+  const d1a204 = (over: Partial<MoneyPaymentLike> = {}) =>
+    pay({
+      amount: 207.9, installments: 1, gateway_fee_cents: 809,
+      split: [
+        { role: "partner", amount: 18295, liable: false, chargeProcessingFee: true },
+        { role: "movepark", amount: 2495, liable: true, chargeProcessingFee: false },
+      ],
+      anticipation_fee_partner_cents: 18, anticipation_fee_movepark_cents: 3, anticipation_credit_cents: 18,
+      ...over,
+    });
+  const venda = { days: 2, total: 207.9, line_items: [{ kind: "parking", quantity: 2, subtotal: 207.9 }] };
+
+  it("a antecipação da Movepark nunca entra na taxa do parceiro", () => {
+    const m = buildMoneyBreakdown(venda, 207.9, d1a204());
+    expect(m.split?.partner).toMatchObject({ feeCents: 788, anticipationCents: 18, creditCents: 18, netCents: 17507 });
+    expect(m.split?.movepark.feeCents).toBe(3);
+  });
+
+  it("estorno pago pela Movepark: a dívida desconta a taxa da perna dele, sem a antecipação da Movepark", () => {
+    const estorno = { status: "refunded", refunded_amount: 207.9, refund_absorbed_by_master: true };
+    // Antecipação paga pela Movepark (pagador nulo): ela volta como crédito, então não sai da dívida.
+    expect(buildMoneyBreakdown(venda, 207.9, d1a204(estorno)).refund?.debtCents).toBe(18295 - 788);
+    // Paga pelo parceiro: sai a antecipação dele (18), nunca os 3 da Movepark.
+    expect(
+      buildMoneyBreakdown(venda, 207.9, d1a204({ ...estorno, anticipation_payer: "partner" })).refund?.debtCents,
+    ).toBe(18295 - 788 - 18);
+  });
+});
+
 describe("partnerMoneyView (a conta do parceiro, 08/10/2026)", () => {
   it("MP-14982A: 4 diárias R$ 111,60 menos 20% dá R$ 89,28; plano Superflex vira taxa da plataforma", () => {
     const m = buildMoneyBreakdown(

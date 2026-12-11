@@ -185,7 +185,9 @@ A devolução segue igual: `fee_credit_returned_cents` no split da próxima vend
 - **Reserva no Manager** (card "Canal da venda"): quem pagou a antecipação, a compensação enviada e
   a taxa real depois da releitura.
 - **Conta do parceiro** (Manager e Operator): linha "Antecipação" no extrato. Paga pela Movepark,
-  aparece como informativo, sem desconto; paga pelo parceiro, aparece descontada.
+  aparece como informativo, sem desconto; paga pelo parceiro, aparece descontada. (O extrato, que
+  espelha o recebedor, ainda desconta a linha nos dois casos e soma o crédito depois, na linha
+  "Taxa devolvida pela Movepark". O saldo para saque segue a regra: ver "A taxa que sai do parceiro".)
 
 ## Gateway (ADR-004)
 
@@ -267,3 +269,53 @@ pelo saldo da Pagar.me, R$ 351,02).
 **Limite que fica.** A releitura roda com 31 dias de pago, e o repasse libera com 30. Venda parcelada
 paga nas últimas ~24 horas antes do corte do repasse (dia 10, 9h) ainda é relida depois dele e fica
 para o mês seguinte.
+
+## A taxa que sai do parceiro (11/12/2026)
+
+**O que aconteceu.** Depois da releitura, `payment.gateway_fee_cents` guarda o custo da cobrança
+inteira: MDR e antifraude mais a antecipação das **duas** pernas. O razão do parceiro descontava esse
+total sempre que a perna dele tinha `chargeProcessingFee`. Medido na conciliação do repasse de
+10/12/2026: na MP-D1A204 (Pare Seguro) o razão descontou 809, que eram 788 de MDR na perna do
+parceiro, 18 de antecipação dele e 3 de antecipação da Movepark. Eram três erros:
+
+1. A antecipação da perna da Movepark (`anticipation_fee_movepark_cents`) saía do parceiro.
+2. A antecipação do parceiro paga pela Movepark também saía dele. O razão é **neutro** para o que a
+   Movepark paga: o `payment.split` gravado é o normal, e a cessão (`anticipation_comp_cents`) e o
+   crédito devolvido (`fee_credit_returned_cents`) vão ao gateway por cima dele, sem entrar no razão
+   (MP-895359: 17.591 gravados contra 18.237 enviados, a diferença são os 646 de crédito). Descontar a
+   taxa sem somar o crédito tirava o dinheiro duas vezes.
+3. Com o MDR pela Movepark e a antecipação pelo parceiro (o padrão desde 23/11/2026), o razão não
+   descontava antecipação nenhuma, e a Pagar.me tira do recebedor. Nenhuma dessas vendas tinha sido
+   relida ainda (96 cobranças em 11/12; as releituras começam por volta de 24/12).
+
+No extrato, a venda descontava `gateway_fee_cents` e a linha "Taxa da antecipação do cartão"
+descontava a antecipação do parceiro de novo.
+
+**Regra (decisão do usuário em 11/12/2026).** Duas funções puras no banco, usadas por todo o razão
+(migration `20261211660000`):
+
+| Função | Conta |
+|---|---|
+| `payment_partner_card_fee_cents(split, gateway_fee, antecipação do parceiro, antecipação da Movepark)` | perna com `chargeProcessingFee` ? `gateway_fee` menos a antecipação das duas pernas : 0 |
+| `payment_partner_fee_cents(..., pagador da antecipação)` | a de cima mais a antecipação da perna dele, só quando `booking.commission_anticipation_payer = 'partner'` |
+
+- `payout_withdrawable`, `payout_auto_forecast`, `payout_debt_cents` e `payout_debt_lines` descontam
+  `payment_partner_fee_cents`. A dívida do estorno é a perna menos essa taxa: ele devolve o que
+  recebeu.
+- `partner_account_statement` desconta na venda só `payment_partner_card_fee_cents`; a antecipação
+  dele sai uma vez, na linha própria. A dívida do estorno no extrato usa a mesma taxa de
+  `payout_debt_cents`.
+- `payout_statement` (Manager › Repasses) segue mostrando `gateway_fee_cents` inteiro: lá ele é o
+  custo da cobrança para a margem da Movepark, não o desconto do parceiro.
+- No front, `buildMoneyBreakdown` já separava a taxa do cartão (`feeCents`) da antecipação do
+  parceiro (`anticipationCents`). A dívida do estorno passou a seguir a mesma regra do banco, com o
+  pagador vindo de `booking.commission_anticipation_payer` (`anticipation_payer`).
+
+**Efeito no saldo (11/12/2026, `payout_withdrawable.available_cents`).** Só a Pare Seguro mudou:
+R$ 1.854,97 para R$ 1.903,89 (+R$ 48,92, as 14 cobranças relidas com MDR por conta dela: 41,61 de
+antecipação dela paga pela Movepark e 7,31 de antecipação da Movepark). Abbapark (R$ 957,20),
+BePark (R$ 351,02) e Nationpark (R$ 629,92) não mudaram: as cobranças relidas delas têm o MDR e a
+antecipação pagos pela Movepark, que já eram neutros.
+
+Testes: pgTAP `taxa_do_parceiro_perna.test.sql` (14), Vitest `bookingMoney.logic.test.ts` (bloco
+"taxa só da perna do parceiro").

@@ -229,6 +229,8 @@ export function BookingDetailView({
               amount: Number(pagamento.amount),
               debt_recovered_cents: pagamento.debt_recovered_cents ?? 0,
               refund_partner_cents: pagamento.refund_partner_cents ?? 0,
+              anticipation_payer: (booking as { commission_anticipation_payer?: string | null })
+                .commission_anticipation_payer,
             }
           : null,
         releaseDays,

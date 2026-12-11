@@ -12570,6 +12570,25 @@ export type Database = {
         Args: { p_booking_id: string; p_token: string }
         Returns: boolean
       }
+      payment_partner_card_fee_cents: {
+        Args: {
+          p_anticipation_movepark_cents: number
+          p_anticipation_partner_cents: number
+          p_gateway_fee_cents: number
+          p_split: Json
+        }
+        Returns: number
+      }
+      payment_partner_fee_cents: {
+        Args: {
+          p_anticipation_movepark_cents: number
+          p_anticipation_partner_cents: number
+          p_anticipation_payer: string
+          p_gateway_fee_cents: number
+          p_split: Json
+        }
+        Returns: number
+      }
       payment_partner_refund_ratio: {
         Args: {
           p_amount: number
