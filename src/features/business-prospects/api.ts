@@ -6,8 +6,7 @@ import type { ProspectStatus, BusinessProspect, BusinessProspectNote } from "@/t
 // ── Query keys ───────────────────────────────────────────────────────────
 export const businessProspectsKeys = {
   all: ["business-prospects"] as const,
-  list: (filters?: ProspectFilters) =>
-    [...businessProspectsKeys.all, "list", filters] as const,
+  list: (filters?: ProspectFilters) => [...businessProspectsKeys.all, "list", filters] as const,
   detail: (id: string) => [...businessProspectsKeys.all, "detail", id] as const,
 };
 
@@ -56,31 +55,31 @@ export interface ProspectDetail {
 export interface SaveProspectData {
   id?: string;
   nome_fantasia: string;
-  razao_social?: string;
+  razao_social?: string | null;
   cnpj: string;
   aeroporto: string;
-  destination_id?: string;
-  endereco?: string;
-  endereco_no_cnpj?: string;
-  endereco_cnpj_bate?: boolean;
-  whatsapp_comercial?: string;
-  tel_cnpj?: string;
-  tel_cnpj_difere_do_site?: boolean;
-  email?: string;
-  socio_admin?: string;
-  linkedin_socio?: string;
-  outras_empresas_socio?: string;
-  candidato_contato_direto_decisor?: boolean;
-  site?: string;
-  nota_google?: string;
-  mensagem_sugerida?: string;
-  ja_mapeado_antes?: boolean;
-  fontes?: string;
-  observacoes?: string;
+  destination_id?: string | null;
+  endereco?: string | null;
+  endereco_no_cnpj?: string | null;
+  endereco_cnpj_bate?: boolean | null;
+  whatsapp_comercial?: string | null;
+  tel_cnpj?: string | null;
+  tel_cnpj_difere_do_site?: boolean | null;
+  email?: string | null;
+  socio_admin?: string | null;
+  linkedin_socio?: string | null;
+  outras_empresas_socio?: string | null;
+  candidato_contato_direto_decisor?: boolean | null;
+  site?: string | null;
+  nota_google?: string | null;
+  mensagem_sugerida?: string | null;
+  ja_mapeado_antes?: boolean | null;
+  fontes?: string | null;
+  observacoes?: string | null;
   status?: ProspectStatus;
-  prospect_location_id?: string;
-  situacao_cadastral?: string;
-  data_abertura?: string;
+  prospect_location_id?: string | null;
+  situacao_cadastral?: string | null;
+  data_abertura?: string | null;
 }
 
 // ── Hooks ────────────────────────────────────────────────────────────────

@@ -1,6 +1,14 @@
 import * as React from "react";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowsOut, Handshake, Kanban, List, MagnifyingGlass } from "@phosphor-icons/react";
+import {
+  ArrowLeft,
+  ArrowsOut,
+  Handshake,
+  Kanban,
+  List,
+  MagnifyingGlass,
+  Plus,
+} from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -42,6 +50,7 @@ import type { OnboardingStatus, PartnerApplication, ProspectStatus } from "@/typ
 import { useBusinessProspects } from "@/features/business-prospects/api";
 import type { ProspectFilters, ProspectListItem } from "@/features/business-prospects/api";
 import { ProspectDrawer } from "@/features/business-prospects/ProspectDrawer";
+import { ProspectCreateSheet } from "@/features/business-prospects/ProspectCreateSheet";
 import {
   prospectStatusLabel,
   prospectStatusTone,
@@ -329,6 +338,7 @@ function ProspeccaoTab() {
   const { data, isLoading } = useBusinessProspects(filters);
   const [selected, setSelected] = React.useState<ProspectListItem | null>(null);
   const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const [creating, setCreating] = React.useState(false);
 
   const prospects = data ?? [];
 
@@ -346,7 +356,7 @@ function ProspeccaoTab() {
       description={
         filters.status || filters.aeroporto
           ? "Ajuste ou limpe os filtros para ver outros leads"
-          : "Quando um lead de prospecção B2B for adicionado, ele aparece aqui"
+          : "Importe a planilha ou cadastre um lead pelo botão Novo lead"
       }
     />
   ) : (
@@ -407,6 +417,13 @@ function ProspeccaoTab() {
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex justify-end">
+        <Button size="sm" onClick={() => setCreating(true)} className="gap-1.5">
+          <Plus className="h-4 w-4" />
+          Novo lead
+        </Button>
+      </div>
+
       {!isLoading && prospects.length > 0 && (
         <Card>
           <CardContent className="p-4">
@@ -418,6 +435,7 @@ function ProspeccaoTab() {
       {content}
 
       <ProspectDrawer prospect={selected} open={drawerOpen} onOpenChange={setDrawerOpen} />
+      <ProspectCreateSheet open={creating} onOpenChange={setCreating} />
     </div>
   );
 }

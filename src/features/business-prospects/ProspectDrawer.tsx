@@ -1,12 +1,19 @@
 import * as React from "react";
 import { toast } from "sonner";
-import { Copy, Link as LinkIcon, ChatCircle } from "@phosphor-icons/react";
+import { Copy, Link as LinkIcon, ChatCircle, PencilSimple } from "@phosphor-icons/react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { useBusinessProspectDetail, useAddProspectNote } from "./api";
+import { useBusinessProspectDetail, useAddProspectNote, useSaveBusinessProspect } from "./api";
+import { ProspectForm } from "./ProspectForm";
+import {
+  saveErrorMessage,
+  toFormValues,
+  toSavePayload,
+  type ProspectFormValues,
+} from "./prospectForm.logic";
 import { prospectStatusLabel, prospectStatusTone } from "./prospectStatusLabels";
 import type { ProspectListItem } from "./api";
 
@@ -16,7 +23,15 @@ type Props = {
   onOpenChange: (open: boolean) => void;
 };
 
-function Field({ label, value, link }: { label: string; value?: string | number | null; link?: boolean }) {
+function Field({
+  label,
+  value,
+  link,
+}: {
+  label: string;
+  value?: string | number | null;
+  link?: boolean;
+}) {
   if (!value) return null;
 
   const displayValue = typeof value === "string" ? value : String(value);
@@ -55,7 +70,28 @@ function BoolField({ label, value }: { label: string; value?: boolean | null }) 
 export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
   const { data, isLoading } = useBusinessProspectDetail(prospect?.id ?? null);
   const addNote = useAddProspectNote();
+  const save = useSaveBusinessProspect();
   const [noteContent, setNoteContent] = React.useState("");
+  const [editing, setEditing] = React.useState(false);
+
+  // Trocar de lead ou fechar o painel descarta a edição em andamento.
+  React.useEffect(() => {
+    if (!open) setEditing(false);
+  }, [open]);
+  React.useEffect(() => {
+    setEditing(false);
+  }, [prospect?.id]);
+
+  async function handleSave(values: ProspectFormValues) {
+    if (!prospect) return;
+    try {
+      await save.mutateAsync(toSavePayload(values, prospect.id));
+      toast.success("Lead atualizado");
+      setEditing(false);
+    } catch (err) {
+      toast.error(saveErrorMessage(err));
+    }
+  }
 
   async function handleAddNote() {
     if (!prospect || !noteContent.trim()) return;
@@ -77,17 +113,33 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
 
   if (!prospect) return null;
 
+  // Depois de salvar, a linha da lista que abriu o painel fica velha: o cabeçalho lê o detalhe.
+  const current = data?.prospect ?? prospect;
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full max-w-2xl overflow-y-auto">
         <SheetHeader>
-          <SheetTitle className="flex flex-wrap items-center gap-2">
-            {prospect.nome_fantasia}
-            <Badge tone={prospectStatusTone[prospect.status]}>
-              {prospectStatusLabel[prospect.status]}
-            </Badge>
-            {prospect.converted_company_id && <Badge tone="confirmed">Convertido</Badge>}
-          </SheetTitle>
+          <div className="flex flex-wrap items-start justify-between gap-2 pr-8">
+            <SheetTitle className="flex flex-wrap items-center gap-2">
+              {current.nome_fantasia}
+              <Badge tone={prospectStatusTone[current.status]}>
+                {prospectStatusLabel[current.status]}
+              </Badge>
+              {current.converted_company_id && <Badge tone="confirmed">Convertido</Badge>}
+            </SheetTitle>
+            {data && !editing && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setEditing(true)}
+                className="gap-1.5"
+              >
+                <PencilSimple className="h-4 w-4" />
+                Editar
+              </Button>
+            )}
+          </div>
         </SheetHeader>
 
         {isLoading ? (
@@ -98,6 +150,16 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
         ) : !data ? (
           <div className="px-6 pb-8 pt-2">
             <p className="text-body-sm text-muted">Lead não encontrado</p>
+          </div>
+        ) : editing ? (
+          <div className="px-6 pb-8 pt-2">
+            <ProspectForm
+              defaultValues={toFormValues(data.prospect)}
+              submitLabel="Salvar alterações"
+              saving={save.isPending}
+              onSubmit={handleSave}
+              onCancel={() => setEditing(false)}
+            />
           </div>
         ) : (
           <div className="flex flex-col gap-6 px-6 pb-8 pt-2">
@@ -122,7 +184,10 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
                   <Field label="Endereço" value={data.prospect.endereco} />
                 </div>
                 <Field label="Endereço no CNPJ" value={data.prospect.endereco_no_cnpj} />
-                <BoolField label="Endereço bate com CNPJ" value={data.prospect.endereco_cnpj_bate} />
+                <BoolField
+                  label="Endereço bate com CNPJ"
+                  value={data.prospect.endereco_cnpj_bate}
+                />
               </div>
             </div>
 

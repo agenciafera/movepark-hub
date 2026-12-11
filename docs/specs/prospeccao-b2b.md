@@ -90,6 +90,7 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
 - Filtros: status comercial, aeroporto
 - Colunas: empresa, CNPJ, aeroporto, contato, status, quantidade de apontamentos, data de criação
 - Clique na linha abre o drawer de detalhamento
+- Botão **Novo lead** abre o mesmo formulário da edição, vazio, para cadastrar lead que chegou fora da planilha
 
 ### Drawer de detalhamento
 
@@ -102,6 +103,15 @@ Mostra todas as colunas do lead em grupos:
 - **Fontes**: URLs de onde os dados vieram
 - **Observações**: texto livre
 - **Apontamentos**: lista cronológica com autor, data/hora e texto. Campo para adicionar novo apontamento.
+
+O botão **Editar** troca a leitura pelo formulário (`ProspectForm`), com todos os campos acima mais o status comercial e o destino no site. Regras do formulário (`prospectForm.logic.ts`):
+
+- **Obrigatórios:** nome fantasia, CNPJ com dígito verificador válido e sigla do aeroporto. O CNPJ é gravado sempre formatado (`00.000.000/0000-00`) e a sigla em maiúscula, como a importação grava, porque a unicidade é do texto do CNPJ.
+- **Payload completo:** `manager_business_prospect_save` grava `p_data->>'campo'` direto na maioria das colunas, então campo omitido no update vira null. O formulário manda sempre todos os campos; texto vazio vira null.
+- **Booleanos de três estados** (Não informado, Sim, Não), porque a planilha tem campo sem resposta.
+- **O que não se apaga por aqui:** `destination_id` e `data_abertura` usam coalesce na RPC. Por isso a opção "Sem destino" só aparece enquanto o lead não tem destino.
+- **Erros legíveis:** CNPJ repetido (`23505`) vira "Já existe um lead com esse CNPJ"; o formulário continua aberto com o que foi digitado.
+- Conversão (`converted_company_id`, `converted_at`) e `prospect_location_id` não passam pelo formulário.
 
 ## Controle de acesso (ADR-005)
 
