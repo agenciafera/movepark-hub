@@ -3,7 +3,7 @@
 > **Área:** Manager > Parceiros > aba Prospecção (`/manager/partners`)
 > **Status:** implementado em 09/12/2026
 > **Tabelas:** `business_prospect`, `business_prospect_note`
-> **Escopos:** `prospects:read`, `prospects:write` (somente Manager e Owner)
+> **Escopos:** `prospects:read`, `prospects:write` (escopo de plataforma: só a equipe Movepark)
 
 ## O que é
 
@@ -119,10 +119,15 @@ O botão **Editar** troca a leitura pelo formulário (`ProspectForm`), com todos
 - `prospects:read`: listar e ver detalhes de leads
 - `prospects:write`: criar, editar leads e adicionar apontamentos
 
-**Papéis:**
-- `owner`: todos os escopos (via "dono tem tudo")
-- `manager`: `prospects:read` + `prospects:write`
-- `operator`, `operator_amounts`, `finance`: **sem acesso**
+**Papéis:** nenhum. Os dois são **escopo de plataforma** (`api_scope.is_platform_scope = true`,
+migration `20261211670000_prospects_escopo_de_plataforma.sql`), porque prospecção é trabalho da
+equipe Movepark e o lead é um estacionamento que ainda vai ser abordado. Nenhum papel de empresa
+(`owner`, `manager`, `operator`, `operator_amounts`, `finance`) os recebe, e o trigger
+`company_role_scope_no_platform` recusa a concessão. Também não vão para chave de API
+(`assignable_to_api_key = false`). Até 11/12/2026 eles nasceram concedidos ao Dono e ao Gerente
+de toda empresa parceira; ninguém de empresa chegava a ler lead, porque RPC e RLS já exigiam
+`is_hub_admin()`, mas o catálogo dizia o contrário e uma tela futura que confiasse em
+`member_has_scope` abriria a base.
 
 **RLS:** todas as tabelas têm uma única policy `_admin_all` que exige `is_hub_admin()`. Não existe papel de parceiro aqui: são leads da Movepark, não submissão de terceiro.
 

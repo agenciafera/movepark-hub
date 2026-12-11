@@ -118,6 +118,8 @@ não conta na invariante "o Dono tem todos", que vale sobre o catálogo de empre
 | `marketing:write` | ✔ | Criar e editar segmento, campanha, cupom e lead; trocar destinatário de ensaio e teto diário |
 | `marketing:dispatch` | ✔ | Executar campanha e ligar ou desligar a chave geral do disparo. Separado do de edição para uma chave de edição nunca enviar nada |
 | `marketing:optout` | ✔ | Registrar que o cliente pediu, na conversa do WhatsApp, para parar de receber mensagens (tool `marketing_whatsapp_opt_out`). Só na chave da Mia e na da automação: não lê nem grava mais nada ([whatsapp-meta-templates.md](./whatsapp-meta-templates.md)) |
+| `prospects:read` | não | Ler leads de prospecção B2B no Manager ([prospeccao-b2b.md](./prospeccao-b2b.md)) |
+| `prospects:write` | não | Criar e editar lead e registrar apontamento na prospecção B2B |
 
 ### Chave de plataforma (`api_key.company_id is null`)
 

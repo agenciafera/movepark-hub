@@ -4,7 +4,7 @@
 
 begin;
 
-select plan(18);
+select plan(19);
 
 -- ── 1. Tabelas e colunas ────────────────────────────────────────────────
 select has_table('public'::name, 'business_prospect'::name, 'Tabela business_prospect existe');
@@ -63,17 +63,25 @@ select is(
   'Escopo prospects:write existe'
 );
 
--- Manager tem acesso
+-- São escopos de plataforma: da equipe Movepark, nunca de papel de empresa (ADR-005).
 select is(
-  (select count(*)::int from public.company_role_scope where role = 'manager' and scope = 'prospects:read'),
-  1,
-  'Manager tem prospects:read'
+  (select count(*)::int from public.api_scope
+    where scope in ('prospects:read', 'prospects:write') and is_platform_scope),
+  2,
+  'prospects:read e prospects:write são escopo de plataforma'
 );
 
-select is(
-  (select count(*)::int from public.company_role_scope where role = 'manager' and scope = 'prospects:write'),
-  1,
-  'Manager tem prospects:write'
+select is_empty(
+  $$ select role, scope from public.company_role_scope
+      where scope in ('prospects:read', 'prospects:write') $$,
+  'nenhum papel de empresa tem escopo de prospecção'
+);
+
+select throws_ok(
+  $$ insert into public.company_role_scope (role, scope) values ('manager', 'prospects:read') $$,
+  'P0001',
+  null,
+  'o guard recusa conceder prospects:read a um papel de empresa'
 );
 
 select * from finish();
