@@ -64,7 +64,7 @@ export function ProspectSellersDialog({ open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg grid-cols-[minmax(0,1fr)]">
         <DialogHeader>
           <DialogTitle>Vendedores</DialogTitle>
           <DialogDescription>
@@ -85,8 +85,9 @@ export function ProspectSellersDialog({ open, onOpenChange }: Props) {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="nome@empresa.com"
               autoComplete="off"
+              className="min-w-0 flex-1"
             />
-            <Button type="submit" disabled={!email.trim() || invite.isPending}>
+            <Button type="submit" className="shrink-0" disabled={!email.trim() || invite.isPending}>
               {invite.isPending ? "Enviando..." : "Convidar"}
             </Button>
           </div>
@@ -107,12 +108,14 @@ export function ProspectSellersDialog({ open, onOpenChange }: Props) {
               {sellers.map((m) => {
                 const name = personLabel(m.full_name, m.email);
                 return (
-                  <li key={m.user_id} className="flex items-center justify-between gap-2 p-3">
+                  // Nome em cima, ações embaixo: lado a lado, nome longo mais os dois botões
+                  // passavam da largura da janela e ela ganhava rolagem lateral.
+                  <li key={m.user_id} className="flex min-w-0 flex-col gap-2 p-3">
                     <div className="flex min-w-0 flex-col">
-                      <span className="truncate text-body-sm text-ink">{name}</span>
+                      <span className="truncate text-body-sm font-medium text-ink">{name}</span>
                       <span className="truncate text-caption text-muted">{m.email}</span>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="-ml-2 flex flex-wrap items-center gap-1">
                       {m.email && (
                         <Button
                           size="sm"

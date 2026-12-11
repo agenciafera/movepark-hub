@@ -1,8 +1,18 @@
 import * as React from "react";
-import { BellRinging, ChatText, IdentificationCard, UserCircle } from "@phosphor-icons/react";
+import {
+  BellRinging,
+  ChatText,
+  CheckCircle,
+  IdentificationCard,
+  UserCircle,
+  XCircle,
+  type Icon,
+} from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import type { ProspectStatus } from "@/types/domain";
 import type { ProspectListItem } from "./api";
+import { AirportTag } from "./ProspectAirport";
+import { airportColor } from "./prospectAirportColors";
 import {
   canMoveTo,
   daysInStage,
@@ -24,6 +34,32 @@ const REMINDER_TEXT: Record<ReminderState, string> = {
   atrasado: "Lembrete atrasado",
   hoje: "Lembrete hoje",
   futuro: "Lembrete",
+};
+
+/**
+ * As duas colunas de desfecho: Fechado em verde e Perdido em vermelho, no cabeçalho e numa borda
+ * no topo da coluna. Os tons são os dos badges de status do design system.
+ */
+const OUTCOME: Partial<
+  Record<
+    ProspectStatus,
+    { kind: "won" | "lost"; Icon: Icon; column: string; title: string; count: string }
+  >
+> = {
+  ganho: {
+    kind: "won",
+    Icon: CheckCircle,
+    column: "border-t-4 border-t-success",
+    title: "text-success",
+    count: "bg-badge-confirmed-bg text-badge-confirmed-fg",
+  },
+  perdido: {
+    kind: "lost",
+    Icon: XCircle,
+    column: "border-t-4 border-t-error",
+    title: "text-error",
+    count: "bg-badge-cancelled-bg text-badge-cancelled-fg",
+  },
 };
 
 function fmtDay(iso: string): string {
@@ -53,14 +89,16 @@ export function ProspectKanban({ prospects, onSelect, onMove, canMove, now = new
   }
 
   return (
-    <div className="flex gap-4 overflow-x-auto pb-2" data-testid="prospect-kanban">
+    <div className="flex gap-4 overflow-x-auto pb-3" data-testid="prospect-kanban">
       {columns.map((col) => {
         const isTarget = dragging != null && canMoveTo(dragging.status, col.status);
         const isOver = over === col.status && isTarget;
+        const outcome = OUTCOME[col.status];
         return (
           <div
             key={col.status}
             data-testid={`prospect-col-${col.status}`}
+            data-outcome={outcome?.kind}
             onDragOver={(e) => {
               if (!isTarget) return;
               e.preventDefault();
@@ -73,21 +111,37 @@ export function ProspectKanban({ prospects, onSelect, onMove, canMove, now = new
             }}
             onDrop={() => handleDrop(col.status)}
             className={cn(
-              "flex w-72 shrink-0 flex-col rounded-md border border-transparent bg-surface-soft transition-colors",
+              "flex w-80 shrink-0 flex-col rounded-lg border border-transparent bg-surface-soft transition-colors",
+              outcome?.column,
               isOver && "border-mp-indigo bg-surface-pale",
               isTarget && !isOver && "border-dashed border-hairline",
             )}
           >
-            <div className="flex items-center justify-between gap-2 px-3 pb-2 pt-3">
-              <span className="truncate text-button-sm text-ink">{col.label}</span>
-              <span className="shrink-0 rounded-sm bg-canvas px-2 py-0.5 text-caption text-muted">
+            <div className="flex items-center justify-between gap-2 px-4 pb-3 pt-4">
+              <span
+                className={cn(
+                  "flex min-w-0 items-center gap-1.5 text-button-sm",
+                  outcome ? outcome.title : "text-ink",
+                )}
+              >
+                {outcome && <outcome.Icon size={18} weight="fill" className="shrink-0" />}
+                <span className="truncate">{col.label}</span>
+              </span>
+              <span
+                className={cn(
+                  "shrink-0 rounded-full px-2.5 py-0.5 text-caption font-medium",
+                  outcome ? outcome.count : "bg-canvas text-muted",
+                )}
+              >
                 {col.prospects.length}
               </span>
             </div>
 
-            <div className="flex min-h-[24rem] flex-col gap-2 px-2 pb-2">
+            <div className="flex min-h-[24rem] flex-col gap-3 px-3 pb-3">
               {col.prospects.length === 0 ? (
-                <p className="px-2 py-6 text-center text-caption text-muted">Nenhum lead</p>
+                <p className="rounded-md border border-dashed border-hairline px-2 py-8 text-center text-caption text-muted">
+                  Nenhum lead
+                </p>
               ) : (
                 col.prospects.map((p) => {
                   const rem = reminderState(p.next_reminder_at, now);
@@ -104,6 +158,8 @@ export function ProspectKanban({ prospects, onSelect, onMove, canMove, now = new
                       role="button"
                       tabIndex={0}
                       onClick={() => onSelect(p)}
+                      // Faixa lateral na cor do aeroporto: separa as praças no olho.
+                      style={{ borderLeftWidth: 4, borderLeftColor: airportColor(p.aeroporto).dot }}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
@@ -111,59 +167,67 @@ export function ProspectKanban({ prospects, onSelect, onMove, canMove, now = new
                         }
                       }}
                       className={cn(
-                        "flex flex-col gap-1 rounded-md border border-hairline bg-canvas p-3 text-left shadow-tier transition-colors hover:border-ink/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink",
+                        "flex flex-col gap-3 rounded-lg border border-hairline bg-canvas p-4 text-left shadow-tier transition hover:-translate-y-px hover:border-ink/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink",
                         canMove ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
                       )}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-body-sm font-medium text-ink">{p.nome_fantasia}</span>
-                        <span className="shrink-0 rounded-sm bg-surface-soft px-1.5 py-0.5 text-caption text-muted">
-                          {p.aeroporto}
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="line-clamp-2 font-semibold leading-snug text-body text-ink">
+                          {p.nome_fantasia}
                         </span>
+                        <AirportTag code={p.aeroporto} />
                       </div>
 
-                      {p.socio_admin && (
-                        <span
-                          data-testid={`prospect-socio-${p.id}`}
-                          className="flex min-w-0 items-center gap-1 text-caption text-ink"
-                        >
-                          <IdentificationCard size={14} className="shrink-0 text-muted" />
-                          <span className="truncate">Sócio: {p.socio_admin}</span>
-                        </span>
-                      )}
-
-                      {rem && p.next_reminder_at && (
-                        <span
-                          data-testid={`prospect-reminder-${p.id}`}
-                          className={cn(
-                            "flex items-center gap-1 text-caption",
-                            rem === "atrasado" && "font-medium text-error",
-                            rem === "hoje" && "font-medium text-ink",
-                            rem === "futuro" && "text-muted",
+                      {(p.socio_admin || (rem && p.next_reminder_at)) && (
+                        <div className="flex flex-col items-start gap-2">
+                          {p.socio_admin && (
+                            <span
+                              data-testid={`prospect-socio-${p.id}`}
+                              className="flex w-full min-w-0 items-center gap-1.5 text-body-sm text-body"
+                            >
+                              <IdentificationCard size={16} className="shrink-0 text-muted" />
+                              <span className="truncate">Sócio: {p.socio_admin}</span>
+                            </span>
                           )}
-                        >
-                          <BellRinging size={14} />
-                          {REMINDER_TEXT[rem]} · {fmtDay(p.next_reminder_at)}
-                        </span>
+
+                          {rem && p.next_reminder_at && (
+                            <span
+                              data-testid={`prospect-reminder-${p.id}`}
+                              className={cn(
+                                "flex items-center gap-1 rounded-full px-2.5 py-1 text-caption font-medium",
+                                rem === "atrasado" &&
+                                  "bg-badge-cancelled-bg text-badge-cancelled-fg",
+                                rem === "hoje" && "bg-badge-active-bg text-badge-active-fg",
+                                rem === "futuro" && "bg-surface-soft text-muted",
+                              )}
+                            >
+                              <BellRinging size={14} />
+                              {REMINDER_TEXT[rem]} · {fmtDay(p.next_reminder_at)}
+                            </span>
+                          )}
+                        </div>
                       )}
 
-                      <div className="mt-1 flex items-center justify-between gap-2 text-caption text-muted">
-                        <span className="flex min-w-0 items-center gap-1">
-                          <UserCircle size={14} className="shrink-0" />
-                          <span className="truncate">
-                            {p.responsible_name ?? "Sem responsável"}
+                      <div className="flex flex-col gap-1.5 border-t border-hairline pt-3 text-caption text-muted">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <UserCircle size={16} className="shrink-0" />
+                            <span className={cn("truncate", p.responsible_name && "text-ink")}>
+                              {p.responsible_name ?? "Sem responsável"}
+                            </span>
                           </span>
-                        </span>
-                        {p.note_count > 0 && (
-                          <span className="flex shrink-0 items-center gap-1">
-                            <ChatText size={14} />
-                            {p.note_count}
-                          </span>
-                        )}
+                          {p.note_count > 0 && (
+                            <span
+                              className="flex shrink-0 items-center gap-1"
+                              title={`${p.note_count} apontamentos`}
+                            >
+                              <ChatText size={16} />
+                              {p.note_count}
+                            </span>
+                          )}
+                        </div>
+                        <span>{stageAge(daysInStage(p.status_changed_at, now))}</span>
                       </div>
-                      <span className="text-caption text-muted">
-                        {stageAge(daysInStage(p.status_changed_at, now))}
-                      </span>
                     </div>
                   );
                 })

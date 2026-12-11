@@ -14,7 +14,7 @@
 -- Roda em transação com rollback.
 
 begin;
-select plan(27);
+select plan(28);
 
 do $$
 declare
@@ -185,6 +185,10 @@ select is(
        ->'prospect'->'company') k),
   array['id','name','slug'],
   'empresa convertida vem só com id, nome e slug (sem segredo de webhook nem comissão)');
+
+-- ── 9. A etapa `ganho` aparece como "Fechado", igual à tela ──────────────
+select is(public.prospect_status_label('ganho'), 'Fechado',
+  'rótulo da etapa ganho é Fechado (o mesmo da coluna do kanban)');
 
 select * from finish();
 rollback;

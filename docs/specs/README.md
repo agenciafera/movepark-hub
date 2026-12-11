@@ -511,6 +511,7 @@ Baseada em análise dos projetos legados `movepark-backoffice-v4` e `movepark-ne
 | `20261211700000_platform_member_scope_search_path.sql` | Fixa o `search_path` do gatilho `assert_platform_member_scope` (advisor `function_search_path_mutable`, 11/12/2026) |
 | `20261211710000_taxa_do_saque_e_a_do_gateway.sql` | **Taxa do saque é a que o gateway cobrou (11/12/2026):** `payout_withdrawal.fee_cents` nascia da taxa configurada (R$ 3,67) e a conciliação nunca corrigia; a Pagar.me não cobrou taxa nos saques da BePark de 10/12 e 11/12. A Edge grava o `fee` da resposta do gateway (`withdrawalPatch`) e a migration corrige as duas linhas pela resposta guardada em `raw`. BePark: +R$ 3,67 no razão e −R$ 3,67 no crédito de taxa a devolver. Ver [conta-do-parceiro.md](./conta-do-parceiro.md) |
 | `20261211720000_prospect_lista_com_socio.sql` | **Sócio no card da prospecção (11/12/2026):** `manager_business_prospects` passa a devolver `socio_admin` (recriada, mesmas permissões, nada para `anon`). Mesma entrega: Edge `invite-prospect-seller`, que convida o vendedor por e-mail. Ver [prospeccao-b2b.md](./prospeccao-b2b.md) |
+| `20261211730000_prospect_etapa_fechado.sql` | **Etapa "Fechado" (11/12/2026):** `prospect_status_label('ganho')` passa a devolver "Fechado", o mesmo rótulo da tela (o enum segue `ganho`). É o texto do apontamento automático de troca de etapa. Ver [prospeccao-b2b.md](./prospeccao-b2b.md) |
 
 ## Pendências
 

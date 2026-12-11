@@ -42,9 +42,13 @@ import { ProspectDrawer } from "./ProspectDrawer";
 import { ProspectCreateSheet } from "./ProspectCreateSheet";
 import { ProspectKanban } from "./ProspectKanban";
 import { ProspectSellersDialog } from "./ProspectSellersDialog";
+import { AirportFilter, AirportTag } from "./ProspectAirport";
 import {
   EMPTY_BOARD_FILTERS,
-  airportsOf,
+  airportCounts,
+  airportStorageKey,
+  parseStoredAirports,
+  toggleAirport,
   dueCount,
   filterProspects,
   hasActiveFilters,
@@ -114,9 +118,36 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
 
   const clock = now ?? new Date();
   const all = data ?? [];
-  const visible = filterProspects(all, filters, { userId: session?.userId ?? null, now: clock });
+  const airports = airportCounts(all);
+  // Aeroporto guardado que não tem mais lead nenhum não pode esconder a tela inteira.
+  const present = new Set(airports.map((a) => a.code));
+  const activeAirports = all.length > 0 ? filters.aeroportos.filter((c) => present.has(c)) : [];
+  const effective = { ...filters, aeroportos: activeAirports };
+  const visible = filterProspects(all, effective, { userId: session?.userId ?? null, now: clock });
   const due = dueCount(all, clock);
-  const airports = airportsOf(all);
+
+  // Os aeroportos que a pessoa trabalha voltam como ela deixou (guardados por usuário).
+  const storageKey = airportStorageKey(session?.userId ?? null);
+  const [loadedKey, setLoadedKey] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    let saved: string[] = [];
+    try {
+      saved = parseStoredAirports(window.localStorage.getItem(storageKey));
+    } catch {
+      /* navegador sem storage: segue sem lembrar */
+    }
+    setFilters((f) => ({ ...f, aeroportos: saved }));
+    setLoadedKey(storageKey);
+  }, [storageKey]);
+  React.useEffect(() => {
+    if (typeof window === "undefined" || loadedKey !== storageKey) return;
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(filters.aeroportos));
+    } catch {
+      /* idem */
+    }
+  }, [filters.aeroportos, storageKey, loadedKey]);
 
   function patch(p: Partial<BoardFilters>) {
     setFilters((f) => ({ ...f, ...p }));
@@ -138,7 +169,7 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
     );
   }
 
-  const filtering = hasActiveFilters(filters);
+  const filtering = hasActiveFilters(effective);
 
   const content = isLoading ? (
     <Skeleton className="h-64 w-full" />
@@ -187,7 +218,9 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
                     <span className="font-mono text-caption text-muted">{p.cnpj}</span>
                   </div>
                 </TableCell>
-                <TableCell>{p.aeroporto}</TableCell>
+                <TableCell>
+                  <AirportTag code={p.aeroporto} />
+                </TableCell>
                 <TableCell>
                   <Badge tone={prospectStatusTone[p.status]}>{prospectStatusLabel[p.status]}</Badge>
                 </TableCell>
@@ -279,24 +312,6 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
                     ))}
                 </SelectContent>
               </Select>
-              {airports.length > 1 && (
-                <Select
-                  value={filters.aeroporto ?? TODOS}
-                  onValueChange={(v) => patch({ aeroporto: v === TODOS ? null : v })}
-                >
-                  <SelectTrigger className="w-full tablet:w-44" aria-label="Filtrar por aeroporto">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={TODOS}>Todos os aeroportos</SelectItem>
-                    {airports.map((a) => (
-                      <SelectItem key={a} value={a}>
-                        {a}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
               {view === "list" && (
                 <Select
                   value={filters.status ?? TODOS}
@@ -333,6 +348,14 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
                 </Button>
               )}
             </div>
+            <AirportFilter
+              airports={airports}
+              selected={activeAirports}
+              onToggle={(code) =>
+                setFilters((f) => ({ ...f, aeroportos: toggleAirport(activeAirports, code) }))
+              }
+              onAll={() => patch({ aeroportos: [] })}
+            />
             <p className="text-body-sm text-muted">
               {visible.length} {visible.length === 1 ? "lead" : "leads"}
               {filtering ? ` de ${all.length}` : ""}

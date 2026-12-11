@@ -69,7 +69,8 @@ export type ResponsibleFilter = "all" | "mine" | "none" | (string & {});
 
 export type BoardFilters = {
   responsible: ResponsibleFilter;
-  aeroporto: string | null;
+  /** Siglas escolhidas. Vazio = todos os aeroportos. */
+  aeroportos: string[];
   status: ProspectStatus | null;
   /** Só leads com lembrete atrasado ou de hoje. */
   onlyDue: boolean;
@@ -78,7 +79,7 @@ export type BoardFilters = {
 
 export const EMPTY_BOARD_FILTERS: BoardFilters = {
   responsible: "all",
-  aeroporto: null,
+  aeroportos: [],
   status: null,
   onlyDue: false,
   search: "",
@@ -86,7 +87,11 @@ export const EMPTY_BOARD_FILTERS: BoardFilters = {
 
 export function hasActiveFilters(f: BoardFilters): boolean {
   return (
-    f.responsible !== "all" || !!f.aeroporto || !!f.status || f.onlyDue || f.search.trim() !== ""
+    f.responsible !== "all" ||
+    f.aeroportos.length > 0 ||
+    !!f.status ||
+    f.onlyDue ||
+    f.search.trim() !== ""
   );
 }
 
@@ -111,7 +116,7 @@ export function filterProspects(
       p.responsible_id !== f.responsible
     )
       return false;
-    if (f.aeroporto && p.aeroporto !== f.aeroporto) return false;
+    if (f.aeroportos.length > 0 && !f.aeroportos.includes(airportKey(p.aeroporto))) return false;
     if (f.status && p.status !== f.status) return false;
     if (f.onlyDue) {
       const st = reminderState(p.next_reminder_at, ctx.now);
@@ -126,9 +131,46 @@ export function filterProspects(
   });
 }
 
-/** Aeroportos presentes na lista, em ordem, para o filtro. */
-export function airportsOf(prospects: ProspectListItem[]): string[] {
-  return [...new Set(prospects.map((p) => p.aeroporto))].sort();
+/** Sigla normalizada: a importação grava maiúscula, mas o cadastro à mão pode não gravar. */
+export function airportKey(code: string): string {
+  return code.trim().toUpperCase();
+}
+
+/** Aeroportos presentes na lista com a quantidade de leads: o mais cheio primeiro. */
+export function airportCounts(prospects: ProspectListItem[]): { code: string; count: number }[] {
+  const m = new Map<string, number>();
+  for (const p of prospects)
+    m.set(airportKey(p.aeroporto), (m.get(airportKey(p.aeroporto)) ?? 0) + 1);
+  return [...m.entries()]
+    .map(([code, count]) => ({ code, count }))
+    .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
+}
+
+/** Liga ou desliga um aeroporto no filtro. */
+export function toggleAirport(selected: string[], code: string): string[] {
+  const k = airportKey(code);
+  return selected.includes(k) ? selected.filter((c) => c !== k) : [...selected, k];
+}
+
+/**
+ * Os aeroportos que cada pessoa trabalha ficam guardados no navegador, por usuário: quem abre a
+ * tela todo dia para GRU e VCP não precisa marcar de novo. Guardado só o que é sigla válida.
+ */
+export function airportStorageKey(userId: string | null): string {
+  return `prospect-airports:${userId ?? "anon"}`;
+}
+
+export function parseStoredAirports(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (!Array.isArray(v)) return [];
+    return [...new Set(v.filter((x): x is string => typeof x === "string").map(airportKey))].filter(
+      (c) => /^[A-Z0-9-]{2,20}$/.test(c),
+    );
+  } catch {
+    return [];
+  }
 }
 
 /** Quantos leads têm lembrete atrasado ou de hoje. */

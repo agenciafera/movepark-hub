@@ -18,7 +18,7 @@ export const prospectStatusLabel: Record<ProspectStatus, string> = {
   reuniao: "Reunião ou visita",
   proposta_enviada: "Proposta enviada",
   em_negociacao: "Em negociação",
-  ganho: "Ganho",
+  ganho: "Fechado",
   perdido: "Perdido",
 };
 

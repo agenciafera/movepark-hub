@@ -84,7 +84,9 @@ Enum `prospect_status`, na ordem das colunas do kanban (migration `2026121168000
 - **`reuniao`**: reunião ou visita marcada ou feita
 - **`proposta_enviada`**: proposta na mão do estacionamento
 - **`em_negociacao`**: negociando condições
-- **`ganho`**: fechou (a conversão em `company` continua manual)
+- **`ganho`**: fechou (a conversão em `company` continua manual). Na tela e no apontamento
+  automático o rótulo é **"Fechado"** desde 11/12/2026 (migration `20261211730000`); o valor do
+  enum segue `ganho`
 - **`perdido`**: recusou ou não deu sequência
 
 **O movimento é livre**: qualquer etapa vai para qualquer etapa, inclusive para trás, porque quem
@@ -120,9 +122,24 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   sócio-administrador (`socio_admin`, quando a pesquisa achou; é com ele que o vendedor fala),
   responsável, próximo lembrete (atrasado em vermelho, hoje em destaque), quantidade de
   apontamentos e há quantos dias está na etapa. Dentro da coluna, lembrete vencido vem primeiro.
+- **Colunas de desfecho** (11/12/2026): **Fechado** tem ícone, título e contagem em verde e uma
+  borda verde no topo da coluna; **Perdido**, o mesmo em vermelho. Os tons são os dos badges de
+  status do design system (`success`/`error`), e só o cabeçalho muda: o card é igual nas sete
+  colunas. Coluna e card ficaram mais largos e espaçados (coluna `w-80`, card com nome em até
+  duas linhas, rodapé separado por linha com responsável, apontamentos e tempo na etapa).
 - **Filtros**: busca por nome, sócio ou CNPJ, responsável (todos, meus, sem responsável ou uma pessoa),
-  aeroporto, etapa (só na lista) e **Lembretes pendentes**, que mostra só os leads com lembrete
-  atrasado ou de hoje e traz a contagem no botão.
+  etapa (só na lista) e **Lembretes pendentes**, que mostra só os leads com lembrete atrasado ou
+  de hoje e traz a contagem no botão.
+- **Aeroportos** (11/12/2026): um botão por aeroporto, com a quantidade de leads, e vários podem
+  ficar ligados ao mesmo tempo (nenhum ligado é "Todos"). A escolha fica guardada no navegador por
+  usuário (`prospect-airports:<user_id>`), porque cada vendedor trabalha as mesmas praças todo
+  dia; sigla guardada que não tem mais lead é ignorada, para não esconder a tela.
+- **Cor por aeroporto** (`prospectAirportColors.ts`): cada sigla tem cor fixa, no botão do filtro,
+  na etiqueta do card e da lista e numa faixa lateral do card. A cor é da sigla, nunca da posição:
+  os 12 aeroportos de maior volume têm cor escrita à mão, distintas entre si, e o resto cai numa
+  cor calculada da sigla. Assim a chegada de um aeroporto novo não troca a cor dos outros. O
+  design system não tem paleta categórica, então ela mora no módulo, com teste de contraste AA do
+  texto sobre o fundo.
 - Lista: empresa e CNPJ, aeroporto, etapa, responsável, próximo lembrete, contato, criação.
 - Botão **Novo lead** abre o mesmo formulário da edição, vazio, para cadastrar lead que chegou fora da planilha.
 - Botão **Vendedores** (só admin): convida pelo e-mail, reenvia o convite e tira o acesso. Tirar o
@@ -239,7 +256,7 @@ Um lead pode estar ligado a um lote mapeado na vitrine via `prospect_location_id
 
 Quando o lead vira parceiro, o `converted_company_id` é preenchido com a `company` criada, e o `converted_at` é carimbado.
 
-**A conversão não é automática:** o time comercial move o lead para "Ganho" e preenche o campo quando a empresa entrar no onboarding. A criação da `company` continua sendo feita pela rota `/seja-parceiro` ou pelo Manager.
+**A conversão não é automática:** o time comercial move o lead para "Fechado" e preenche o campo quando a empresa entrar no onboarding. A criação da `company` continua sendo feita pela rota `/seja-parceiro` ou pelo Manager.
 
 ## Próximos passos
 
@@ -256,5 +273,6 @@ Quando o lead vira parceiro, o `converted_company_id` é preenchido com a `compa
 - **Kanban, vendedor, responsável e lembretes**: `20261211680000_prospeccao_kanban_vendedor.sql`
 - **Detalhe sem coluna restrita**: `20261211690000_prospect_detalhe_sem_colunas_restritas.sql`
 - **Sócio na lista (card)**: `20261211720000_prospect_lista_com_socio.sql`
+- **Rótulo "Fechado"**: `20261211730000_prospect_etapa_fechado.sql`
 - **No Movepark HUB desde 10/12/2026**: as duas migrations aplicadas e os 13 leads do GRU importados pela RPC, chamada como `hub_admin` (`created_by` = `developer@fera.ag`). A segunda rodada deu 0 criados e 13 atualizados, então a contagem segue 13. Os leads entraram sem `destination_id`: a importação não liga `aeroporto` ao destino.
 - **Teste**: `supabase/tests/business_prospects.test.sql`

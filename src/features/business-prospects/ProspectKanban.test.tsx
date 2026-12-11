@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ProspectListItem } from "./api";
 import { ProspectKanban } from "./ProspectKanban";
+import { airportColor } from "./prospectAirportColors";
 
 const NOW = new Date(2026, 11, 11, 14, 0);
 
@@ -72,6 +73,29 @@ describe("ProspectKanban", () => {
     expect(within(screen.getByTestId("prospect-card-b")).getByText("Sem responsável")).toBeTruthy();
   });
 
+  it("Fechado fica marcado em verde e Perdido em vermelho; as outras colunas não", () => {
+    render(
+      <ProspectKanban prospects={LEADS} now={NOW} onSelect={() => {}} onMove={() => {}} canMove />,
+    );
+    const won = screen.getByTestId("prospect-col-ganho");
+    const lost = screen.getByTestId("prospect-col-perdido");
+    expect(won.dataset.outcome).toBe("won");
+    expect(within(won).getByText("Fechado")).toBeTruthy();
+    expect(won.className).toContain("border-t-success");
+    expect(lost.dataset.outcome).toBe("lost");
+    expect(lost.className).toContain("border-t-error");
+    expect(screen.getByTestId("prospect-col-novo").dataset.outcome).toBeUndefined();
+  });
+
+  it("o card tem a faixa lateral na cor do aeroporto", () => {
+    render(
+      <ProspectKanban prospects={LEADS} now={NOW} onSelect={() => {}} onMove={() => {}} canMove />,
+    );
+    const probe = document.createElement("div");
+    probe.style.color = airportColor("GRU").dot;
+    expect(screen.getByTestId("prospect-card-a").style.borderLeftColor).toBe(probe.style.color);
+  });
+
   it("o card mostra o sócio quando há, e nada quando falta", () => {
     render(
       <ProspectKanban prospects={LEADS} now={NOW} onSelect={() => {}} onMove={() => {}} canMove />,
@@ -80,7 +104,7 @@ describe("ProspectKanban", () => {
     expect(screen.queryByTestId("prospect-socio-a")).toBeNull();
   });
 
-  it("arrastar para qualquer outra etapa move, inclusive direto para Ganho", () => {
+  it("arrastar para qualquer outra etapa move, inclusive direto para Fechado", () => {
     const onMove = vi.fn();
     render(
       <ProspectKanban prospects={LEADS} onSelect={() => {}} onMove={onMove} canMove now={NOW} />,

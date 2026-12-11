@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { ProspectListItem } from "./api";
 import {
   EMPTY_BOARD_FILTERS,
-  airportsOf,
+  airportCounts,
+  airportStorageKey,
+  parseStoredAirports,
+  toggleAirport,
   canMoveTo,
   daysInStage,
   dueCount,
@@ -83,7 +86,7 @@ describe("groupByStage", () => {
 });
 
 describe("canMoveTo", () => {
-  it("movimento livre entre etapas diferentes, inclusive para trás e direto para Ganho", () => {
+  it("movimento livre entre etapas diferentes, inclusive para trás e direto para Fechado", () => {
     expect(canMoveTo("novo", "ganho")).toBe(true);
     expect(canMoveTo("proposta_enviada", "primeiro_contato")).toBe(true);
     expect(canMoveTo("perdido", "em_negociacao")).toBe(true);
@@ -116,8 +119,13 @@ describe("filterProspects", () => {
     expect(ids({ responsible: "u2" })).toEqual(["outro"]);
   });
   it("aeroporto e lembrete de hoje", () => {
-    expect(ids({ aeroporto: "GRU" })).toEqual(["meu", "livre"]);
+    expect(ids({ aeroportos: ["GRU"] })).toEqual(["meu", "livre"]);
     expect(ids({ onlyDue: true })).toEqual(["livre"]);
+  });
+  it("vários aeroportos somam; nenhum é todos", () => {
+    expect(ids({ aeroportos: ["GRU", "CGH"] })).toEqual(["meu", "outro", "livre"]);
+    expect(ids({ aeroportos: ["CGH"] })).toEqual(["outro"]);
+    expect(ids({ aeroportos: [] })).toEqual(["meu", "outro", "livre"]);
   });
   it("busca ignora acento e acha por CNPJ", () => {
     expect(ids({ search: "estacao" })).toEqual(["meu"]);
@@ -129,6 +137,7 @@ describe("filterProspects", () => {
   it("hasActiveFilters percebe qualquer filtro", () => {
     expect(hasActiveFilters(EMPTY_BOARD_FILTERS)).toBe(false);
     expect(hasActiveFilters({ ...EMPTY_BOARD_FILTERS, onlyDue: true })).toBe(true);
+    expect(hasActiveFilters({ ...EMPTY_BOARD_FILTERS, aeroportos: ["GRU"] })).toBe(true);
     expect(hasActiveFilters({ ...EMPTY_BOARD_FILTERS, search: "  " })).toBe(false);
   });
 });
@@ -138,14 +147,31 @@ describe("auxiliares", () => {
     expect(daysInStage(new Date(2026, 11, 1, 14, 0).toISOString(), NOW)).toBe(10);
     expect(daysInStage(new Date(2026, 11, 12).toISOString(), NOW)).toBe(0);
   });
-  it("airportsOf e dueCount", () => {
+  it("airportCounts junta caixa diferente e põe o mais cheio primeiro; dueCount", () => {
     const l = [
       lead({ aeroporto: "GRU" }),
       lead({ aeroporto: "CGH", next_reminder_at: new Date(2026, 11, 3).toISOString() }),
-      lead({ aeroporto: "GRU" }),
+      lead({ aeroporto: "gru " }),
+      lead({ aeroporto: "BSB" }),
     ];
-    expect(airportsOf(l)).toEqual(["CGH", "GRU"]);
+    expect(airportCounts(l)).toEqual([
+      { code: "GRU", count: 2 },
+      { code: "BSB", count: 1 },
+      { code: "CGH", count: 1 },
+    ]);
     expect(dueCount(l, NOW)).toBe(1);
+  });
+  it("toggleAirport liga e desliga pela sigla", () => {
+    expect(toggleAirport([], "gru")).toEqual(["GRU"]);
+    expect(toggleAirport(["GRU", "VCP"], "GRU")).toEqual(["VCP"]);
+  });
+  it("aeroportos guardados: por usuário, e lixo vira lista vazia", () => {
+    expect(airportStorageKey("u1")).toBe("prospect-airports:u1");
+    expect(parseStoredAirports('["gru","VCP","GRU"]')).toEqual(["GRU", "VCP"]);
+    expect(parseStoredAirports("nao-e-json")).toEqual([]);
+    expect(parseStoredAirports('{"a":1}')).toEqual([]);
+    expect(parseStoredAirports('["<script>", 3]')).toEqual([]);
+    expect(parseStoredAirports(null)).toEqual([]);
   });
   it("personLabel cai para o começo do e-mail", () => {
     expect(personLabel("Ana Lima", "ana@x.com")).toBe("Ana Lima");
