@@ -1,5 +1,5 @@
 import * as React from "react";
-import { BellRinging, ChatText, UserCircle } from "@phosphor-icons/react";
+import { BellRinging, ChatText, IdentificationCard, UserCircle } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import type { ProspectStatus } from "@/types/domain";
 import type { ProspectListItem } from "./api";
@@ -121,6 +121,16 @@ export function ProspectKanban({ prospects, onSelect, onMove, canMove, now = new
                           {p.aeroporto}
                         </span>
                       </div>
+
+                      {p.socio_admin && (
+                        <span
+                          data-testid={`prospect-socio-${p.id}`}
+                          className="flex min-w-0 items-center gap-1 text-caption text-ink"
+                        >
+                          <IdentificationCard size={14} className="shrink-0 text-muted" />
+                          <span className="truncate">Sócio: {p.socio_admin}</span>
+                        </span>
+                      )}
 
                       {rem && p.next_reminder_at && (
                         <span

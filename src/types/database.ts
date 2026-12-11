@@ -11423,6 +11423,7 @@ export type Database = {
           razao_social: string
           responsible_id: string
           responsible_name: string
+          socio_admin: string
           status: Database["public"]["Enums"]["prospect_status"]
           status_changed_at: string
           updated_at: string

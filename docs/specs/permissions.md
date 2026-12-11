@@ -129,7 +129,8 @@ concessão, um trigger recusa escopo que não seja `is_platform_scope`, e o gate
 `has_platform_scope(scope)` (hub_admin sempre passa). A pessoa continua com papel `customer` em
 `profiles`: não ganha nada de empresa nem do Manager. No front, `useAuth().hasPlatformScope` e a
 guarda `RequirePlatformScope`. Hoje só `prospects:read`/`prospects:write` são concedidos assim,
-pela RPC `manager_prospect_seller_grant` ([prospeccao-b2b.md](./prospeccao-b2b.md)).
+pelo convite por e-mail da Edge `invite-prospect-seller`, que chama a RPC
+`manager_prospect_seller_grant` ([prospeccao-b2b.md](./prospeccao-b2b.md)).
 
 ### Chave de plataforma (`api_key.company_id is null`)
 

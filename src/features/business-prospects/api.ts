@@ -41,6 +41,8 @@ export interface ProspectListItem {
   open_reminder_count: number;
   /** Lembrete aberto mais próximo (pode estar no passado, aí está atrasado). */
   next_reminder_at: string | null;
+  /** Sócio-administrador (QSA público), mostrado no card: é com ele que o vendedor fala. */
+  socio_admin: string | null;
 }
 
 export interface ProspectPerson {
@@ -327,17 +329,51 @@ export function useDeleteProspectReminder() {
   });
 }
 
-/** Dá acesso de vendedor a uma conta que já existe (só admin). */
-export function useGrantProspectSeller() {
+const INVITE_SELLER_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/invite-prospect-seller`;
+
+export type SellerInviteResult = {
+  /** A conta nasceu no convite (o e-mail ainda não tinha conta). */
+  newAccount: boolean;
+  sent: boolean;
+  /** Preenchido quando o acesso foi dado mas o e-mail não saiu. */
+  warning: string | null;
+};
+
+/**
+ * Convida um vendedor (só admin): a Edge `invite-prospect-seller` cria a conta se faltar, dá os
+ * escopos prospects:read/write e manda o e-mail com o link de entrada. Serve também para reenviar
+ * o convite a quem já é vendedor. `fetch` direto, e não `functions.invoke`, para a tela receber a
+ * mensagem de erro da Edge em vez do "non-2xx" genérico.
+ */
+export function useInviteProspectSeller() {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: async (email: string) => {
-      const { data, error } = await supabase.rpc("manager_prospect_seller_grant", {
-        p_email: email,
+    mutationFn: async (email: string): Promise<SellerInviteResult> => {
+      const { data: sess } = await supabase.auth.getSession();
+      const token = sess.session?.access_token;
+      if (!token) throw new Error("Sessão expirada. Entre de novo.");
+      const res = await fetch(INVITE_SELLER_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ email }),
       });
-      if (error) throw error;
-      return data as string;
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        new_account?: boolean;
+        sent?: boolean;
+        user_id?: string;
+      };
+      // 502 com user_id: o acesso foi dado, só o e-mail falhou. Não é erro de convite.
+      if (res.status === 502 && json.user_id) {
+        return { newAccount: false, sent: false, warning: json.error ?? "O e-mail não saiu." };
+      }
+      if (!res.ok) throw new Error(json.error ?? `Falha ao convidar (${res.status})`);
+      return { newAccount: json.new_account === true, sent: json.sent === true, warning: null };
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: businessProspectsKeys.team() }),
   });

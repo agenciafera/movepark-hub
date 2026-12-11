@@ -14,7 +14,7 @@
 -- Roda em transação com rollback.
 
 begin;
-select plan(26);
+select plan(27);
 
 do $$
 declare
@@ -36,9 +36,9 @@ begin
   insert into public.company(id, name, slug, wps_webhook_secret)
   values (cmp, 'Co PV', 'co-pv', 'segredo-pv');
 
-  insert into public.business_prospect(id, nome_fantasia, cnpj, aeroporto,
+  insert into public.business_prospect(id, nome_fantasia, cnpj, aeroporto, socio_admin,
                                        converted_company_id, converted_at)
-  values (lead, 'Lote PV', '00.000.000/0001-91', 'PVT', cmp, now());
+  values (lead, 'Lote PV', '00.000.000/0001-91', 'PVT', 'Sócio PV', cmp, now());
 
   perform set_config('test.ucust', ucust::text, false);
   perform set_config('test.usell', usell::text, false);
@@ -110,6 +110,11 @@ select is(public.my_platform_scopes(), array['prospects:read','prospects:write']
 select is(
   (select count(*)::int from public.manager_business_prospects() where nome_fantasia = 'Lote PV'),
   1, 'vendedor lista os leads');
+-- A lista traz o sócio para o card (antes dos saves abaixo, que mandam payload parcial).
+select is(
+  (select socio_admin from public.manager_business_prospects() where nome_fantasia = 'Lote PV'),
+  'Sócio PV',
+  'a lista do vendedor traz o sócio-administrador do lead');
 select throws_ok(
   $$ select public.manager_business_prospect_import_csv('[]'::jsonb) is not null $$,
   'PERM1', null, 'vendedor não importa CSV');

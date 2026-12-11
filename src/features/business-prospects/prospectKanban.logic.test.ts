@@ -37,6 +37,7 @@ function lead(over: Partial<ProspectListItem>): ProspectListItem {
     note_count: 0,
     open_reminder_count: 0,
     next_reminder_at: null,
+    socio_admin: null,
     ...over,
   };
 }
@@ -95,7 +96,7 @@ describe("canMoveTo", () => {
 describe("filterProspects", () => {
   const list = [
     lead({ id: "meu", responsible_id: "u1", aeroporto: "GRU", nome_fantasia: "Estação Park" }),
-    lead({ id: "outro", responsible_id: "u2", aeroporto: "CGH" }),
+    lead({ id: "outro", responsible_id: "u2", aeroporto: "CGH", socio_admin: "João Ribeiro" }),
     lead({
       id: "livre",
       aeroporto: "GRU",
@@ -121,6 +122,9 @@ describe("filterProspects", () => {
   it("busca ignora acento e acha por CNPJ", () => {
     expect(ids({ search: "estacao" })).toEqual(["meu"]);
     expect(ids({ search: "11222333" })).toEqual(["meu", "outro", "livre"]);
+  });
+  it("busca acha pelo nome do sócio", () => {
+    expect(ids({ search: "joao rib" })).toEqual(["outro"]);
   });
   it("hasActiveFilters percebe qualquer filtro", () => {
     expect(hasActiveFilters(EMPTY_BOARD_FILTERS)).toBe(false);

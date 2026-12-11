@@ -549,6 +549,27 @@ export function tplTeamInvite(
   };
 }
 
+/**
+ * Convite de vendedor da prospecção B2B (11/12/2026). Quem manda é um hub_admin pela tela
+ * Vendedores; o link entra logado e o login leva direto a /manager/vendas. Ver
+ * docs/specs/prospeccao-b2b.md.
+ */
+export function tplProspectSellerInvite(
+  inviterName: string | null,
+  actionLink: string,
+): { subject: string; html: string } {
+  const quem = inviterName?.trim() ? escapeHtml(firstName(inviterName)) : "A equipe da Movepark";
+  return {
+    subject: "Seu acesso à prospecção da Movepark",
+    html: shell("Acesso à prospecção", `
+      <p>Olá!</p>
+      <p>${quem} liberou seu acesso à prospecção de estacionamentos da Movepark. Lá você vê os leads num quadro por etapa, registra cada conversa e marca lembretes para não perder o retorno.</p>
+      <p>${button(actionLink, "Entrar na prospecção")}</p>
+      <p style="color:${BRAND.muted};font-size:13px">O link vale uma vez só. Nas próximas vezes, entre em ${escapeHtml(siteUrl())}/login com este e-mail: um código chega aqui para você.</p>
+      <p style="color:${BRAND.muted};font-size:13px">Se o botão não funcionar, copie e cole este endereço no navegador:<br>${actionLink}</p>`),
+  };
+}
+
 export function tplAccessLink(actionLink: string): { subject: string; html: string } {
   return {
     subject: "Seu link de acesso à Movepark",

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { toast } from "sonner";
-import { Trash } from "@phosphor-icons/react";
+import { EnvelopeSimple, Trash } from "@phosphor-icons/react";
 import {
   Dialog,
   DialogContent,
@@ -11,9 +11,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useGrantProspectSeller, useProspectTeam, useRevokeProspectSeller } from "./api";
+import { useInviteProspectSeller, useProspectTeam, useRevokeProspectSeller } from "./api";
 import { personLabel } from "./prospectKanban.logic";
-import { SALES_PATH, loginAddress, sellerGrantErrorMessage } from "./sellers.logic";
+import { SALES_PATH, sellerInviteErrorMessage, sellerInviteSuccessMessage } from "./sellers.logic";
 
 type Props = {
   open: boolean;
@@ -21,29 +21,36 @@ type Props = {
 };
 
 /**
- * Quem tem acesso de vendedor. O vendedor entra pelo login normal e só vê a prospecção, em
- * `/manager/vendas`; nada de reservas, financeiro ou repasses. Só o admin abre esta janela.
+ * Quem tem acesso de vendedor. O convite chega por e-mail com o link de entrada (a conta nasce no
+ * convite se faltar); depois o vendedor entra pelo login normal e só vê a prospecção, em
+ * `/manager/vendas`: nada de reservas, financeiro ou repasses. Só o admin abre esta janela.
  */
 export function ProspectSellersDialog({ open, onOpenChange }: Props) {
   const { data: team, isLoading } = useProspectTeam();
-  const grant = useGrantProspectSeller();
+  const invite = useInviteProspectSeller();
   const revoke = useRevokeProspectSeller();
   const [email, setEmail] = React.useState("");
   const emailId = React.useId();
 
   const sellers = (team ?? []).filter((m) => m.is_seller);
 
-  async function handleGrant(e: React.FormEvent) {
+  async function sendInvite(value: string): Promise<boolean> {
+    try {
+      const r = await invite.mutateAsync(value);
+      if (r.warning) toast.warning(r.warning);
+      else toast.success(sellerInviteSuccessMessage(value, r.newAccount));
+      return true;
+    } catch (err) {
+      toast.error(sellerInviteErrorMessage(err));
+      return false;
+    }
+  }
+
+  async function handleInvite(e: React.FormEvent) {
     e.preventDefault();
     const value = email.trim();
     if (!value) return;
-    try {
-      await grant.mutateAsync(value);
-      setEmail("");
-      toast.success("Acesso de vendedor liberado");
-    } catch (err) {
-      toast.error(sellerGrantErrorMessage(err));
-    }
+    if (await sendInvite(value)) setEmail("");
   }
 
   async function handleRevoke(userId: string, name: string) {
@@ -66,9 +73,9 @@ export function ProspectSellersDialog({ open, onOpenChange }: Props) {
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleGrant} className="flex flex-col gap-2">
+        <form onSubmit={handleInvite} className="flex flex-col gap-2">
           <label htmlFor={emailId} className="text-caption text-muted-steel">
-            E-mail da conta do vendedor
+            E-mail do vendedor
           </label>
           <div className="flex gap-2">
             <Input
@@ -79,12 +86,13 @@ export function ProspectSellersDialog({ open, onOpenChange }: Props) {
               placeholder="nome@empresa.com"
               autoComplete="off"
             />
-            <Button type="submit" disabled={!email.trim() || grant.isPending}>
-              Dar acesso
+            <Button type="submit" disabled={!email.trim() || invite.isPending}>
+              {invite.isPending ? "Enviando..." : "Convidar"}
             </Button>
           </div>
           <p className="text-caption text-muted">
-            A conta precisa existir: peça para a pessoa entrar uma vez em {loginAddress()} antes.
+            A pessoa recebe um e-mail com o link para entrar. Se ainda não tem conta na Movepark, a
+            conta é criada no convite.
           </p>
         </form>
 
@@ -104,16 +112,30 @@ export function ProspectSellersDialog({ open, onOpenChange }: Props) {
                       <span className="truncate text-body-sm text-ink">{name}</span>
                       <span className="truncate text-caption text-muted">{m.email}</span>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="gap-1.5 text-muted"
-                      onClick={() => handleRevoke(m.user_id, name)}
-                      disabled={revoke.isPending}
-                    >
-                      <Trash className="h-4 w-4" />
-                      Tirar acesso
-                    </Button>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {m.email && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="gap-1.5 text-muted"
+                          onClick={() => sendInvite(m.email)}
+                          disabled={invite.isPending}
+                        >
+                          <EnvelopeSimple className="h-4 w-4" />
+                          Reenviar convite
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="gap-1.5 text-muted"
+                        onClick={() => handleRevoke(m.user_id, name)}
+                        disabled={revoke.isPending}
+                      >
+                        <Trash className="h-4 w-4" />
+                        Tirar acesso
+                      </Button>
+                    </div>
                   </li>
                 );
               })}

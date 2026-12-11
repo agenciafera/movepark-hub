@@ -27,6 +27,7 @@ function lead(over: Partial<ProspectListItem>): ProspectListItem {
     note_count: 0,
     open_reminder_count: 0,
     next_reminder_at: null,
+    socio_admin: null,
     ...over,
   };
 }
@@ -38,7 +39,13 @@ const LEADS = [
     responsible_name: "Ana",
     next_reminder_at: new Date(2026, 11, 10, 9, 0).toISOString(),
   }),
-  lead({ id: "b", nome_fantasia: "Park B", status: "proposta_enviada", note_count: 3 }),
+  lead({
+    id: "b",
+    nome_fantasia: "Park B",
+    status: "proposta_enviada",
+    note_count: 3,
+    socio_admin: "Maria Souza",
+  }),
 ];
 
 describe("ProspectKanban", () => {
@@ -63,6 +70,14 @@ describe("ProspectKanban", () => {
     expect(screen.getByTestId("prospect-reminder-a").textContent).toContain("Lembrete atrasado");
     expect(within(card).getByText("Há 3 dias nesta etapa")).toBeTruthy();
     expect(within(screen.getByTestId("prospect-card-b")).getByText("Sem responsável")).toBeTruthy();
+  });
+
+  it("o card mostra o sócio quando há, e nada quando falta", () => {
+    render(
+      <ProspectKanban prospects={LEADS} now={NOW} onSelect={() => {}} onMove={() => {}} canMove />,
+    );
+    expect(screen.getByTestId("prospect-socio-b").textContent).toBe("Sócio: Maria Souza");
+    expect(screen.queryByTestId("prospect-socio-a")).toBeNull();
   });
 
   it("arrastar para qualquer outra etapa move, inclusive direto para Ganho", () => {

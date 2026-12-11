@@ -117,15 +117,35 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
 **Aba "Prospecção"** (`ProspectWorkspace`, o mesmo componente da tela do vendedor):
 - **Kanban** (padrão) ou **lista**, no mesmo alternador da aba Solicitações. No kanban, arrastar o
   card muda a etapa na hora (otimista, volta se o banco recusar). O card mostra nome, aeroporto,
+  sócio-administrador (`socio_admin`, quando a pesquisa achou; é com ele que o vendedor fala),
   responsável, próximo lembrete (atrasado em vermelho, hoje em destaque), quantidade de
   apontamentos e há quantos dias está na etapa. Dentro da coluna, lembrete vencido vem primeiro.
-- **Filtros**: busca por nome ou CNPJ, responsável (todos, meus, sem responsável ou uma pessoa),
+- **Filtros**: busca por nome, sócio ou CNPJ, responsável (todos, meus, sem responsável ou uma pessoa),
   aeroporto, etapa (só na lista) e **Lembretes pendentes**, que mostra só os leads com lembrete
   atrasado ou de hoje e traz a contagem no botão.
 - Lista: empresa e CNPJ, aeroporto, etapa, responsável, próximo lembrete, contato, criação.
 - Botão **Novo lead** abre o mesmo formulário da edição, vazio, para cadastrar lead que chegou fora da planilha.
-- Botão **Vendedores** (só admin): dá acesso de vendedor pelo e-mail de uma conta que já existe e
-  tira o acesso. Tirar o acesso deixa os leads daquela pessoa sem responsável.
+- Botão **Vendedores** (só admin): convida pelo e-mail, reenvia o convite e tira o acesso. Tirar o
+  acesso deixa os leads daquela pessoa sem responsável. O convite passa pela Edge
+  `invite-prospect-seller` (ver abaixo).
+
+### Convite de vendedor (Edge `invite-prospect-seller`, 11/12/2026)
+
+O vendedor recebe o acesso **por e-mail**, e a pessoa não precisa ter conta antes:
+
+1. Só hub_admin chama (`is_hub_admin()` com o JWT de quem convida; 403 para o resto).
+2. `generateLink` do tipo `invite` cria a conta; se o e-mail já tem conta, o Supabase recusa e a
+   Edge gera `magiclink`. Os dois entram logado e levam a `/login`, que manda quem tem
+   `prospects:read` para `/manager/vendas`. A conta nova nasce com papel `customer`.
+3. Os escopos são concedidos pela RPC `manager_prospect_seller_grant`, chamada **com o JWT de
+   quem convida**, para o gate e o `granted_by` ficarem no banco num lugar só.
+4. O e-mail sai pelo `sendEmail` com o template `tplProspectSellerInvite` (`_shared/email.ts`,
+   ADR-007). Vendedor é equipe interna, não parceiro, então não passa pela guarda de silêncio.
+   Se o envio falhar, a resposta é 502 com `user_id`: o acesso ficou dado e a tela avisa que o
+   e-mail não saiu, para reenviar.
+
+O mesmo caminho serve para **reenviar** o convite a quem já é vendedor: a conta existe, o link vira
+`magiclink` e a concessão é idempotente.
 
 ### Tela do vendedor (`/manager/vendas`)
 
@@ -184,7 +204,8 @@ de toda empresa parceira; ninguém de empresa chegava a ler lead, porque RPC e R
 `member_has_scope` abriria a base.
 
 **Quem tem:** hub_admin sempre (implícito), e o vendedor por `platform_member_scope`, concedido
-por `manager_prospect_seller_grant(email)` (só hub_admin; a conta precisa existir) e retirado por
+pelo convite (Edge `invite-prospect-seller`, que cria a conta se faltar e chama
+`manager_prospect_seller_grant(email)`, só hub_admin) e retirado por
 `manager_prospect_seller_revoke(user_id)`. O gate no servidor é `has_platform_scope(scope)`; no
 front, `useAuth().hasPlatformScope(scope)`, alimentado por `my_platform_scopes()` no carregamento
 da sessão.
@@ -234,5 +255,6 @@ Quando o lead vira parceiro, o `converted_company_id` é preenchido com a `compa
 - **Escopo de plataforma**: `20261211670000_prospects_escopo_de_plataforma.sql`
 - **Kanban, vendedor, responsável e lembretes**: `20261211680000_prospeccao_kanban_vendedor.sql`
 - **Detalhe sem coluna restrita**: `20261211690000_prospect_detalhe_sem_colunas_restritas.sql`
+- **Sócio na lista (card)**: `20261211720000_prospect_lista_com_socio.sql`
 - **No Movepark HUB desde 10/12/2026**: as duas migrations aplicadas e os 13 leads do GRU importados pela RPC, chamada como `hub_admin` (`created_by` = `developer@fera.ag`). A segunda rodada deu 0 criados e 13 atualizados, então a contagem segue 13. Os leads entraram sem `destination_id`: a importação não liga `aeroporto` ao destino.
 - **Teste**: `supabase/tests/business_prospects.test.sql`

@@ -6,6 +6,7 @@ import {
   pdfAttachment,
   siteUrl,
   tplApprovalInvite,
+  tplProspectSellerInvite,
   tplDuplicatePaymentTeam,
   tplOrphanChargeTeam,
   tplPartnerDailyDigest,
@@ -85,6 +86,21 @@ Deno.test("tplApprovalInvite: inclui o link de ação", () => {
   const m = tplApprovalInvite("Kallef", link);
   assertStringIncludes(m.html, link);
   assertStringIncludes(m.subject, "aprovado");
+});
+
+Deno.test("tplProspectSellerInvite: link, quem convidou e o caminho de volta pelo login", () => {
+  const link = "https://x.supabase.co/auth/v1/verify?token=abc&redirect_to=y";
+  const m = tplProspectSellerInvite("Leonardo Silveira", link);
+  assertStringIncludes(m.subject, "prospecção");
+  assertStringIncludes(m.html, link);
+  assertStringIncludes(m.html, "Leonardo liberou seu acesso");
+  assertStringIncludes(m.html, `${siteUrl()}/login`);
+});
+
+Deno.test("tplProspectSellerInvite: sem nome de quem convidou fala pela equipe e escapa HTML", () => {
+  assertStringIncludes(tplProspectSellerInvite(null, "https://l").html, "A equipe da Movepark liberou");
+  const m = tplProspectSellerInvite("<b>x</b>", "https://l");
+  assert(!m.html.includes("<b>x</b>"));
 });
 
 Deno.test("tplRejection: inclui o motivo quando informado", () => {

@@ -118,7 +118,7 @@ export function filterProspects(
       if (st !== "atrasado" && st !== "hoje") return false;
     }
     if (q) {
-      const hay = normalize(`${p.nome_fantasia} ${p.razao_social ?? ""}`);
+      const hay = normalize(`${p.nome_fantasia} ${p.razao_social ?? ""} ${p.socio_admin ?? ""}`);
       const cnpjHit = digits.length >= 3 && p.cnpj.replace(/\D/g, "").includes(digits);
       if (!hay.includes(q) && !cnpjHit) return false;
     }

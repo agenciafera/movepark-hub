@@ -6,8 +6,8 @@ import {
   businessProspectsKeys,
   useAddProspectNote,
   useAddProspectReminder,
-  useGrantProspectSeller,
   useImportProspectsCSV,
+  useInviteProspectSeller,
   useMoveProspect,
   useRevokeProspectSeller,
   useSaveBusinessProspect,
@@ -18,6 +18,9 @@ import { supabase } from "@/lib/supabase";
 vi.mock("@/lib/supabase", () => ({
   supabase: {
     rpc: vi.fn(),
+    auth: {
+      getSession: vi.fn(async () => ({ data: { session: { access_token: "jwt-admin" } } })),
+    },
   },
 }));
 
@@ -193,31 +196,53 @@ describe("Business Prospects mutations", () => {
     });
   });
 
-  describe("useGrantProspectSeller", () => {
-    it("chama manager_prospect_seller_grant com o e-mail", async () => {
-      vi.mocked(supabase.rpc).mockResolvedValueOnce({ data: "user-9", error: null } as any);
-      const { result } = renderHook(() => useGrantProspectSeller(), { wrapper: createWrapper() });
+  describe("useInviteProspectSeller", () => {
+    function respond(status: number, body: unknown) {
+      return vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValueOnce(new Response(JSON.stringify(body), { status }));
+    }
+
+    it("chama a Edge invite-prospect-seller com o JWT e o e-mail", async () => {
+      const fetchSpy = respond(200, { ok: true, user_id: "u9", new_account: true, sent: true });
+      const { result } = renderHook(() => useInviteProspectSeller(), { wrapper: createWrapper() });
 
       result.current.mutate("vendedor@exemplo.com");
 
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
-      expect(supabase.rpc).toHaveBeenCalledWith("manager_prospect_seller_grant", {
-        p_email: "vendedor@exemplo.com",
-      });
-      expect(result.current.data).toBe("user-9");
+      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+      expect(url).toMatch(/\/functions\/v1\/invite-prospect-seller$/);
+      expect((init.headers as Record<string, string>).Authorization).toBe("Bearer jwt-admin");
+      expect(JSON.parse(String(init.body))).toEqual({ email: "vendedor@exemplo.com" });
+      expect(result.current.data).toEqual({ newAccount: true, sent: true, warning: null });
+      fetchSpy.mockRestore();
     });
 
-    it("propaga o erro de conta inexistente para a tela", async () => {
-      vi.mocked(supabase.rpc).mockResolvedValueOnce({
-        data: null,
-        error: { code: "P0002", message: "Nenhuma conta com esse e-mail" },
-      } as any);
-      const { result } = renderHook(() => useGrantProspectSeller(), { wrapper: createWrapper() });
+    it("acesso dado mas e-mail que não saiu (502) volta como aviso, não como erro", async () => {
+      const fetchSpy = respond(502, {
+        error: "O acesso foi dado, mas o e-mail não saiu: timeout",
+        user_id: "u9",
+        sent: false,
+      });
+      const { result } = renderHook(() => useInviteProspectSeller(), { wrapper: createWrapper() });
 
-      result.current.mutate("ninguem@exemplo.com");
+      result.current.mutate("vendedor@exemplo.com");
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(result.current.data?.sent).toBe(false);
+      expect(result.current.data?.warning).toContain("e-mail não saiu");
+      fetchSpy.mockRestore();
+    });
+
+    it("erro da Edge chega à tela com a mensagem dela", async () => {
+      const fetchSpy = respond(403, { error: "Só a equipe Movepark dá acesso de vendedor." });
+      const { result } = renderHook(() => useInviteProspectSeller(), { wrapper: createWrapper() });
+
+      result.current.mutate("vendedor@exemplo.com");
 
       await waitFor(() => expect(result.current.isError).toBe(true));
-      expect(result.current.error).toMatchObject({ code: "P0002" });
+      expect(result.current.error?.message).toBe("Só a equipe Movepark dá acesso de vendedor.");
+      fetchSpy.mockRestore();
     });
   });
 
