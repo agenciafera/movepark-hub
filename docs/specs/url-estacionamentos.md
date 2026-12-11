@@ -415,3 +415,46 @@ indo para a página do aeroporto (a migration `20261209130000` não foi desfeita
 válido). O texto reescrito sem a Aerovalet voltou a citá-la na migration
 `20261209200000_aerovalet_volta_textos.sql`, com o Aeropark já na tabela de 13/11/2026 (ver
 `rotina-mensal-frescor.md`, "Rodada extra de 27/11/2026: a Aerovalet volta").
+
+## Lote mapeado nasce com `public_slug` (11/12/2026)
+
+De 10/12/2026 20h06 a 11/12 o site ficou 10 builds sem publicar. O `check-internal-links`
+reprovava porque a página de destino linkava `/estacionamentos/<destino>/<slug interno>`
+para fichas que o build não gera.
+
+O `public_slug` do lote mapeado chegou em 02/11 preenchido por backfill editorial, e a RPC
+do painel (`manager_prospect_location_save`, de 17/10) nunca aprendeu a gravá-lo. Lote
+criado pelo painel nascia com `public_slug` nulo. Em 10/12 entraram 21 lotes pelo painel e
+8 foram publicados. Sem slug público, `fetchAllFichaPaths` não gera a ficha, e a vitrine
+monta o link com `p.public_path ?? caminhoFicha(destino, p.public_slug ?? p.slug)`, que cai
+no slug interno.
+
+### O conserto
+
+Migration `20261211640000_lote_mapeado_nasce_com_public_slug.sql`:
+
+- **Trigger `prospect_location_zz_fill_public_slug`:** quando o lote chega sem
+  `public_slug`, ele é derivado do slug interno sem o destino
+  (`mobiciti-aeroporto-guarulhos` vira `mobiciti`, `multipark-viracopos` vira `multipark`),
+  único por destino nas duas famílias, com sufixo numérico na colisão. Só preenche o que
+  está nulo: slug público gravado é contrato de URL e não acompanha edição do slug interno.
+- **Constraint `prospect_location_publish_needs_public_slug`:** publicar exige
+  `public_slug`. Com o trigger ela não deveria disparar; existe para o erro aparecer na
+  escrita se alguém contornar o trigger.
+- **Backfill** dos 25 lotes vivos que estavam sem (6 publicados).
+
+Teste: `supabase/tests/prospect_public_slug_default.test.sql`.
+
+### Regra
+
+Quem quiser um slug público diferente do derivado grava antes de publicar (hoje, por SQL
+de hub_admin, porque o painel não edita o campo). Depois de publicado, trocar exige 301.
+
+### Continua em aberto
+
+- `public_name` segue sem preenchimento automático: é texto editorial e a tela cai em
+  `name` quando ele é nulo. O pgTAP `prospect_cobertura.test.sql` exige nome público em
+  lote publicado, mas roda no seed do CI e não vê o banco vivo, onde os lotes criados pelo
+  painel estão sem.
+- `site_rebuild_health()` respondeu `ok` durante as 12 horas de build vermelho: ele mede
+  se o build foi disparado, não se terminou bem.

@@ -470,177 +470,6 @@ export type Database = {
         }
         Relationships: []
       }
-      business_prospect: {
-        Row: {
-          aeroporto: string
-          candidato_contato_direto_decisor: boolean | null
-          cnpj: string
-          converted_at: string | null
-          converted_company_id: string | null
-          created_at: string
-          created_by: string | null
-          data_abertura: string | null
-          destination_id: string | null
-          email: string | null
-          endereco: string | null
-          endereco_cnpj_bate: boolean | null
-          endereco_no_cnpj: string | null
-          fontes: string | null
-          id: string
-          ja_mapeado_antes: boolean | null
-          linkedin_socio: string | null
-          mensagem_sugerida: string | null
-          nome_fantasia: string
-          nota_google: string | null
-          observacoes: string | null
-          outras_empresas_socio: string | null
-          prospect_location_id: string | null
-          razao_social: string | null
-          site: string | null
-          situacao_cadastral: string | null
-          socio_admin: string | null
-          status: Database["public"]["Enums"]["prospect_status"]
-          tel_cnpj: string | null
-          tel_cnpj_difere_do_site: boolean | null
-          updated_at: string
-          whatsapp_comercial: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          aeroporto: string
-          candidato_contato_direto_decisor?: boolean | null
-          cnpj: string
-          converted_at?: string | null
-          converted_company_id?: string | null
-          created_at?: string
-          created_by?: string | null
-          data_abertura?: string | null
-          destination_id?: string | null
-          email?: string | null
-          endereco?: string | null
-          endereco_cnpj_bate?: boolean | null
-          endereco_no_cnpj?: string | null
-          fontes?: string | null
-          id?: string
-          ja_mapeado_antes?: boolean | null
-          linkedin_socio?: string | null
-          mensagem_sugerida?: string | null
-          nome_fantasia: string
-          nota_google?: string | null
-          observacoes?: string | null
-          outras_empresas_socio?: string | null
-          prospect_location_id?: string | null
-          razao_social?: string | null
-          site?: string | null
-          situacao_cadastral?: string | null
-          socio_admin?: string | null
-          status?: Database["public"]["Enums"]["prospect_status"]
-          tel_cnpj?: string | null
-          tel_cnpj_difere_do_site?: boolean | null
-          updated_at?: string
-          whatsapp_comercial?: string | null
-        }
-        Update: {
-          aeroporto?: string
-          candidato_contato_direto_decisor?: boolean | null
-          cnpj?: string
-          converted_at?: string | null
-          converted_company_id?: string | null
-          created_at?: string
-          created_by?: string | null
-          data_abertura?: string | null
-          destination_id?: string | null
-          email?: string | null
-          endereco?: string | null
-          endereco_cnpj_bate?: boolean | null
-          endereco_no_cnpj?: string | null
-          fontes?: string | null
-          id?: string
-          ja_mapeado_antes?: boolean | null
-          linkedin_socio?: string | null
-          mensagem_sugerida?: string | null
-          nome_fantasia?: string
-          nota_google?: string | null
-          observacoes?: string | null
-          outras_empresas_socio?: string | null
-          prospect_location_id?: string | null
-          razao_social?: string | null
-          site?: string | null
-          situacao_cadastral?: string | null
-          socio_admin?: string | null
-          status?: Database["public"]["Enums"]["prospect_status"]
-          tel_cnpj?: string | null
-          tel_cnpj_difere_do_site?: boolean | null
-          updated_at?: string
-          whatsapp_comercial?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "business_prospect_converted_company_id_fkey"
-            columns: ["converted_company_id"]
-            isOneToOne: false
-            referencedRelation: "company"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "business_prospect_converted_company_id_fkey"
-            columns: ["converted_company_id"]
-            isOneToOne: false
-            referencedRelation: "wl_booking_import_target"
-            referencedColumns: ["company_id"]
-          },
-          {
-            foreignKeyName: "business_prospect_destination_id_fkey"
-            columns: ["destination_id"]
-            isOneToOne: false
-            referencedRelation: "destination"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "business_prospect_prospect_location_id_fkey"
-            columns: ["prospect_location_id"]
-            isOneToOne: false
-            referencedRelation: "prospect_location"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      business_prospect_note: {
-        Row: {
-          author_id: string
-          content: string
-          created_at: string
-          id: string
-          prospect_id: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          author_id: string
-          content: string
-          created_at?: string
-          id?: string
-          prospect_id: string
-          updated_at?: string
-        }
-        Update: {
-          author_id?: string
-          content?: string
-          created_at?: string
-          id?: string
-          prospect_id?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "business_prospect_note_prospect_id_fkey"
-            columns: ["prospect_id"]
-            isOneToOne: false
-            referencedRelation: "business_prospect"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       blog_post: {
         Row: {
           ai_summary: string | null
@@ -1520,6 +1349,177 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "wl_booking_import_target"
             referencedColumns: ["company_id"]
+          },
+        ]
+      }
+      business_prospect: {
+        Row: {
+          aeroporto: string
+          candidato_contato_direto_decisor: boolean | null
+          cnpj: string
+          converted_at: string | null
+          converted_company_id: string | null
+          created_at: string
+          created_by: string | null
+          data_abertura: string | null
+          destination_id: string | null
+          email: string | null
+          endereco: string | null
+          endereco_cnpj_bate: boolean | null
+          endereco_no_cnpj: string | null
+          fontes: string | null
+          id: string
+          ja_mapeado_antes: boolean | null
+          linkedin_socio: string | null
+          mensagem_sugerida: string | null
+          nome_fantasia: string
+          nota_google: string | null
+          observacoes: string | null
+          outras_empresas_socio: string | null
+          prospect_location_id: string | null
+          razao_social: string | null
+          site: string | null
+          situacao_cadastral: string | null
+          socio_admin: string | null
+          status: Database["public"]["Enums"]["prospect_status"]
+          tel_cnpj: string | null
+          tel_cnpj_difere_do_site: boolean | null
+          updated_at: string
+          whatsapp_comercial: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          aeroporto: string
+          candidato_contato_direto_decisor?: boolean | null
+          cnpj: string
+          converted_at?: string | null
+          converted_company_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_abertura?: string | null
+          destination_id?: string | null
+          email?: string | null
+          endereco?: string | null
+          endereco_cnpj_bate?: boolean | null
+          endereco_no_cnpj?: string | null
+          fontes?: string | null
+          id?: string
+          ja_mapeado_antes?: boolean | null
+          linkedin_socio?: string | null
+          mensagem_sugerida?: string | null
+          nome_fantasia: string
+          nota_google?: string | null
+          observacoes?: string | null
+          outras_empresas_socio?: string | null
+          prospect_location_id?: string | null
+          razao_social?: string | null
+          site?: string | null
+          situacao_cadastral?: string | null
+          socio_admin?: string | null
+          status?: Database["public"]["Enums"]["prospect_status"]
+          tel_cnpj?: string | null
+          tel_cnpj_difere_do_site?: boolean | null
+          updated_at?: string
+          whatsapp_comercial?: string | null
+        }
+        Update: {
+          aeroporto?: string
+          candidato_contato_direto_decisor?: boolean | null
+          cnpj?: string
+          converted_at?: string | null
+          converted_company_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_abertura?: string | null
+          destination_id?: string | null
+          email?: string | null
+          endereco?: string | null
+          endereco_cnpj_bate?: boolean | null
+          endereco_no_cnpj?: string | null
+          fontes?: string | null
+          id?: string
+          ja_mapeado_antes?: boolean | null
+          linkedin_socio?: string | null
+          mensagem_sugerida?: string | null
+          nome_fantasia?: string
+          nota_google?: string | null
+          observacoes?: string | null
+          outras_empresas_socio?: string | null
+          prospect_location_id?: string | null
+          razao_social?: string | null
+          site?: string | null
+          situacao_cadastral?: string | null
+          socio_admin?: string | null
+          status?: Database["public"]["Enums"]["prospect_status"]
+          tel_cnpj?: string | null
+          tel_cnpj_difere_do_site?: boolean | null
+          updated_at?: string
+          whatsapp_comercial?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_prospect_converted_company_id_fkey"
+            columns: ["converted_company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_prospect_converted_company_id_fkey"
+            columns: ["converted_company_id"]
+            isOneToOne: false
+            referencedRelation: "wl_booking_import_target"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "business_prospect_destination_id_fkey"
+            columns: ["destination_id"]
+            isOneToOne: false
+            referencedRelation: "destination"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_prospect_prospect_location_id_fkey"
+            columns: ["prospect_location_id"]
+            isOneToOne: false
+            referencedRelation: "prospect_location"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      business_prospect_note: {
+        Row: {
+          author_id: string
+          content: string
+          created_at: string
+          id: string
+          prospect_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          content: string
+          created_at?: string
+          id?: string
+          prospect_id: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          content?: string
+          created_at?: string
+          id?: string
+          prospect_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_prospect_note_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "business_prospect"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -7840,6 +7840,7 @@ export type Database = {
           public_name: string | null
           public_slug: string | null
           research_source: string | null
+          research_source_type: string
           researched_at: string | null
           researched_biweekly_brl: number | null
           researched_daily_brl: number | null
@@ -7874,6 +7875,7 @@ export type Database = {
           public_name?: string | null
           public_slug?: string | null
           research_source?: string | null
+          research_source_type?: string
           researched_at?: string | null
           researched_biweekly_brl?: number | null
           researched_daily_brl?: number | null
@@ -7906,6 +7908,7 @@ export type Database = {
           public_name?: string | null
           public_slug?: string | null
           research_source?: string | null
+          research_source_type?: string
           researched_at?: string | null
           researched_biweekly_brl?: number | null
           researched_daily_brl?: number | null
@@ -7948,57 +7951,90 @@ export type Database = {
       prospect_price_research: {
         Row: {
           biweekly_brl: number | null
+          confidence: number | null
           created_at: string
+          currency: string | null
           daily_brl: number | null
           decided_at: string | null
           decided_by: string | null
           decision_note: string | null
           evidence: string | null
+          failure_kind: string | null
           fetched_at: string | null
           id: string
+          min_stay_days: number | null
           model: string | null
           monthly_brl: number | null
           notes: string | null
+          previous: Json | null
           prospect_location_id: string
+          published_by: string | null
+          reverted_at: string | null
+          reverted_by: string | null
+          review_reason: string | null
+          source_type: string | null
           source_url: string | null
           status: string
+          vehicle_type: string | null
           weekly_brl: number | null
         }
         ComputedFields: never
         Insert: {
           biweekly_brl?: number | null
+          confidence?: number | null
           created_at?: string
+          currency?: string | null
           daily_brl?: number | null
           decided_at?: string | null
           decided_by?: string | null
           decision_note?: string | null
           evidence?: string | null
+          failure_kind?: string | null
           fetched_at?: string | null
           id?: string
+          min_stay_days?: number | null
           model?: string | null
           monthly_brl?: number | null
           notes?: string | null
+          previous?: Json | null
           prospect_location_id: string
+          published_by?: string | null
+          reverted_at?: string | null
+          reverted_by?: string | null
+          review_reason?: string | null
+          source_type?: string | null
           source_url?: string | null
           status?: string
+          vehicle_type?: string | null
           weekly_brl?: number | null
         }
         Update: {
           biweekly_brl?: number | null
+          confidence?: number | null
           created_at?: string
+          currency?: string | null
           daily_brl?: number | null
           decided_at?: string | null
           decided_by?: string | null
           decision_note?: string | null
           evidence?: string | null
+          failure_kind?: string | null
           fetched_at?: string | null
           id?: string
+          min_stay_days?: number | null
           model?: string | null
           monthly_brl?: number | null
           notes?: string | null
+          previous?: Json | null
           prospect_location_id?: string
+          published_by?: string | null
+          reverted_at?: string | null
+          reverted_by?: string | null
+          review_reason?: string | null
+          source_type?: string | null
           source_url?: string | null
           status?: string
+          vehicle_type?: string | null
           weekly_brl?: number | null
         }
         Relationships: [
@@ -10500,6 +10536,30 @@ export type Database = {
           role: Database["public"]["Enums"]["company_role"]
         }[]
       }
+      company_private_fields: {
+        Args: { p_company_ids: string[] }
+        Returns: {
+          anticipation_fee_payer: string
+          contract_accepted_at: string
+          contract_accepted_by: string
+          contract_sha256: string
+          contract_version: string
+          gateway_split_enabled: boolean
+          hub_relationship: string
+          id: string
+          installments_interest_free: number
+          installments_max: number
+          monthly_revenue_goal_cents: number
+          payout_auto_day: number
+          payout_auto_enabled: boolean
+          payout_release_days: number
+          wl_domain: string
+          wl_public_domain: string
+          wl_sync_enabled: boolean
+          wps_webhook_enabled: boolean
+          wps_webhook_url: string
+        }[]
+      }
       company_remove_member: {
         Args: { p_company_id: string; p_profile_id: string }
         Returns: undefined
@@ -11396,6 +11456,22 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      manager_price_research_coverage: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          com_preco: number
+          country: string
+          destination_code: string
+          destination_name: string
+          falha_mais_comum: string
+          fichas: number
+          nunca_tentadas: number
+          sem_preco: number
+          ultimo_sucesso: string
+          vencem_em_30_dias: number
+          vencidas: number
+        }[]
+      }
       manager_price_research_decide: {
         Args: { p_action: string; p_id: string; p_note?: string }
         Returns: undefined
@@ -11427,22 +11503,6 @@ export type Database = {
           source_url: string
           status: string
           weekly_brl: number
-        }[]
-      }
-      manager_price_research_coverage: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          com_preco: number
-          country: string
-          destination_code: string
-          destination_name: string
-          falha_mais_comum: string
-          fichas: number
-          nunca_tentadas: number
-          sem_preco: number
-          ultimo_sucesso: string
-          vencem_em_30_dias: number
-          vencidas: number
         }[]
       }
       manager_price_research_recent: {
@@ -12458,10 +12518,23 @@ export type Database = {
         Args: { p_identifier_hash: string; p_ip?: string }
         Returns: boolean
       }
-      partner_account_statement: {
-        Args: { p_company_id: string; p_from: string; p_to: string }
-        Returns: Json
-      }
+      partner_account_statement:
+        | {
+            Args: { p_company_id: string; p_from: string; p_to: string }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_company_id: string
+              p_from: string
+              p_kinds?: string[]
+              p_limit: number
+              p_offset: number
+              p_search?: string
+              p_to: string
+            }
+            Returns: Json
+          }
       partner_booking_payables: {
         Args: { p_booking_id: string }
         Returns: Json
@@ -12620,6 +12693,24 @@ export type Database = {
         Args: { p_hoje?: string; p_researched_at: string }
         Returns: boolean
       }
+      price_research_apply_row: {
+        Args: {
+          p_actor: string
+          p_id: string
+          p_note: string
+          p_published_by: string
+        }
+        Returns: undefined
+      }
+      price_research_auto_apply: { Args: { p_id: string }; Returns: undefined }
+      price_research_failure_is_permanent: {
+        Args: { p_kind: string }
+        Returns: boolean
+      }
+      price_research_housekeeping: {
+        Args: { p_pending_days?: number }
+        Returns: number
+      }
       price_table_snapshot: {
         Args: {
           p_booked_days: number
@@ -12645,6 +12736,10 @@ export type Database = {
           p_rule: Json
           p_tiers?: Json
         }
+        Returns: string
+      }
+      prospect_default_public_slug: {
+        Args: { p_destination_id: string; p_self?: string; p_slug: string }
         Returns: string
       }
       prospect_public_path: {
@@ -12904,6 +12999,7 @@ export type Database = {
         Returns: number
       }
       support_ticket_code: { Args: Record<PropertyKey, never>; Returns: string }
+      tax_document_is_valid: { Args: { p_value: string }; Returns: boolean }
       team_assist_resolve: { Args: { p_token_hash: string }; Returns: Json }
       team_daily_digest: { Args: { p_day: string }; Returns: Json }
       team_digest_expected_key: {
