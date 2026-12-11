@@ -143,4 +143,5 @@ Quando o lead vira parceiro, o `converted_company_id` é preenchido com a `compa
 - **ADR-005**: Permissões por escopo + papéis fixos
 - **Migration base**: `20261211630000_business_prospects.sql`
 - **Migration RPCs**: `20261211631000_business_prospects_rpcs.sql`
+- **No Movepark HUB desde 10/12/2026**: as duas migrations aplicadas e os 13 leads do GRU importados pela RPC, chamada como `hub_admin` (`created_by` = `developer@fera.ag`). A segunda rodada deu 0 criados e 13 atualizados, então a contagem segue 13. Os leads entraram sem `destination_id`: a importação não liga `aeroporto` ao destino.
 - **Teste**: `supabase/tests/business_prospects.test.sql`
