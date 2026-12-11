@@ -2,8 +2,8 @@ import * as React from "react";
 import { toast } from "sonner";
 import {
   BellRinging,
-  CornersIn,
-  CornersOut,
+  ArrowsIn,
+  ArrowsOut,
   Kanban,
   List,
   MagnifyingGlass,
@@ -269,19 +269,22 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
 
   const toolbar = (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <ViewToggle view={view} onChange={setView} />
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Mesmo botão e mesmo lugar da aba Solicitações: colado no alternador de visão. */}
+      <div className="flex items-center gap-2">
+        <ViewToggle view={view} onChange={setView} />
         <Button
+          variant="secondary"
           size="sm"
-          variant="outline"
           onClick={alternar}
           aria-pressed={fullscreen}
           title={fullscreen ? "Sair da tela cheia (Esc)" : "Tela cheia"}
-          className="gap-1.5"
+          data-testid="prospect-fullscreen-toggle"
         >
-          {fullscreen ? <CornersIn className="h-4 w-4" /> : <CornersOut className="h-4 w-4" />}
+          {fullscreen ? <ArrowsIn className="h-4 w-4" /> : <ArrowsOut className="h-4 w-4" />}
           {fullscreen ? "Sair da tela cheia" : "Tela cheia"}
         </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
         {isAdmin && (
           <Button
             size="sm"

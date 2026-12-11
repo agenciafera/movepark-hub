@@ -1,0 +1,59 @@
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, screen } from "@testing-library/react";
+import { renderWithProviders } from "@/test/utils";
+import type { ProspectListItem } from "./api";
+import { ProspectWorkspace } from "./ProspectWorkspace";
+
+// Dados inventados: o repo é público.
+const LEAD = {
+  id: "a",
+  nome_fantasia: "Park A",
+  razao_social: null,
+  cnpj: "11.222.333/0001-81",
+  aeroporto: "GRU",
+  destination_id: null,
+  destination_name: null,
+  whatsapp_comercial: null,
+  email: null,
+  status: "novo",
+  status_changed_at: "2026-12-10T00:00:00Z",
+  responsible_id: null,
+  responsible_name: null,
+  converted_company_id: null,
+  converted_at: null,
+  created_at: "2026-12-01T00:00:00Z",
+  updated_at: "2026-12-01T00:00:00Z",
+  note_count: 0,
+  open_reminder_count: 0,
+  next_reminder_at: null,
+  socio_admin: null,
+} as ProspectListItem;
+
+vi.mock("./api", () => ({
+  useBusinessProspects: () => ({ data: [LEAD], isLoading: false }),
+  useProspectTeam: () => ({ data: [] }),
+  useMoveProspect: () => ({ mutate: vi.fn() }),
+}));
+// Os painéis têm teste próprio; aqui só importa o quadro.
+vi.mock("./ProspectDrawer", () => ({ ProspectDrawer: () => null }));
+vi.mock("./ProspectCreateSheet", () => ({ ProspectCreateSheet: () => null }));
+vi.mock("./ProspectSellersDialog", () => ({ ProspectSellersDialog: () => null }));
+
+describe("ProspectWorkspace", () => {
+  it("o botão Tela cheia fica colado no alternador de visão, como em Solicitações", () => {
+    renderWithProviders(<ProspectWorkspace />);
+    const toggle = screen.getByTestId("prospect-fullscreen-toggle");
+    expect(toggle.textContent).toBe("Tela cheia");
+    expect(toggle.parentElement?.contains(screen.getByLabelText("Ver em kanban"))).toBe(true);
+  });
+
+  it("liga e desliga a tela cheia pelo mesmo botão", () => {
+    renderWithProviders(<ProspectWorkspace />);
+    expect(screen.queryByTestId("prospect-fullscreen")).toBeNull();
+    fireEvent.click(screen.getByTestId("prospect-fullscreen-toggle"));
+    expect(screen.getByTestId("prospect-fullscreen")).toBeTruthy();
+    expect(screen.getByTestId("prospect-kanban").dataset.fullscreen).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /sair da tela cheia/i }));
+    expect(screen.queryByTestId("prospect-fullscreen")).toBeNull();
+  });
+});

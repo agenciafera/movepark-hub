@@ -128,7 +128,8 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   status do design system (`success`/`error`), e só o cabeçalho muda: o card é igual nas sete
   colunas. Coluna e card ficaram mais largos e espaçados (coluna `w-80`, card com nome em até
   duas linhas, rodapé separado por linha com responsável, apontamentos e tempo na etapa).
-- **Tela cheia** (11/12/2026): o botão **Tela cheia** tira o quadro do shell do Manager (sidebar e
+- **Tela cheia** (11/12/2026): o botão **Tela cheia**, colado no alternador kanban/lista como na
+  aba Solicitações (mesmo estilo e ícone), tira o quadro do shell do Manager (sidebar e
   cabeçalho) e as colunas passam a ocupar a altura da janela, rolando por dentro. Não usa a
   Fullscreen API do navegador, como o quadro de leads do marketing. `Esc` ou o mesmo botão saem,
   mas o `Esc` que fecha o painel do lead, a janela de vendedores ou um menu de filtro não derruba a
