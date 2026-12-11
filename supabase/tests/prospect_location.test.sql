@@ -99,13 +99,20 @@ select hasnt_column('public','prospect_location','is_24h',
 -- e é a segunda, pelo mesmo critério: é a fila de PROPOSTAS de preço pesquisado, que o ADR-010
 -- autoriza explicitamente como a exceção que não é preço transacional. Ela não vira `Offer`,
 -- não entra em booking, fare, cupom ou payout, e o robô nem escreve na ficha: quem aplica é
--- um hub_admin. Continua valendo que nenhuma tabela transacional pode aparecer aqui.
+-- um hub_admin.
+--
+-- `business_prospect` entrou em 09/12/2026 (`20261211630000_business_prospects`) e é a terceira,
+-- pelo mesmo critério: é prospecção B2B interna (como company_onboarding), não transação.
+-- A FK opcional permite cruzar lead comercial com presença no site, mas não envolve reserva,
+-- pagamento ou comissão.
+--
+-- Continua valendo que nenhuma tabela transacional pode aparecer aqui.
 select set_eq(
   $$ select c.conrelid::regclass::text
        from pg_constraint c
       where c.contype = 'f' and c.confrelid = 'public.prospect_location'::regclass $$,
-  array['company_onboarding', 'prospect_price_research'],
-  'ADR-010: só o lead e a fila de propostas apontam para cá, nenhuma tabela transacional');
+  array['company_onboarding', 'prospect_price_research', 'business_prospect'],
+  'ADR-010: só gestão interna e fila de propostas apontam para cá, nenhuma tabela transacional');
 
 -- E nenhuma FK pode custar a exclusão. "Excluir é delete de verdade" é uma propriedade que o
 -- ADR-010 comprou de propósito (a URL tinha ranking, e apagar uma ficha errada precisa ser

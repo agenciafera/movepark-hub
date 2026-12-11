@@ -20,6 +20,8 @@ const badgeVariants = cva("inline-flex items-center rounded-full px-2.5 h-[22px]
   defaultVariants: { tone: "neutral" },
 });
 
+export type BadgeTone = NonNullable<VariantProps<typeof badgeVariants>["tone"]>;
+
 export interface BadgeProps
   extends React.HTMLAttributes<HTMLSpanElement>, VariantProps<typeof badgeVariants> {}
 

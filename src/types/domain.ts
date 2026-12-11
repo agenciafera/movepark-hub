@@ -1238,3 +1238,11 @@ export type OperatorAssistantMessage = Tables<"operator_assistant_message">;
 export type OperatorAssistantGap = Tables<"operator_assistant_gap">;
 export type OperatorPlaybookArticle = Tables<"operator_playbook_article">;
 export type OperatorAssistantCompany = Tables<"operator_assistant_company">;
+
+// ── Prospecção B2B ───────────────────────────────────────────────────────────
+/** Lead de prospecção de estacionamento parceiro. Dados de CNPJ e sócio são para uso interno. */
+export type BusinessProspect = Tables<"business_prospect">;
+/** Apontamento comercial sobre o lead (contato feito, objeção, próximo passo). */
+export type BusinessProspectNote = Tables<"business_prospect_note">;
+/** Status comercial do lead: novo, contatado, em_negociacao, ganho, perdido. */
+export type ProspectStatus = Enums<"prospect_status">;

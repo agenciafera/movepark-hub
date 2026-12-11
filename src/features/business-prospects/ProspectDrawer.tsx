@@ -1,0 +1,261 @@
+import * as React from "react";
+import { toast } from "sonner";
+import { Copy, Link as LinkIcon, ChatCircle } from "@phosphor-icons/react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { useBusinessProspectDetail, useAddProspectNote } from "./api";
+import { prospectStatusLabel, prospectStatusTone } from "./prospectStatusLabels";
+import type { ProspectListItem } from "./api";
+
+type Props = {
+  prospect: ProspectListItem | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
+function Field({ label, value, link }: { label: string; value?: string | number | null; link?: boolean }) {
+  if (!value) return null;
+
+  const displayValue = typeof value === "string" ? value : String(value);
+
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-caption text-muted-steel">{label}</span>
+      {link && displayValue.startsWith("http") ? (
+        <a
+          href={displayValue}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-body-sm text-mp-indigo hover:underline"
+        >
+          <LinkIcon className="h-3.5 w-3.5" />
+          {displayValue}
+        </a>
+      ) : (
+        <span className="text-body-sm text-ink">{displayValue}</span>
+      )}
+    </div>
+  );
+}
+
+function BoolField({ label, value }: { label: string; value?: boolean | null }) {
+  if (value === null || value === undefined) return null;
+
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-caption text-muted-steel">{label}</span>
+      <span className="text-body-sm text-ink">{value ? "Sim" : "Não"}</span>
+    </div>
+  );
+}
+
+export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
+  const { data, isLoading } = useBusinessProspectDetail(prospect?.id ?? null);
+  const addNote = useAddProspectNote();
+  const [noteContent, setNoteContent] = React.useState("");
+
+  async function handleAddNote() {
+    if (!prospect || !noteContent.trim()) return;
+
+    try {
+      await addNote.mutateAsync({ prospectId: prospect.id, content: noteContent });
+      setNoteContent("");
+      toast.success("Apontamento adicionado");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao adicionar apontamento");
+    }
+  }
+
+  async function handleCopyMessage() {
+    if (!data?.prospect.mensagem_sugerida) return;
+    await navigator.clipboard.writeText(data.prospect.mensagem_sugerida);
+    toast.success("Mensagem copiada");
+  }
+
+  if (!prospect) return null;
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="w-full max-w-2xl overflow-y-auto">
+        <SheetHeader>
+          <SheetTitle className="flex flex-wrap items-center gap-2">
+            {prospect.nome_fantasia}
+            <Badge tone={prospectStatusTone[prospect.status]}>
+              {prospectStatusLabel[prospect.status]}
+            </Badge>
+            {prospect.converted_company_id && <Badge tone="confirmed">Convertido</Badge>}
+          </SheetTitle>
+        </SheetHeader>
+
+        {isLoading ? (
+          <div className="flex flex-col gap-4 px-6 pb-8 pt-2">
+            <Skeleton className="h-32 w-full" />
+            <Skeleton className="h-32 w-full" />
+          </div>
+        ) : !data ? (
+          <div className="px-6 pb-8 pt-2">
+            <p className="text-body-sm text-muted">Lead não encontrado</p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-6 px-6 pb-8 pt-2">
+            {/* Dados da empresa */}
+            <div className="rounded-sm border border-hairline p-4">
+              <h3 className="mb-3 text-title-sm text-ink">Empresa</h3>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+                <Field label="Nome fantasia" value={data.prospect.nome_fantasia} />
+                <Field label="Razão social" value={data.prospect.razao_social} />
+                <Field label="CNPJ" value={data.prospect.cnpj} />
+                <Field label="Situação cadastral" value={data.prospect.situacao_cadastral} />
+                <Field label="Data de abertura" value={data.prospect.data_abertura} />
+                <Field label="Aeroporto" value={data.prospect.aeroporto} />
+              </div>
+            </div>
+
+            {/* Localização */}
+            <div className="rounded-sm border border-hairline p-4">
+              <h3 className="mb-3 text-title-sm text-ink">Localização</h3>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+                <div className="col-span-2">
+                  <Field label="Endereço" value={data.prospect.endereco} />
+                </div>
+                <Field label="Endereço no CNPJ" value={data.prospect.endereco_no_cnpj} />
+                <BoolField label="Endereço bate com CNPJ" value={data.prospect.endereco_cnpj_bate} />
+              </div>
+            </div>
+
+            {/* Contato */}
+            <div className="rounded-sm border border-hairline p-4">
+              <h3 className="mb-3 text-title-sm text-ink">Contato</h3>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+                <Field label="WhatsApp comercial" value={data.prospect.whatsapp_comercial} />
+                <Field label="Telefone do CNPJ" value={data.prospect.tel_cnpj} />
+                <Field label="E-mail" value={data.prospect.email} />
+                <BoolField
+                  label="Tel. CNPJ difere do site"
+                  value={data.prospect.tel_cnpj_difere_do_site}
+                />
+                <Field label="Site" value={data.prospect.site} link />
+                <Field label="Nota Google" value={data.prospect.nota_google} />
+              </div>
+            </div>
+
+            {/* Sócio / decisor */}
+            {(data.prospect.socio_admin ||
+              data.prospect.linkedin_socio ||
+              data.prospect.outras_empresas_socio) && (
+              <div className="rounded-sm border border-hairline p-4">
+                <h3 className="mb-3 text-title-sm text-ink">Sócio / Decisor</h3>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+                  <Field label="Sócio administrador" value={data.prospect.socio_admin} />
+                  <Field label="LinkedIn" value={data.prospect.linkedin_socio} link />
+                  <div className="col-span-2">
+                    <Field
+                      label="Outras empresas do sócio"
+                      value={data.prospect.outras_empresas_socio}
+                    />
+                  </div>
+                  <BoolField
+                    label="Candidato a contato direto"
+                    value={data.prospect.candidato_contato_direto_decisor}
+                  />
+                  <BoolField label="Já mapeado antes" value={data.prospect.ja_mapeado_antes} />
+                </div>
+              </div>
+            )}
+
+            {/* Mensagem sugerida */}
+            {data.prospect.mensagem_sugerida && (
+              <div className="rounded-sm border border-hairline p-4">
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="text-title-sm text-ink">Mensagem sugerida</h3>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={handleCopyMessage}
+                    className="h-7 gap-1.5"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Copiar
+                  </Button>
+                </div>
+                <p className="whitespace-pre-wrap text-body-sm text-ink">
+                  {data.prospect.mensagem_sugerida}
+                </p>
+              </div>
+            )}
+
+            {/* Fontes */}
+            {data.prospect.fontes && (
+              <div className="rounded-sm border border-hairline p-4">
+                <h3 className="mb-2 text-title-sm text-ink">Fontes</h3>
+                <p className="text-body-sm text-ink">{data.prospect.fontes}</p>
+              </div>
+            )}
+
+            {/* Observações */}
+            {data.prospect.observacoes && (
+              <div className="rounded-sm border border-hairline p-4">
+                <h3 className="mb-2 text-title-sm text-ink">Observações</h3>
+                <p className="text-body-sm text-ink">{data.prospect.observacoes}</p>
+              </div>
+            )}
+
+            {/* Apontamentos */}
+            <div className="rounded-sm border border-hairline p-4">
+              <div className="mb-3 flex items-center gap-2">
+                <ChatCircle className="h-5 w-5 text-muted-steel" />
+                <h3 className="text-title-sm text-ink">Apontamentos</h3>
+                <span className="text-body-sm text-muted">({data.notes.length})</span>
+              </div>
+
+              {data.notes.length > 0 && (
+                <div className="mb-4 flex flex-col gap-3">
+                  {data.notes.map((note) => (
+                    <div key={note.id} className="rounded-sm bg-surface-pale p-3">
+                      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+                        <span className="text-caption font-medium text-ink">
+                          {note.author.full_name || note.author.email}
+                        </span>
+                        <span className="text-caption text-muted-steel">
+                          {new Date(note.created_at).toLocaleDateString("pt-BR", {
+                            day: "2-digit",
+                            month: "2-digit",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
+                      <p className="whitespace-pre-wrap text-body-sm text-ink">{note.content}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2">
+                <Textarea
+                  placeholder="Adicionar apontamento (contato feito, objeção, próximo passo...)"
+                  value={noteContent}
+                  onChange={(e) => setNoteContent(e.target.value)}
+                  rows={3}
+                  className="resize-none"
+                />
+                <Button
+                  size="sm"
+                  onClick={handleAddNote}
+                  disabled={!noteContent.trim() || addNote.isPending}
+                  className="self-end"
+                >
+                  Adicionar apontamento
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}

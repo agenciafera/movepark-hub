@@ -470,6 +470,177 @@ export type Database = {
         }
         Relationships: []
       }
+      business_prospect: {
+        Row: {
+          aeroporto: string
+          candidato_contato_direto_decisor: boolean | null
+          cnpj: string
+          converted_at: string | null
+          converted_company_id: string | null
+          created_at: string
+          created_by: string | null
+          data_abertura: string | null
+          destination_id: string | null
+          email: string | null
+          endereco: string | null
+          endereco_cnpj_bate: boolean | null
+          endereco_no_cnpj: string | null
+          fontes: string | null
+          id: string
+          ja_mapeado_antes: boolean | null
+          linkedin_socio: string | null
+          mensagem_sugerida: string | null
+          nome_fantasia: string
+          nota_google: string | null
+          observacoes: string | null
+          outras_empresas_socio: string | null
+          prospect_location_id: string | null
+          razao_social: string | null
+          site: string | null
+          situacao_cadastral: string | null
+          socio_admin: string | null
+          status: Database["public"]["Enums"]["prospect_status"]
+          tel_cnpj: string | null
+          tel_cnpj_difere_do_site: boolean | null
+          updated_at: string
+          whatsapp_comercial: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          aeroporto: string
+          candidato_contato_direto_decisor?: boolean | null
+          cnpj: string
+          converted_at?: string | null
+          converted_company_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_abertura?: string | null
+          destination_id?: string | null
+          email?: string | null
+          endereco?: string | null
+          endereco_cnpj_bate?: boolean | null
+          endereco_no_cnpj?: string | null
+          fontes?: string | null
+          id?: string
+          ja_mapeado_antes?: boolean | null
+          linkedin_socio?: string | null
+          mensagem_sugerida?: string | null
+          nome_fantasia: string
+          nota_google?: string | null
+          observacoes?: string | null
+          outras_empresas_socio?: string | null
+          prospect_location_id?: string | null
+          razao_social?: string | null
+          site?: string | null
+          situacao_cadastral?: string | null
+          socio_admin?: string | null
+          status?: Database["public"]["Enums"]["prospect_status"]
+          tel_cnpj?: string | null
+          tel_cnpj_difere_do_site?: boolean | null
+          updated_at?: string
+          whatsapp_comercial?: string | null
+        }
+        Update: {
+          aeroporto?: string
+          candidato_contato_direto_decisor?: boolean | null
+          cnpj?: string
+          converted_at?: string | null
+          converted_company_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_abertura?: string | null
+          destination_id?: string | null
+          email?: string | null
+          endereco?: string | null
+          endereco_cnpj_bate?: boolean | null
+          endereco_no_cnpj?: string | null
+          fontes?: string | null
+          id?: string
+          ja_mapeado_antes?: boolean | null
+          linkedin_socio?: string | null
+          mensagem_sugerida?: string | null
+          nome_fantasia?: string
+          nota_google?: string | null
+          observacoes?: string | null
+          outras_empresas_socio?: string | null
+          prospect_location_id?: string | null
+          razao_social?: string | null
+          site?: string | null
+          situacao_cadastral?: string | null
+          socio_admin?: string | null
+          status?: Database["public"]["Enums"]["prospect_status"]
+          tel_cnpj?: string | null
+          tel_cnpj_difere_do_site?: boolean | null
+          updated_at?: string
+          whatsapp_comercial?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_prospect_converted_company_id_fkey"
+            columns: ["converted_company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_prospect_converted_company_id_fkey"
+            columns: ["converted_company_id"]
+            isOneToOne: false
+            referencedRelation: "wl_booking_import_target"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "business_prospect_destination_id_fkey"
+            columns: ["destination_id"]
+            isOneToOne: false
+            referencedRelation: "destination"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_prospect_prospect_location_id_fkey"
+            columns: ["prospect_location_id"]
+            isOneToOne: false
+            referencedRelation: "prospect_location"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      business_prospect_note: {
+        Row: {
+          author_id: string
+          content: string
+          created_at: string
+          id: string
+          prospect_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          content: string
+          created_at?: string
+          id?: string
+          prospect_id: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          content?: string
+          created_at?: string
+          id?: string
+          prospect_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_prospect_note_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "business_prospect"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       blog_post: {
         Row: {
           ai_summary: string | null
@@ -11052,6 +11223,46 @@ export type Database = {
           total: number
         }[]
       }
+      manager_business_prospect_add_note: {
+        Args: { p_content: string; p_prospect_id: string }
+        Returns: string
+      }
+      manager_business_prospect_detail: {
+        Args: { p_prospect_id: string }
+        Returns: Json
+      }
+      manager_business_prospect_import_csv: {
+        Args: { p_leads: Json }
+        Returns: Json
+      }
+      manager_business_prospect_save: {
+        Args: { p_data: Json; p_id: string }
+        Returns: string
+      }
+      manager_business_prospects: {
+        Args: {
+          p_aeroporto?: string
+          p_destination_id?: string
+          p_status?: Database["public"]["Enums"]["prospect_status"]
+        }
+        Returns: {
+          aeroporto: string
+          cnpj: string
+          converted_at: string
+          converted_company_id: string
+          created_at: string
+          destination_id: string
+          destination_name: string
+          email: string
+          id: string
+          nome_fantasia: string
+          note_count: number
+          razao_social: string
+          status: Database["public"]["Enums"]["prospect_status"]
+          updated_at: string
+          whatsapp_comercial: string
+        }[]
+      }
       manager_company_restricted: {
         Args: { p_company_ids: string[] }
         Returns: {
@@ -12972,6 +13183,12 @@ export type Database = {
         | "paid"
         | "failed"
         | "canceled"
+      prospect_status:
+        | "novo"
+        | "contatado"
+        | "em_negociacao"
+        | "ganho"
+        | "perdido"
       social_post_kind: "image" | "carousel" | "reel"
       social_post_status:
         | "pending_review"
@@ -13218,6 +13435,13 @@ export const Constants = {
         "paid",
         "failed",
         "canceled",
+      ],
+      prospect_status: [
+        "novo",
+        "contatado",
+        "em_negociacao",
+        "ganho",
+        "perdido",
       ],
       social_post_kind: ["image", "carousel", "reel"],
       social_post_status: [
