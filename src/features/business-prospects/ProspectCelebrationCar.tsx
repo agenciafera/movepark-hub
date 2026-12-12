@@ -1,8 +1,14 @@
 import type { CSSProperties } from "react";
 
 /** Quanto o monster truck leva para atravessar a tela (ms) e quanto espera para entrar. */
-export const CAR_DRIVE_MS = 3400;
-export const CAR_DELAY_MS = 200;
+export const CAR_DRIVE_MS = 2600;
+export const CAR_DELAY_MS = 150;
+
+/**
+ * Curva da aceleração: começa rodando devagar e termina rápida (ease-in). A mesma curva move o
+ * caminhão e gira as rodas, então o giro acompanha a distância percorrida.
+ */
+const THROTTLE = "cubic-bezier(.32,.22,.8,.6)";
 
 /** Rodas: centro (x) e raio, no sistema do desenho. O eixo traseiro é o pivô do empinar. */
 const REAR_X = 60;
@@ -11,15 +17,16 @@ const AXLE_Y = 100;
 const WHEEL_R = 26;
 
 /**
- * O monster truck da venda: entra pela esquerda rodando até o meio da tela, ali empina sobre a roda
- * traseira e sai acelerando para a direita, levantando poeira e com linhas de velocidade atrás.
- * Pneus gigantes com cravo girando, suspensão alta com amortecedor laranja, barra de luz no teto e
- * bandeirinha na caçamba. Desenho original em SVG nas cores da marca, sem arquivo para baixar.
+ * O monster truck da venda: entra pela esquerda na parte de baixo da tela e vai acelerando sem parar
+ * até sumir pela direita; conforme ganha velocidade, a frente sobe e ele termina empinado sobre a
+ * roda traseira, levantando poeira e com linhas de velocidade atrás. Pneus gigantes com cravo,
+ * suspensão alta com amortecedor laranja, barra de luz no teto e bandeirinha na caçamba. Desenho
+ * original em SVG nas cores da marca, sem arquivo para baixar.
  *
- * O andar (translateX) e o empinar (rotate no eixo traseiro) são duas animações com a mesma
- * duração e o mesmo atraso, então ficam sincronizadas: até 42% ele anda, de 42% a 54% empina quase
- * parado no meio, e dali acelera (curva ease-in) até sumir. Quem decide se ele aparece (reduzir
- * movimento desliga) é `ProspectCelebration`.
+ * Andar (translateX), girar as rodas, empinar (rotate no eixo traseiro) e a poeira são animações
+ * com a mesma duração e o mesmo atraso, então andam juntas: a aceleração é a causa e o empinar, a
+ * consequência, subindo em curva suave de 10% a 76% do trajeto. Quem decide se ele aparece
+ * (reduzir movimento desliga) é `ProspectCelebration`.
  */
 export function ProspectCelebrationCar() {
   const sync = `${CAR_DRIVE_MS}ms ${CAR_DELAY_MS}ms both`;
@@ -31,34 +38,31 @@ export function ProspectCelebrationCar() {
       style={{
         bottom: "7vh",
         width: "clamp(180px, 20vw, 290px)",
-        transform: "translateX(-110%)",
-        animation: `mp-won-drive ${sync}`,
+        transform: "translateX(-102%)",
+        animation: `mp-won-drive ${sync} ${THROTTLE}`,
       }}
     >
       <style>{`
         @keyframes mp-won-drive {
-          0% { transform: translateX(-110%); animation-timing-function: cubic-bezier(.2,.6,.4,1); }
-          42% { transform: translateX(calc(50vw - 55%)); animation-timing-function: linear; }
-          54% { transform: translateX(calc(50vw - 45%)); animation-timing-function: cubic-bezier(.55,0,.9,.55); }
+          0% { transform: translateX(-102%); }
           100% { transform: translateX(calc(100vw + 30%)); }
         }
-        @keyframes mp-won-wheelie {
-          0%, 40% { transform: rotate(0deg); animation-timing-function: cubic-bezier(.3,1.4,.6,1); }
-          52% { transform: rotate(-24deg); }
-          62% { transform: rotate(-17deg); }
-          74% { transform: rotate(-21deg); }
-          100% { transform: rotate(-15deg); }
+        @keyframes mp-won-wheel-roll {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(4320deg); }
         }
-        @keyframes mp-won-after-mid {
-          0%, 44% { opacity: 0; }
-          54%, 100% { opacity: 1; }
+        @keyframes mp-won-wheelie {
+          0%, 10% { transform: rotate(0deg); animation-timing-function: cubic-bezier(.45,0,.55,1); }
+          76% { transform: rotate(-24deg); animation-timing-function: ease-in-out; }
+          100% { transform: rotate(-21deg); }
+        }
+        @keyframes mp-won-thrust {
+          0%, 8% { opacity: 0; }
+          50%, 100% { opacity: 1; }
         }
         @keyframes mp-won-bounce {
           0%, 100% { transform: translateY(0); }
           50% { transform: translateY(-2.5px); }
-        }
-        @keyframes mp-won-spin {
-          to { transform: rotate(360deg); }
         }
         @keyframes mp-won-dust {
           0% { transform: translate(0, 0) scale(0.5); opacity: 0.8; }
@@ -73,9 +77,9 @@ export function ProspectCelebrationCar() {
           100% { stroke-dashoffset: -40; }
         }
         .mp-truck-wheelie { transform-box: view-box; transform-origin: ${REAR_X}px ${AXLE_Y}px; animation: mp-won-wheelie ${sync}; }
-        .mp-truck-after-mid { animation: mp-won-after-mid ${sync}; }
+        .mp-truck-thrust { animation: mp-won-thrust ${sync} linear; }
         .mp-truck-body { animation: mp-won-bounce 240ms ease-in-out infinite; }
-        .mp-truck-spin { transform-box: fill-box; transform-origin: center; animation: mp-won-spin 420ms linear infinite; }
+        .mp-truck-spin { transform-box: fill-box; transform-origin: center; animation: mp-won-wheel-roll ${sync} ${THROTTLE}; }
         .mp-truck-dust { transform-box: fill-box; transform-origin: center; animation: mp-won-dust 520ms ease-out infinite; }
         .mp-truck-flag { transform-box: fill-box; transform-origin: left center; animation: mp-won-flag 280ms ease-in-out infinite; }
         .mp-truck-lines { stroke-dasharray: 14 26; animation: mp-won-lines 260ms linear infinite; }
@@ -92,8 +96,8 @@ export function ProspectCelebrationCar() {
         {/* Sombra no chão (não empina junto). */}
         <ellipse cx="118" cy="128" rx="96" ry="4.5" fill="#29263F" fillOpacity="0.15" />
 
-        {/* Depois do meio: linhas de velocidade e poeira saindo da roda traseira. */}
-        <g className="mp-truck-after-mid">
+        {/* Cresce com a velocidade: linhas de velocidade e poeira saindo da roda traseira. */}
+        <g className="mp-truck-thrust">
           <g
             className="mp-truck-lines"
             stroke="#5D5FEF"

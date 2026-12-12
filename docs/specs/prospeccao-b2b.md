@@ -187,10 +187,10 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   aba "Ranking" fixa na borda direita da tela; fecha pelo X, pelo Esc ou clicando fora. Fechada,
   não busca o ranking. RPC `manager_prospect_ranking(period)`.
 - **Comemoração da venda** (12/12/2026): quando um lead entra em **Fechado**, toca uma buzina,
-  cai confete na tela inteira e um monster truck entra pela esquerda na parte de baixo da tela,
-  empina sobre a roda traseira no meio dela e sai acelerando para a direita, levantando poeira (SVG
-  original nas cores da marca: pneus gigantes girando, suspensão alta, barra de luz no teto e
-  bandeirinha na caçamba), com o selo "Venda Fechada! Mandou bem demais, {primeiro nome do
+  cai confete na tela inteira e um monster truck entra pela esquerda na parte de baixo da tela e
+  acelera sem parar até sair pela direita; com a velocidade, a frente sobe e ele termina empinado
+  sobre a roda traseira, levantando poeira, em uns 2,8 segundos (SVG original nas cores da marca:
+  pneus gigantes girando, suspensão alta, barra de luz no teto e bandeirinha na caçamba), com o selo "Venda Fechada! Mandou bem demais, {primeiro nome do
   responsável}." e o nome do lead por uns 4 segundos (lead sem responsável: "Mandou bem
   demais!"; responsável sem nome no perfil: o começo do e-mail).
   Vale para o arrastar no kanban e para o seletor de etapa do painel do lead, e só depois que o
