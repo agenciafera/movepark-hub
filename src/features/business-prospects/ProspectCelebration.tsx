@@ -8,6 +8,7 @@ import {
   playAirHorn,
   type ProspectWonDetail,
 } from "./prospectCelebration.logic";
+import { ProspectCelebrationCar } from "./ProspectCelebrationCar";
 
 type Party = { key: number; name: string; responsible: string | null };
 
@@ -20,10 +21,11 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
- * A festa da venda: buzina, chuva de confete na tela inteira e um selo "Venda Fechada!" com o
+ * A festa da venda: buzina, chuva de confete na tela inteira, um carrinho cruzando a parte de
+ * baixo da tela e um selo "Venda Fechada!" com o
  * parabéns ao responsável pelo lead e o nome do lead, por alguns segundos. Não bloqueia clique (pointer-events-none) e fica acima da tela
- * cheia e do painel do lead. Com "reduzir movimento" ligado no sistema, o confete não cai: fica só
- * o selo e a buzina.
+ * cheia e do painel do lead. Com "reduzir movimento" ligado no sistema, o confete não cai e o
+ * carrinho não passa: fica só o selo e a buzina.
  */
 export function ProspectCelebration() {
   const [party, setParty] = React.useState<Party | null>(null);
@@ -44,10 +46,11 @@ export function ProspectCelebration() {
     return () => window.clearTimeout(t);
   }, [party]);
 
-  const pieces = React.useMemo(
-    () => (party && !prefersReducedMotion() ? makeConfetti(120) : []),
-    [party],
-  );
+  // Recalcula a cada venda (party novo): confete novo e a checagem de "reduzir movimento".
+  const { motion, pieces } = React.useMemo(() => {
+    const on = Boolean(party) && !prefersReducedMotion();
+    return { motion: on, pieces: on ? makeConfetti(120) : [] };
+  }, [party]);
 
   if (!party) return null;
 
@@ -93,6 +96,8 @@ export function ProspectCelebration() {
           }
         />
       ))}
+
+      {motion && <ProspectCelebrationCar />}
 
       <div
         role="status"

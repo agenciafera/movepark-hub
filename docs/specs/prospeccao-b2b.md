@@ -186,8 +186,9 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   placar). A gaveta começa **fechada** e abre pelo botão "Ranking" do cabeçalho do quadro ou pela
   aba "Ranking" fixa na borda direita da tela; fecha pelo X, pelo Esc ou clicando fora. Fechada,
   não busca o ranking. RPC `manager_prospect_ranking(period)`.
-- **Comemoração da venda** (12/12/2026): quando um lead entra em **Fechado**, toca uma buzina e
-  cai confete na tela inteira, com o selo "Venda Fechada! Mandou bem demais, {primeiro nome do
+- **Comemoração da venda** (12/12/2026): quando um lead entra em **Fechado**, toca uma buzina,
+  cai confete na tela inteira e um carrinho da Movepark cruza a parte de baixo da tela da esquerda
+  para a direita (SVG nas cores da marca, rodas girando, bandeirinha no teto), com o selo "Venda Fechada! Mandou bem demais, {primeiro nome do
   responsável}." e o nome do lead por uns 4 segundos (lead sem responsável: "Mandou bem
   demais!"; responsável sem nome no perfil: o começo do e-mail).
   Vale para o arrastar no kanban e para o seletor de etapa do painel do lead, e só depois que o
@@ -195,8 +196,8 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   comemora de novo (`isWin`). A buzina é sintetizada pelo Web Audio, sem arquivo de áudio, e o
   contexto de áudio é destravado no próprio gesto (soltar o card ou escolher a etapa), porque o
   navegador não toca som sem interação. Com "reduzir movimento" ligado no sistema, o confete não
-  cai. A festa é só na tela de quem moveu: os outros vendedores não ouvem. Código em
-  `prospectCelebration.logic.ts` e `ProspectCelebration.tsx`.
+  cai e o carrinho não passa. A festa é só na tela de quem moveu: os outros vendedores não ouvem. Código em
+  `prospectCelebration.logic.ts`, `ProspectCelebration.tsx` e `ProspectCelebrationCar.tsx`.
 - **Tela cheia** (11/12/2026): o botão **Tela cheia**, colado no alternador kanban/lista como na
   aba Solicitações (mesmo estilo e ícone), tira o quadro do shell do Manager (sidebar e
   cabeçalho) e as colunas passam a ocupar a altura da janela, rolando por dentro. Não usa a
