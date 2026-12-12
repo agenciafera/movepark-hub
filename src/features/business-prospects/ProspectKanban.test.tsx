@@ -44,23 +44,26 @@ const LEADS = [
   lead({
     id: "b",
     nome_fantasia: "Park B",
-    status: "proposta_enviada",
+    status: "reuniao",
     note_count: 3,
     socio_admin: "Maria Souza",
   }),
 ];
 
 describe("ProspectKanban", () => {
-  it("monta as sete colunas e põe cada lead na sua etapa", () => {
+  it("monta as cinco colunas e põe cada lead na sua etapa", () => {
     render(
       <ProspectKanban prospects={LEADS} onSelect={() => {}} onMove={() => {}} canMove now={NOW} />,
     );
     const novo = screen.getByTestId("prospect-col-novo");
     expect(within(novo).getByText("Park A")).toBeTruthy();
     expect(
-      within(screen.getByTestId("prospect-col-proposta_enviada")).getByText("Park B"),
+      within(screen.getByTestId("prospect-col-reuniao")).getByText("Park B"),
     ).toBeTruthy();
     expect(within(screen.getByTestId("prospect-col-ganho")).getByText("Nenhum lead")).toBeTruthy();
+    expect(screen.queryByTestId("prospect-col-proposta_enviada")).toBeNull();
+    expect(screen.queryByTestId("prospect-col-em_negociacao")).toBeNull();
+    expect(screen.getAllByTestId(/^prospect-col-/)).toHaveLength(5);
   });
 
   it("o card mostra o avatar do responsável, o lembrete e há quanto tempo está na etapa", () => {
@@ -221,6 +224,12 @@ describe("ProspectKanban", () => {
     const lista = screen.getByTestId("prospect-card-a").parentElement!;
     expect(lista.className).toContain("overflow-y-auto");
     expect(lista.className).not.toContain("min-h-[24rem]");
+    // Regressão: na tela cheia o card não pode encolher (ficava só a faixa da etiqueta).
+    expect(screen.getByTestId("prospect-card-a").className).toContain("shrink-0");
+    // E as colunas dividem a largura em vez dos 320px fixos, para as cinco caberem.
+    const col = screen.getByTestId("prospect-col-novo");
+    expect(col.className).toContain("flex-1");
+    expect(col.className).not.toContain("w-80");
   });
 
   it("o card mostra o WhatsApp e o e-mail tirados do texto da pesquisa", () => {

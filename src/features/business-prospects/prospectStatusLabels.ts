@@ -1,13 +1,15 @@
 import type { ProspectStatus } from "@/types/domain";
 import type { BadgeTone } from "@/components/ui/badge";
 
-/** Etapas da negociação na ordem das colunas do kanban. */
+/**
+ * Etapas da negociação na ordem das colunas do kanban. "Proposta enviada" e "Em negociação" saíram
+ * em 12/12/2026 a pedido do comercial (nenhum lead estava nelas). Os valores continuam no enum do
+ * banco, e os rótulos abaixo, para não quebrar leitura antiga; só deixaram de ser etapa oferecida.
+ */
 export const PROSPECT_STAGES: ProspectStatus[] = [
   "novo",
   "primeiro_contato",
   "reuniao",
-  "proposta_enviada",
-  "em_negociacao",
   "ganho",
   "perdido",
 ];

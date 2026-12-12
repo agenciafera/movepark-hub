@@ -64,14 +64,12 @@ describe("reminderState", () => {
 });
 
 describe("groupByStage", () => {
-  it("tem as sete etapas na ordem, mesmo vazias", () => {
+  it("tem as cinco etapas na ordem, mesmo vazias, sem Proposta enviada e Em negociação", () => {
     const cols = groupByStage([lead({ status: "reuniao" })]);
     expect(cols.map((c) => c.status)).toEqual([
       "novo",
       "primeiro_contato",
       "reuniao",
-      "proposta_enviada",
-      "em_negociacao",
       "ganho",
       "perdido",
     ]);

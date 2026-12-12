@@ -127,8 +127,10 @@ function ProspectCard({ p, now, canMove, onSelect, onDragStart, onDragEnd }: Car
           onSelect(p);
         }
       }}
+      // shrink-0: na tela cheia a lista é uma coluna flex com altura fixa e rolagem; sem isso o
+      // navegador espreme os cards até sobrar só a faixa do topo (overflow-hidden zera o mínimo).
       className={cn(
-        "flex flex-col overflow-hidden rounded-lg bg-canvas text-left shadow-tier transition hover:-translate-y-px hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink",
+        "flex shrink-0 flex-col overflow-hidden rounded-lg bg-canvas text-left shadow-tier transition hover:-translate-y-px hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink",
         canMove ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
       )}
     >
@@ -316,8 +318,10 @@ export function ProspectKanban({
             }}
             onDrop={() => handleDrop(col.status)}
             className={cn(
-              "flex w-80 shrink-0 flex-col rounded-lg border border-transparent bg-surface-soft transition-colors",
-              fullscreen && "max-h-full min-h-0",
+              "flex shrink-0 flex-col rounded-lg border border-transparent bg-surface-soft transition-colors",
+              // Na tela cheia as colunas dividem a largura (com piso de 16rem), para as cinco
+              // caberem lado a lado; fora dela, largura fixa e rolagem lateral.
+              fullscreen ? "max-h-full min-h-0 min-w-64 flex-1 basis-0" : "w-80",
               outcome?.column,
               isOver && "border-mp-indigo bg-surface-pale",
               isTarget && !isOver && "border-dashed border-hairline",

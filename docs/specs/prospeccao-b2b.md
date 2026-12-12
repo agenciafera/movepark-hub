@@ -82,12 +82,15 @@ Enum `prospect_status`, na ordem das colunas do kanban (migration `2026121168000
 - **`novo`**: lead ainda não abordado
 - **`primeiro_contato`**: primeira abordagem feita
 - **`reuniao`**: reunião ou visita marcada ou feita
-- **`proposta_enviada`**: proposta na mão do estacionamento
-- **`em_negociacao`**: negociando condições
 - **`ganho`**: fechou (a conversão em `company` continua manual). Na tela e no apontamento
   automático o rótulo é **"Fechado"** desde 11/12/2026 (migration `20261211730000`); o valor do
   enum segue `ganho`
 - **`perdido`**: recusou ou não deu sequência
+
+**Cinco colunas desde 12/12/2026.** `proposta_enviada` e `em_negociacao` deixaram de ser etapa
+a pedido do comercial: saíram das colunas do kanban, do seletor de etapa do painel e do filtro
+(`PROSPECT_STAGES`). Nenhum lead estava nelas. Os valores **continuam no enum** do banco (tirar
+valor de enum no Postgres exige recriar o tipo, e não há ganho), mas a tela não os oferece mais.
 
 **O movimento é livre**: qualquer etapa vai para qualquer etapa, inclusive para trás, porque quem
 conduz a negociação é o vendedor. É a diferença para o kanban de Solicitações, que só aceita os
@@ -138,7 +141,7 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   avatar vazio).
 - **Colunas de desfecho** (11/12/2026): **Fechado** tem ícone, título e contagem em verde e uma
   borda verde no topo da coluna; **Perdido**, o mesmo em vermelho. Os tons são os dos badges de
-  status do design system (`success`/`error`), e só o cabeçalho muda: o card é igual nas sete
+  status do design system (`success`/`error`), e só o cabeçalho muda: o card é igual em todas as
   colunas. Coluna e card ficaram mais largos e espaçados (coluna `w-80`, card com nome em até
   duas linhas, rodapé separado por linha com responsável, apontamentos e tempo na etapa).
 - **Tela cheia** (11/12/2026): o botão **Tela cheia**, colado no alternador kanban/lista como na
@@ -147,6 +150,9 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   Fullscreen API do navegador, como o quadro de leads do marketing. `Esc` ou o mesmo botão saem,
   mas o `Esc` que fecha o painel do lead, a janela de vendedores ou um menu de filtro não derruba a
   tela cheia junto (`useProspectFullscreen`, que ignora o evento já tratado pelo Radix).
+  Na tela cheia as colunas dividem a largura da janela (piso de 16rem) em vez dos 320px fixos, e
+  o card não encolhe (`shrink-0`): antes, com a lista em coluna flex de altura fixa, o navegador
+  espremia os cards até sobrar só a faixa da etiqueta (12/12/2026).
 - **Espaçamento**: textos do card e do painel do lead usam entrelinha maior (`leading-relaxed`),
   porque o vendedor lê observação e apontamento longos ali o dia todo. O painel do lead tem 640px no
   desktop (o padrão de 480px cortava "Sem responsável", a data do lembrete e a razão social); os

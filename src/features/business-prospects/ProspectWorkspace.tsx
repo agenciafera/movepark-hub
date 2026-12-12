@@ -118,7 +118,7 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [creating, setCreating] = React.useState(false);
   const [sellersOpen, setSellersOpen] = React.useState(false);
-  // Tela cheia: com sete colunas de 320px o quadro não cabe ao lado da sidebar do Manager.
+  // Tela cheia: com as colunas de 320px o quadro não cabe ao lado da sidebar do Manager.
   const { fullscreen, alternar } = useProspectFullscreen();
 
   const clock = now ?? new Date();
