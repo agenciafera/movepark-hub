@@ -174,7 +174,7 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
       {
         onSuccess: () => {
           toast.success(`${p.nome_fantasia} foi para ${prospectStatusLabel[target]}`);
-          if (won) celebrateWin(p.nome_fantasia);
+          if (won) celebrateWin(p.nome_fantasia, p.responsible_name);
         },
         onError: () => toast.error("Não foi possível mover o lead"),
       },

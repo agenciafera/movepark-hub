@@ -124,7 +124,13 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
     try {
       await move.mutateAsync({ id: prospect.id, status });
       toast.success(`Lead movido para ${prospectStatusLabel[status]}`);
-      if (won) celebrateWin(data?.prospect.nome_fantasia ?? prospect.nome_fantasia);
+      if (won) {
+        const resp = data?.prospect.responsible;
+        celebrateWin(
+          data?.prospect.nome_fantasia ?? prospect.nome_fantasia,
+          resp ? personLabel(resp.full_name, resp.email) : prospect.responsible_name,
+        );
+      }
     } catch {
       toast.error("Não foi possível mudar a etapa");
     }

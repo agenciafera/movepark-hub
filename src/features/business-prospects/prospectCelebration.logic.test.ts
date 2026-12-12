@@ -4,6 +4,8 @@ import {
   CONFETTI_COLORS,
   PROSPECT_WON_EVENT,
   celebrateWin,
+  cheerLine,
+  firstName,
   isWin,
   makeConfetti,
   playAirHorn,
@@ -22,13 +24,31 @@ describe("isWin", () => {
 });
 
 describe("celebrateWin", () => {
-  it("avisa a janela com o nome do lead", () => {
-    const seen: string[] = [];
-    const onWon = (e: Event) => seen.push((e as CustomEvent<{ name: string }>).detail.name);
+  it("avisa a janela com o nome do lead e o responsável", () => {
+    const seen: unknown[] = [];
+    const onWon = (e: Event) => seen.push((e as CustomEvent).detail);
     window.addEventListener(PROSPECT_WON_EVENT, onWon);
-    celebrateWin("Airport Park");
+    celebrateWin("Airport Park", "Peu");
+    celebrateWin("Callpark");
     window.removeEventListener(PROSPECT_WON_EVENT, onWon);
-    expect(seen).toEqual(["Airport Park"]);
+    expect(seen).toEqual([
+      { name: "Airport Park", responsible: "Peu" },
+      { name: "Callpark", responsible: null },
+    ]);
+  });
+});
+
+describe("cheerLine", () => {
+  it("parabeniza o responsável pelo primeiro nome", () => {
+    expect(cheerLine("Peu")).toBe("Mandou bem demais, Peu.");
+    expect(cheerLine("Leonardo Henrique de Souza Silveira")).toBe("Mandou bem demais, Leonardo.");
+  });
+  it("quem não tem nome no perfil chega como e-mail: vale o começo dele", () => {
+    expect(firstName("kallef@movepark.co")).toBe("kallef");
+  });
+  it("lead sem responsável fica sem nome", () => {
+    expect(cheerLine(null)).toBe("Mandou bem demais!");
+    expect(cheerLine("   ")).toBe("Mandou bem demais!");
   });
 });
 

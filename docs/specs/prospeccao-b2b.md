@@ -145,7 +145,9 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   colunas. Coluna e card ficaram mais largos e espaçados (coluna `w-80`, card com nome em até
   duas linhas, rodapé separado por linha com responsável, apontamentos e tempo na etapa).
 - **Comemoração da venda** (12/12/2026): quando um lead entra em **Fechado**, toca uma buzina e
-  cai confete na tela inteira, com o selo "Venda fechada!" e o nome do lead por uns 4 segundos.
+  cai confete na tela inteira, com o selo "Venda Fechada! Mandou bem demais, {primeiro nome do
+  responsável}." e o nome do lead por uns 4 segundos (lead sem responsável: "Mandou bem
+  demais!"; responsável sem nome no perfil: o começo do e-mail).
   Vale para o arrastar no kanban e para o seletor de etapa do painel do lead, e só depois que o
   banco confirma a mudança (se falhar, não há festa). Mexer num lead que já estava fechado não
   comemora de novo (`isWin`). A buzina é sintetizada pelo Web Audio, sem arquivo de áudio, e o

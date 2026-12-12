@@ -3,12 +3,13 @@ import { Confetti } from "@phosphor-icons/react";
 import {
   CELEBRATION_MS,
   PROSPECT_WON_EVENT,
+  cheerLine,
   makeConfetti,
   playAirHorn,
   type ProspectWonDetail,
 } from "./prospectCelebration.logic";
 
-type Party = { key: number; name: string };
+type Party = { key: number; name: string; responsible: string | null };
 
 function prefersReducedMotion(): boolean {
   return (
@@ -19,8 +20,8 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
- * A festa da venda: buzina, chuva de confete na tela inteira e um selo "Venda fechada" com o nome
- * do lead, por alguns segundos. Não bloqueia clique (pointer-events-none) e fica acima da tela
+ * A festa da venda: buzina, chuva de confete na tela inteira e um selo "Venda Fechada!" com o
+ * parabéns ao responsável pelo lead e o nome do lead, por alguns segundos. Não bloqueia clique (pointer-events-none) e fica acima da tela
  * cheia e do painel do lead. Com "reduzir movimento" ligado no sistema, o confete não cai: fica só
  * o selo e a buzina.
  */
@@ -29,9 +30,9 @@ export function ProspectCelebration() {
 
   React.useEffect(() => {
     function onWon(e: Event) {
-      const { name } = (e as CustomEvent<ProspectWonDetail>).detail;
+      const { name, responsible } = (e as CustomEvent<ProspectWonDetail>).detail;
       playAirHorn();
-      setParty({ key: Date.now(), name });
+      setParty({ key: Date.now(), name, responsible: responsible ?? null });
     }
     window.addEventListener(PROSPECT_WON_EVENT, onWon);
     return () => window.removeEventListener(PROSPECT_WON_EVENT, onWon);
@@ -99,8 +100,9 @@ export function ProspectCelebration() {
         style={{ animation: `mp-won-pop ${CELEBRATION_MS}ms ease-out forwards` }}
       >
         <Confetti size={44} weight="fill" className="text-success" />
-        <span className="text-title-sm font-semibold text-ink">Venda fechada!</span>
-        <span className="max-w-72 text-pretty text-body-sm text-body">{party.name}</span>
+        <span className="text-title-sm font-semibold text-ink">Venda Fechada!</span>
+        <span className="max-w-80 text-pretty text-body">{cheerLine(party.responsible)}</span>
+        <span className="max-w-72 text-pretty text-caption text-muted">{party.name}</span>
       </div>
     </div>
   );

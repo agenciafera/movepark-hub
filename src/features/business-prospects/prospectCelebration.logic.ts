@@ -12,18 +12,40 @@ import type { ProspectStatus } from "@/types/domain";
 
 export const PROSPECT_WON_EVENT = "prospect:won";
 
-export type ProspectWonDetail = { name: string };
+export type ProspectWonDetail = {
+  /** Nome do lead. */
+  name: string;
+  /** Nome (ou e-mail) do responsável pelo lead, para o parabéns. Sem responsável, null. */
+  responsible: string | null;
+};
 
 /** Só comemora a entrada em Fechado: reabrir ou mexer num lead que já estava fechado não conta. */
 export function isWin(from: ProspectStatus | null | undefined, to: ProspectStatus): boolean {
   return to === "ganho" && from !== "ganho";
 }
 
-export function celebrateWin(name: string): void {
+export function celebrateWin(name: string, responsible: string | null = null): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(
-    new CustomEvent<ProspectWonDetail>(PROSPECT_WON_EVENT, { detail: { name } }),
+    new CustomEvent<ProspectWonDetail>(PROSPECT_WON_EVENT, { detail: { name, responsible } }),
   );
+}
+
+/**
+ * Primeiro nome para o parabéns: "Leonardo Henrique de Souza" vira "Leonardo". Quem não tem nome
+ * no perfil chega como e-mail, e aí vale o começo dele.
+ */
+export function firstName(value: string | null | undefined): string | null {
+  const v = value?.trim();
+  if (!v) return null;
+  const base = v.includes("@") ? v.split("@")[0] : v.split(/\s+/)[0];
+  return base || null;
+}
+
+/** Frase do selo: "Mandou bem demais, Peu." Lead sem responsável fica sem nome. */
+export function cheerLine(responsible: string | null | undefined): string {
+  const n = firstName(responsible);
+  return n ? `Mandou bem demais, ${n}.` : "Mandou bem demais!";
 }
 
 // ── Buzina ──────────────────────────────────────────────────────────────────

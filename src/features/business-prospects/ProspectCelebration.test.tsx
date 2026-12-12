@@ -26,10 +26,11 @@ describe("ProspectCelebration", () => {
   it("na venda toca a buzina, mostra o selo com o nome e o confete, e some sozinha", () => {
     render(<ProspectCelebration />);
     expect(screen.queryByTestId("prospect-celebration")).toBeNull();
-    act(() => celebrateWin("Airport Park"));
+    act(() => celebrateWin("Airport Park", "Pedro Henrique"));
     const party = screen.getByTestId("prospect-celebration");
     expect(horn).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Venda fechada!")).toBeTruthy();
+    expect(screen.getByText("Venda Fechada!")).toBeTruthy();
+    expect(screen.getByText("Mandou bem demais, Pedro.")).toBeTruthy();
     expect(screen.getByText("Airport Park")).toBeTruthy();
     expect(party.querySelectorAll("span[aria-hidden]").length).toBeGreaterThan(50);
     expect(party.className).toContain("pointer-events-none");
@@ -44,6 +45,7 @@ describe("ProspectCelebration", () => {
     const party = screen.getByTestId("prospect-celebration");
     expect(horn).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Callpark")).toBeTruthy();
+    expect(screen.getByText("Mandou bem demais!")).toBeTruthy();
     expect(party.querySelectorAll("span[aria-hidden]").length).toBe(0);
   });
 });

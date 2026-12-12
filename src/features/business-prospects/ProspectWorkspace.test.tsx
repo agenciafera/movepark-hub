@@ -19,7 +19,7 @@ const LEAD = {
   status: "novo",
   status_changed_at: "2026-12-10T00:00:00Z",
   responsible_id: null,
-  responsible_name: null,
+  responsible_name: "Ana Lima",
   converted_company_id: null,
   converted_at: null,
   created_at: "2026-12-01T00:00:00Z",
@@ -82,5 +82,6 @@ describe("ProspectWorkspace", () => {
     expect(mutate).toHaveBeenLastCalledWith({ id: "a", status: "ganho" }, expect.anything());
     expect(won).toEqual(["Park A"]);
     expect(screen.getByTestId("prospect-celebration")).toBeTruthy();
+    expect(screen.getByText("Mandou bem demais, Ana.")).toBeTruthy();
   });
 });
