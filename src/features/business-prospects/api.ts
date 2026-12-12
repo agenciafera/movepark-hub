@@ -405,29 +405,26 @@ export function useRevokeProspectSeller() {
 export type ProspectGoalPeriod = "day" | "week" | "month";
 export type ProspectContactChannel = "whatsapp" | "manual";
 
-/** Progresso de uma pessoa na meta de contatos (o vendedor recebe só a própria linha). */
-export interface ProspectGoalRow {
-  user_id: string;
-  full_name: string | null;
-  email: string;
-  avatar_url: string | null;
+/** Meta da equipe no período corrente: soma dos contatos contra a soma das metas. */
+export interface ProspectTeamGoal {
   period: ProspectGoalPeriod;
-  target: number;
+  target_per_person: number;
+  people: number;
+  team_target: number;
   done: number;
   /** Primeiro dia do período (aaaa-mm-dd). */
   period_start: string;
   /** Dia seguinte ao último do período (exclusivo). */
   period_end: string;
-  prev_done: number;
 }
 
-export function useProspectGoal() {
+export function useProspectTeamGoal() {
   return useQuery({
     queryKey: businessProspectsKeys.goal(),
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("manager_prospect_goal");
+      const { data, error } = await supabase.rpc("manager_prospect_team_goal");
       if (error) throw error;
-      return (data ?? []) as ProspectGoalRow[];
+      return ((data ?? [])[0] ?? null) as ProspectTeamGoal | null;
     },
     staleTime: 60_000,
   });
@@ -502,9 +499,10 @@ export interface ProspectRankingRow {
 }
 
 /** Ranking do time, já ordenado pelo banco (vendas, depois contatos, depois nome). */
-export function useProspectRanking(period: ProspectRankingPeriod) {
+export function useProspectRanking(period: ProspectRankingPeriod, enabled = true) {
   return useQuery({
     queryKey: businessProspectsKeys.ranking(period),
+    enabled,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("manager_prospect_ranking", { p_period: period });
       if (error) throw error;

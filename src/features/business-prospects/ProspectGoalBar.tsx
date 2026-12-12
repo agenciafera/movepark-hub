@@ -21,69 +21,20 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
-  useProspectGoal,
   useProspectGoalConfig,
+  useProspectTeamGoal,
   useSetProspectGoal,
   type ProspectGoalPeriod,
-  type ProspectGoalRow,
 } from "./api";
-import { personLabel } from "./prospectKanban.logic";
 import {
   GOAL_PERIOD_OPTIONS,
-  goalHint,
-  goalProgress,
   goalSummary,
   parseGoalTarget,
+  periodElapsed,
+  teamCountLabel,
+  teamPace,
+  teamPaceLabel,
 } from "./prospectGoal.logic";
-
-function GoalRow({ row, isMe }: { row: ProspectGoalRow; isMe: boolean }) {
-  const { met, pct } = goalProgress(row.done, row.target);
-  const name = isMe ? "Você" : personLabel(row.full_name, row.email);
-  const Face = met ? Smiley : SmileySad;
-
-  return (
-    <div
-      data-testid={`prospect-goal-${row.user_id}`}
-      data-met={met}
-      className={cn(
-        "flex items-center gap-3 rounded-md border p-3",
-        met ? "border-hairline bg-canvas" : "border-error/40 bg-error/5",
-      )}
-    >
-      <Face
-        size={30}
-        weight="fill"
-        className={cn("shrink-0", met ? "text-success" : "text-error")}
-        aria-label={met ? "Meta batida" : "Meta não batida"}
-        role="img"
-      />
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="truncate text-body-sm font-medium text-ink">{name}</span>
-          <span className="shrink-0 text-body-sm tabular-nums text-ink">
-            {row.done} de {row.target}
-          </span>
-        </div>
-        <div
-          role="progressbar"
-          aria-label={`Meta de contatos de ${name}`}
-          aria-valuemin={0}
-          aria-valuemax={row.target}
-          aria-valuenow={Math.min(row.done, row.target)}
-          className="h-2 overflow-hidden rounded-full bg-surface-soft"
-        >
-          <div
-            className={cn("h-full rounded-full", met ? "bg-success" : "bg-error")}
-            style={{ width: `${Math.max(pct, row.done > 0 ? 4 : 0)}%` }}
-          />
-        </div>
-        <span className={cn("text-caption-sm", met ? "text-muted" : "text-error")}>
-          {goalHint(row)}
-        </span>
-      </div>
-    </div>
-  );
-}
 
 function GoalDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { data: config } = useProspectGoalConfig(open);
@@ -122,13 +73,14 @@ function GoalDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
           <DialogHeader>
             <DialogTitle>Meta de contatos</DialogTitle>
             <DialogDescription>
-              Vale para cada vendedor. Conta um contato por lead por dia: o botão do WhatsApp no
-              painel do lead ou o registro de contato feito por fora.
+              Meta por pessoa. A meta da equipe no quadro é ela vezes quem tem meta. Conta um
+              contato por lead por dia: o botão do WhatsApp no painel do lead ou o registro de
+              contato feito por fora.
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="prospect-goal-target">Contatos</Label>
+              <Label htmlFor="prospect-goal-target">Contatos por pessoa</Label>
               <Input
                 id="prospect-goal-target"
                 inputMode="numeric"
@@ -171,70 +123,111 @@ function GoalDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
 }
 
 /**
- * Meta de contatos no topo do quadro. O vendedor vê a própria barra; o admin vê a de todo mundo
- * que prospecta e ajusta a meta. Enquanto a meta do período não foi batida, a barra fica
- * vermelha com carinha triste; batida, verde e sorrindo. Se a leitura falhar, some em silêncio:
- * a meta não pode derrubar o quadro.
+ * Meta da equipe no topo do quadro, em uma linha: a soma dos contatos do time contra a soma das
+ * metas (meta por pessoa x quem tem meta), com o percentual atingido e um traço marcando onde a
+ * barra deveria estar hoje. Verde e sorrindo quando o time está no ritmo ou bateu; vermelha e
+ * triste quando está abaixo do ritmo. O desempenho de cada um fica no ranking. Só o admin ajusta a
+ * meta. Se a leitura falhar, some em silêncio: a meta não pode derrubar o quadro.
  */
-export function ProspectGoalBar({ isAdmin, userId }: { isAdmin: boolean; userId: string | null }) {
-  const { data, isError } = useProspectGoal();
+export function ProspectGoalBar({ isAdmin, now }: { isAdmin: boolean; now?: Date }) {
+  const { data, isError } = useProspectTeamGoal();
   const [editing, setEditing] = React.useState(false);
 
-  if (isError || !data) return null;
-  if (data.length === 0 && !isAdmin) return null;
+  if (isError || data === undefined) return null;
+  const empty = !data || data.people === 0;
+  if (empty && !isAdmin) return null;
 
-  const first = data[0];
-  const missed = data.filter((r) => !goalProgress(r.done, r.target).met).length;
+  const edit = isAdmin && (
+    <>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="h-7 shrink-0 gap-1.5 px-2"
+        onClick={() => setEditing(true)}
+        data-testid="prospect-goal-edit"
+      >
+        <GearSix className="h-4 w-4" />
+        Ajustar meta
+      </Button>
+      <GoalDialog open={editing} onOpenChange={setEditing} />
+    </>
+  );
+
+  if (empty) {
+    return (
+      <section
+        data-testid="prospect-goal"
+        aria-label="Meta da equipe"
+        className="flex items-center gap-3 rounded-lg border border-hairline bg-surface-soft/60 px-3 py-1.5"
+      >
+        <Target size={20} className="shrink-0 text-muted" />
+        <span className="flex-1 text-caption-sm text-muted">
+          Ninguém com meta ainda. A meta vale para os vendedores e para quem responde por lead
+          aberto.
+        </span>
+        {edit}
+      </section>
+    );
+  }
+
+  const elapsed = periodElapsed(data.period_start, data.period_end, now ?? new Date());
+  const pace = teamPace(data.done, data.team_target, elapsed);
+  const good = pace.met || pace.onTrack;
+  const Face = good ? Smiley : SmileySad;
+  const tone = good ? "text-success" : "text-error";
 
   return (
     <section
       data-testid="prospect-goal"
-      aria-label="Meta de contatos"
-      className="flex flex-col gap-3 rounded-lg border border-hairline bg-surface-soft/60 p-3"
+      data-on-track={good}
+      aria-label="Meta da equipe"
+      title={`Meta de ${goalSummary(data.target_per_person, data.period)} por pessoa, ${data.people} ${
+        data.people === 1 ? "pessoa" : "pessoas"
+      }`}
+      className={cn(
+        "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-1.5",
+        good ? "border-hairline bg-surface-soft/60" : "border-error/40 bg-error/5",
+      )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Target size={20} className="text-ink" />
-          <span className="text-body-sm font-semibold text-ink">Meta de contatos</span>
-          {first && (
-            <span className="text-body-sm text-muted">
-              {goalSummary(first.target, first.period)} pelo WhatsApp
-            </span>
-          )}
-          {isAdmin && data.length > 1 && missed > 0 && (
-            <span className="rounded-full bg-error px-2 py-0.5 text-caption-sm font-medium text-canvas">
-              {missed} abaixo da meta
-            </span>
-          )}
-        </div>
-        {isAdmin && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="gap-1.5"
-            onClick={() => setEditing(true)}
-            data-testid="prospect-goal-edit"
-          >
-            <GearSix className="h-4 w-4" />
-            Ajustar meta
-          </Button>
+      <Face
+        size={22}
+        weight="fill"
+        role="img"
+        aria-label={good ? "Equipe no ritmo da meta" : "Equipe abaixo do ritmo da meta"}
+        className={cn("shrink-0", tone)}
+      />
+      <span className="text-body-sm font-semibold text-ink">Meta da equipe</span>
+      <span className="text-body-sm tabular-nums text-muted">
+        {teamCountLabel(data.done, data.team_target, data.period)}
+      </span>
+      <div
+        role="progressbar"
+        aria-label="Percentual da meta da equipe"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.min(100, pace.pct)}
+        className="relative h-2.5 min-w-32 flex-1 rounded-full bg-surface-soft"
+      >
+        <div
+          className={cn("h-full rounded-full", good ? "bg-success" : "bg-error")}
+          style={{ width: `${Math.min(100, pace.pct)}%` }}
+        />
+        {!pace.met && (
+          <span
+            data-testid="prospect-goal-pace"
+            title="Onde a equipe deveria estar hoje"
+            className="absolute -top-1 h-[18px] w-0.5 -translate-x-1/2 rounded-full bg-ink/50"
+            style={{ left: `${pace.expectedPct}%` }}
+          />
         )}
       </div>
-
-      {data.length === 0 ? (
-        <p className="text-caption-sm text-muted">
-          Ninguém com meta ainda. A meta vale para os vendedores e para quem responde por algum lead
-          aberto.
-        </p>
-      ) : (
-        <div className="grid gap-2 tablet:grid-cols-2 desktop:grid-cols-3">
-          {data.map((r) => (
-            <GoalRow key={r.user_id} row={r} isMe={r.user_id === userId} />
-          ))}
-        </div>
-      )}
-
-      {isAdmin && <GoalDialog open={editing} onOpenChange={setEditing} />}
+      <span className={cn("w-11 text-right text-body-sm font-semibold tabular-nums", tone)}>
+        {pace.pct}%
+      </span>
+      <span className={cn("text-caption-sm", tone)}>
+        {teamPaceLabel(pace, data.period, data.period_end)}
+      </span>
+      {edit}
     </section>
   );
 }

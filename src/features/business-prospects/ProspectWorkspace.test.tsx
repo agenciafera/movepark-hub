@@ -39,7 +39,7 @@ vi.mock("./api", () => ({
   useBusinessProspects: () => ({ data: [LEAD], isLoading: false }),
   useProspectTeam: () => ({ data: [] }),
   useMoveProspect: () => ({ mutate }),
-  useProspectGoal: () => ({ data: [] }),
+  useProspectTeamGoal: () => ({ data: null }),
   useProspectRanking: () => ({ data: [], isLoading: false, isError: false }),
   useProspectGoalConfig: () => ({ data: undefined }),
   useSetProspectGoal: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -67,19 +67,16 @@ describe("ProspectWorkspace", () => {
     expect(screen.queryByTestId("prospect-fullscreen")).toBeNull();
   });
 
-  it("o ranking fica ao lado do quadro e o botão fecha e reabre, lembrando a escolha", () => {
-    window.localStorage.removeItem("prospect-ranking-open");
-    const { unmount } = renderWithProviders(<ProspectWorkspace />);
-    expect(screen.getByTestId("prospect-ranking")).toBeTruthy();
-    fireEvent.click(screen.getByTestId("prospect-ranking-toggle"));
-    expect(screen.queryByTestId("prospect-ranking")).toBeNull();
-    expect(window.localStorage.getItem("prospect-ranking-open")).toBe("0");
-    unmount();
+  it("o ranking começa fechado e abre pelo botão do cabeçalho ou pela aba da borda", () => {
     renderWithProviders(<ProspectWorkspace />);
     expect(screen.queryByTestId("prospect-ranking")).toBeNull();
+    fireEvent.click(screen.getByTestId("prospect-ranking-tab"));
+    expect(screen.getByTestId("prospect-ranking")).toBeTruthy();
+    expect(screen.queryByTestId("prospect-ranking-tab")).toBeNull();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(screen.queryByTestId("prospect-ranking")).toBeNull();
     fireEvent.click(screen.getByTestId("prospect-ranking-toggle"));
     expect(screen.getByTestId("prospect-ranking")).toBeTruthy();
-    window.localStorage.removeItem("prospect-ranking-open");
   });
 
   it("arrastar o lead para Fechado comemora a venda depois que o banco confirma", () => {

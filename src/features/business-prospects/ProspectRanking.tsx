@@ -1,6 +1,12 @@
 import * as React from "react";
-import { Trophy, X } from "@phosphor-icons/react";
-import { Button } from "@/components/ui/button";
+import { Trophy } from "@phosphor-icons/react";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useProspectRanking, type ProspectRankingPeriod } from "./api";
 import { ProspectAvatar } from "./ProspectAvatar";
@@ -41,141 +47,139 @@ function Bar({
 }
 
 /**
- * Barra lateral com o ranking dos vendedores: foto, leads contatados e leads vendidos no período
- * (semana, mês ou desde o início). Quem vendeu mais fica em cima; empate em vendas desempata por
- * contatos. As barras são proporcionais ao maior valor da lista. Todo o time vê o ranking inteiro.
+ * Gaveta lateral com o ranking dos vendedores: foto, leads contatados e leads vendidos no período
+ * (semana, mês ou desde o início). Começa fechada e abre pelo botão "Ranking" do cabeçalho do
+ * quadro ou pela aba na borda direita da tela. Quem vendeu mais fica em cima; empate em vendas
+ * desempata por contatos. As barras são proporcionais ao maior valor da lista. Todo o time vê o
+ * ranking inteiro.
  */
 export function ProspectRanking({
   userId,
-  onClose,
-  className,
+  open,
+  onOpenChange,
 }: {
   userId: string | null;
-  onClose: () => void;
-  className?: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const [period, setPeriod] = React.useState<ProspectRankingPeriod>("month");
-  const { data, isLoading, isError } = useProspectRanking(period);
+  const { data, isLoading, isError } = useProspectRanking(period, open);
   const rows = rankRows(data ?? []);
   const maxContacted = Math.max(0, ...rows.map((r) => r.contacted));
   const maxSold = Math.max(0, ...rows.map((r) => r.sold));
 
   return (
-    <aside
-      data-testid="prospect-ranking"
-      aria-label="Ranking de vendedores"
-      className={cn(
-        "w-72 shrink-0 flex-col gap-3 self-start rounded-lg border border-hairline bg-canvas p-3",
-        className,
-      )}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Trophy size={20} weight="fill" className="text-warning" />
-          <h2 className="text-body-sm font-semibold text-ink">Ranking de vendas</h2>
-        </div>
-        <Button
-          size="icon"
-          variant="ghost"
-          className="h-7 w-7"
-          aria-label="Fechar ranking"
-          onClick={onClose}
-        >
-          <X className="h-4 w-4" />
-        </Button>
-      </div>
-
-      <div
-        role="group"
-        aria-label="Período do ranking"
-        className="flex rounded-md bg-surface-soft p-0.5"
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        data-testid="prospect-ranking"
+        className="w-full overflow-y-auto tablet:w-[400px] desktop:w-[400px]"
       >
-        {RANKING_PERIODS.map((p) => (
-          <button
-            key={p.value}
-            type="button"
-            aria-pressed={period === p.value}
-            onClick={() => setPeriod(p.value)}
-            className={cn(
-              "flex-1 rounded px-2 py-1 text-caption-sm font-medium transition-colors",
-              period === p.value ? "bg-canvas text-ink shadow-tier" : "text-muted hover:text-ink",
-            )}
+        <SheetHeader>
+          <SheetTitle className="flex items-center gap-2">
+            <Trophy size={22} weight="fill" className="text-warning" />
+            Ranking de vendas
+          </SheetTitle>
+          <SheetDescription>Leads contatados e vendidos por pessoa.</SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-col gap-4 px-6 pb-6">
+          <div
+            role="group"
+            aria-label="Período do ranking"
+            className="flex rounded-md bg-surface-soft p-0.5"
           >
-            {p.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex items-center gap-4 text-caption-sm text-muted">
-        <span className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-mp-indigo" aria-hidden />
-          Contatados
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-success" aria-hidden />
-          Vendidos
-        </span>
-      </div>
-
-      {isLoading ? (
-        <div className="flex flex-col gap-3" aria-busy="true">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-14 animate-pulse rounded-md bg-surface-soft" />
-          ))}
-        </div>
-      ) : isError ? (
-        <p className="text-caption-sm text-muted">Não foi possível carregar o ranking.</p>
-      ) : rows.length === 0 ? (
-        <p className="text-caption-sm text-muted">Ninguém no ranking ainda.</p>
-      ) : (
-        <ol className="flex flex-col gap-1">
-          {rows.map((r) => {
-            const name = personLabel(r.full_name, r.email);
-            const me = r.user_id === userId;
-            return (
-              <li
-                key={r.user_id}
-                data-testid={`prospect-rank-${r.user_id}`}
-                className={cn("flex items-center gap-2.5 rounded-md p-2", me && "bg-surface-soft")}
+            {RANKING_PERIODS.map((p) => (
+              <button
+                key={p.value}
+                type="button"
+                aria-pressed={period === p.value}
+                onClick={() => setPeriod(p.value)}
+                className={cn(
+                  "flex-1 rounded px-2 py-1 text-caption-sm font-medium transition-colors",
+                  period === p.value
+                    ? "bg-canvas text-ink shadow-tier"
+                    : "text-muted hover:text-ink",
+                )}
               >
-                <span
-                  aria-label={r.place ? `${r.place}º lugar` : "Sem colocação"}
-                  className={cn(
-                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-caption-sm font-semibold tabular-nums",
-                    PLACE_STYLE[r.place] ?? "text-muted",
-                  )}
-                >
-                  {r.place || "-"}
-                </span>
-                <ProspectAvatar
-                  name={name}
-                  photo={r.avatar_url}
-                  id={`rank-${r.user_id}`}
-                  size="md"
-                />
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="truncate text-body-sm font-medium text-ink">
-                    {name}
-                    {me && <span className="font-normal text-muted"> (você)</span>}
-                  </span>
-                  <Bar
-                    pct={barWidth(r.contacted, maxContacted)}
-                    tone="bg-mp-indigo"
-                    value={r.contacted}
-                    label={countLabel(r.contacted, "contatado", "contatados")}
-                  />
-                  <Bar
-                    pct={barWidth(r.sold, maxSold)}
-                    tone="bg-success"
-                    value={r.sold}
-                    label={countLabel(r.sold, "vendido", "vendidos")}
-                  />
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </aside>
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-4 text-caption-sm text-muted">
+            <span className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-mp-indigo" aria-hidden />
+              Contatados
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-success" aria-hidden />
+              Vendidos
+            </span>
+          </div>
+
+          {isLoading ? (
+            <div className="flex flex-col gap-3" aria-busy="true">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-14 animate-pulse rounded-md bg-surface-soft" />
+              ))}
+            </div>
+          ) : isError ? (
+            <p className="text-caption-sm text-muted">Não foi possível carregar o ranking.</p>
+          ) : rows.length === 0 ? (
+            <p className="text-caption-sm text-muted">Ninguém no ranking ainda.</p>
+          ) : (
+            <ol className="flex flex-col gap-1">
+              {rows.map((r) => {
+                const name = personLabel(r.full_name, r.email);
+                const me = r.user_id === userId;
+                return (
+                  <li
+                    key={r.user_id}
+                    data-testid={`prospect-rank-${r.user_id}`}
+                    className={cn(
+                      "flex items-center gap-2.5 rounded-md p-2",
+                      me && "bg-surface-soft",
+                    )}
+                  >
+                    <span
+                      aria-label={r.place ? `${r.place}º lugar` : "Sem colocação"}
+                      className={cn(
+                        "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-caption-sm font-semibold tabular-nums",
+                        PLACE_STYLE[r.place] ?? "text-muted",
+                      )}
+                    >
+                      {r.place || "-"}
+                    </span>
+                    <ProspectAvatar
+                      name={name}
+                      photo={r.avatar_url}
+                      id={`rank-${r.user_id}`}
+                      size="md"
+                    />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className="truncate text-body-sm font-medium text-ink">
+                        {name}
+                        {me && <span className="font-normal text-muted"> (você)</span>}
+                      </span>
+                      <Bar
+                        pct={barWidth(r.contacted, maxContacted)}
+                        tone="bg-mp-indigo"
+                        value={r.contacted}
+                        label={countLabel(r.contacted, "contatado", "contatados")}
+                      />
+                      <Bar
+                        pct={barWidth(r.sold, maxSold)}
+                        tone="bg-success"
+                        value={r.sold}
+                        label={countLabel(r.sold, "vendido", "vendidos")}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

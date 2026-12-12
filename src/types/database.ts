@@ -11812,6 +11812,18 @@ export type Database = {
           user_id: string
         }[]
       }
+      manager_prospect_team_goal: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          done: number
+          people: number
+          period: string
+          period_end: string
+          period_start: string
+          target_per_person: number
+          team_target: number
+        }[]
+      }
       manager_prospect_team: {
         Args: Record<PropertyKey, never>
         Returns: {

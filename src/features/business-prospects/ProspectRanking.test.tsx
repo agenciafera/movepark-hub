@@ -36,8 +36,8 @@ const ranking = vi.hoisted(() => ({
   state: { data: [] as ProspectRankingRow[] | undefined, isLoading: false, isError: false },
 }));
 vi.mock("./api", () => ({
-  useProspectRanking: (period: ProspectRankingPeriod) => {
-    ranking.calls.push(period);
+  useProspectRanking: (period: ProspectRankingPeriod, enabled: boolean) => {
+    if (enabled) ranking.calls.push(period);
     return ranking.state;
   },
 }));
@@ -51,7 +51,7 @@ describe("ProspectRanking", () => {
   });
 
   it("mostra colocação, foto e as duas barras proporcionais ao maior da lista", () => {
-    renderWithProviders(<ProspectRanking userId="b" onClose={() => {}} />);
+    renderWithProviders(<ProspectRanking userId="b" open onOpenChange={() => {}} />);
     const ana = screen.getByTestId("prospect-rank-a");
     expect(within(ana).getByLabelText("1º lugar")).toBeTruthy();
     expect(ana.querySelector("img")?.getAttribute("src")).toBe("https://exemplo.com/ana.webp");
@@ -71,7 +71,7 @@ describe("ProspectRanking", () => {
   });
 
   it("começa no mês e troca o período", () => {
-    renderWithProviders(<ProspectRanking userId={null} onClose={() => {}} />);
+    renderWithProviders(<ProspectRanking userId={null} open onOpenChange={() => {}} />);
     expect(ranking.calls.at(-1)).toBe("month");
     fireEvent.click(screen.getByRole("button", { name: "Semana" }));
     expect(ranking.calls.at(-1)).toBe("week");
@@ -80,20 +80,27 @@ describe("ProspectRanking", () => {
     );
   });
 
-  it("fecha pelo X", () => {
-    const onClose = vi.fn();
-    renderWithProviders(<ProspectRanking userId={null} onClose={onClose} />);
-    fireEvent.click(screen.getByRole("button", { name: "Fechar ranking" }));
-    expect(onClose).toHaveBeenCalled();
+  it("fecha pelo X da gaveta", () => {
+    const onOpenChange = vi.fn();
+    renderWithProviders(<ProspectRanking userId={null} open onOpenChange={onOpenChange} />);
+    fireEvent.click(screen.getByRole("button", { name: /close|fechar/i }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("fechada, não busca o ranking nem mostra nada", () => {
+    renderWithProviders(<ProspectRanking userId={null} open={false} onOpenChange={() => {}} />);
+    expect(screen.queryByTestId("prospect-ranking")).toBeNull();
   });
 
   it("lista vazia e erro têm mensagem própria", () => {
     ranking.state = { data: [], isLoading: false, isError: false };
-    const { unmount } = renderWithProviders(<ProspectRanking userId={null} onClose={() => {}} />);
+    const { unmount } = renderWithProviders(
+      <ProspectRanking userId={null} open onOpenChange={() => {}} />,
+    );
     expect(screen.getByText("Ninguém no ranking ainda.")).toBeTruthy();
     unmount();
     ranking.state = { data: undefined, isLoading: false, isError: true };
-    renderWithProviders(<ProspectRanking userId={null} onClose={() => {}} />);
+    renderWithProviders(<ProspectRanking userId={null} open onOpenChange={() => {}} />);
     expect(screen.getByText("Não foi possível carregar o ranking.")).toBeTruthy();
   });
 });

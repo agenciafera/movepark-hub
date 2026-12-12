@@ -105,8 +105,6 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => voi
   );
 }
 
-const RANKING_STORAGE_KEY = "prospect-ranking-open";
-
 /**
  * Área de trabalho da prospecção B2B: kanban (padrão) ou lista, filtros, novo lead e painel do
  * lead. Vive na aba Prospecção do Manager e na tela do vendedor (`/manager/vendas`). Só o admin
@@ -161,23 +159,8 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
     }
   }, [filters.aeroportos, storageKey, loadedKey]);
 
-  // Ranking ao lado do quadro: começa aberto e lembra se a pessoa fechou.
-  const [rankingOpen, setRankingOpen] = React.useState(true);
-  React.useEffect(() => {
-    try {
-      if (window.localStorage.getItem(RANKING_STORAGE_KEY) === "0") setRankingOpen(false);
-    } catch {
-      /* navegador sem storage: fica aberto */
-    }
-  }, []);
-  function toggleRanking(open: boolean) {
-    setRankingOpen(open);
-    try {
-      window.localStorage.setItem(RANKING_STORAGE_KEY, open ? "1" : "0");
-    } catch {
-      /* idem */
-    }
-  }
+  // Ranking numa gaveta lateral: começa fechado e abre pelo botão do cabeçalho ou pela aba.
+  const [rankingOpen, setRankingOpen] = React.useState(false);
 
   function patch(p: Partial<BoardFilters>) {
     setFilters((f) => ({ ...f, ...p }));
@@ -318,9 +301,9 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
         <Button
           size="sm"
           variant="outline"
-          onClick={() => toggleRanking(!rankingOpen)}
-          aria-pressed={rankingOpen}
-          className="hidden gap-1.5 desktop:inline-flex"
+          onClick={() => setRankingOpen(true)}
+          aria-expanded={rankingOpen}
+          className="gap-1.5"
           data-testid="prospect-ranking-toggle"
         >
           <Trophy className="h-4 w-4" />
@@ -345,16 +328,30 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
     </div>
   );
 
-  // Só no desktop: abaixo disso o quadro já rola de lado e a barra lateral espremeria as colunas.
-  const ranking = rankingOpen && (
-    <ProspectRanking
-      userId={session?.userId ?? null}
-      onClose={() => toggleRanking(false)}
-      className="hidden max-h-full overflow-y-auto desktop:flex"
-    />
+  // A aba na borda direita fica sempre à mão, inclusive na tela cheia (z acima dela).
+  const ranking = (
+    <>
+      {!rankingOpen && (
+        <button
+          type="button"
+          onClick={() => setRankingOpen(true)}
+          data-testid="prospect-ranking-tab"
+          aria-label="Abrir ranking de vendas"
+          className="fixed right-0 top-1/2 z-[60] flex -translate-y-1/2 items-center gap-2 rounded-l-md bg-ink px-1.5 py-3 text-caption-sm font-semibold text-canvas shadow-tier transition-[padding] [writing-mode:vertical-rl] hover:pr-2.5"
+        >
+          <Trophy size={16} weight="fill" className="text-warning" />
+          Ranking
+        </button>
+      )}
+      <ProspectRanking
+        userId={session?.userId ?? null}
+        open={rankingOpen}
+        onOpenChange={setRankingOpen}
+      />
+    </>
   );
 
-  const goalBar = <ProspectGoalBar isAdmin={isAdmin} userId={session?.userId ?? null} />;
+  const goalBar = <ProspectGoalBar isAdmin={isAdmin} now={now} />;
 
   const filterBar = !isLoading && all.length > 0 && (
     <Card>
@@ -457,10 +454,8 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
           {toolbar}
           {goalBar}
           {filterBar}
-          <div className="flex min-h-0 flex-1 gap-3">
-            <div className="min-h-0 min-w-0 flex-1 overflow-auto">{content}</div>
-            {ranking}
-          </div>
+          <div className="min-h-0 flex-1 overflow-auto">{content}</div>
+          {ranking}
         </div>
         {dialogs}
         <ProspectCelebration />
@@ -473,10 +468,8 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
       {toolbar}
       {goalBar}
       {filterBar}
-      <div className="flex items-start gap-4">
-        <div className="min-w-0 flex-1">{content}</div>
-        {ranking}
-      </div>
+      {content}
+      {ranking}
       {dialogs}
       <ProspectCelebration />
     </div>

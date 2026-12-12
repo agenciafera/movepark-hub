@@ -159,28 +159,33 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   status do design system (`success`/`error`), e só o cabeçalho muda: o card é igual em todas as
   colunas. Coluna e card ficaram mais largos e espaçados (coluna `w-80`, card com nome em até
   duas linhas, rodapé separado por linha com responsável, apontamentos e tempo na etapa).
-- **Meta de contatos** (12/12/2026): venda anda com meta clara. Cada vendedor tem que fazer N
+- **Meta de contatos** (12/12/2026): venda anda com meta clara. Cada pessoa tem meta de N
   contatos por período, padrão **5 por semana** pelo WhatsApp; o hub_admin ajusta número e
   período (dia, semana ou mês) em "Ajustar meta". O quadro mostra, entre a barra de ferramentas e
-  os filtros (também na tela cheia), uma barra por pessoa: **vermelha com carinha triste**
-  enquanto a meta do período não foi batida, verde e sorrindo quando bateu, com o que falta e o
-  prazo ("Faltam 3 contatos até domingo") e, se o período anterior ficou abaixo, o resultado dele.
-  O vendedor vê só a própria barra; o admin vê a de todo mundo e quantos estão abaixo. **Conta
-  como contato** clicar em "Chamar no WhatsApp" no painel do lead e o botão "Registrar contato
-  feito por fora" (celular, ligação), um por lead por dia; o contato que conta deixa apontamento
-  no lead. **Quem tem meta:** todo vendedor, e o hub_admin que responde por lead aberto ou fez
-  contato no período (admin que não prospecta não aparece com barra vermelha). Se a leitura da
-  meta falhar, a barra some e o quadro segue funcionando.
-- **Ranking de vendas** (12/12/2026): barra lateral à direita do quadro (também na tela cheia),
-  com cada pessoa em ordem de **leads vendidos** e, no empate, de **leads contatados**: colocação
+  os filtros (também na tela cheia), **uma barra única da equipe** em uma linha: a soma dos
+  contatos do time contra a meta do time (meta por pessoa x quem tem meta), com o percentual
+  atingido e um traço marcando onde a barra deveria estar hoje pelo tempo que já passou do
+  período. **Verde e sorrindo** quando o time está no ritmo ou bateu, **vermelha e com carinha
+  triste** quando está abaixo do ritmo, com o que falta e o prazo ("Abaixo do ritmo. Faltam 20 até
+  domingo"). Todo o time vê a mesma barra (RPC `manager_prospect_team_goal`, uma linha sem dado
+  individual); o desempenho de cada um fica no ranking. Na primeira versão (12/12) havia uma barra
+  por pessoa; `manager_prospect_goal` (por pessoa) segue no banco, sem uso na tela. **Conta como
+  contato** clicar em "Chamar no WhatsApp" no painel do lead e o botão "Registrar contato feito
+  por fora" (celular, ligação), um por lead por dia; o contato que conta deixa apontamento no lead.
+  **Quem tem meta:** todo vendedor, e o hub_admin que responde por lead aberto ou fez contato no
+  período (admin que não prospecta não entra na conta). Se a leitura da meta falhar, a barra some e
+  o quadro segue funcionando.
+- **Ranking de vendas** (12/12/2026): gaveta lateral que abre pela direita, por cima do quadro
+  (também na tela cheia), com cada pessoa em ordem de **leads vendidos** e, no empate, de **leads contatados**: colocação
   (1º, 2º e 3º com medalha; empate divide o lugar), foto do perfil e duas barrinhas proporcionais
   ao maior valor da lista (contatados em índigo, vendidos em verde). Período: semana, mês (padrão)
   ou desde o início. **Contatados** são leads distintos com contato registrado no período (o
   mesmo registro da meta); **vendidos** são leads em Fechado cuja entrada na etapa caiu no
   período, creditados a quem responde pelo lead. Entra quem tem meta de contatos e quem vendeu no
   período; quem não fez nada fica no fim, sem colocação. Todo o time vê o ranking inteiro (é um
-  placar). Só aparece do desktop para cima; o botão "Ranking" esconde e mostra, e a escolha fica
-  guardada no navegador. RPC `manager_prospect_ranking(period)`.
+  placar). A gaveta começa **fechada** e abre pelo botão "Ranking" do cabeçalho do quadro ou pela
+  aba "Ranking" fixa na borda direita da tela; fecha pelo X, pelo Esc ou clicando fora. Fechada,
+  não busca o ranking. RPC `manager_prospect_ranking(period)`.
 - **Comemoração da venda** (12/12/2026): quando um lead entra em **Fechado**, toca uma buzina e
   cai confete na tela inteira, com o selo "Venda Fechada! Mandou bem demais, {primeiro nome do
   responsável}." e o nome do lead por uns 4 segundos (lead sem responsável: "Mandou bem
@@ -322,7 +327,7 @@ da sessão.
 
 | RPC | Gate |
 |---|---|
-| `manager_business_prospects`, `manager_business_prospect_detail`, `manager_prospect_team`, `manager_prospect_goal`, `manager_prospect_goal_config`, `manager_prospect_ranking` | `prospects:read` (o vendedor recebe só a própria linha da meta) |
+| `manager_business_prospects`, `manager_business_prospect_detail`, `manager_prospect_team`, `manager_prospect_goal`, `manager_prospect_goal_config`, `manager_prospect_team_goal`, `manager_prospect_ranking` | `prospects:read` (o vendedor recebe só a própria linha da meta) |
 | `manager_business_prospect_save`, `_add_note`, `_move`, `_reminder_add`, `_reminder_set_done`, `_reminder_delete`, `_contact_add` | `prospects:write` |
 | `manager_business_prospect_import_csv`, `manager_prospect_seller_grant`, `manager_prospect_seller_revoke`, `manager_prospect_goal_set` | `is_hub_admin()` |
 
