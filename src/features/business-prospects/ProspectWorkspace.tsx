@@ -60,6 +60,8 @@ import {
   type BoardFilters,
 } from "./prospectKanban.logic";
 import { PROSPECT_STAGES, prospectStatusLabel, prospectStatusTone } from "./prospectStatusLabels";
+import { ProspectCelebration } from "./ProspectCelebration";
+import { celebrateWin, isWin, primeAudio } from "./prospectCelebration.logic";
 
 type View = "kanban" | "list";
 
@@ -164,11 +166,16 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
   }
 
   function handleMove(p: ProspectListItem, target: ProspectStatus) {
+    const won = isWin(p.status, target);
+    // O áudio só destrava no gesto (soltar o card); a buzina toca quando o banco confirma.
+    if (won) primeAudio();
     move.mutate(
       { id: p.id, status: target },
       {
-        onSuccess: () =>
-          toast.success(`${p.nome_fantasia} foi para ${prospectStatusLabel[target]}`),
+        onSuccess: () => {
+          toast.success(`${p.nome_fantasia} foi para ${prospectStatusLabel[target]}`);
+          if (won) celebrateWin(p.nome_fantasia);
+        },
         onError: () => toast.error("Não foi possível mover o lead"),
       },
     );
@@ -407,6 +414,7 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
           <div className="min-h-0 flex-1 overflow-auto">{content}</div>
         </div>
         {dialogs}
+        <ProspectCelebration />
       </>
     );
   }
@@ -417,6 +425,7 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
       {filterBar}
       {content}
       {dialogs}
+      <ProspectCelebration />
     </div>
   );
 }

@@ -31,6 +31,7 @@ import {
   type ProspectFormValues,
 } from "./prospectForm.logic";
 import { PROSPECT_STAGES, prospectStatusLabel, prospectStatusTone } from "./prospectStatusLabels";
+import { celebrateWin, isWin, primeAudio } from "./prospectCelebration.logic";
 import type { ProspectListItem } from "./api";
 import type { ProspectStatus } from "@/types/domain";
 
@@ -117,9 +118,13 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
 
   async function handleMove(status: ProspectStatus) {
     if (!prospect) return;
+    const won = isWin(data?.prospect.status ?? prospect.status, status);
+    // O áudio só destrava no gesto (escolher a etapa); a buzina toca quando o banco confirma.
+    if (won) primeAudio();
     try {
       await move.mutateAsync({ id: prospect.id, status });
       toast.success(`Lead movido para ${prospectStatusLabel[status]}`);
+      if (won) celebrateWin(data?.prospect.nome_fantasia ?? prospect.nome_fantasia);
     } catch {
       toast.error("Não foi possível mudar a etapa");
     }

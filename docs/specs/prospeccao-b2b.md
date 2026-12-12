@@ -144,6 +144,15 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   status do design system (`success`/`error`), e só o cabeçalho muda: o card é igual em todas as
   colunas. Coluna e card ficaram mais largos e espaçados (coluna `w-80`, card com nome em até
   duas linhas, rodapé separado por linha com responsável, apontamentos e tempo na etapa).
+- **Comemoração da venda** (12/12/2026): quando um lead entra em **Fechado**, toca uma buzina e
+  cai confete na tela inteira, com o selo "Venda fechada!" e o nome do lead por uns 4 segundos.
+  Vale para o arrastar no kanban e para o seletor de etapa do painel do lead, e só depois que o
+  banco confirma a mudança (se falhar, não há festa). Mexer num lead que já estava fechado não
+  comemora de novo (`isWin`). A buzina é sintetizada pelo Web Audio, sem arquivo de áudio, e o
+  contexto de áudio é destravado no próprio gesto (soltar o card ou escolher a etapa), porque o
+  navegador não toca som sem interação. Com "reduzir movimento" ligado no sistema, o confete não
+  cai. A festa é só na tela de quem moveu: os outros vendedores não ouvem. Código em
+  `prospectCelebration.logic.ts` e `ProspectCelebration.tsx`.
 - **Tela cheia** (11/12/2026): o botão **Tela cheia**, colado no alternador kanban/lista como na
   aba Solicitações (mesmo estilo e ícone), tira o quadro do shell do Manager (sidebar e
   cabeçalho) e as colunas passam a ocupar a altura da janela, rolando por dentro. Não usa a

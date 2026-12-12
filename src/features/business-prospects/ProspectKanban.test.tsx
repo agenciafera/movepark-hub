@@ -57,9 +57,7 @@ describe("ProspectKanban", () => {
     );
     const novo = screen.getByTestId("prospect-col-novo");
     expect(within(novo).getByText("Park A")).toBeTruthy();
-    expect(
-      within(screen.getByTestId("prospect-col-reuniao")).getByText("Park B"),
-    ).toBeTruthy();
+    expect(within(screen.getByTestId("prospect-col-reuniao")).getByText("Park B")).toBeTruthy();
     expect(within(screen.getByTestId("prospect-col-ganho")).getByText("Nenhum lead")).toBeTruthy();
     expect(screen.queryByTestId("prospect-col-proposta_enviada")).toBeNull();
     expect(screen.queryByTestId("prospect-col-em_negociacao")).toBeNull();

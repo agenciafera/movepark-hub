@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
+import { PROSPECT_WON_EVENT } from "./prospectCelebration.logic";
 import { renderWithProviders } from "@/test/utils";
 import type { ProspectListItem } from "./api";
 import { ProspectWorkspace } from "./ProspectWorkspace";
@@ -30,10 +31,14 @@ const LEAD = {
   responsible_avatar_url: null,
 } as ProspectListItem;
 
+// O mutate do teste confirma na hora, como se o banco tivesse aceitado.
+const mutate = vi.hoisted(() =>
+  vi.fn((_vars: unknown, opts?: { onSuccess?: () => void }) => opts?.onSuccess?.()),
+);
 vi.mock("./api", () => ({
   useBusinessProspects: () => ({ data: [LEAD], isLoading: false }),
   useProspectTeam: () => ({ data: [] }),
-  useMoveProspect: () => ({ mutate: vi.fn() }),
+  useMoveProspect: () => ({ mutate }),
 }));
 // Os painéis têm teste próprio; aqui só importa o quadro.
 vi.mock("./ProspectDrawer", () => ({ ProspectDrawer: () => null }));
@@ -56,5 +61,26 @@ describe("ProspectWorkspace", () => {
     expect(screen.getByTestId("prospect-kanban").dataset.fullscreen).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: /sair da tela cheia/i }));
     expect(screen.queryByTestId("prospect-fullscreen")).toBeNull();
+  });
+
+  it("arrastar o lead para Fechado comemora a venda depois que o banco confirma", () => {
+    const won: string[] = [];
+    const onWon = (e: Event) => won.push((e as CustomEvent<{ name: string }>).detail.name);
+    window.addEventListener(PROSPECT_WON_EVENT, onWon);
+    renderWithProviders(<ProspectWorkspace />);
+
+    fireEvent.dragStart(screen.getByTestId("prospect-card-a"));
+    fireEvent.dragOver(screen.getByTestId("prospect-col-reuniao"));
+    fireEvent.drop(screen.getByTestId("prospect-col-reuniao"));
+    expect(won).toEqual([]);
+
+    fireEvent.dragStart(screen.getByTestId("prospect-card-a"));
+    fireEvent.dragOver(screen.getByTestId("prospect-col-ganho"));
+    fireEvent.drop(screen.getByTestId("prospect-col-ganho"));
+    window.removeEventListener(PROSPECT_WON_EVENT, onWon);
+
+    expect(mutate).toHaveBeenLastCalledWith({ id: "a", status: "ganho" }, expect.anything());
+    expect(won).toEqual(["Park A"]);
+    expect(screen.getByTestId("prospect-celebration")).toBeTruthy();
   });
 });
