@@ -11,6 +11,8 @@ export const businessProspectsKeys = {
   team: () => [...businessProspectsKeys.all, "team"] as const,
   goal: () => [...businessProspectsKeys.all, "goal"] as const,
   goalConfig: () => [...businessProspectsKeys.all, "goal-config"] as const,
+  ranking: (period: ProspectRankingPeriod) =>
+    [...businessProspectsKeys.all, "ranking", period] as const,
 };
 
 // ── Types ────────────────────────────────────────────────────────────────
@@ -482,5 +484,32 @@ export function useAddProspectContact() {
       qc.invalidateQueries({ queryKey: businessProspectsKeys.detail(v.prospectId) });
       qc.invalidateQueries({ queryKey: businessProspectsKeys.list() });
     },
+  });
+}
+
+// ── Ranking de vendedores ────────────────────────────────────────────────
+
+export type ProspectRankingPeriod = "week" | "month" | "all";
+
+/** Uma pessoa no ranking: leads distintos contatados e leads vendidos no período. */
+export interface ProspectRankingRow {
+  user_id: string;
+  full_name: string | null;
+  email: string;
+  avatar_url: string | null;
+  contacted: number;
+  sold: number;
+}
+
+/** Ranking do time, já ordenado pelo banco (vendas, depois contatos, depois nome). */
+export function useProspectRanking(period: ProspectRankingPeriod) {
+  return useQuery({
+    queryKey: businessProspectsKeys.ranking(period),
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("manager_prospect_ranking", { p_period: period });
+      if (error) throw error;
+      return (data ?? []) as ProspectRankingRow[];
+    },
+    staleTime: 60_000,
   });
 }

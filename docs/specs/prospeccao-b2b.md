@@ -171,6 +171,16 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   no lead. **Quem tem meta:** todo vendedor, e o hub_admin que responde por lead aberto ou fez
   contato no período (admin que não prospecta não aparece com barra vermelha). Se a leitura da
   meta falhar, a barra some e o quadro segue funcionando.
+- **Ranking de vendas** (12/12/2026): barra lateral à direita do quadro (também na tela cheia),
+  com cada pessoa em ordem de **leads vendidos** e, no empate, de **leads contatados**: colocação
+  (1º, 2º e 3º com medalha; empate divide o lugar), foto do perfil e duas barrinhas proporcionais
+  ao maior valor da lista (contatados em índigo, vendidos em verde). Período: semana, mês (padrão)
+  ou desde o início. **Contatados** são leads distintos com contato registrado no período (o
+  mesmo registro da meta); **vendidos** são leads em Fechado cuja entrada na etapa caiu no
+  período, creditados a quem responde pelo lead. Entra quem tem meta de contatos e quem vendeu no
+  período; quem não fez nada fica no fim, sem colocação. Todo o time vê o ranking inteiro (é um
+  placar). Só aparece do desktop para cima; o botão "Ranking" esconde e mostra, e a escolha fica
+  guardada no navegador. RPC `manager_prospect_ranking(period)`.
 - **Comemoração da venda** (12/12/2026): quando um lead entra em **Fechado**, toca uma buzina e
   cai confete na tela inteira, com o selo "Venda Fechada! Mandou bem demais, {primeiro nome do
   responsável}." e o nome do lead por uns 4 segundos (lead sem responsável: "Mandou bem
@@ -312,7 +322,7 @@ da sessão.
 
 | RPC | Gate |
 |---|---|
-| `manager_business_prospects`, `manager_business_prospect_detail`, `manager_prospect_team`, `manager_prospect_goal`, `manager_prospect_goal_config` | `prospects:read` (o vendedor recebe só a própria linha da meta) |
+| `manager_business_prospects`, `manager_business_prospect_detail`, `manager_prospect_team`, `manager_prospect_goal`, `manager_prospect_goal_config`, `manager_prospect_ranking` | `prospects:read` (o vendedor recebe só a própria linha da meta) |
 | `manager_business_prospect_save`, `_add_note`, `_move`, `_reminder_add`, `_reminder_set_done`, `_reminder_delete`, `_contact_add` | `prospects:write` |
 | `manager_business_prospect_import_csv`, `manager_prospect_seller_grant`, `manager_prospect_seller_revoke`, `manager_prospect_goal_set` | `is_hub_admin()` |
 

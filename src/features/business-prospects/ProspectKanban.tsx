@@ -18,10 +18,10 @@ import {
   canMoveTo,
   daysInStage,
   groupByStage,
-  initials,
   reminderDue,
   type DueTone,
 } from "./prospectKanban.logic";
+import { ProspectAvatar } from "./ProspectAvatar";
 
 type Props = {
   prospects: ProspectListItem[];
@@ -223,48 +223,10 @@ function ProspectCard({ p, now, canMove, onSelect, onDragStart, onDragEnd }: Car
               </span>
             )}
           </div>
-          <Avatar name={p.responsible_name} photo={p.responsible_avatar_url} id={p.id} />
+          <ProspectAvatar name={p.responsible_name} photo={p.responsible_avatar_url} id={p.id} />
         </div>
       </div>
     </div>
-  );
-}
-
-/**
- * Avatar do responsável: a foto do perfil quando há, senão as iniciais. Se a foto não carregar
- * (link do Google vencido, arquivo apagado), cai para as iniciais em vez de mostrar imagem
- * quebrada. Sem responsável, um círculo tracejado.
- */
-function Avatar({ name, photo, id }: { name: string | null; photo: string | null; id: string }) {
-  const label = name ?? "Sem responsável";
-  const [broken, setBroken] = React.useState(false);
-  const showPhoto = !!name && !!photo && !broken;
-  return (
-    <span
-      role="img"
-      aria-label={label}
-      title={label}
-      data-testid={`prospect-avatar-${id}`}
-      className={cn(
-        "flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full text-caption font-semibold",
-        name ? "bg-ink text-canvas" : "border border-dashed border-hairline text-muted",
-      )}
-    >
-      {showPhoto ? (
-        <img
-          src={photo}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className="h-full w-full object-cover"
-          onError={() => setBroken(true)}
-        />
-      ) : name ? (
-        initials(name)
-      ) : (
-        "?"
-      )}
-    </span>
   );
 }
 

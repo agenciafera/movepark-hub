@@ -8,6 +8,7 @@ import {
   List,
   MagnifyingGlass,
   Plus,
+  Trophy,
   UsersThree,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
@@ -62,6 +63,7 @@ import {
 import { PROSPECT_STAGES, prospectStatusLabel, prospectStatusTone } from "./prospectStatusLabels";
 import { ProspectCelebration } from "./ProspectCelebration";
 import { ProspectGoalBar } from "./ProspectGoalBar";
+import { ProspectRanking } from "./ProspectRanking";
 import { celebrateWin, isWin, primeAudio } from "./prospectCelebration.logic";
 
 type View = "kanban" | "list";
@@ -102,6 +104,8 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => voi
     </div>
   );
 }
+
+const RANKING_STORAGE_KEY = "prospect-ranking-open";
 
 /**
  * Área de trabalho da prospecção B2B: kanban (padrão) ou lista, filtros, novo lead e painel do
@@ -156,6 +160,24 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
       /* idem */
     }
   }, [filters.aeroportos, storageKey, loadedKey]);
+
+  // Ranking ao lado do quadro: começa aberto e lembra se a pessoa fechou.
+  const [rankingOpen, setRankingOpen] = React.useState(true);
+  React.useEffect(() => {
+    try {
+      if (window.localStorage.getItem(RANKING_STORAGE_KEY) === "0") setRankingOpen(false);
+    } catch {
+      /* navegador sem storage: fica aberto */
+    }
+  }, []);
+  function toggleRanking(open: boolean) {
+    setRankingOpen(open);
+    try {
+      window.localStorage.setItem(RANKING_STORAGE_KEY, open ? "1" : "0");
+    } catch {
+      /* idem */
+    }
+  }
 
   function patch(p: Partial<BoardFilters>) {
     setFilters((f) => ({ ...f, ...p }));
@@ -293,6 +315,17 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
         </Button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => toggleRanking(!rankingOpen)}
+          aria-pressed={rankingOpen}
+          className="hidden gap-1.5 desktop:inline-flex"
+          data-testid="prospect-ranking-toggle"
+        >
+          <Trophy className="h-4 w-4" />
+          Ranking
+        </Button>
         {isAdmin && (
           <Button
             size="sm"
@@ -310,6 +343,15 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
         </Button>
       </div>
     </div>
+  );
+
+  // Só no desktop: abaixo disso o quadro já rola de lado e a barra lateral espremeria as colunas.
+  const ranking = rankingOpen && (
+    <ProspectRanking
+      userId={session?.userId ?? null}
+      onClose={() => toggleRanking(false)}
+      className="hidden max-h-full overflow-y-auto desktop:flex"
+    />
   );
 
   const goalBar = <ProspectGoalBar isAdmin={isAdmin} userId={session?.userId ?? null} />;
@@ -415,7 +457,10 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
           {toolbar}
           {goalBar}
           {filterBar}
-          <div className="min-h-0 flex-1 overflow-auto">{content}</div>
+          <div className="flex min-h-0 flex-1 gap-3">
+            <div className="min-h-0 min-w-0 flex-1 overflow-auto">{content}</div>
+            {ranking}
+          </div>
         </div>
         {dialogs}
         <ProspectCelebration />
@@ -428,7 +473,10 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
       {toolbar}
       {goalBar}
       {filterBar}
-      {content}
+      <div className="flex items-start gap-4">
+        <div className="min-w-0 flex-1">{content}</div>
+        {ranking}
+      </div>
       {dialogs}
       <ProspectCelebration />
     </div>

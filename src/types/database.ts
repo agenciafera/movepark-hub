@@ -11801,6 +11801,17 @@ export type Database = {
         Args: { p_period: string; p_target: number }
         Returns: undefined
       }
+      manager_prospect_ranking: {
+        Args: { p_period?: string }
+        Returns: {
+          avatar_url: string
+          contacted: number
+          email: string
+          full_name: string
+          sold: number
+          user_id: string
+        }[]
+      }
       manager_prospect_team: {
         Args: Record<PropertyKey, never>
         Returns: {
