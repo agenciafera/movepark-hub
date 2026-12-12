@@ -14,7 +14,7 @@
 -- Roda em transação com rollback.
 
 begin;
-select plan(28);
+select plan(29);
 
 do $$
 declare
@@ -28,9 +28,9 @@ begin
     (ucust,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','pv-cust@ex.com', now(),now()),
     (usell,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','pv-sell@ex.com', now(),now()),
     (uadm, '00000000-0000-0000-0000-000000000000','authenticated','authenticated','pv-adm@ex.com',  now(),now());
-  insert into public.profiles(id, role) values
-    (ucust,'customer'),(usell,'customer'),(uadm,'hub_admin')
-    on conflict (id) do update set role = excluded.role;
+  insert into public.profiles(id, role, avatar_url) values
+    (ucust,'customer',null),(usell,'customer','https://ex.com/pv-sell.webp'),(uadm,'hub_admin',null)
+    on conflict (id) do update set role = excluded.role, avatar_url = excluded.avatar_url;
 
   -- Empresa convertida com segredo de webhook: o detalhe não pode devolvê-lo ao vendedor.
   insert into public.company(id, name, slug, wps_webhook_secret)
@@ -156,6 +156,11 @@ select is(
   (select responsible_id from public.manager_business_prospects() where nome_fantasia = 'Lote PV'),
   current_setting('test.usell')::uuid,
   'save sem a chave responsible_id não apaga o responsável');
+select is(
+  (select responsible_avatar_url from public.manager_business_prospects()
+    where nome_fantasia = 'Lote PV'),
+  'https://ex.com/pv-sell.webp',
+  'a lista traz a foto do responsável para o avatar do card');
 
 -- ── 7. Lembretes ────────────────────────────────────────────────────────────
 select lives_ok(

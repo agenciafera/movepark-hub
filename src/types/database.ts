@@ -11421,6 +11421,7 @@ export type Database = {
           note_count: number
           open_reminder_count: number
           razao_social: string
+          responsible_avatar_url: string
           responsible_id: string
           responsible_name: string
           socio_admin: string

@@ -29,6 +29,7 @@ function lead(over: Partial<ProspectListItem>): ProspectListItem {
     open_reminder_count: 0,
     next_reminder_at: null,
     socio_admin: null,
+    responsible_avatar_url: null,
     ...over,
   };
 }
@@ -79,6 +80,33 @@ describe("ProspectKanban", () => {
     expect(
       within(screen.getByTestId("prospect-card-b")).getByRole("img", { name: "Sem responsável" }),
     ).toBeTruthy();
+  });
+
+  it("o avatar mostra a foto do responsável e, se ela não carregar, volta para as iniciais", () => {
+    render(
+      <ProspectKanban
+        prospects={[
+          lead({
+            id: "f",
+            responsible_name: "Peu Silva",
+            responsible_avatar_url: "https://ex.com/peu.webp",
+          }),
+          lead({ id: "g", responsible_name: "Kallef", responsible_avatar_url: null }),
+        ]}
+        now={NOW}
+        onSelect={() => {}}
+        onMove={() => {}}
+        canMove
+      />,
+    );
+    const avatar = screen.getByTestId("prospect-avatar-f");
+    const img = avatar.querySelector("img")!;
+    expect(img.getAttribute("src")).toBe("https://ex.com/peu.webp");
+    expect(avatar.getAttribute("aria-label")).toBe("Peu Silva");
+    fireEvent.error(img);
+    expect(avatar.querySelector("img")).toBeNull();
+    expect(avatar.textContent).toBe("PS");
+    expect(screen.getByTestId("prospect-avatar-g").textContent).toBe("K");
   });
 
   it("lembrete perto fica laranja e sem selo de atrasado; longe fica cinza", () => {

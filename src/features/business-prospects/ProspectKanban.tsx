@@ -221,16 +221,22 @@ function ProspectCard({ p, now, canMove, onSelect, onDragStart, onDragEnd }: Car
               </span>
             )}
           </div>
-          <Avatar name={p.responsible_name} id={p.id} />
+          <Avatar name={p.responsible_name} photo={p.responsible_avatar_url} id={p.id} />
         </div>
       </div>
     </div>
   );
 }
 
-/** Avatar do responsável com as iniciais; sem responsável, um círculo tracejado. */
-function Avatar({ name, id }: { name: string | null; id: string }) {
+/**
+ * Avatar do responsável: a foto do perfil quando há, senão as iniciais. Se a foto não carregar
+ * (link do Google vencido, arquivo apagado), cai para as iniciais em vez de mostrar imagem
+ * quebrada. Sem responsável, um círculo tracejado.
+ */
+function Avatar({ name, photo, id }: { name: string | null; photo: string | null; id: string }) {
   const label = name ?? "Sem responsável";
+  const [broken, setBroken] = React.useState(false);
+  const showPhoto = !!name && !!photo && !broken;
   return (
     <span
       role="img"
@@ -238,11 +244,24 @@ function Avatar({ name, id }: { name: string | null; id: string }) {
       title={label}
       data-testid={`prospect-avatar-${id}`}
       className={cn(
-        "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-caption font-semibold",
+        "flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full text-caption font-semibold",
         name ? "bg-ink text-canvas" : "border border-dashed border-hairline text-muted",
       )}
     >
-      {name ? initials(name) : "?"}
+      {showPhoto ? (
+        <img
+          src={photo}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className="h-full w-full object-cover"
+          onError={() => setBroken(true)}
+        />
+      ) : name ? (
+        initials(name)
+      ) : (
+        "?"
+      )}
     </span>
   );
 }

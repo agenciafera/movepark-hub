@@ -47,6 +47,7 @@ const ITEM: ProspectListItem = {
   destination_name: null,
   note_count: 0,
   responsible_name: "Vendedora Teste",
+  responsible_avatar_url: null,
   open_reminder_count: 0,
   next_reminder_at: null,
 };

@@ -131,6 +131,11 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   com ícone colorido (dias na etapa, data de cadastro, apontamentos), com o texto completo no
   `title` e para leitor de tela; e o avatar com as iniciais do responsável no canto (tracejado
   quando não há responsável). A faixa lateral colorida saiu: a cor do aeroporto mora na etiqueta.
+  O avatar mostra a **foto do perfil** do responsável (`profiles.avatar_url`, que a lista devolve
+  como `responsible_avatar_url` desde `20261212130000`); sem foto, ou se ela não carregar, volta
+  para as iniciais. As fotos da equipe ficam em `assets-public/team-avatars/`, e a foto gravada
+  à mão não é trocada pela do Google no login seguinte (`handle_auth_user_updated` só preenche
+  avatar vazio).
 - **Colunas de desfecho** (11/12/2026): **Fechado** tem ícone, título e contagem em verde e uma
   borda verde no topo da coluna; **Perdido**, o mesmo em vermelho. Os tons são os dos badges de
   status do design system (`success`/`error`), e só o cabeçalho muda: o card é igual nas sete

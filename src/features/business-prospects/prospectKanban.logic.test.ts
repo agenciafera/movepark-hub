@@ -44,6 +44,7 @@ function lead(over: Partial<ProspectListItem>): ProspectListItem {
     open_reminder_count: 0,
     next_reminder_at: null,
     socio_admin: null,
+    responsible_avatar_url: null,
     ...over,
   };
 }

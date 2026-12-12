@@ -43,6 +43,8 @@ export interface ProspectListItem {
   next_reminder_at: string | null;
   /** Sócio-administrador (QSA público), mostrado no card: é com ele que o vendedor fala. */
   socio_admin: string | null;
+  /** Foto do perfil do responsável, para o avatar do card. Sem foto, o card mostra as iniciais. */
+  responsible_avatar_url: string | null;
 }
 
 export interface ProspectPerson {
