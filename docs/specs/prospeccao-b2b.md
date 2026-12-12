@@ -123,6 +123,14 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   responsável, próximo lembrete (atrasado em vermelho, hoje em destaque), quantidade de
   apontamentos, há quantos dias está na etapa e a data de cadastro (`created_at`, com ano, para
   lead antigo não passar por novo). Dentro da coluna, lembrete vencido vem primeiro.
+- **Layout do card** (12/12/2026, no modelo de quadro de processos): faixa de etiquetas no topo
+  com a sigla e a cor do aeroporto (e o selo **Atrasado** à direita quando o lembrete venceu);
+  nome em destaque; linhas de dado em texto corrido (sócio, WhatsApp, e-mail, destino); selo de
+  data do próximo lembrete com quanto falta ("em 18 dias", "amanhã", "há 2 dias"), cheio em
+  vermelho se venceu, laranja até 3 dias e cinza depois disso (`reminderDue`); métricas curtas
+  com ícone colorido (dias na etapa, data de cadastro, apontamentos), com o texto completo no
+  `title` e para leitor de tela; e o avatar com as iniciais do responsável no canto (tracejado
+  quando não há responsável). A faixa lateral colorida saiu: a cor do aeroporto mora na etiqueta.
 - **Colunas de desfecho** (11/12/2026): **Fechado** tem ícone, título e contagem em verde e uma
   borda verde no topo da coluna; **Perdido**, o mesmo em vermelho. Os tons são os dos badges de
   status do design system (`success`/`error`), e só o cabeçalho muda: o card é igual nas sete
@@ -157,7 +165,7 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   usuário (`prospect-airports:<user_id>`), porque cada vendedor trabalha as mesmas praças todo
   dia; sigla guardada que não tem mais lead é ignorada, para não esconder a tela.
 - **Cor por aeroporto** (`prospectAirportColors.ts`): cada sigla tem cor fixa, no botão do filtro,
-  na etiqueta do card e da lista e numa faixa lateral do card. A cor é da sigla, nunca da posição:
+  na etiqueta do topo do card e na da lista. A cor é da sigla, nunca da posição:
   os 12 aeroportos de maior volume têm cor escrita à mão, distintas entre si, e o resto cai numa
   cor calculada da sigla. Assim a chegada de um aeroporto novo não troca a cor dos outros. O
   design system não tem paleta categórica, então ela mora no módulo, com teste de contraste AA do

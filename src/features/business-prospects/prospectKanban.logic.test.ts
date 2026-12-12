@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ProspectListItem } from "./api";
 import {
   isoDatesToBR,
+  reminderDue,
+  initials,
   EMPTY_BOARD_FILTERS,
   airportCounts,
   airportStorageKey,
@@ -191,5 +193,51 @@ describe("isoDatesToBR", () => {
     expect(isoDatesToBR("ATIVA")).toBe("ATIVA");
     expect(isoDatesToBR(null)).toBeNull();
     expect(isoDatesToBR("")).toBeNull();
+  });
+});
+
+describe("reminderDue", () => {
+  const now = new Date(2026, 11, 11, 14, 0);
+  it("sem lembrete, nada", () => {
+    expect(reminderDue(null, now)).toBeNull();
+  });
+  it("vencido em dias anteriores fica vermelho e diz há quanto tempo", () => {
+    expect(reminderDue(new Date(2026, 11, 9, 9, 0).toISOString(), now)).toEqual({
+      tone: "late",
+      relative: "há 2 dias",
+    });
+    expect(reminderDue(new Date(2026, 11, 10, 9, 0).toISOString(), now)?.relative).toBe("ontem");
+  });
+  it("vencido mais cedo hoje é hoje, no tom de atrasado", () => {
+    expect(reminderDue(new Date(2026, 11, 11, 9, 0).toISOString(), now)).toEqual({
+      tone: "late",
+      relative: "hoje",
+    });
+  });
+  it("hoje mais tarde, amanhã e até 3 dias ficam no tom de perto", () => {
+    expect(reminderDue(new Date(2026, 11, 11, 18, 0).toISOString(), now)).toEqual({
+      tone: "soon",
+      relative: "hoje",
+    });
+    expect(reminderDue(new Date(2026, 11, 12, 9, 0).toISOString(), now)?.relative).toBe("amanhã");
+    expect(reminderDue(new Date(2026, 11, 14, 9, 0).toISOString(), now)).toEqual({
+      tone: "soon",
+      relative: "em 3 dias",
+    });
+  });
+  it("mais longe fica cinza", () => {
+    expect(reminderDue(new Date(2026, 11, 29, 9, 0).toISOString(), now)).toEqual({
+      tone: "later",
+      relative: "em 18 dias",
+    });
+  });
+});
+
+describe("initials", () => {
+  it("primeiro e último nome", () => {
+    expect(initials("Ana Maria Souza")).toBe("AS");
+    expect(initials("pedro")).toBe("P");
+    expect(initials("  ")).toBe("?");
+    expect(initials(null)).toBe("?");
   });
 });

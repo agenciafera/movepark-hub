@@ -62,15 +62,45 @@ describe("ProspectKanban", () => {
     expect(within(screen.getByTestId("prospect-col-ganho")).getByText("Nenhum lead")).toBeTruthy();
   });
 
-  it("o card mostra responsável, lembrete atrasado e há quanto tempo está na etapa", () => {
+  it("o card mostra o avatar do responsável, o lembrete e há quanto tempo está na etapa", () => {
     render(
       <ProspectKanban prospects={LEADS} onSelect={() => {}} onMove={() => {}} canMove now={NOW} />,
     );
     const card = screen.getByTestId("prospect-card-a");
-    expect(within(card).getByText("Ana")).toBeTruthy();
-    expect(screen.getByTestId("prospect-reminder-a").textContent).toContain("Lembrete atrasado");
-    expect(within(card).getByText("Há 3 dias nesta etapa")).toBeTruthy();
-    expect(within(screen.getByTestId("prospect-card-b")).getByText("Sem responsável")).toBeTruthy();
+    const avatar = within(card).getByRole("img", { name: "Ana" });
+    expect(avatar.textContent).toBe("A");
+    const rem = screen.getByTestId("prospect-reminder-a");
+    expect(rem.textContent).toContain("10/12");
+    expect(rem.textContent).toContain("ontem");
+    expect(within(card).getByText("Atrasado")).toBeTruthy();
+    const age = screen.getByTestId("prospect-stage-age-a");
+    expect(age.title).toBe("Há 3 dias nesta etapa");
+    expect(age.textContent).toContain("3d");
+    expect(
+      within(screen.getByTestId("prospect-card-b")).getByRole("img", { name: "Sem responsável" }),
+    ).toBeTruthy();
+  });
+
+  it("lembrete perto fica laranja e sem selo de atrasado; longe fica cinza", () => {
+    render(
+      <ProspectKanban
+        prospects={[
+          lead({ id: "s", next_reminder_at: new Date(2026, 11, 13, 9, 0).toISOString() }),
+          lead({ id: "l", next_reminder_at: new Date(2026, 11, 29, 9, 0).toISOString() }),
+        ]}
+        now={NOW}
+        onSelect={() => {}}
+        onMove={() => {}}
+        canMove
+      />,
+    );
+    const soon = screen.getByTestId("prospect-reminder-s");
+    expect(soon.textContent).toContain("em 2 dias");
+    expect(soon.innerHTML).toContain("bg-warning");
+    expect(within(screen.getByTestId("prospect-card-s")).queryByText("Atrasado")).toBeNull();
+    const later = screen.getByTestId("prospect-reminder-l");
+    expect(later.textContent).toContain("em 18 dias");
+    expect(later.innerHTML).toContain("bg-muted");
   });
 
   it("Fechado fica marcado em verde e Perdido em vermelho; as outras colunas não", () => {
@@ -87,20 +117,23 @@ describe("ProspectKanban", () => {
     expect(screen.getByTestId("prospect-col-novo").dataset.outcome).toBeUndefined();
   });
 
-  it("o card tem a faixa lateral na cor do aeroporto", () => {
+  it("a etiqueta do topo do card leva a sigla e a cor do aeroporto", () => {
     render(
       <ProspectKanban prospects={LEADS} now={NOW} onSelect={() => {}} onMove={() => {}} canMove />,
     );
     const probe = document.createElement("div");
-    probe.style.color = airportColor("GRU").dot;
-    expect(screen.getByTestId("prospect-card-a").style.borderLeftColor).toBe(probe.style.color);
+    probe.style.backgroundColor = airportColor("GRU").dot;
+    expect(screen.getByTestId("prospect-label-a").textContent).toBe("GRU");
+    expect(screen.getByTestId("prospect-label-dot-a").style.backgroundColor).toBe(
+      probe.style.backgroundColor,
+    );
   });
 
   it("o card mostra o sócio quando há, e nada quando falta", () => {
     render(
       <ProspectKanban prospects={LEADS} now={NOW} onSelect={() => {}} onMove={() => {}} canMove />,
     );
-    expect(screen.getByTestId("prospect-socio-b").textContent).toBe("Sócio: Maria Souza");
+    expect(screen.getByTestId("prospect-socio-b").textContent).toBe("Maria Souza");
     expect(screen.queryByTestId("prospect-socio-a")).toBeNull();
   });
 

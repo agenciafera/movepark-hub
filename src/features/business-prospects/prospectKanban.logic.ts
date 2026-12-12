@@ -197,3 +197,44 @@ export function isoDatesToBR(value: string | null | undefined): string | null {
   if (!value) return null;
   return value.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, "$3/$2/$1");
 }
+
+/** Dias de calendário (no fuso local) de `now` até `due`: negativo no passado. */
+function calendarDaysBetween(now: Date, due: Date): number {
+  const a = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const b = Date.UTC(due.getFullYear(), due.getMonth(), due.getDate());
+  return Math.round((b - a) / 86_400_000);
+}
+
+/** Tom do selo de data no card: vencido em vermelho, perto (até 3 dias) em laranja, longe em cinza. */
+export type DueTone = "late" | "soon" | "later";
+
+/**
+ * Selo de data do próximo lembrete no card: o dia e quanto falta, como "em 18 dias" ou "há 2
+ * dias". Vencido mais cedo no mesmo dia continua "hoje", mas no tom de atrasado.
+ */
+export function reminderDue(
+  nextReminderAt: string | null,
+  now: Date,
+): { tone: DueTone; relative: string } | null {
+  if (!nextReminderAt) return null;
+  const due = new Date(nextReminderAt);
+  const days = calendarDaysBetween(now, due);
+  const past = due.getTime() <= now.getTime();
+  let relative: string;
+  if (days === 0) relative = "hoje";
+  else if (days === 1) relative = "amanhã";
+  else if (days === -1) relative = "ontem";
+  else if (days < 0) relative = `há ${-days} dias`;
+  else relative = `em ${days} dias`;
+  const tone: DueTone = past ? "late" : days <= 3 ? "soon" : "later";
+  return { tone, relative };
+}
+
+/** Iniciais do responsável para o avatar do card: primeiro e último nome. */
+export function initials(name: string | null | undefined): string {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  const first = parts[0][0];
+  const last = parts.length > 1 ? parts[parts.length - 1][0] : "";
+  return (first + last).toUpperCase();
+}

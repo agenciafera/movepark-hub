@@ -1,13 +1,9 @@
 import * as React from "react";
 import {
-  BellRinging,
-  CalendarBlank,
+  CalendarPlus,
   ChatText,
   Clock,
   CheckCircle,
-  EnvelopeSimple,
-  IdentificationCard,
-  UserCircle,
   WhatsappLogo,
   XCircle,
   type Icon,
@@ -15,15 +11,16 @@ import {
 import { cn } from "@/lib/utils";
 import type { ProspectStatus } from "@/types/domain";
 import type { ProspectListItem } from "./api";
-import { AirportTag } from "./ProspectAirport";
 import { airportColor } from "./prospectAirportColors";
 import { extractEmails, extractPhones } from "./prospectContact.logic";
 import {
+  airportKey,
   canMoveTo,
   daysInStage,
   groupByStage,
-  reminderState,
-  type ReminderState,
+  initials,
+  reminderDue,
+  type DueTone,
 } from "./prospectKanban.logic";
 
 type Props = {
@@ -35,12 +32,6 @@ type Props = {
   /** Em tela cheia a coluna ocupa a altura da janela e rola por dentro. */
   fullscreen?: boolean;
   now?: Date;
-};
-
-const REMINDER_TEXT: Record<ReminderState, string> = {
-  atrasado: "Lembrete atrasado",
-  hoje: "Lembrete hoje",
-  futuro: "Lembrete",
 };
 
 /**
@@ -86,6 +77,174 @@ function stageAge(days: number): string {
   if (days === 0) return "Nesta etapa desde hoje";
   if (days === 1) return "Há 1 dia nesta etapa";
   return `Há ${days} dias nesta etapa`;
+}
+
+/** Selo de data cheio na cor do prazo, e o "quanto falta" ao lado no mesmo tom. */
+const DUE_STYLE: Record<DueTone, { pill: string; text: string }> = {
+  late: { pill: "bg-error text-canvas", text: "text-error" },
+  soon: { pill: "bg-warning text-canvas", text: "text-warning" },
+  later: { pill: "bg-muted text-canvas", text: "text-ink" },
+};
+
+type CardProps = {
+  p: ProspectListItem;
+  now: Date;
+  canMove: boolean;
+  onSelect: (p: ProspectListItem) => void;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+};
+
+/**
+ * Card no modelo de quadro de processos (12/12/2026): faixa de etiquetas no topo (o aeroporto,
+ * na cor dele), nome em destaque, linhas de dado em texto corrido (sócio, WhatsApp, e-mail,
+ * destino), selo de data do próximo lembrete com quanto falta, métricas curtas com ícone
+ * colorido e o avatar do responsável no canto. O texto completo de cada métrica fica no `title`
+ * e para leitor de tela.
+ */
+function ProspectCard({ p, now, canMove, onSelect, onDragStart, onDragEnd }: CardProps) {
+  const due = reminderDue(p.next_reminder_at, now);
+  // WhatsApp e e-mail são o que o comercial procura no card: o primeiro de cada.
+  const phone = extractPhones(p.whatsapp_comercial)[0];
+  const mail = extractEmails(p.email)[0];
+  const color = airportColor(p.aeroporto);
+  const days = daysInStage(p.status_changed_at, now);
+  const created = fmtCreated(p.created_at);
+  const destino = p.destination_name?.trim();
+
+  return (
+    <div
+      data-testid={`prospect-card-${p.id}`}
+      draggable={canMove}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      role="button"
+      tabIndex={0}
+      onClick={() => onSelect(p)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect(p);
+        }
+      }}
+      className={cn(
+        "flex flex-col overflow-hidden rounded-lg bg-canvas text-left shadow-tier transition hover:-translate-y-px hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink",
+        canMove ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
+      )}
+    >
+      <div className="flex min-h-8 items-center justify-between gap-2 bg-surface-soft/60 px-4 py-1.5">
+        <span
+          data-testid={`prospect-label-${p.id}`}
+          className="flex items-center gap-1.5 text-caption font-semibold"
+          style={{ color: color.fg }}
+          title={`Aeroporto ${airportKey(p.aeroporto)}`}
+        >
+          <span
+            aria-hidden
+            data-testid={`prospect-label-dot-${p.id}`}
+            className="h-2.5 w-2.5 shrink-0 rounded-sm"
+            style={{ backgroundColor: color.dot }}
+          />
+          {airportKey(p.aeroporto)}
+        </span>
+        {due?.tone === "late" && (
+          <span className="rounded-sm bg-warning px-2 py-0.5 text-badge text-canvas">Atrasado</span>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-3 px-4 pb-4 pt-3">
+        <span className="line-clamp-2 font-semibold leading-snug text-body text-ink">
+          {p.nome_fantasia}
+        </span>
+
+        <div className="flex flex-col gap-0.5 text-body-sm leading-relaxed text-body">
+          {p.socio_admin && (
+            <span
+              data-testid={`prospect-socio-${p.id}`}
+              className="truncate"
+              title="Sócio-administrador"
+            >
+              {p.socio_admin}
+            </span>
+          )}
+          {(phone || mail) && (
+            <div data-testid={`prospect-contact-${p.id}`} className="flex flex-col gap-0.5">
+              {phone && (
+                <span className="flex items-center gap-1.5 font-medium text-ink">
+                  <WhatsappLogo size={15} weight="fill" className="shrink-0 text-success" />
+                  {phone.display}
+                </span>
+              )}
+              {mail && <span className="truncate">{mail}</span>}
+            </div>
+          )}
+          {destino && <span className="truncate text-muted">{destino}</span>}
+        </div>
+
+        {due && p.next_reminder_at && (
+          <div
+            data-testid={`prospect-reminder-${p.id}`}
+            className="flex items-center gap-2.5 text-body-sm font-semibold"
+          >
+            <span className="sr-only">Próximo lembrete:</span>
+            <span className={cn("rounded-sm px-2 py-0.5 tabular-nums", DUE_STYLE[due.tone].pill)}>
+              {fmtDay(p.next_reminder_at)}
+            </span>
+            <span className={DUE_STYLE[due.tone].text}>{due.relative}</span>
+          </div>
+        )}
+
+        <div className="flex items-end justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted">
+            <span
+              data-testid={`prospect-stage-age-${p.id}`}
+              className="flex items-center gap-1"
+              title={stageAge(days)}
+            >
+              <Clock size={15} className="shrink-0 text-warning" />
+              <span className="sr-only">{stageAge(days)}</span>
+              <span aria-hidden>{days}d</span>
+            </span>
+            <span
+              data-testid={`prospect-created-${p.id}`}
+              className="flex items-center gap-1"
+              title={`Cadastrado em ${created}`}
+            >
+              <CalendarPlus size={15} className="shrink-0 text-success" />
+              <span className="sr-only">Cadastrado em </span>
+              {created}
+            </span>
+            {p.note_count > 0 && (
+              <span className="flex items-center gap-1" title={`${p.note_count} apontamentos`}>
+                <ChatText size={15} className="shrink-0 text-mp-indigo" />
+                {p.note_count}
+              </span>
+            )}
+          </div>
+          <Avatar name={p.responsible_name} id={p.id} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Avatar do responsável com as iniciais; sem responsável, um círculo tracejado. */
+function Avatar({ name, id }: { name: string | null; id: string }) {
+  const label = name ?? "Sem responsável";
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      data-testid={`prospect-avatar-${id}`}
+      className={cn(
+        "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-caption font-semibold",
+        name ? "bg-ink text-canvas" : "border border-dashed border-hairline text-muted",
+      )}
+    >
+      {name ? initials(name) : "?"}
+    </span>
+  );
 }
 
 /**
@@ -148,7 +307,7 @@ export function ProspectKanban({
             <div className="flex items-center justify-between gap-2 px-4 pb-3 pt-4">
               <span
                 className={cn(
-                  "flex min-w-0 items-center gap-1.5 text-button-sm",
+                  "flex min-w-0 items-center gap-1.5 text-title-sm",
                   outcome ? outcome.title : "text-ink",
                 )}
               >
@@ -176,131 +335,20 @@ export function ProspectKanban({
                   Nenhum lead
                 </p>
               ) : (
-                col.prospects.map((p) => {
-                  const rem = reminderState(p.next_reminder_at, now);
-                  // WhatsApp e e-mail são o que o comercial procura no card: o primeiro de cada.
-                  const phone = extractPhones(p.whatsapp_comercial)[0];
-                  const mail = extractEmails(p.email)[0];
-                  return (
-                    <div
-                      key={p.id}
-                      data-testid={`prospect-card-${p.id}`}
-                      draggable={canMove}
-                      onDragStart={() => setDragging(p)}
-                      onDragEnd={() => {
-                        setDragging(null);
-                        setOver(null);
-                      }}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => onSelect(p)}
-                      // Faixa lateral na cor do aeroporto: separa as praças no olho.
-                      style={{ borderLeftWidth: 4, borderLeftColor: airportColor(p.aeroporto).dot }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          onSelect(p);
-                        }
-                      }}
-                      className={cn(
-                        "flex flex-col gap-3 rounded-lg border border-hairline bg-canvas p-4 text-left shadow-tier transition hover:-translate-y-px hover:border-ink/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink",
-                        canMove ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
-                      )}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <span className="line-clamp-2 font-semibold leading-normal text-body text-ink">
-                          {p.nome_fantasia}
-                        </span>
-                        <AirportTag code={p.aeroporto} />
-                      </div>
-
-                      {(phone || mail) && (
-                        <div
-                          data-testid={`prospect-contact-${p.id}`}
-                          className="flex flex-col gap-1.5 text-body-sm leading-relaxed text-ink"
-                        >
-                          {phone && (
-                            <span className="flex items-center gap-1.5 font-medium">
-                              <WhatsappLogo
-                                size={16}
-                                weight="fill"
-                                className="shrink-0 text-success"
-                              />
-                              {phone.display}
-                            </span>
-                          )}
-                          {mail && (
-                            <span className="flex min-w-0 items-center gap-1.5">
-                              <EnvelopeSimple size={16} className="shrink-0 text-muted" />
-                              <span className="truncate">{mail}</span>
-                            </span>
-                          )}
-                        </div>
-                      )}
-
-                      {(p.socio_admin || (rem && p.next_reminder_at)) && (
-                        <div className="flex flex-col items-start gap-2.5">
-                          {p.socio_admin && (
-                            <span
-                              data-testid={`prospect-socio-${p.id}`}
-                              className="flex w-full min-w-0 items-center gap-1.5 text-body-sm leading-relaxed text-body"
-                            >
-                              <IdentificationCard size={16} className="shrink-0 text-muted" />
-                              <span className="truncate">Sócio: {p.socio_admin}</span>
-                            </span>
-                          )}
-
-                          {rem && p.next_reminder_at && (
-                            <span
-                              data-testid={`prospect-reminder-${p.id}`}
-                              className={cn(
-                                "flex items-center gap-1 rounded-full px-2.5 py-1 text-caption font-medium",
-                                rem === "atrasado" &&
-                                  "bg-badge-cancelled-bg text-badge-cancelled-fg",
-                                rem === "hoje" && "bg-badge-active-bg text-badge-active-fg",
-                                rem === "futuro" && "bg-surface-soft text-muted",
-                              )}
-                            >
-                              <BellRinging size={14} />
-                              {REMINDER_TEXT[rem]} · {fmtDay(p.next_reminder_at)}
-                            </span>
-                          )}
-                        </div>
-                      )}
-
-                      <div className="flex flex-col gap-2 border-t border-hairline pt-3 text-caption leading-relaxed text-muted">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="flex min-w-0 items-center gap-1.5">
-                            <UserCircle size={16} className="shrink-0" />
-                            <span className={cn("truncate", p.responsible_name && "text-ink")}>
-                              {p.responsible_name ?? "Sem responsável"}
-                            </span>
-                          </span>
-                          {p.note_count > 0 && (
-                            <span
-                              className="flex shrink-0 items-center gap-1"
-                              title={`${p.note_count} apontamentos`}
-                            >
-                              <ChatText size={16} />
-                              {p.note_count}
-                            </span>
-                          )}
-                        </div>
-                        <span className="flex items-center gap-1.5">
-                          <Clock size={16} className="shrink-0" />
-                          {stageAge(daysInStage(p.status_changed_at, now))}
-                        </span>
-                        <span
-                          data-testid={`prospect-created-${p.id}`}
-                          className="flex items-center gap-1.5"
-                        >
-                          <CalendarBlank size={16} className="shrink-0" />
-                          Cadastrado em {fmtCreated(p.created_at)}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })
+                col.prospects.map((p) => (
+                  <ProspectCard
+                    key={p.id}
+                    p={p}
+                    now={now}
+                    canMove={canMove}
+                    onSelect={onSelect}
+                    onDragStart={() => setDragging(p)}
+                    onDragEnd={() => {
+                      setDragging(null);
+                      setOver(null);
+                    }}
+                  />
+                ))
               )}
             </div>
           </div>
