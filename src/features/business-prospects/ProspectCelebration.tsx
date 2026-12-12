@@ -21,11 +21,11 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
- * A festa da venda: buzina, chuva de confete na tela inteira, um carrinho cruzando a parte de
- * baixo da tela e um selo "Venda Fechada!" com o
+ * A festa da venda: buzina, chuva de confete na tela inteira, um monster truck que cruza a parte
+ * de baixo da tela e empina no meio e um selo "Venda Fechada!" com o
  * parabéns ao responsável pelo lead e o nome do lead, por alguns segundos. Não bloqueia clique (pointer-events-none) e fica acima da tela
  * cheia e do painel do lead. Com "reduzir movimento" ligado no sistema, o confete não cai e o
- * carrinho não passa: fica só o selo e a buzina.
+ * monster truck não passa: fica só o selo e a buzina.
  */
 export function ProspectCelebration() {
   const [party, setParty] = React.useState<Party | null>(null);

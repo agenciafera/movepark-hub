@@ -1,195 +1,230 @@
 import type { CSSProperties } from "react";
 
-/** Quanto o carrinho leva para atravessar a tela (ms) e quanto espera para entrar. */
-export const CAR_DRIVE_MS = 2800;
-export const CAR_DELAY_MS = 250;
+/** Quanto o monster truck leva para atravessar a tela (ms) e quanto espera para entrar. */
+export const CAR_DRIVE_MS = 3400;
+export const CAR_DELAY_MS = 200;
 
-/** Ângulos dos raios da roda aerodinâmica (graus). */
-const SPOKES = [0, 72, 144, 216, 288];
+/** Rodas: centro (x) e raio, no sistema do desenho. O eixo traseiro é o pivô do empinar. */
+const REAR_X = 60;
+const FRONT_X = 176;
+const AXLE_Y = 100;
+const WHEEL_R = 26;
 
 /**
- * O carrinho da venda: um elétrico moderno (fastback baixo, vidro escuro contínuo, farol e lanterna
- * em barra de LED, roda aerodinâmica) que atravessa a parte de baixo da tela da esquerda para a
- * direita enquanto o confete cai. Rodas girando, quique leve na carroceria, bandeirinha no teto e,
- * por ser elétrico, faíscas azuis no lugar da fumaça de escapamento. Desenho em SVG nas cores da
- * marca, sem arquivo para baixar. Quem decide se ele aparece (reduzir movimento desliga) é
- * `ProspectCelebration`.
+ * O monster truck da venda: entra pela esquerda rodando até o meio da tela, ali empina sobre a roda
+ * traseira e sai acelerando para a direita, levantando poeira e com linhas de velocidade atrás.
+ * Pneus gigantes com cravo girando, suspensão alta com amortecedor laranja, barra de luz no teto e
+ * bandeirinha na caçamba. Desenho original em SVG nas cores da marca, sem arquivo para baixar.
+ *
+ * O andar (translateX) e o empinar (rotate no eixo traseiro) são duas animações com a mesma
+ * duração e o mesmo atraso, então ficam sincronizadas: até 42% ele anda, de 42% a 54% empina quase
+ * parado no meio, e dali acelera (curva ease-in) até sumir. Quem decide se ele aparece (reduzir
+ * movimento desliga) é `ProspectCelebration`.
  */
 export function ProspectCelebrationCar() {
+  const sync = `${CAR_DRIVE_MS}ms ${CAR_DELAY_MS}ms both`;
   return (
     <div
       data-testid="prospect-celebration-car"
       aria-hidden
       className="absolute left-0"
       style={{
-        bottom: "9vh",
-        width: "clamp(160px, 18vw, 260px)",
+        bottom: "7vh",
+        width: "clamp(180px, 20vw, 290px)",
         transform: "translateX(-110%)",
-        animation: `mp-won-drive ${CAR_DRIVE_MS}ms ${CAR_DELAY_MS}ms cubic-bezier(.35,.1,.55,1) forwards`,
+        animation: `mp-won-drive ${sync}`,
       }}
     >
       <style>{`
         @keyframes mp-won-drive {
-          0% { transform: translateX(-110%); }
-          100% { transform: translateX(calc(100vw + 10%)); }
+          0% { transform: translateX(-110%); animation-timing-function: cubic-bezier(.2,.6,.4,1); }
+          42% { transform: translateX(calc(50vw - 55%)); animation-timing-function: linear; }
+          54% { transform: translateX(calc(50vw - 45%)); animation-timing-function: cubic-bezier(.55,0,.9,.55); }
+          100% { transform: translateX(calc(100vw + 30%)); }
+        }
+        @keyframes mp-won-wheelie {
+          0%, 40% { transform: rotate(0deg); animation-timing-function: cubic-bezier(.3,1.4,.6,1); }
+          52% { transform: rotate(-24deg); }
+          62% { transform: rotate(-17deg); }
+          74% { transform: rotate(-21deg); }
+          100% { transform: rotate(-15deg); }
+        }
+        @keyframes mp-won-after-mid {
+          0%, 44% { opacity: 0; }
+          54%, 100% { opacity: 1; }
         }
         @keyframes mp-won-bounce {
           0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-1.5px); }
+          50% { transform: translateY(-2.5px); }
         }
         @keyframes mp-won-spin {
           to { transform: rotate(360deg); }
         }
-        @keyframes mp-won-spark {
-          0% { transform: translate(0, 0) scale(1); opacity: 0.9; }
-          100% { transform: translate(-30px, var(--rise)) scale(0.3); opacity: 0; }
+        @keyframes mp-won-dust {
+          0% { transform: translate(0, 0) scale(0.5); opacity: 0.8; }
+          100% { transform: translate(-38px, -16px) scale(1.6); opacity: 0; }
         }
         @keyframes mp-won-flag {
           0%, 100% { transform: skewY(0deg) scaleX(1); }
-          50% { transform: skewY(-8deg) scaleX(0.85); }
+          50% { transform: skewY(-10deg) scaleX(0.8); }
         }
         @keyframes mp-won-lines {
           0% { stroke-dashoffset: 0; }
           100% { stroke-dashoffset: -40; }
         }
-        .mp-car-spin { transform-box: fill-box; transform-origin: center; animation: mp-won-spin 340ms linear infinite; }
-        .mp-car-body { animation: mp-won-bounce 280ms ease-in-out infinite; }
-        .mp-car-spark { transform-box: fill-box; transform-origin: center; animation: mp-won-spark 600ms ease-out infinite; }
-        .mp-car-flag { transform-box: fill-box; transform-origin: left center; animation: mp-won-flag 300ms ease-in-out infinite; }
-        .mp-car-lines { stroke-dasharray: 14 26; animation: mp-won-lines 300ms linear infinite; }
+        .mp-truck-wheelie { transform-box: view-box; transform-origin: ${REAR_X}px ${AXLE_Y}px; animation: mp-won-wheelie ${sync}; }
+        .mp-truck-after-mid { animation: mp-won-after-mid ${sync}; }
+        .mp-truck-body { animation: mp-won-bounce 240ms ease-in-out infinite; }
+        .mp-truck-spin { transform-box: fill-box; transform-origin: center; animation: mp-won-spin 420ms linear infinite; }
+        .mp-truck-dust { transform-box: fill-box; transform-origin: center; animation: mp-won-dust 520ms ease-out infinite; }
+        .mp-truck-flag { transform-box: fill-box; transform-origin: left center; animation: mp-won-flag 280ms ease-in-out infinite; }
+        .mp-truck-lines { stroke-dasharray: 14 26; animation: mp-won-lines 260ms linear infinite; }
       `}</style>
-      <svg viewBox="-60 0 282 100" className="block h-auto w-full overflow-visible">
+      <svg viewBox="-72 -14 290 146" className="block h-auto w-full overflow-visible">
         <defs>
-          <linearGradient id="mp-car-paint" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id="mp-truck-paint" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#7C7EF7" />
             <stop offset="0.55" stopColor="#5D5FEF" />
             <stop offset="1" stopColor="#4446C9" />
           </linearGradient>
-          <linearGradient id="mp-car-glass" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#3A3757" />
-            <stop offset="1" stopColor="#1C1A2E" />
-          </linearGradient>
         </defs>
 
-        {/* Linhas de velocidade atrás do carro. */}
-        <g
-          className="mp-car-lines"
-          stroke="#5D5FEF"
-          strokeOpacity="0.45"
-          strokeLinecap="round"
-          strokeWidth="3"
-        >
-          <line x1="-56" y1="38" x2="0" y2="38" />
-          <line x1="-44" y1="52" x2="0" y2="52" />
-          <line x1="-52" y1="64" x2="0" y2="64" />
-        </g>
+        {/* Sombra no chão (não empina junto). */}
+        <ellipse cx="118" cy="128" rx="96" ry="4.5" fill="#29263F" fillOpacity="0.15" />
 
-        {/* Faíscas de energia (elétrico não solta fumaça). */}
-        {[
-          { cy: 58, r: 2.6, delay: 0, rise: "-8px" },
-          { cy: 64, r: 2, delay: 200, rise: "6px" },
-          { cy: 54, r: 1.6, delay: 400, rise: "-14px" },
-        ].map((s) => (
-          <circle
-            key={s.delay}
-            className="mp-car-spark"
-            cx="4"
-            cy={s.cy}
-            r={s.r}
-            fill="#A6DBDF"
-            style={{ animationDelay: `${s.delay}ms`, "--rise": s.rise } as CSSProperties}
-          />
-        ))}
-
-        {/* Sombra no chão. */}
-        <ellipse cx="112" cy="91" rx="100" ry="4" fill="#29263F" fillOpacity="0.15" />
-
-        <g className="mp-car-body">
-          {/* Mastro curto e bandeirinha no teto. */}
-          <line
-            x1="112"
-            y1="22"
-            x2="116"
-            y2="4"
-            stroke="#29263F"
-            strokeWidth="1.8"
+        {/* Depois do meio: linhas de velocidade e poeira saindo da roda traseira. */}
+        <g className="mp-truck-after-mid">
+          <g
+            className="mp-truck-lines"
+            stroke="#5D5FEF"
+            strokeOpacity="0.45"
             strokeLinecap="round"
-          />
-          <path className="mp-car-flag" d="M115.5 4.5 L134 8 L114.5 12.5 Z" fill="#DA455E" />
-
-          {/* Carroceria fastback. */}
-          <path
-            d="M15 75 Q8 75 8 67 L8 57 Q8 51 13 50 C40 44 64 25 98 22 L128 21.5 C150 22 166 34 184 44 L206 49 Q216 52 216 62 L216 69 Q216 75 209 75 Z"
-            fill="url(#mp-car-paint)"
-          />
-          {/* Vidro escuro contínuo, com coluna escondida e reflexo. */}
-          <path
-            d="M30 47 C52 41 72 28 99 26.5 L127 26 C144 26.5 157 35 170 45 Z"
-            fill="url(#mp-car-glass)"
-          />
-          <path
-            d="M70 33 C80 29 90 28 100 28 L96 32 C86 32 78 34 70 37 Z"
-            fill="#FFFFFF"
-            fillOpacity="0.18"
-          />
-          {/* Vinco lateral e saia escura entre as rodas. */}
-          <path
-            d="M24 58 L204 55"
-            stroke="#FFFFFF"
-            strokeOpacity="0.28"
-            strokeWidth="1.2"
-            fill="none"
-          />
-          <path d="M76 75 L150 75 L148 70.5 L78 70.5 Z" fill="#29263F" fillOpacity="0.45" />
-          {/* Recorte da porta e maçaneta embutida. */}
-          <line
-            x1="114"
-            y1="47"
-            x2="116"
-            y2="70"
-            stroke="#29263F"
-            strokeOpacity="0.22"
-            strokeWidth="1.2"
-          />
-          <rect x="122" y="51.5" width="11" height="2" rx="1" fill="#FFFFFF" fillOpacity="0.55" />
-          {/* Selo de raio na porta da frente. */}
-          <path
-            d="M146 57 L141.5 63.5 L145 63.5 L143 69 L148.5 61.5 L145 61.5 Z"
-            fill="#FFFFFF"
-            fillOpacity="0.85"
-          />
-          {/* Farol em barra de LED, com brilho, e lanterna traseira de ponta a ponta. */}
-          <rect x="194" y="49.5" width="21" height="3" rx="1.5" fill="#E8FBFF" />
-          <ellipse cx="214" cy="51" rx="6" ry="3" fill="#E8FBFF" fillOpacity="0.35" />
-          <rect x="8" y="52" width="13" height="3" rx="1.5" fill="#DA455E" />
+            strokeWidth="3.5"
+          >
+            <line x1="-68" y1="58" x2="-6" y2="58" />
+            <line x1="-56" y1="80" x2="-6" y2="80" />
+            <line x1="-64" y1="102" x2="-6" y2="102" />
+          </g>
+          {[
+            { cx: REAR_X - 18, r: 7, delay: 0 },
+            { cx: REAR_X - 10, r: 5.5, delay: 170 },
+            { cx: REAR_X - 24, r: 4.5, delay: 340 },
+          ].map((d) => (
+            <circle
+              key={d.delay}
+              className="mp-truck-dust"
+              cx={d.cx}
+              cy="122"
+              r={d.r}
+              fill="#9C8562"
+              fillOpacity="0.6"
+              style={{ animationDelay: `${d.delay}ms` } as CSSProperties}
+            />
+          ))}
         </g>
 
-        {/* Rodas aerodinâmicas: pneu, aro claro e raios que giram. */}
-        {[58, 168].map((cx) => (
-          <g key={cx}>
-            <circle cx={cx} cy="76" r="15" fill="#29263F" />
-            <circle cx={cx} cy="76" r="10.5" fill="#D9DCE3" />
-            <g className="mp-car-spin">
-              <circle cx={cx} cy="76" r="10.5" fill="none" />
-              {SPOKES.map((a) => {
-                const rad = (a * Math.PI) / 180;
-                return (
+        <g className="mp-truck-wheelie">
+          {/* Suspensão: braços escuros e amortecedores laranja. */}
+          <g strokeLinecap="round">
+            <line x1={REAR_X} y1={AXLE_Y} x2="40" y2="62" stroke="#29263F" strokeWidth="4" />
+            <line x1={REAR_X} y1={AXLE_Y} x2="84" y2="62" stroke="#29263F" strokeWidth="4" />
+            <line x1={REAR_X + 6} y1="94" x2="70" y2="60" stroke="#F5A623" strokeWidth="6" />
+            <line x1={FRONT_X} y1={AXLE_Y} x2="152" y2="62" stroke="#29263F" strokeWidth="4" />
+            <line x1={FRONT_X} y1={AXLE_Y} x2="196" y2="62" stroke="#29263F" strokeWidth="4" />
+            <line x1={FRONT_X - 6} y1="94" x2="166" y2="60" stroke="#F5A623" strokeWidth="6" />
+            <line
+              x1={REAR_X}
+              y1={AXLE_Y}
+              x2={FRONT_X}
+              y2={AXLE_Y}
+              stroke="#29263F"
+              strokeWidth="3"
+              strokeOpacity="0.6"
+            />
+          </g>
+
+          <g className="mp-truck-body">
+            {/* Mastro e bandeirinha na caçamba. */}
+            <line
+              x1="26"
+              y1="38"
+              x2="20"
+              y2="10"
+              stroke="#29263F"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+            <path className="mp-truck-flag" d="M20.5 10.5 L42 15 L19.5 20 Z" fill="#DA455E" />
+
+            {/* Picape alta: caçamba, cabine e capô. */}
+            <path
+              d="M20 64 Q14 64 14 58 L14 42 Q14 38 18 38 L80 37 L88 14 Q90 9 96 9 L130 9 Q136 9 140 14 L154 34 L198 38 Q208 39 208 48 L208 58 Q208 64 202 64 Z"
+              fill="url(#mp-truck-paint)"
+            />
+            {/* Para-choques escuros. */}
+            <rect x="200" y="54" width="14" height="8" rx="2.5" fill="#29263F" />
+            <rect x="8" y="54" width="12" height="8" rx="2.5" fill="#29263F" />
+            {/* Janela da cabine com coluna. */}
+            <path d="M95 16 Q96 14 99 14 L128 14 Q132 14 134 17 L145 33 L92 33 Z" fill="#2A2742" />
+            <line x1="114" y1="14" x2="114" y2="33" stroke="url(#mp-truck-paint)" strokeWidth="3" />
+            <path d="M100 17 L110 17 L105 24 L98 24 Z" fill="#FFFFFF" fillOpacity="0.2" />
+            {/* Divisão caçamba/cabine, faixa lateral e maçaneta. */}
+            <line
+              x1="82"
+              y1="38"
+              x2="82"
+              y2="62"
+              stroke="#29263F"
+              strokeOpacity="0.3"
+              strokeWidth="1.5"
+            />
+            <path d="M20 50 L204 48" stroke="#FFFFFF" strokeOpacity="0.35" strokeWidth="3" />
+            <rect
+              x="120"
+              y="40"
+              width="10"
+              height="2.5"
+              rx="1.25"
+              fill="#29263F"
+              fillOpacity="0.4"
+            />
+            {/* Barra de luz no teto, farol e lanterna. */}
+            <rect x="98" y="3" width="30" height="4.5" rx="2" fill="#F5A623" />
+            <rect x="201" y="41" width="7" height="6" rx="1.5" fill="#FFE9A8" />
+            <rect x="14" y="41" width="4" height="7" rx="1" fill="#DA455E" />
+          </g>
+
+          {/* Pneus gigantes: borracha, cravos que giram e roda clara. */}
+          {[REAR_X, FRONT_X].map((cx) => (
+            <g key={cx}>
+              <circle cx={cx} cy={AXLE_Y} r={WHEEL_R} fill="#29263F" />
+              <g className="mp-truck-spin">
+                <circle
+                  cx={cx}
+                  cy={AXLE_Y}
+                  r={WHEEL_R - 4}
+                  fill="none"
+                  stroke="#55516F"
+                  strokeWidth="7"
+                  strokeDasharray="6 5.5"
+                />
+                <circle cx={cx} cy={AXLE_Y} r="12" fill="#D9DCE3" />
+                {[0, 60, 120].map((a) => (
                   <line
                     key={a}
-                    x1={cx}
-                    y1="76"
-                    x2={cx + Math.cos(rad) * 9.5}
-                    y2={76 + Math.sin(rad) * 9.5}
-                    stroke="#6B7080"
-                    strokeWidth="2.6"
-                    strokeLinecap="round"
+                    x1={cx - 11 * Math.cos((a * Math.PI) / 180)}
+                    y1={AXLE_Y - 11 * Math.sin((a * Math.PI) / 180)}
+                    x2={cx + 11 * Math.cos((a * Math.PI) / 180)}
+                    y2={AXLE_Y + 11 * Math.sin((a * Math.PI) / 180)}
+                    stroke="#8A8EA0"
+                    strokeWidth="2.4"
                   />
-                );
-              })}
+                ))}
+              </g>
+              <circle cx={cx} cy={AXLE_Y} r="4" fill="#29263F" />
             </g>
-            <circle cx={cx} cy="76" r="2.8" fill="#29263F" />
-          </g>
-        ))}
+          ))}
+        </g>
       </svg>
     </div>
   );
