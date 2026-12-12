@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
 /** Quanto o monster truck leva para atravessar a tela (ms) e quanto espera para entrar. */
-export const CAR_DRIVE_MS = 2600;
+export const CAR_DRIVE_MS = 2100;
 export const CAR_DELAY_MS = 150;
 
 /**
