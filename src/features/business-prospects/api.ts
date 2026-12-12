@@ -9,6 +9,8 @@ export const businessProspectsKeys = {
   list: (filters?: ProspectFilters) => [...businessProspectsKeys.all, "list", filters] as const,
   detail: (id: string) => [...businessProspectsKeys.all, "detail", id] as const,
   team: () => [...businessProspectsKeys.all, "team"] as const,
+  goal: () => [...businessProspectsKeys.all, "goal"] as const,
+  goalConfig: () => [...businessProspectsKeys.all, "goal-config"] as const,
 };
 
 // ── Types ────────────────────────────────────────────────────────────────
@@ -393,5 +395,92 @@ export function useRevokeProspectSeller() {
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: businessProspectsKeys.all }),
+  });
+}
+
+// ── Meta de contatos ─────────────────────────────────────────────────────
+
+export type ProspectGoalPeriod = "day" | "week" | "month";
+export type ProspectContactChannel = "whatsapp" | "manual";
+
+/** Progresso de uma pessoa na meta de contatos (o vendedor recebe só a própria linha). */
+export interface ProspectGoalRow {
+  user_id: string;
+  full_name: string | null;
+  email: string;
+  avatar_url: string | null;
+  period: ProspectGoalPeriod;
+  target: number;
+  done: number;
+  /** Primeiro dia do período (aaaa-mm-dd). */
+  period_start: string;
+  /** Dia seguinte ao último do período (exclusivo). */
+  period_end: string;
+  prev_done: number;
+}
+
+export function useProspectGoal() {
+  return useQuery({
+    queryKey: businessProspectsKeys.goal(),
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("manager_prospect_goal");
+      if (error) throw error;
+      return (data ?? []) as ProspectGoalRow[];
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useProspectGoalConfig(enabled = true) {
+  return useQuery({
+    queryKey: businessProspectsKeys.goalConfig(),
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("manager_prospect_goal_config");
+      if (error) throw error;
+      const row = (data ?? [])[0] as { period: ProspectGoalPeriod; target: number } | undefined;
+      return row ?? { period: "week" as const, target: 5 };
+    },
+  });
+}
+
+/** Ajusta a meta (só hub_admin; o banco recusa os demais). */
+export function useSetProspectGoal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { period: ProspectGoalPeriod; target: number }) => {
+      const { error } = await supabase.rpc("manager_prospect_goal_set", {
+        p_period: v.period,
+        p_target: v.target,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: businessProspectsKeys.goal() });
+      qc.invalidateQueries({ queryKey: businessProspectsKeys.goalConfig() });
+    },
+  });
+}
+
+/**
+ * Registra um contato com o lead para a meta. Devolve true quando contou e false quando o
+ * contato de hoje com esse lead já tinha contado (vale um por lead por dia).
+ */
+export function useAddProspectContact() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { prospectId: string; channel: ProspectContactChannel }) => {
+      const { data, error } = await supabase.rpc("manager_business_prospect_contact_add", {
+        p_prospect_id: v.prospectId,
+        p_channel: v.channel,
+      });
+      if (error) throw error;
+      return Boolean(data);
+    },
+    onSuccess: (_counted, v) => {
+      qc.invalidateQueries({ queryKey: businessProspectsKeys.goal() });
+      qc.invalidateQueries({ queryKey: businessProspectsKeys.detail(v.prospectId) });
+      qc.invalidateQueries({ queryKey: businessProspectsKeys.list() });
+    },
   });
 }

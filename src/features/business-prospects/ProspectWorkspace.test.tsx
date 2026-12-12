@@ -39,6 +39,9 @@ vi.mock("./api", () => ({
   useBusinessProspects: () => ({ data: [LEAD], isLoading: false }),
   useProspectTeam: () => ({ data: [] }),
   useMoveProspect: () => ({ mutate }),
+  useProspectGoal: () => ({ data: [] }),
+  useProspectGoalConfig: () => ({ data: undefined }),
+  useSetProspectGoal: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 // Os painéis têm teste próprio; aqui só importa o quadro.
 vi.mock("./ProspectDrawer", () => ({ ProspectDrawer: () => null }));

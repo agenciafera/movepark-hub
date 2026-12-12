@@ -17,6 +17,7 @@ import {
   useBusinessProspectDetail,
   useAddProspectNote,
   useMoveProspect,
+  useAddProspectContact,
   useProspectTeam,
   useSaveBusinessProspect,
 } from "./api";
@@ -93,6 +94,7 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
   const addNote = useAddProspectNote();
   const save = useSaveBusinessProspect();
   const move = useMoveProspect();
+  const addContact = useAddProspectContact();
   const { data: team } = useProspectTeam();
   const [noteContent, setNoteContent] = React.useState("");
   const [editing, setEditing] = React.useState(false);
@@ -114,6 +116,25 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
     } catch (err) {
       toast.error(saveErrorMessage(err));
     }
+  }
+
+  // Meta de contatos: o botão do WhatsApp conta sozinho; o registro à mão cobre o contato feito
+  // por fora. Vale um por lead por dia, então o repetido só avisa quando foi à mão.
+  function registerContact(channel: "whatsapp" | "manual") {
+    if (!prospect) return;
+    addContact.mutate(
+      { prospectId: prospect.id, channel },
+      {
+        onSuccess: (counted) => {
+          if (counted) toast.success("Contato contou para a sua meta");
+          else if (channel === "manual")
+            toast.info("O contato de hoje com este lead já contou para a meta");
+        },
+        onError: () => {
+          if (channel === "manual") toast.error("Não foi possível registrar o contato");
+        },
+      },
+    );
   }
 
   async function handleMove(status: ProspectStatus) {
@@ -228,6 +249,9 @@ export function ProspectDrawer({ prospect, open, onOpenChange }: Props) {
               whatsapp={data.prospect.whatsapp_comercial}
               email={data.prospect.email}
               message={data.prospect.mensagem_sugerida}
+              onWhatsappClick={() => registerContact("whatsapp")}
+              onManualContact={() => registerContact("manual")}
+              contactPending={addContact.isPending}
             />
 
             {/* Negociação: etapa e responsável mudam aqui mesmo, sem abrir o formulário. No

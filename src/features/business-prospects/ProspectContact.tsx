@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import { Copy, EnvelopeSimple, WhatsappLogo } from "@phosphor-icons/react";
+import { CheckCircle, Copy, EnvelopeSimple, WhatsappLogo } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import {
   contactNote,
@@ -13,6 +13,11 @@ type Props = {
   email: string | null | undefined;
   /** Mensagem sugerida do lead: o WhatsApp abre com ela digitada. */
   message: string | null | undefined;
+  /** Clique em "Chamar no WhatsApp": conta para a meta de contatos. */
+  onWhatsappClick?: () => void;
+  /** Contato feito por fora (celular, ligação): registra para a meta. */
+  onManualContact?: () => void;
+  contactPending?: boolean;
 };
 
 async function copy(value: string, label: string) {
@@ -33,7 +38,14 @@ function Note({ text }: { text: string | null }) {
  * Primeiro bloco do painel do lead: WhatsApp e e-mail são o que o comercial usa para abordar, então
  * ficam no topo com botão de ação, e não perdidos entre os dados do CNPJ.
  */
-export function ProspectContact({ whatsapp, email, message }: Props) {
+export function ProspectContact({
+  whatsapp,
+  email,
+  message,
+  onWhatsappClick,
+  onManualContact,
+  contactPending,
+}: Props) {
   const phones = extractPhones(whatsapp);
   const emails = extractEmails(email);
   const hasMessage = Boolean(message?.trim());
@@ -63,7 +75,12 @@ export function ProspectContact({ whatsapp, email, message }: Props) {
                     className="gap-1.5 bg-success hover:bg-success/90"
                     data-testid="prospect-whatsapp-button"
                   >
-                    <a href={prospectWhatsappUrl(p, message)} target="_blank" rel="noreferrer">
+                    <a
+                      href={prospectWhatsappUrl(p, message)}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={onWhatsappClick}
+                    >
                       <WhatsappLogo className="h-4 w-4" weight="fill" />
                       Chamar no WhatsApp
                     </a>
@@ -92,6 +109,25 @@ export function ProspectContact({ whatsapp, email, message }: Props) {
                 phones.map((p) => p.display),
               )}
             />
+          )}
+          {onManualContact && (
+            <div className="flex flex-col items-start gap-1 pt-1">
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5"
+                onClick={onManualContact}
+                disabled={contactPending}
+                data-testid="prospect-contact-manual"
+              >
+                <CheckCircle className="h-4 w-4" />
+                Registrar contato feito por fora
+              </Button>
+              <p className="text-caption-sm text-muted">
+                Chamar pelo botão já conta para a meta. Use este quando falou pelo celular ou por
+                ligação.
+              </p>
+            </div>
           )}
         </div>
 

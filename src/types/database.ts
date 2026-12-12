@@ -1493,6 +1493,42 @@ export type Database = {
           },
         ]
       }
+      business_prospect_contact: {
+        Row: {
+          channel: string
+          contact_day: string
+          created_at: string
+          id: string
+          prospect_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel: string
+          contact_day?: string
+          created_at?: string
+          id?: string
+          prospect_id: string
+          user_id: string
+        }
+        Update: {
+          channel?: string
+          contact_day?: string
+          created_at?: string
+          id?: string
+          prospect_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_prospect_contact_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "business_prospect"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       business_prospect_note: {
         Row: {
           author_id: string
@@ -11369,6 +11405,10 @@ export type Database = {
         Args: { p_content: string; p_prospect_id: string }
         Returns: string
       }
+      manager_business_prospect_contact_add: {
+        Args: { p_channel: string; p_prospect_id: string }
+        Returns: boolean
+      }
       manager_business_prospect_detail: {
         Args: { p_prospect_id: string }
         Returns: Json
@@ -11733,6 +11773,32 @@ export type Database = {
       }
       manager_prospect_seller_revoke: {
         Args: { p_user_id: string }
+        Returns: undefined
+      }
+      manager_prospect_goal: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avatar_url: string
+          done: number
+          email: string
+          full_name: string
+          period: string
+          period_end: string
+          period_start: string
+          prev_done: number
+          target: number
+          user_id: string
+        }[]
+      }
+      manager_prospect_goal_config: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          period: string
+          target: number
+        }[]
+      }
+      manager_prospect_goal_set: {
+        Args: { p_period: string; p_target: number }
         Returns: undefined
       }
       manager_prospect_team: {

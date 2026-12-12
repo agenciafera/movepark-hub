@@ -54,6 +54,13 @@ const ITEM: ProspectListItem = {
 
 const mutateAsync = vi.fn();
 const addReminder = vi.hoisted(() => vi.fn());
+// O registro de contato responde como o banco: true quando contou para a meta.
+const addContact = vi.hoisted(() =>
+  vi.fn((_v: unknown, opts?: { onSuccess?: (counted: boolean) => void }) =>
+    opts?.onSuccess?.(addContactCounts.value),
+  ),
+);
+const addContactCounts = vi.hoisted(() => ({ value: true }));
 vi.mock("./api", () => ({
   useBusinessProspectDetail: () => ({
     data: { prospect: LEAD, notes: [], reminders: [] },
@@ -62,6 +69,7 @@ vi.mock("./api", () => ({
   useAddProspectNote: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useSaveBusinessProspect: () => ({ mutateAsync, isPending: false }),
   useMoveProspect: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useAddProspectContact: () => ({ mutate: addContact, isPending: false }),
   useProspectTeam: () => ({
     data: [
       {
@@ -80,7 +88,7 @@ vi.mock("./api", () => ({
 vi.mock("@/features/destinations/api", () => ({
   useAdminDestinations: () => ({ data: [] }),
 }));
-const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
 import { ProspectDrawer } from "./ProspectDrawer";
@@ -255,6 +263,33 @@ describe("ProspectDrawer: negociação e lembretes", () => {
     expect(
       contato.compareDocumentPosition(negociacao) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it("chamar no WhatsApp conta para a meta de contatos", () => {
+    addContact.mockClear();
+    addContactCounts.value = true;
+    renderWithProviders(<ProspectDrawer prospect={ITEM} open onOpenChange={() => {}} />);
+    fireEvent.click(screen.getByTestId("prospect-whatsapp-button"));
+    expect(addContact).toHaveBeenCalledWith(
+      { prospectId: "lead-1", channel: "whatsapp" },
+      expect.anything(),
+    );
+    expect(toast.success).toHaveBeenCalledWith("Contato contou para a sua meta");
+  });
+
+  it("contato feito por fora é registrado à mão, e o repetido do dia só avisa", () => {
+    addContact.mockClear();
+    toast.info.mockClear();
+    addContactCounts.value = false;
+    renderWithProviders(<ProspectDrawer prospect={ITEM} open onOpenChange={() => {}} />);
+    fireEvent.click(screen.getByTestId("prospect-contact-manual"));
+    expect(addContact).toHaveBeenCalledWith(
+      { prospectId: "lead-1", channel: "manual" },
+      expect.anything(),
+    );
+    expect(toast.info).toHaveBeenCalledWith(
+      "O contato de hoje com este lead já contou para a meta",
+    );
   });
 
   it("data do banco aparece no formato brasileiro", () => {

@@ -69,6 +69,21 @@ Lembretes do lead, avisados **só na tela** (decisão de 11/12/2026: nada de e-m
 | `done_at` / `done_by` | `timestamptz` / `uuid` | Conclusão; reabrir limpa os dois |
 | `created_by` | `uuid` | Quem criou |
 
+### `business_prospect_contact` (meta de contatos, 12/12/2026)
+
+Cada contato que conta para a meta. Um por lead por dia para cada pessoa
+(`unique (user_id, prospect_id, contact_day)`): clicar cinco vezes no mesmo lead não bate a meta.
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `prospect_id` | `uuid NOT NULL` | FK para `business_prospect` (ON DELETE CASCADE) |
+| `user_id` | `uuid NOT NULL` | Quem fez o contato |
+| `channel` | `text NOT NULL` | `whatsapp` (botão "Chamar no WhatsApp" do painel) ou `manual` (contato feito por fora) |
+| `contact_day` | `date NOT NULL` | Dia no horário de Brasília |
+
+A meta mora em `app_setting.prospect_contact_goal`, JSON `{"period": "day"|"week"|"month",
+"target": n}`, padrão **5 por semana**. A semana começa na segunda.
+
 ### `platform_member_scope`
 
 Escopo de plataforma concedido a uma **pessoa** (`user_id`, `scope`, `granted_by`). Um trigger
@@ -144,6 +159,18 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   status do design system (`success`/`error`), e só o cabeçalho muda: o card é igual em todas as
   colunas. Coluna e card ficaram mais largos e espaçados (coluna `w-80`, card com nome em até
   duas linhas, rodapé separado por linha com responsável, apontamentos e tempo na etapa).
+- **Meta de contatos** (12/12/2026): venda anda com meta clara. Cada vendedor tem que fazer N
+  contatos por período, padrão **5 por semana** pelo WhatsApp; o hub_admin ajusta número e
+  período (dia, semana ou mês) em "Ajustar meta". O quadro mostra, entre a barra de ferramentas e
+  os filtros (também na tela cheia), uma barra por pessoa: **vermelha com carinha triste**
+  enquanto a meta do período não foi batida, verde e sorrindo quando bateu, com o que falta e o
+  prazo ("Faltam 3 contatos até domingo") e, se o período anterior ficou abaixo, o resultado dele.
+  O vendedor vê só a própria barra; o admin vê a de todo mundo e quantos estão abaixo. **Conta
+  como contato** clicar em "Chamar no WhatsApp" no painel do lead e o botão "Registrar contato
+  feito por fora" (celular, ligação), um por lead por dia; o contato que conta deixa apontamento
+  no lead. **Quem tem meta:** todo vendedor, e o hub_admin que responde por lead aberto ou fez
+  contato no período (admin que não prospecta não aparece com barra vermelha). Se a leitura da
+  meta falhar, a barra some e o quadro segue funcionando.
 - **Comemoração da venda** (12/12/2026): quando um lead entra em **Fechado**, toca uma buzina e
   cai confete na tela inteira, com o selo "Venda Fechada! Mandou bem demais, {primeiro nome do
   responsável}." e o nome do lead por uns 4 segundos (lead sem responsável: "Mandou bem
@@ -279,15 +306,15 @@ pelo convite (Edge `invite-prospect-seller`, que cria a conta se faltar e chama
 front, `useAuth().hasPlatformScope(scope)`, alimentado por `my_platform_scopes()` no carregamento
 da sessão.
 
-**RLS:** as tabelas de lead, apontamento e lembrete têm uma única policy `_admin_all` que exige `is_hub_admin()`. O vendedor não lê tabela nenhuma direto: tudo passa pelas RPCs. Não existe papel de parceiro aqui: são leads da Movepark, não submissão de terceiro.
+**RLS:** as tabelas de lead, apontamento, lembrete e contato têm uma única policy `_admin_all` que exige `is_hub_admin()`. O vendedor não lê tabela nenhuma direto: tudo passa pelas RPCs. Não existe papel de parceiro aqui: são leads da Movepark, não submissão de terceiro.
 
 **RPCs:** todas são `SECURITY DEFINER`, nenhuma é executável por `anon`, e checam na entrada:
 
 | RPC | Gate |
 |---|---|
-| `manager_business_prospects`, `manager_business_prospect_detail`, `manager_prospect_team` | `prospects:read` |
-| `manager_business_prospect_save`, `_add_note`, `_move`, `_reminder_add`, `_reminder_set_done`, `_reminder_delete` | `prospects:write` |
-| `manager_business_prospect_import_csv`, `manager_prospect_seller_grant`, `manager_prospect_seller_revoke` | `is_hub_admin()` |
+| `manager_business_prospects`, `manager_business_prospect_detail`, `manager_prospect_team`, `manager_prospect_goal`, `manager_prospect_goal_config` | `prospects:read` (o vendedor recebe só a própria linha da meta) |
+| `manager_business_prospect_save`, `_add_note`, `_move`, `_reminder_add`, `_reminder_set_done`, `_reminder_delete`, `_contact_add` | `prospects:write` |
+| `manager_business_prospect_import_csv`, `manager_prospect_seller_grant`, `manager_prospect_seller_revoke`, `manager_prospect_goal_set` | `is_hub_admin()` |
 
 O detalhe devolve a empresa convertida, o destino e o lote mapeado **só com identificação**
 (id, nome, slug), nunca a linha inteira: a função é SECURITY DEFINER e passaria por cima do corte

@@ -61,6 +61,7 @@ import {
 } from "./prospectKanban.logic";
 import { PROSPECT_STAGES, prospectStatusLabel, prospectStatusTone } from "./prospectStatusLabels";
 import { ProspectCelebration } from "./ProspectCelebration";
+import { ProspectGoalBar } from "./ProspectGoalBar";
 import { celebrateWin, isWin, primeAudio } from "./prospectCelebration.logic";
 
 type View = "kanban" | "list";
@@ -311,6 +312,8 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
     </div>
   );
 
+  const goalBar = <ProspectGoalBar isAdmin={isAdmin} userId={session?.userId ?? null} />;
+
   const filterBar = !isLoading && all.length > 0 && (
     <Card>
       <CardContent className="flex flex-col gap-3 p-4">
@@ -410,6 +413,7 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
             <span className="text-caption-sm text-muted">quadro em tela cheia</span>
           </div>
           {toolbar}
+          {goalBar}
           {filterBar}
           <div className="min-h-0 flex-1 overflow-auto">{content}</div>
         </div>
@@ -422,6 +426,7 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
   return (
     <div className="flex flex-col gap-4">
       {toolbar}
+      {goalBar}
       {filterBar}
       {content}
       {dialogs}
