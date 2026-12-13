@@ -24,7 +24,7 @@ describe("ProspectCelebration", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("na venda toca a buzina, mostra o selo com o nome, o confete e o carrinho, e some sozinha", () => {
+  it("na venda toca a buzina, mostra o selo sem o nome do estacionamento, o confete e o carrinho, e some sozinha", () => {
     render(<ProspectCelebration />);
     expect(screen.queryByTestId("prospect-celebration")).toBeNull();
     act(() => celebrateWin("Airport Park", "Pedro Henrique"));
@@ -32,7 +32,7 @@ describe("ProspectCelebration", () => {
     expect(horn).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Venda Fechada!")).toBeTruthy();
     expect(screen.getByText("Mandou bem demais, Pedro.")).toBeTruthy();
-    expect(screen.getByText("Airport Park")).toBeTruthy();
+    expect(screen.queryByText("Airport Park")).toBeNull();
     expect(party.querySelectorAll("span[aria-hidden]").length).toBeGreaterThan(50);
     expect(party.className).toContain("pointer-events-none");
     expect(screen.getByTestId("prospect-celebration-car")).toBeTruthy();
@@ -46,7 +46,7 @@ describe("ProspectCelebration", () => {
     act(() => celebrateWin("Callpark"));
     const party = screen.getByTestId("prospect-celebration");
     expect(horn).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Callpark")).toBeTruthy();
+    expect(screen.queryByText("Callpark")).toBeNull();
     expect(screen.getByText("Mandou bem demais!")).toBeTruthy();
     expect(party.querySelectorAll("span[aria-hidden]").length).toBe(0);
     expect(screen.queryByTestId("prospect-celebration-car")).toBeNull();

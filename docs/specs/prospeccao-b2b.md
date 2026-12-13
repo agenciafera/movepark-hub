@@ -193,7 +193,7 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   acelera sem parar até sair pela direita; com a velocidade, a frente sobe e ele termina empinado
   sobre a roda traseira, levantando poeira, em menos de 2 segundos (SVG original nas cores da marca:
   pneus gigantes girando, suspensão alta, barra de luz no teto e bandeirinha na caçamba), com o selo "Venda Fechada! Mandou bem demais, {primeiro nome do
-  responsável}." e o nome do lead por uns 4 segundos (lead sem responsável: "Mandou bem
+  responsável}." por uns 4 segundos, sem o nome do estacionamento (tirado em 13/12/2026) (lead sem responsável: "Mandou bem
   demais!"; responsável sem nome no perfil: o começo do e-mail).
   Vale para o arrastar no kanban e para o seletor de etapa do painel do lead, e só depois que o
   banco confirma a mudança (se falhar, não há festa). Mexer num lead que já estava fechado não

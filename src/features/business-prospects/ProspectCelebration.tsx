@@ -10,7 +10,7 @@ import {
 } from "./prospectCelebration.logic";
 import { ProspectCelebrationCar } from "./ProspectCelebrationCar";
 
-type Party = { key: number; name: string; responsible: string | null };
+type Party = { key: number; responsible: string | null };
 
 function prefersReducedMotion(): boolean {
   return (
@@ -22,8 +22,9 @@ function prefersReducedMotion(): boolean {
 
 /**
  * A festa da venda: buzina, chuva de confete na tela inteira, um monster truck que cruza a parte
- * de baixo da tela e empina no meio e um selo "Venda Fechada!" com o
- * parabéns ao responsável pelo lead e o nome do lead, por alguns segundos. Não bloqueia clique (pointer-events-none) e fica acima da tela
+ * de baixo da tela e empina no meio e um selo "Venda Fechada!" com o parabéns ao responsável pelo
+ * lead, por alguns segundos. O selo não mostra o nome do estacionamento. Não bloqueia clique
+ * (pointer-events-none) e fica acima da tela
  * cheia e do painel do lead. Com "reduzir movimento" ligado no sistema, o confete não cai e o
  * monster truck não passa: fica só o selo e a buzina.
  */
@@ -32,9 +33,9 @@ export function ProspectCelebration() {
 
   React.useEffect(() => {
     function onWon(e: Event) {
-      const { name, responsible } = (e as CustomEvent<ProspectWonDetail>).detail;
+      const { responsible } = (e as CustomEvent<ProspectWonDetail>).detail;
       playAirHorn();
-      setParty({ key: Date.now(), name, responsible: responsible ?? null });
+      setParty({ key: Date.now(), responsible: responsible ?? null });
     }
     window.addEventListener(PROSPECT_WON_EVENT, onWon);
     return () => window.removeEventListener(PROSPECT_WON_EVENT, onWon);
@@ -107,7 +108,6 @@ export function ProspectCelebration() {
         <Confetti size={44} weight="fill" className="text-success" />
         <span className="text-title-sm font-semibold text-ink">Venda Fechada!</span>
         <span className="max-w-80 text-pretty text-body">{cheerLine(party.responsible)}</span>
-        <span className="max-w-72 text-pretty text-caption text-muted">{party.name}</span>
       </div>
     </div>
   );
