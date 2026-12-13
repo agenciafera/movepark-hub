@@ -249,6 +249,8 @@ confere: distância por terminal, como a dos posts, reprova o guarda.
 
 Placar de IA de 28/11/2026: Movepark 17, Bandeira Park 21, Xpark 5 em 36 células ([CSV](dados/placar-ia/placar-2026-11-28.csv)). Medidos Gemini, Google visão geral e Google Modo IA; ChatGPT e Perplexity estavam deslogados e o envio no Claude não disparou, então ficaram sem medida.
 
+Placar de IA de 13/12/2026: Movepark 23, Bandeira Park 21, Xpark 5 em 36 células ([CSV](dados/placar-ia/placar-2026-12-13.csv)). Mesmos três motores medidos de 28/11 (Gemini, Google visão geral e Google Modo IA), então a comparação é direta: Movepark 17 para 23, Bandeira Park estável em 21, Xpark estável em 5. Quase todo o ganho veio do Gemini (5 para 9). ChatGPT e Perplexity seguem deslogados; no Claude a consulta foi enviada, mas a resposta ficou travada em "running" e a conexão com o Chrome caiu várias vezes, então ficou sem medida.
+
 ## 6. Metas
 
 Somam-se às das specs de conteúdo e de backlinks, sem trocá-las.
