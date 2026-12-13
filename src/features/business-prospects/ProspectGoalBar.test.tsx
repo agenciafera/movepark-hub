@@ -63,6 +63,20 @@ describe("ProspectGoalBar (meta da equipe)", () => {
     expect(screen.queryByTestId("prospect-goal-pace")).toBeNull();
   });
 
+  it("a barra inteira é a meta em tom claro e o realizado vem por cima no tom cheio", () => {
+    const { unmount } = renderWithProviders(<ProspectGoalBar isAdmin={false} now={NOW} />);
+    expect(screen.getByTestId("prospect-goal-track").className).toContain("bg-error/15");
+    const fill = screen.getByTestId("prospect-goal-fill");
+    expect(fill.className).toContain("bg-error");
+    expect(fill.className).not.toContain("bg-error/");
+    expect(fill.style.width).toBe("33%");
+    unmount();
+    goal.data = { ...TEAM, done: 16 };
+    renderWithProviders(<ProspectGoalBar isAdmin={false} now={NOW} />);
+    expect(screen.getByTestId("prospect-goal-track").className).toContain("bg-success/20");
+    expect(screen.getByTestId("prospect-goal-fill").className).toContain("bg-success");
+  });
+
   it("admin ajusta a meta por pessoa", async () => {
     renderWithProviders(<ProspectGoalBar isAdmin now={NOW} />);
     fireEvent.click(screen.getByTestId("prospect-goal-edit"));

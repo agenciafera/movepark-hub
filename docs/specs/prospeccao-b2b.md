@@ -165,7 +165,8 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   os filtros (também na tela cheia), **uma barra única da equipe** em uma linha: a soma dos
   contatos do time contra a meta do time (meta por pessoa x quem tem meta), com o percentual
   atingido e um traço marcando onde a barra deveria estar hoje pelo tempo que já passou do
-  período. **Verde e sorrindo** quando o time está no ritmo ou bateu, **vermelha e com carinha
+  período. A barra inteira é a meta, no tom claro da cor; por cima dela vem o realizado, no tom
+  cheio da mesma cor. **Verde e sorrindo** quando o time está no ritmo ou bateu, **vermelha e com carinha
   triste** quando está abaixo do ritmo, com o que falta e o prazo ("Abaixo do ritmo. Faltam 20 até
   domingo"). Todo o time vê a mesma barra (RPC `manager_prospect_team_goal`, uma linha sem dado
   individual); o desempenho de cada um fica no ranking. Na primeira versão (12/12) havia uma barra

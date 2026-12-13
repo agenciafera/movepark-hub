@@ -125,7 +125,8 @@ function GoalDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
 /**
  * Meta da equipe no topo do quadro, em uma linha: a soma dos contatos do time contra a soma das
  * metas (meta por pessoa x quem tem meta), com o percentual atingido e um traço marcando onde a
- * barra deveria estar hoje. Verde e sorrindo quando o time está no ritmo ou bateu; vermelha e
+ * barra deveria estar hoje. A barra inteira é a meta, no tom claro da cor; por cima dela vem o
+ * realizado, no tom cheio da mesma cor. Verde e sorrindo quando o time está no ritmo ou bateu; vermelha e
  * triste quando está abaixo do ritmo. O desempenho de cada um fica no ranking. Só o admin ajusta a
  * meta. Se a leitura falhar, some em silêncio: a meta não pode derrubar o quadro.
  */
@@ -206,17 +207,22 @@ export function ProspectGoalBar({ isAdmin, now }: { isAdmin: boolean; now?: Date
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.min(100, pace.pct)}
-        className="relative h-2.5 min-w-32 flex-1 rounded-full bg-surface-soft"
+        data-testid="prospect-goal-track"
+        className={cn(
+          "relative h-3 min-w-32 flex-1 rounded-full",
+          good ? "bg-success/20" : "bg-error/15",
+        )}
       >
         <div
+          data-testid="prospect-goal-fill"
           className={cn("h-full rounded-full", good ? "bg-success" : "bg-error")}
-          style={{ width: `${Math.min(100, pace.pct)}%` }}
+          style={{ width: `${Math.min(100, pace.pct)}%`, minWidth: pace.pct > 0 ? 12 : 0 }}
         />
         {!pace.met && (
           <span
             data-testid="prospect-goal-pace"
             title="Onde a equipe deveria estar hoje"
-            className="absolute -top-1 h-[18px] w-0.5 -translate-x-1/2 rounded-full bg-ink/50"
+            className="absolute -top-1 h-5 w-0.5 -translate-x-1/2 rounded-full bg-ink/50"
             style={{ left: `${pace.expectedPct}%` }}
           />
         )}
