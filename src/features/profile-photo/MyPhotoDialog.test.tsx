@@ -13,47 +13,54 @@ vi.mock("./api", () => ({
 const toastSuccess = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: { success: toastSuccess, error: vi.fn() } }));
 
-import { ProspectMyPhoto } from "./ProspectMyPhoto";
+import { MyPhotoDialog } from "./MyPhotoDialog";
+import { initialsOf } from "./myPhoto.logic";
 
 function pick(file: File) {
-  fireEvent.change(screen.getByTestId("prospect-my-photo-input"), { target: { files: [file] } });
+  fireEvent.change(screen.getByTestId("my-photo-input"), { target: { files: [file] } });
 }
 
-describe("ProspectMyPhoto (minha foto)", () => {
+describe("MyPhotoDialog (minha foto)", () => {
+  const onOpenChange = vi.fn();
   beforeEach(() => {
     photo.data = null;
     save.mockReset().mockResolvedValue("https://exemplo.com/foto.webp");
     toastSuccess.mockReset();
+    onOpenChange.mockReset();
   });
 
-  it("sem sessão, o botão não aparece", () => {
-    renderWithProviders(<ProspectMyPhoto userId={null} name="Ana Lima" />);
-    expect(screen.queryByTestId("prospect-my-photo")).toBeNull();
+  function open() {
+    renderWithProviders(
+      <MyPhotoDialog open onOpenChange={onOpenChange} userId={UID} name="Ana Lima" />,
+    );
+  }
+
+  it("iniciais: duas primeiras letras do nome", () => {
+    expect(initialsOf("Ana Lima Souza")).toBe("AL");
+    expect(initialsOf("ana@exemplo.com")).toBe("A");
   });
 
-  it("sem foto mostra as iniciais e sobe a foto escolhida", async () => {
-    renderWithProviders(<ProspectMyPhoto userId={UID} name="Ana Lima" />);
-    fireEvent.click(screen.getByTestId("prospect-my-photo"));
-    expect(screen.getByTestId("prospect-my-photo-preview").textContent).toBe("AL");
+  it("sem foto mostra as iniciais, sobe a foto escolhida e fecha", async () => {
+    open();
+    expect(screen.getByTestId("my-photo-preview").textContent).toBe("AL");
     expect(screen.queryByRole("button", { name: "Tirar foto" })).toBeNull();
     const file = new File(["x"], "eu.png", { type: "image/png" });
     pick(file);
     await waitFor(() => expect(save).toHaveBeenCalledWith({ userId: UID, file }));
     expect(toastSuccess).toHaveBeenCalledWith("Foto atualizada");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it("recusa SVG antes de subir e mostra o motivo", () => {
-    renderWithProviders(<ProspectMyPhoto userId={UID} name="Ana Lima" />);
-    fireEvent.click(screen.getByTestId("prospect-my-photo"));
+    open();
     pick(new File(["<svg/>"], "eu.svg", { type: "image/svg+xml" }));
     expect(save).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toBe("Use uma foto em JPG, PNG ou WebP.");
   });
 
-  it("com foto, mostra a atual, troca ou tira", async () => {
+  it("com foto, mostra a atual e deixa tirar", async () => {
     photo.data = "https://exemplo.com/atual.webp";
-    renderWithProviders(<ProspectMyPhoto userId={UID} name="Ana Lima" />);
-    fireEvent.click(screen.getByTestId("prospect-my-photo"));
+    open();
     expect(screen.getByAltText("Sua foto atual").getAttribute("src")).toBe(photo.data);
     expect(screen.getByRole("button", { name: /Trocar foto/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Tirar foto" }));
@@ -63,11 +70,11 @@ describe("ProspectMyPhoto (minha foto)", () => {
 
   it("erro do servidor fica no diálogo", async () => {
     save.mockRejectedValue(new Error("Você só pode trocar a sua própria foto."));
-    renderWithProviders(<ProspectMyPhoto userId={UID} name="Ana Lima" />);
-    fireEvent.click(screen.getByTestId("prospect-my-photo"));
+    open();
     pick(new File(["x"], "eu.jpg", { type: "image/jpeg" }));
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Você só pode trocar a sua própria foto.",
     );
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });

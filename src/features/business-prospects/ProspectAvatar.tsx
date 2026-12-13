@@ -16,7 +16,7 @@ export function ProspectAvatar({
   name: string | null;
   photo: string | null;
   id: string;
-  size?: "xs" | "sm" | "md";
+  size?: "sm" | "md";
 }) {
   const label = name ?? "Sem responsável";
   const [broken, setBroken] = React.useState(false);
@@ -29,11 +29,7 @@ export function ProspectAvatar({
       data-testid={`prospect-avatar-${id}`}
       className={cn(
         "flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold",
-        size === "md"
-          ? "h-10 w-10 text-body-sm"
-          : size === "xs"
-            ? "h-6 w-6 text-caption-sm"
-            : "h-8 w-8 text-caption",
+        size === "md" ? "h-10 w-10 text-body-sm" : "h-8 w-8 text-caption",
         name ? "bg-ink text-canvas" : "border border-dashed border-hairline text-muted",
       )}
     >

@@ -1,5 +1,6 @@
+import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, Check, MagnifyingGlass, SignOut } from "@phosphor-icons/react";
+import { Bell, Camera, Check, MagnifyingGlass, SignOut } from "@phosphor-icons/react";
 import { useAuth } from "@/auth/context";
 import { postLogoutPath } from "@/auth/postLoginRedirect";
 import { useCompanySwitch } from "@/features/companies/useCompanySwitch";
@@ -11,6 +12,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { MyPhotoDialog } from "@/features/profile-photo/MyPhotoDialog";
+import { useMyPhoto } from "@/features/profile-photo/api";
 import { Monogram } from "./Brand";
 
 export function Topbar({
@@ -25,6 +28,12 @@ export function Topbar({
   // Parceiro em mais de uma empresa (13/10/2026). No desktop a sidebar também troca; no tablet e
   // no celular ela some ou vira só ícone, e o menu do avatar é o caminho que sobra.
   const companySwitch = useCompanySwitch();
+  // Foto do perfil no avatar; troca pelo item "Minha foto" do menu (13/12/2026).
+  const userId = session?.userId ?? null;
+  const { data: photo } = useMyPhoto(userId);
+  const [photoBroken, setPhotoBroken] = React.useState(false);
+  const [photoOpen, setPhotoOpen] = React.useState(false);
+  React.useEffect(() => setPhotoBroken(false), [photo]);
 
   // O rótulo do atalho segue o teclado de quem está olhando. `navigator.platform`
   // é depreciado mas continua sendo o teste que funciona nos navegadores atuais;
@@ -80,8 +89,18 @@ export function Topbar({
       </button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-mp-navy text-body-sm font-semibold text-white transition-opacity hover:opacity-90">
-            {initials}
+          <button className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-mp-navy text-body-sm font-semibold text-white transition-opacity hover:opacity-90">
+            {photo && !photoBroken ? (
+              <img
+                src={photo}
+                alt={initials}
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover"
+                onError={() => setPhotoBroken(true)}
+              />
+            ) : (
+              initials
+            )}
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -104,18 +123,33 @@ export function Topbar({
                         <span className="block text-caption text-muted">{c.roleLabel}</span>
                       )}
                     </span>
-                    {active && <Check className="h-3.5 w-3.5 shrink-0" aria-label="Empresa ativa" />}
+                    {active && (
+                      <Check className="h-3.5 w-3.5 shrink-0" aria-label="Empresa ativa" />
+                    )}
                   </DropdownMenuItem>
                 );
               })}
               <DropdownMenuSeparator />
             </>
           )}
+          {userId && (
+            <DropdownMenuItem onClick={() => setPhotoOpen(true)}>
+              <Camera className="h-4 w-4" /> Minha foto
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={() => void handleSignOut()}>
             <SignOut className="h-4 w-4" /> Sair
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {userId && (
+        <MyPhotoDialog
+          open={photoOpen}
+          onOpenChange={setPhotoOpen}
+          userId={userId}
+          name={session?.fullName?.trim() || session?.email || "Você"}
+        />
+      )}
     </header>
   );
 }

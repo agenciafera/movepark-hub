@@ -191,13 +191,15 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   placar). A gaveta começa **fechada** e abre pelo botão "Ranking" do cabeçalho do quadro ou pela
   aba "Ranking" fixa na borda direita da tela; fecha pelo X, pelo Esc ou clicando fora. Fechada,
   não busca o ranking. RPC `manager_prospect_ranking(period)`.
-- **Minha foto** (13/12/2026): botão "Minha foto" no cabeçalho do quadro, ao lado do Ranking. A
-  pessoa escolhe a própria foto (JPG, PNG ou WebP até 5 MB), que passa a aparecer nos cards dos
-  leads dela e no ranking; também dá para tirar a foto e voltar às iniciais. A imagem sobe pela
-  Edge `upload-asset` para `assets-public/avatars/<user_id>/` (só a própria pessoa grava nessa
-  pasta) e a URL vai para `profiles.avatar_url`, coluna que cada um edita na própria linha. Antes
-  disso a foto só chegava pelo login com Google. Código: `ProspectMyPhoto.tsx`,
-  `myPhoto.logic.ts`, `useMyPhoto`/`useSetMyPhoto` em `api.ts`.
+- **Minha foto** (13/12/2026): a pessoa troca a própria foto pelo **menu do avatar no topo do
+  painel** (item "Minha foto", acima de "Sair"), que vale para todo o Manager e o Operator. A foto
+  (JPG, PNG ou WebP até 5 MB) aparece no avatar do topo, nos cards dos leads dela e no ranking;
+  também dá para tirar a foto e voltar às iniciais. A imagem sobe pela Edge `upload-asset` para
+  `assets-public/avatars/<user_id>/` (só a própria pessoa grava nessa pasta) e a URL vai para
+  `profiles.avatar_url`, coluna que cada um edita na própria linha. Antes disso a foto só chegava
+  pelo login com Google. Na primeira versão o botão ficava no cabeçalho do quadro; saiu de lá no
+  mesmo dia, para o cabeçalho ficar mais limpo. Código: `src/features/profile-photo/`
+  (`MyPhotoDialog.tsx`, `api.ts`, `myPhoto.logic.ts`) e `Topbar.tsx`.
 - **Comemoração da venda** (12/12/2026): quando um lead entra em **Fechado**, toca uma buzina,
   cai confete na tela inteira e um monster truck entra pela esquerda na parte de baixo da tela e
   acelera sem parar até sair pela direita; com a velocidade, a frente sobe e ele termina empinado

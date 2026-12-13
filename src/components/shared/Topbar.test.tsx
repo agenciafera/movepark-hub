@@ -6,6 +6,12 @@ import { server } from "@/test/msw/server";
 import { mockAuth, mockSession, renderWithProviders } from "@/test/utils";
 import { Topbar } from "./Topbar";
 
+const myPhoto = vi.hoisted(() => ({ data: null as string | null }));
+vi.mock("@/features/profile-photo/api", () => ({
+  useMyPhoto: () => myPhoto,
+  useSetMyPhoto: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+
 const SUPABASE_URL = "http://localhost:54321";
 
 /**
@@ -66,5 +72,29 @@ describe("Topbar: troca de empresa no menu do avatar", () => {
     await abreMenu();
     expect(await screen.findByRole("menuitem", { name: /Sair/ })).toBeInTheDocument();
     expect(screen.queryByText("Empresa")).not.toBeInTheDocument();
+  });
+});
+
+describe("Topbar: foto do perfil no menu do avatar", () => {
+  it("sem foto, o avatar mostra as iniciais e o menu abre o diálogo Minha foto", async () => {
+    myPhoto.data = null;
+    renderWithProviders(<Topbar onOpenSearch={() => {}} />, {
+      auth: mockAuth({ session: mockSession("hub_admin") }),
+      route: "/manager",
+    });
+    await userEvent.click(screen.getByRole("button", { name: "T" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Minha foto/ }));
+    expect(await screen.findByRole("dialog", { name: "Minha foto" })).toBeInTheDocument();
+  });
+
+  it("com foto, o avatar mostra a foto no lugar das iniciais", () => {
+    myPhoto.data = "https://exemplo.com/eu.webp";
+    renderWithProviders(<Topbar onOpenSearch={() => {}} />, {
+      auth: mockAuth({ session: mockSession("hub_admin") }),
+      route: "/manager",
+    });
+    const img = screen.getByRole("img", { name: "T" });
+    expect(img.getAttribute("src")).toBe("https://exemplo.com/eu.webp");
+    myPhoto.data = null;
   });
 });

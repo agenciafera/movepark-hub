@@ -65,7 +65,6 @@ import { PROSPECT_STAGES, prospectStatusLabel, prospectStatusTone } from "./pros
 import { ProspectCelebration } from "./ProspectCelebration";
 import { ProspectGoalBar } from "./ProspectGoalBar";
 import { ProspectRanking } from "./ProspectRanking";
-import { ProspectMyPhoto } from "./ProspectMyPhoto";
 import { ProspectAvatar } from "./ProspectAvatar";
 import { extractEmails, extractPhones } from "./prospectContact.logic";
 import { celebrateWin, isWin, primeAudio } from "./prospectCelebration.logic";
@@ -343,10 +342,6 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
         </Button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <ProspectMyPhoto
-          userId={session?.userId ?? null}
-          name={session?.fullName?.trim() || session?.email || "Você"}
-        />
         <Button
           size="sm"
           variant="outline"
