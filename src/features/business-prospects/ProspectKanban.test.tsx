@@ -228,6 +228,12 @@ describe("ProspectKanban", () => {
     const col = screen.getByTestId("prospect-col-novo");
     expect(col.className).toContain("flex-1");
     expect(col.className).not.toContain("w-80");
+    // Sem rolagem lateral na tela cheia: as colunas encolhem (sem piso de largura) e o quadro
+    // esconde o excesso em vez de rolar.
+    expect(col.className).toContain("min-w-0");
+    expect(col.className).not.toContain("min-w-64");
+    expect(screen.getByTestId("prospect-kanban").className).toContain("overflow-x-hidden");
+    expect(screen.getByTestId("prospect-kanban").className).not.toContain("overflow-x-auto");
   });
 
   it("o card mostra o WhatsApp e o e-mail tirados do texto da pesquisa", () => {

@@ -135,7 +135,10 @@ Novas planilhas de prospecção podem ser importadas pela mesma RPC ou pelo pain
 A área de prospecção está integrada como uma aba dentro de `/manager/partners`, ao lado da aba "Solicitações" (cadastros vindos do formulário de parceiros).
 
 **Aba "Prospecção"** (`ProspectWorkspace`, o mesmo componente da tela do vendedor):
-- **Kanban** (padrão) ou **lista**, no mesmo alternador da aba Solicitações. No kanban, arrastar o
+- **Kanban** (padrão) ou **lista**, no mesmo alternador da aba Solicitações. Na lista, a coluna
+  **Contato** mostra só os números de WhatsApp e os e-mails tirados do texto da pesquisa (sem a nota
+  de onde veio, que segue no painel do lead) e a coluna **Responsável** mostra o avatar com o nome
+  (13/12/2026). No kanban, arrastar o
   card muda a etapa na hora (otimista, volta se o banco recusar). O card mostra nome, aeroporto,
   sócio-administrador (`socio_admin`, quando a pesquisa achou; é com ele que o vendedor fala),
   responsável, próximo lembrete (atrasado em vermelho, hoje em destaque), quantidade de
@@ -216,7 +219,9 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   Fullscreen API do navegador, como o quadro de leads do marketing. `Esc` ou o mesmo botão saem,
   mas o `Esc` que fecha o painel do lead, a janela de vendedores ou um menu de filtro não derruba a
   tela cheia junto (`useProspectFullscreen`, que ignora o evento já tratado pelo Radix).
-  Na tela cheia as colunas dividem a largura da janela (piso de 16rem) em vez dos 320px fixos, e
+  Na tela cheia as colunas dividem a largura da janela por igual em vez dos 320px fixos, sem piso
+  de largura: as cinco ficam sempre visíveis e não existe rolagem lateral (13/12/2026; antes o piso
+  de 16rem fazia rolar em janela estreita), e
   o card não encolhe (`shrink-0`): antes, com a lista em coluna flex de altura fixa, o navegador
   espremia os cards até sobrar só a faixa da etiqueta (12/12/2026).
 - **Espaçamento**: textos do card e do painel do lead usam entrelinha maior (`leading-relaxed`),

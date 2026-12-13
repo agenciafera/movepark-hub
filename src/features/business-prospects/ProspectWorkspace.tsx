@@ -10,6 +10,7 @@ import {
   Plus,
   Trophy,
   UsersThree,
+  WhatsappLogo,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/auth/context";
@@ -65,6 +66,8 @@ import { ProspectCelebration } from "./ProspectCelebration";
 import { ProspectGoalBar } from "./ProspectGoalBar";
 import { ProspectRanking } from "./ProspectRanking";
 import { ProspectMyPhoto } from "./ProspectMyPhoto";
+import { ProspectAvatar } from "./ProspectAvatar";
+import { extractEmails, extractPhones } from "./prospectContact.logic";
 import { celebrateWin, isWin, primeAudio } from "./prospectCelebration.logic";
 
 type View = "kanban" | "list";
@@ -111,6 +114,41 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => voi
  * lead. Vive na aba Prospecção do Manager e na tela do vendedor (`/manager/vendas`). Só o admin
  * vê o botão de vendedores.
  */
+/**
+ * Contato na lista: só os números de WhatsApp e os e-mails, sem a nota da pesquisa (de onde veio,
+ * link, "não encontrado"). A nota continua no painel do lead.
+ */
+function ContactCell({
+  id,
+  whatsapp,
+  email,
+}: {
+  id: string;
+  whatsapp: string | null;
+  email: string | null;
+}) {
+  const phones = extractPhones(whatsapp);
+  const emails = extractEmails(email);
+  if (phones.length === 0 && emails.length === 0) {
+    return <span className="text-caption text-muted">-</span>;
+  }
+  return (
+    <div data-testid={`prospect-row-contact-${id}`} className="flex flex-col gap-0.5">
+      {phones.map((ph) => (
+        <span key={ph.digits} className="flex items-center gap-1.5 text-caption text-ink">
+          <WhatsappLogo size={14} weight="fill" className="shrink-0 text-success" />
+          {ph.display}
+        </span>
+      ))}
+      {emails.map((e) => (
+        <span key={e} className="text-caption text-muted">
+          {e}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function ProspectWorkspace({ now }: { now?: Date }) {
   const { session } = useAuth();
   const isAdmin = session?.role === "hub_admin";
@@ -245,7 +283,21 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
                   <Badge tone={prospectStatusTone[p.status]}>{prospectStatusLabel[p.status]}</Badge>
                 </TableCell>
                 <TableCell>
-                  <span className="text-body-sm">{p.responsible_name ?? "-"}</span>
+                  {p.responsible_name ? (
+                    <span
+                      data-testid={`prospect-row-responsible-${p.id}`}
+                      className="flex items-center gap-2 text-body-sm"
+                    >
+                      <ProspectAvatar
+                        name={p.responsible_name}
+                        photo={p.responsible_avatar_url}
+                        id={`row-${p.id}`}
+                      />
+                      {p.responsible_name}
+                    </span>
+                  ) : (
+                    <span className="text-body-sm text-muted">-</span>
+                  )}
                 </TableCell>
                 <TableCell>
                   <span
@@ -260,15 +312,7 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
                   </span>
                 </TableCell>
                 <TableCell>
-                  <div className="flex flex-col">
-                    {p.whatsapp_comercial && (
-                      <span className="text-caption">{p.whatsapp_comercial}</span>
-                    )}
-                    {p.email && <span className="text-caption text-muted">{p.email}</span>}
-                    {!p.whatsapp_comercial && !p.email && (
-                      <span className="text-caption text-muted">-</span>
-                    )}
-                  </div>
+                  <ContactCell id={p.id} whatsapp={p.whatsapp_comercial} email={p.email} />
                 </TableCell>
                 <TableCell>
                   <span className="text-caption text-muted">{fmtDate(p.created_at)}</span>

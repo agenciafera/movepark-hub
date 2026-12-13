@@ -59,6 +59,28 @@ describe("ProspectWorkspace", () => {
     expect(toggle.parentElement?.contains(screen.getByLabelText("Ver em kanban"))).toBe(true);
   });
 
+  it("na lista, o contato mostra só WhatsApp e e-mail, e o responsável vem com avatar", () => {
+    const original = { ...LEAD };
+    Object.assign(LEAD, {
+      whatsapp_comercial:
+        "(11) 94780-9815 e (11) 97052-2110 (https://api.whatsapp.com/send?phone=5511947809815 em site.com.br)",
+      email: "contato@site.com.br (site.com.br)",
+      responsible_avatar_url: "https://exemplo.com/ana.webp",
+    });
+    try {
+      renderWithProviders(<ProspectWorkspace />);
+      fireEvent.click(screen.getByLabelText("Ver em lista"));
+      const contact = screen.getByTestId("prospect-row-contact-a");
+      expect(contact.textContent).toBe("(11) 94780-9815(11) 97052-2110contato@site.com.br");
+      expect(contact.textContent).not.toContain("site.com.br)");
+      const resp = screen.getByTestId("prospect-row-responsible-a");
+      expect(resp.textContent).toContain("Ana Lima");
+      expect(resp.querySelector("img")?.getAttribute("src")).toBe("https://exemplo.com/ana.webp");
+    } finally {
+      Object.assign(LEAD, original);
+    }
+  });
+
   it("liga e desliga a tela cheia pelo mesmo botão", () => {
     renderWithProviders(<ProspectWorkspace />);
     expect(screen.queryByTestId("prospect-fullscreen")).toBeNull();

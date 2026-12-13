@@ -172,9 +172,9 @@ function ProspectCard({ p, now, canMove, onSelect, onDragStart, onDragEnd }: Car
           {(phone || mail) && (
             <div data-testid={`prospect-contact-${p.id}`} className="flex flex-col gap-0.5">
               {phone && (
-                <span className="flex items-center gap-1.5 font-medium text-ink">
+                <span className="flex min-w-0 items-center gap-1.5 font-medium text-ink">
                   <WhatsappLogo size={15} weight="fill" className="shrink-0 text-success" />
-                  {phone.display}
+                  <span className="truncate">{phone.display}</span>
                 </span>
               )}
               {mail && <span className="truncate">{mail}</span>}
@@ -255,7 +255,10 @@ export function ProspectKanban({
 
   return (
     <div
-      className={cn("flex gap-4 overflow-x-auto pb-3", fullscreen && "h-full items-stretch")}
+      className={cn(
+        "flex pb-3",
+        fullscreen ? "h-full items-stretch gap-3 overflow-x-hidden" : "gap-4 overflow-x-auto",
+      )}
       data-testid="prospect-kanban"
       data-fullscreen={fullscreen || undefined}
     >
@@ -281,9 +284,9 @@ export function ProspectKanban({
             onDrop={() => handleDrop(col.status)}
             className={cn(
               "flex shrink-0 flex-col rounded-lg border border-transparent bg-surface-soft transition-colors",
-              // Na tela cheia as colunas dividem a largura (com piso de 16rem), para as cinco
-              // caberem lado a lado; fora dela, largura fixa e rolagem lateral.
-              fullscreen ? "max-h-full min-h-0 min-w-64 flex-1 basis-0" : "w-80",
+              // Na tela cheia as cinco colunas dividem a largura por igual e encolhem o quanto
+              // precisar: nunca há rolagem lateral. Fora dela, largura fixa e rolagem lateral.
+              fullscreen ? "max-h-full min-h-0 min-w-0 flex-1 basis-0" : "w-80",
               outcome?.column,
               isOver && "border-mp-indigo bg-surface-pale",
               isTarget && !isOver && "border-dashed border-hairline",
