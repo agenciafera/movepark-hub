@@ -19,24 +19,37 @@ const PLACE_STYLE: Record<number, string> = {
   3: "bg-badge-pending-bg text-badge-pending-fg",
 };
 
+/**
+ * Cada métrica tem a cor da legenda em três lugares: o trilho no tom bem claro, o preenchimento no
+ * tom cheio e o número. Assim dá para saber qual barra é qual mesmo com tudo zerado.
+ */
+const BAR_TONES = {
+  contacted: { track: "bg-mp-indigo/15", fill: "bg-mp-indigo", text: "text-mp-indigo" },
+  sold: { track: "bg-success/15", fill: "bg-success", text: "text-success" },
+} as const;
+
 function Bar({
   pct,
-  tone,
+  kind,
   value,
   label,
 }: {
   pct: number;
-  tone: string;
+  kind: keyof typeof BAR_TONES;
   value: number;
   label: string;
 }) {
+  const tone = BAR_TONES[kind];
   return (
-    <div className="flex items-center gap-2" title={label}>
-      <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-soft" aria-hidden>
-        <div className={cn("h-full rounded-full", tone)} style={{ width: `${pct}%` }} />
+    <div className="flex items-center gap-2" title={label} data-testid={`rank-bar-${kind}`}>
+      <div className={cn("h-2 flex-1 overflow-hidden rounded-full", tone.track)} aria-hidden>
+        <div className={cn("h-full rounded-full", tone.fill)} style={{ width: `${pct}%` }} />
       </div>
       <span
-        className="w-6 shrink-0 text-right text-caption-sm font-medium tabular-nums text-ink"
+        className={cn(
+          "w-6 shrink-0 text-right text-caption-sm font-semibold tabular-nums",
+          tone.text,
+        )}
         aria-hidden
       >
         {value}
@@ -162,13 +175,13 @@ export function ProspectRanking({
                       </span>
                       <Bar
                         pct={barWidth(r.contacted, maxContacted)}
-                        tone="bg-mp-indigo"
+                        kind="contacted"
                         value={r.contacted}
                         label={countLabel(r.contacted, "contatado", "contatados")}
                       />
                       <Bar
                         pct={barWidth(r.sold, maxSold)}
-                        tone="bg-success"
+                        kind="sold"
                         value={r.sold}
                         label={countLabel(r.sold, "vendido", "vendidos")}
                       />

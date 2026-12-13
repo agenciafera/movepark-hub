@@ -179,7 +179,8 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
 - **Ranking de vendas** (12/12/2026): gaveta lateral que abre pela direita, por cima do quadro
   (também na tela cheia), com cada pessoa em ordem de **leads vendidos** e, no empate, de **leads contatados**: colocação
   (1º, 2º e 3º com medalha; empate divide o lugar), foto do perfil e duas barrinhas proporcionais
-  ao maior valor da lista (contatados em índigo, vendidos em verde). Período: semana, mês (padrão)
+  ao maior valor da lista (contatados em índigo, vendidos em verde, as mesmas cores da legenda:
+  o trilho de cada barra vem no tom bem claro da cor e o número ao lado, na cor cheia). Período: semana, mês (padrão)
   ou desde o início. **Contatados** são leads distintos com contato registrado no período (o
   mesmo registro da meta); **vendidos** são leads em Fechado cuja entrada na etapa caiu no
   período, creditados a quem responde pelo lead. Entra quem tem meta de contatos e quem vendeu no

@@ -70,6 +70,21 @@ describe("ProspectRanking", () => {
     expect(within(carla).getByLabelText("Sem colocação")).toBeTruthy();
   });
 
+  it("cada barra leva a cor da legenda: trilho claro, preenchimento cheio e número", () => {
+    renderWithProviders(<ProspectRanking userId={null} open onOpenChange={() => {}} />);
+    const contacted = screen.getAllByTestId("rank-bar-contacted");
+    const sold = screen.getAllByTestId("rank-bar-sold");
+    expect(contacted).toHaveLength(3);
+    expect(sold).toHaveLength(3);
+    // Quem está zerado também mostra o trilho colorido, para dar para ler qual barra é qual.
+    const zeroTrack = contacted[2].firstElementChild as HTMLElement;
+    expect(zeroTrack.className).toContain("bg-mp-indigo/15");
+    expect((zeroTrack.firstElementChild as HTMLElement).className).toContain("bg-mp-indigo");
+    expect(contacted[2].querySelector(".text-mp-indigo")?.textContent).toBe("0");
+    expect((sold[2].firstElementChild as HTMLElement).className).toContain("bg-success/15");
+    expect(sold[2].querySelector(".text-success")?.textContent).toBe("0");
+  });
+
   it("começa no mês e troca o período", () => {
     renderWithProviders(<ProspectRanking userId={null} open onOpenChange={() => {}} />);
     expect(ranking.calls.at(-1)).toBe("month");
