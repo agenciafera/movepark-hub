@@ -41,6 +41,7 @@ Ficamos no **Supabase Storage** (não S3 puro, não R2 ainda):
 assets-public/<company_id>/...        fotos/logo da empresa     (operador escreve)
 assets-public/destinations/<slug>/…   heros de destino          (hub_admin)
 assets-public/blog/...                imagens do blog           (hub_admin)
+assets-public/avatars/<user_id>/…     foto do perfil            (a própria pessoa, pela Edge)
 partner-uploads/<company_id>/...      uploads privados da empresa
 vouchers/<booking_id>.pdf             voucher (service_role)
 ```
@@ -57,6 +58,9 @@ Reusa os helpers do banco: `public.is_hub_admin()` e `public.current_company_ids
   `is_hub_admin()` **ou** `foldername[1] ∈ current_company_ids()`. Ou seja: o
   `hub_admin` escreve em qualquer prefixo (`blog/`, `destinations/`, qualquer empresa);
   o operador só sob `<sua_company_id>/`.
+  A foto do perfil (`avatars/<user_id>/`, 13/12/2026) não passa pela RLS: a Edge `upload-asset`
+  grava com service_role e só aceita a pasta cujo `<user_id>` é o do JWT (nem o hub_admin grava na
+  pasta de outro), com JPG, PNG ou WebP até 5 MB (sem SVG nem GIF).
 - **`partner-uploads`** — privado. `select`/`insert`/`update`/`delete` (role
   `authenticated`): `is_hub_admin()` **ou** `foldername[1] ∈ current_company_ids()`.
   Sem policy de leitura para `anon` → conteúdo não vaza.

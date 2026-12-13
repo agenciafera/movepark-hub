@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
+import { publicAssetDir, uploadPublicAsset } from "@/lib/storage";
 import type { Json } from "@/types/database";
 import type { ProspectStatus, BusinessProspect, BusinessProspectNote } from "@/types/domain";
 
@@ -13,6 +14,7 @@ export const businessProspectsKeys = {
   goalConfig: () => [...businessProspectsKeys.all, "goal-config"] as const,
   ranking: (period: ProspectRankingPeriod) =>
     [...businessProspectsKeys.all, "ranking", period] as const,
+  myPhoto: (userId: string) => [...businessProspectsKeys.all, "my-photo", userId] as const,
 };
 
 // ── Types ────────────────────────────────────────────────────────────────
@@ -509,5 +511,45 @@ export function useProspectRanking(period: ProspectRankingPeriod, enabled = true
       return (data ?? []) as ProspectRankingRow[];
     },
     staleTime: 60_000,
+  });
+}
+
+// ── Minha foto ───────────────────────────────────────────────────────────
+// A foto do perfil aparece no card dos leads da pessoa e no ranking. Sobe pela Edge `upload-asset`
+// na pasta `avatars/<user_id>` (só a própria pessoa grava nela) e grava em `profiles.avatar_url`,
+// coluna que cada um edita na própria linha (RLS `id = auth.uid()`).
+
+export function useMyPhoto(userId: string | null) {
+  return useQuery({
+    queryKey: businessProspectsKeys.myPhoto(userId ?? ""),
+    enabled: !!userId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("avatar_url")
+        .eq("id", userId as string)
+        .maybeSingle();
+      if (error) throw error;
+      return data?.avatar_url?.trim() || null;
+    },
+  });
+}
+
+/** Troca a foto (file) ou tira (null). Atualiza cards e ranking na sequência. */
+export function useSetMyPhoto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ userId, file }: { userId: string; file: File | null }) => {
+      const url = file
+        ? await uploadPublicAsset(publicAssetDir.avatar(userId), "foto", file)
+        : null;
+      const { error } = await supabase
+        .from("profiles")
+        .update({ avatar_url: url })
+        .eq("id", userId);
+      if (error) throw error;
+      return url;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: businessProspectsKeys.all }),
   });
 }

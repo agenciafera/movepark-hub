@@ -1,5 +1,12 @@
 import { assertEquals, assertMatch } from "jsr:@std/assert";
-import { buildObjectPath, classifyDir, extOf, sanitizeName, validateImage } from "./logic.ts";
+import {
+  buildObjectPath,
+  classifyDir,
+  extOf,
+  sanitizeName,
+  validateAvatar,
+  validateImage,
+} from "./logic.ts";
 
 const CID = "8a4e2589-996c-4aef-a797-a5f3632eed82";
 
@@ -71,4 +78,26 @@ Deno.test("buildObjectPath: <dir>/<name>-<rand>.<ext>", () => {
 Deno.test("buildObjectPath: nome sujo é saneado", () => {
   const p = buildObjectPath("destinations/gru", "Hero Banner", "x.webp", "abc1234");
   assertMatch(p, /^destinations\/gru\/hero-banner-abc1234\.webp$/);
+});
+
+Deno.test("classifyDir: avatars/<user_id> → scope avatar com o dono da pasta", () => {
+  assertEquals(classifyDir(`avatars/${CID.toUpperCase()}`), {
+    ok: true,
+    target: { scope: "avatar", userId: CID },
+  });
+});
+
+Deno.test("classifyDir: avatars sem id, com id inválido ou com subpasta → erro", () => {
+  assertEquals(classifyDir("avatars").ok, false);
+  assertEquals(classifyDir("avatars/nao-e-uuid").ok, false);
+  assertEquals(classifyDir(`avatars/${CID}/outra`).ok, false);
+  assertEquals(classifyDir(`avatars/../${CID}`).ok, false);
+});
+
+Deno.test("validateAvatar: só JPG, PNG e WebP até 5 MB", () => {
+  assertEquals(validateAvatar({ type: "image/webp", size: 1000 }).ok, true);
+  assertEquals(validateAvatar({ type: "image/svg+xml", size: 1000 }).ok, false);
+  assertEquals(validateAvatar({ type: "image/gif", size: 1000 }).ok, false);
+  assertEquals(validateAvatar({ type: "image/jpeg", size: 5 * 1024 * 1024 + 1 }).ok, false);
+  assertEquals(validateAvatar({ type: "image/png", size: 0 }).ok, false);
 });

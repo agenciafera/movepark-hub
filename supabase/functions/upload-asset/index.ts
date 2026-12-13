@@ -11,18 +11,19 @@
 // POST /functions/v1/upload-asset   (multipart/form-data)
 // Authorization: Bearer <JWT>
 //   file: File            — a imagem
-//   dir:  string          — "<company_id>" | "destinations/<slug>" | "blog/<slug>"
+//   dir:  string          — "<company_id>" | "destinations/<slug>" | "blog/<slug>" | "avatars/<user_id>"
 //   name: string          — prefixo do nome ("photo", "logo", "hero"…)
 //
 // Autorização:
 //   - dir = <company_id> → hub_admin OU membro (profile_company) da empresa
 //   - dir = destinations/* | blog/* → hub_admin
+//   - dir = avatars/<user_id> → só o próprio usuário (JPG/PNG/WebP até 5 MB)
 //
 // Resposta: { url }  (URL pública/CDN) | { error }
 
 // @ts-expect-error - Deno remote import
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { buildObjectPath, classifyDir, validateImage } from "./logic.ts";
+import { buildObjectPath, classifyDir, validateAvatar, validateImage } from "./logic.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -81,7 +82,9 @@ Deno.serve(async (req: Request) => {
   const classified = classifyDir(dir);
   if (!classified.ok) return jsonResponse({ error: classified.error }, 400);
 
-  const valid = validateImage({ type: file.type, size: file.size });
+  const meta = { type: file.type, size: file.size };
+  const valid =
+    classified.target.scope === "avatar" ? validateAvatar(meta) : validateImage(meta);
   if (!valid.ok) return jsonResponse({ error: valid.error }, 400);
 
   const admin = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false } });
@@ -90,7 +93,12 @@ Deno.serve(async (req: Request) => {
   const { data: profile } = await admin.from("profiles").select("role").eq("id", uid).maybeSingle();
   const isHubAdmin = profile?.role === "hub_admin";
 
-  if (classified.target.scope === "company") {
+  if (classified.target.scope === "avatar") {
+    // Foto do perfil: só a própria pessoa grava na pasta dela, nem o hub_admin escreve na de outro.
+    if (classified.target.userId !== uid.toLowerCase()) {
+      return jsonResponse({ error: "Você só pode trocar a sua própria foto." }, 403);
+    }
+  } else if (classified.target.scope === "company") {
     if (!isHubAdmin) {
       const { data: membership } = await admin
         .from("profile_company")

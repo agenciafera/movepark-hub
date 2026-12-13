@@ -33,12 +33,15 @@ export function assertPublicImage(file: File): void {
  *   assets-public/<company_id>/...        fotos/logo da empresa (operador escreve)
  *   assets-public/destinations/<slug>/…   heros de destino (hub_admin)
  *   assets-public/blog/<slug>/…           imagens do blog (hub_admin)
+ *   assets-public/avatars/<user_id>/…     foto do perfil (a própria pessoa)
  */
 export const publicAssetDir = {
   company: (companyId: string) => companyId,
   destination: (codeOrSlug: string) => `destinations/${codeOrSlug}`,
   blog: (slug: string) => `blog/${slug}`,
   blogAuthor: (slug: string) => `blog/autores/${slug}`,
+  /** Foto do perfil; a Edge só deixa a própria pessoa gravar na pasta dela. */
+  avatar: (userId: string) => `avatars/${userId}`,
 };
 
 /**
