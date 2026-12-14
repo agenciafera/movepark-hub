@@ -2,6 +2,7 @@
 
 > **Status:** aberto em 01/10/2026, com as atividades Conteúdo 60 a 74 no ClickUp, todas com o Diego.
 > **Atividade-mãe:** [Autoridade e backlinks](https://app.clickup.com/t/17tn9e9gfg2).
+> **Foco desde 14/12/2026:** só Guarulhos, Viracopos e Congonhas (seção 4.3).
 >
 > **Depende de:**
 > - [plano-conteudo-aeroportos.md](./plano-conteudo-aeroportos.md): o plano de conteúdo, o placar de citação em IA e as metas de posição. Esta spec cobre a parte que ele não cobre: autoridade de domínio.
@@ -733,6 +734,18 @@ opções. A ideia de pedir ao WhitePress mais sites de Campinas e de viagem junt
 saiu em 03/11/2026 (seção 4.1). Na metade de cerca de R$ 2.000, só o `carpemundi.com.br` e o
 `maladeaventuras.com` cabem, então um dos três meses fica sem opção e a busca volta quando o lote
 de janeiro abrir.
+
+**Decisão do Diego em 14/12/2026: o foco de autoridade é só Guarulhos, Viracopos e Congonhas.**
+Curitiba, Confins e as demais praças saem dos lotes do WhitePress e da pauta de link por enquanto.
+A partir do lote de janeiro, a metade Movepark vai para Guarulhos e Congonhas, e a metade Virapark
+segue em Viracopos. O que acima fala de Curitiba e Confins (o `cgn.inf.br`, o `bhaz.com.br`, o
+`maringapost.com.br` e o `em.com.br`) fica como histórico e não volta a lote sem nova decisão. Os
+links já publicados dessas praças continuam no ar e na planilha de controle. No ClickUp, as
+atividades abertas de outras praças foram apagadas (Conteúdo 35, 59, 79, 80, 84 e 116, e as pautas
+semanais de 14/12 e 21/12 de Curitiba, Confins, Santos Dumont, Porto Alegre, Salvador e Galeão), e o
+Ataque CNF foi arquivado com o histórico das Conteúdo 39 a 58. Congonhas ainda não tem portal
+escolhido: entra na busca do lote de janeiro, junto do `sampi.net.br` e do `rapidonoar.com.br` para
+Viracopos.
 
 ## 5. O plano
 
