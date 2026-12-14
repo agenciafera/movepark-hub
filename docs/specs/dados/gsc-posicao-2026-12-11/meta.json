@@ -1,0 +1,16 @@
+{
+  "propriedade": "sc-domain:movepark.co",
+  "inicio": "2026-11-14",
+  "fim": "2026-12-11",
+  "pais": "bra",
+  "dataState": "final",
+  "geradoEm": "2026-12-14T12:40:20.038Z",
+  "script": "scripts/gsc-posicao.mjs",
+  "termos": 71,
+  "meta": {
+    "termos": 59,
+    "noTop": 10,
+    "semDado": 12
+  },
+  "anterior": "2026-12-04"
+}
