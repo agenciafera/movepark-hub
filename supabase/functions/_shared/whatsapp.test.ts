@@ -3,6 +3,7 @@ import {
   buildBodyComponents,
   buildComponents,
   buildTemplateComponents,
+  componentesDoEnvio,
   sendWhatsAppTemplate,
   toWhatsAppNumber,
   whatsappConfigFromEnv,
@@ -89,6 +90,44 @@ Deno.test("sendWhatsAppTemplate: manda cabeçalho e idioma do template e devolve
     const t = corpo.template as Record<string, unknown>;
     assertEquals(t.language, { code: "pt_BR" });
     assertEquals((t.components as unknown[]).length, 2);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+// 13/12/2026: o "Retomar conversa" deu 100 "Parameter name is missing or empty". O modelo
+// `movepark_retomar_atendimento` tem só corpo com {{nome}}, e o caminho curto descartava o nome.
+Deno.test("componentesDoEnvio: corpo com variável nomeada leva o parameter_name", () => {
+  assertEquals(componentesDoEnvio({ bodyParams: ["Márcio"], bodyNames: ["nome"] }), [
+    { type: "body", parameters: [{ type: "text", parameter_name: "nome", text: "Márcio" }] },
+  ]);
+});
+
+Deno.test("componentesDoEnvio: posicional segue sem nome e o botão do OTP continua", () => {
+  assertEquals(componentesDoEnvio({ bodyParams: ["123456"], urlButtonParams: ["123456"] }), [
+    { type: "body", parameters: [{ type: "text", text: "123456" }] },
+    { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: "123456" }] },
+  ]);
+});
+
+Deno.test("sendWhatsAppTemplate: modelo só de corpo com nome manda o parameter_name à Meta", async () => {
+  const original = globalThis.fetch;
+  let corpo: Record<string, unknown> = {};
+  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+    corpo = JSON.parse(String(init.body));
+    return new Response(JSON.stringify({ messages: [{ id: "wamid.R" }] }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const r = await sendWhatsAppTemplate({
+      to: "5511999983213",
+      template: "movepark_retomar_atendimento",
+      bodyParams: ["Márcio"],
+      bodyNames: ["nome"],
+      config: { phoneNumberId: "1", accessToken: "t", apiVersion: "v21.0", language: "pt_BR" },
+    });
+    assertEquals(r.ok, true);
+    const t = corpo.template as { components: Array<{ parameters: Array<Record<string, unknown>> }> };
+    assertEquals(t.components[0].parameters[0].parameter_name, "nome");
   } finally {
     globalThis.fetch = original;
   }

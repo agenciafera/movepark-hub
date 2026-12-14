@@ -129,6 +129,37 @@ export function buildTemplateComponents(p: {
   return comps;
 }
 
+/**
+ * Os `components` de um envio. O caminho curto (só corpo, mais o botão de copiar código do OTP)
+ * manda a variável sem nome, e template de variável com nome precisa do `parameter_name`: sem
+ * ele a Meta recusa com 100 "Parameter name is missing or empty". Foi o que derrubou o
+ * "Retomar conversa" em 13/12/2026, porque o `movepark_retomar_atendimento` tem só corpo
+ * (`{{nome}}`) e caía no caminho curto, que descartava o `bodyNames`.
+ */
+export function componentesDoEnvio(p: {
+  bodyParams?: string[];
+  urlButtonParams?: string[];
+  headerParams?: string[];
+  buttonParams?: ButtonParams[];
+  headerNames?: string[];
+  bodyNames?: string[];
+}): Array<Record<string, unknown>> {
+  const bodyParams = p.bodyParams ?? [];
+  const urlButtonParams = p.urlButtonParams ?? [];
+  const temNome = (p.headerNames?.length ?? 0) > 0 || (p.bodyNames?.length ?? 0) > 0;
+  if (!p.headerParams && !p.buttonParams && !temNome) return buildComponents(bodyParams, urlButtonParams);
+  const comps = buildTemplateComponents({ ...p, bodyParams });
+  if (urlButtonParams.length > 0) {
+    comps.push({
+      type: "button",
+      sub_type: "url",
+      index: "0",
+      parameters: urlButtonParams.map((text) => ({ type: "text", text })),
+    });
+  }
+  return comps;
+}
+
 /** Envia uma mensagem de template. Nunca lança — devolve {ok}. */
 export async function sendWhatsAppTemplate({
   to,
@@ -174,9 +205,14 @@ export async function sendWhatsAppTemplate({
           template: {
             name: template,
             language: { code: language || cfg.language },
-            components: headerParams || buttonParams
-              ? buildTemplateComponents({ headerParams, bodyParams, buttonParams, headerNames, bodyNames })
-              : buildComponents(bodyParams, urlButtonParams),
+            components: componentesDoEnvio({
+              bodyParams,
+              urlButtonParams,
+              headerParams,
+              buttonParams,
+              headerNames,
+              bodyNames,
+            }),
           },
         }),
       },
