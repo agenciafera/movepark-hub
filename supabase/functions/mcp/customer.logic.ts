@@ -354,8 +354,17 @@ export const CUSTOMER_TXN_TOOLS: ToolDef[] = [
   {
     name: "get_booking",
     description:
-      "Detalhe de uma reserva do usuário pelo código, com a unidade (location: id, public_name, address, google_maps_url, phone e company.name; use ESTE location.id para endereço, FAQ e traslado, nunca outra unidade do mesmo aeroporto), o último aviso enviado (last_notification) e a Tarifa comprada: fare_tier, fare_cancel_until (até quando cancela com devolução) e fare_benefits (date_change diz se pode trocar datas).",
-    inputSchema: obj({ booking_code: { type: "string", description: "Código (MP-...)" } }, ["booking_code"]),
+      "Detalhe de uma reserva do usuário pelo código, com a unidade (location: id, public_name, address, google_maps_url, phone e company.name; use ESTE location.id para endereço, FAQ e traslado, nunca outra unidade do mesmo aeroporto), o último aviso enviado (last_notification) e a Tarifa comprada: fare_tier, fare_cancel_until (até quando cancela com devolução) e fare_benefits (date_change diz se pode trocar datas). Reserva cancelada também sai (status cancelled). Se a reserva foi feita com outra conta e outro telefone, passe `confirmation` com o e-mail da compra ou a placa do carro: batendo, ela sai só para leitura (read_only: true), sem os dados de contato, e nenhuma ação vale nela por aqui.",
+    inputSchema: obj(
+      {
+        booking_code: { type: "string", description: "Código (MP-...)" },
+        confirmation: {
+          type: "string",
+          description: "Opcional: e-mail usado na compra ou placa do veículo, que o próprio cliente informou",
+        },
+      },
+      ["booking_code"],
+    ),
   },
   {
     name: "get_booking_status",
@@ -479,3 +488,54 @@ export function erroDeSessao(e: unknown): boolean {
  */
 export const UNIDADE_DA_RESERVA =
   "location:location_id(id, name, public_name, slug, address, address_complement, google_maps_url, phone, company:company_id(name, slug))";
+
+/** Placa só com letra e número, em maiúscula ("abc-1d23" e "ABC1D23" são a mesma). */
+export function placaNormalizada(v: unknown): string {
+  return String(v ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+/**
+ * O cliente provou que a reserva é dele, sem ser o dono da conta nem o telefone dela?
+ *
+ * Caso da MP-C428B0 (12/12/2026): comprada logada com outra conta e com outro telefone no
+ * contato. A Mia não achava, e a conversa ia para a equipe só para ler a reserva. Com o
+ * e-mail da compra ou a placa, o cliente vê a reserva, mas só para LER: a mesma regra das
+ * reservas do white-label (D62 do beast-bots). Alterar ou cancelar continua exigindo a conta
+ * da compra, porque e-mail e placa não são credencial (ADR-006).
+ *
+ * O e-mail compara inteiro, sem caixa. A placa compara normalizada e precisa de 7 caracteres,
+ * para "ABC" não confirmar nada.
+ */
+export function confirmacaoDaReserva(
+  confirmacao: unknown,
+  reserva: { customer_email?: string | null; placa?: string | null },
+): "email" | "placa" | null {
+  const c = String(confirmacao ?? "").trim();
+  if (!c) return null;
+  if (c.includes("@")) {
+    const email = String(reserva.customer_email ?? "").trim().toLowerCase();
+    return email && email === c.toLowerCase() ? "email" : null;
+  }
+  const placa = placaNormalizada(c);
+  if (placa.length !== 7) return null;
+  return placa === placaNormalizada(reserva.placa) ? "placa" : null;
+}
+
+/** A reserva confirmada por e-mail ou placa sai sem o contato e o CPF de quem comprou. */
+export function reservaSoParaLeitura<T extends Record<string, unknown>>(
+  reserva: T,
+  por: "email" | "placa",
+): Omit<T, "customer_tax_id" | "customer_phone" | "customer_email" | "vehicle"> & {
+  read_only: true;
+  confirmed_by: "email" | "placa";
+  note: string;
+} {
+  const { customer_tax_id: _c, customer_phone: _p, customer_email: _e, vehicle: _v, ...resto } = reserva;
+  return {
+    ...resto,
+    read_only: true,
+    confirmed_by: por,
+    note:
+      "Reserva de outra conta, confirmada pelo cliente. Só para consulta: alterar, cancelar ou pagar exige entrar em Minhas reservas com a conta da compra.",
+  } as never;
+}

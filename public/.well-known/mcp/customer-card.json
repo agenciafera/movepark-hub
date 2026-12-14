@@ -559,13 +559,17 @@
     },
     {
       "name": "get_booking",
-      "description": "Detalhe de uma reserva do usuário pelo código, com a unidade (location: id, public_name, address, google_maps_url, phone e company.name; use ESTE location.id para endereço, FAQ e traslado, nunca outra unidade do mesmo aeroporto), o último aviso enviado (last_notification) e a Tarifa comprada: fare_tier, fare_cancel_until (até quando cancela com devolução) e fare_benefits (date_change diz se pode trocar datas).",
+      "description": "Detalhe de uma reserva do usuário pelo código, com a unidade (location: id, public_name, address, google_maps_url, phone e company.name; use ESTE location.id para endereço, FAQ e traslado, nunca outra unidade do mesmo aeroporto), o último aviso enviado (last_notification) e a Tarifa comprada: fare_tier, fare_cancel_until (até quando cancela com devolução) e fare_benefits (date_change diz se pode trocar datas). Reserva cancelada também sai (status cancelled). Se a reserva foi feita com outra conta e outro telefone, passe `confirmation` com o e-mail da compra ou a placa do carro: batendo, ela sai só para leitura (read_only: true), sem os dados de contato, e nenhuma ação vale nela por aqui.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "booking_code": {
             "type": "string",
             "description": "Código (MP-...)"
+          },
+          "confirmation": {
+            "type": "string",
+            "description": "Opcional: e-mail usado na compra ou placa do veículo, que o próprio cliente informou"
           }
         },
         "required": [

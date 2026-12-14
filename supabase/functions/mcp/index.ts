@@ -66,6 +66,8 @@ import {
   otpVerifyParams,
   verifyLoginOtp,
   UNIDADE_DA_RESERVA,
+  confirmacaoDaReserva,
+  reservaSoParaLeitura,
 } from "./customer.logic.ts";
 import { siteUrl } from "../_shared/site.ts";
 import { formatosDoTelefone } from "../_shared/booking-actor.ts";
@@ -907,7 +909,24 @@ async function callCustomerTxn(
         a.booking_code as string,
         1,
       );
-      return doTelefone ?? null;
+      if (doTelefone) return doTelefone;
+      // Outra conta e outro telefone: o cliente confirma com o e-mail da compra ou a placa.
+      if (!a.confirmation) return null;
+      const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
+        auth: { persistSession: false },
+      });
+      const { data: alvo, error: erroAlvo } = await admin
+        .from("booking")
+        .select(
+          `code, status, check_in_at, check_out_at, total_amount, currency, expires_at, customer_email, fare_tier, fare_cancel_until, fare_benefits, vehicle:vehicle_id(license_plate), ${UNIDADE_DA_RESERVA}`,
+        )
+        .eq("code", a.booking_code as string)
+        .maybeSingle();
+      if (erroAlvo) throw new Error(erroAlvo.message);
+      if (!alvo) return null;
+      const r = alvo as Record<string, unknown> & { customer_email?: string | null; vehicle?: { license_plate?: string | null } | null };
+      const por = confirmacaoDaReserva(a.confirmation, { customer_email: r.customer_email, placa: r.vehicle?.license_plate });
+      return por ? reservaSoParaLeitura(r, por) : null;
     }
 
     case "get_booking_status": {
@@ -1370,8 +1389,10 @@ async function reservasPeloTelefone(
   const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
     auth: { persistSession: false },
   });
-  let q = admin.from("booking").select(colunas).in("customer_phone", formatos).is("deleted_at", null);
-  if (codigo) q = q.eq("code", codigo);
+  // Com código, a apagada também sai, igual à busca pelo dono: cancelar grava `deleted_at`, e
+  // em 09/12/2026 a cliente da MP-DF7F49 perguntou do estorno e a Mia não achou a reserva.
+  let q = admin.from("booking").select(colunas).in("customer_phone", formatos);
+  q = codigo ? q.eq("code", codigo) : q.is("deleted_at", null);
   const { data, error } = await q.order("check_in_at", { ascending: false }).limit(limite);
   if (error) throw new Error(error.message);
   return (data ?? []) as unknown as Record<string, unknown>[];

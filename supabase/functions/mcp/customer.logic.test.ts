@@ -444,3 +444,36 @@ Deno.test("get_booking: a descrição manda usar a unidade da própria reserva",
   const t = CUSTOMER_TXN_TOOLS.find((x) => x.name === "get_booking")!;
   assertEquals(/location\.id/.test(t.description), true);
 });
+
+Deno.test("confirmacaoDaReserva: e-mail inteiro sem caixa, placa normalizada com 7 caracteres", async () => {
+  const { confirmacaoDaReserva } = await import("./customer.logic.ts");
+  const r = { customer_email: "Fulana@Exemplo.com", placa: "abc-1d23" };
+  assertEquals(confirmacaoDaReserva(" fulana@exemplo.com ", r), "email");
+  assertEquals(confirmacaoDaReserva("ABC1D23", r), "placa");
+  assertEquals(confirmacaoDaReserva("abc 1d23", r), "placa");
+  assertEquals(confirmacaoDaReserva("outra@exemplo.com", r), null);
+  assertEquals(confirmacaoDaReserva("exemplo.com", r), null);
+  assertEquals(confirmacaoDaReserva("ABC", { placa: "ABC" }), null);
+  assertEquals(confirmacaoDaReserva("", r), null);
+  assertEquals(confirmacaoDaReserva("x@y.com", { customer_email: null }), null);
+  assertEquals(confirmacaoDaReserva("ABC1D23", { placa: null }), null);
+});
+
+Deno.test("reservaSoParaLeitura: tira contato, CPF e veículo e marca só leitura", async () => {
+  const { reservaSoParaLeitura } = await import("./customer.logic.ts");
+  const r = reservaSoParaLeitura(
+    { code: "MP-1", status: "confirmed", customer_tax_id: "1", customer_phone: "2", customer_email: "3", vehicle: { license_plate: "X" } },
+    "placa",
+  ) as Record<string, unknown>;
+  assertEquals(r.code, "MP-1");
+  assertEquals(r.read_only, true);
+  assertEquals(r.confirmed_by, "placa");
+  for (const k of ["customer_tax_id", "customer_phone", "customer_email", "vehicle"]) assertEquals(k in r, false);
+});
+
+Deno.test("get_booking aceita confirmação opcional", () => {
+  const t = CUSTOMER_TXN_TOOLS.find((x) => x.name === "get_booking")!;
+  const s = t.inputSchema as { properties: Record<string, unknown>; required: string[] };
+  assertEquals("confirmation" in s.properties, true);
+  assertEquals(s.required, ["booking_code"]);
+});
