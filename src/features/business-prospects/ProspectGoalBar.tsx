@@ -159,7 +159,7 @@ export function ProspectGoalBar({ isAdmin, now }: { isAdmin: boolean; now?: Date
       <section
         data-testid="prospect-goal"
         aria-label="Meta da equipe"
-        className="flex items-center gap-3 rounded-lg border border-hairline bg-surface-soft/60 px-3 py-1.5"
+        className="flex items-center gap-3 rounded-lg border border-hairline bg-surface-soft/60 px-3 py-1"
       >
         <Target size={20} className="shrink-0 text-muted" />
         <span className="flex-1 text-caption-sm text-muted">
@@ -186,7 +186,7 @@ export function ProspectGoalBar({ isAdmin, now }: { isAdmin: boolean; now?: Date
         data.people === 1 ? "pessoa" : "pessoas"
       }`}
       className={cn(
-        "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-1.5",
+        "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-1",
         good ? "border-hairline bg-surface-soft/60" : "border-error/40 bg-error/5",
       )}
     >

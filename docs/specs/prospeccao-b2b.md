@@ -242,8 +242,12 @@ A área de prospecção está integrada como uma aba dentro de `/manager/partner
   algo além do valor ("não confirmado no site"). O card mostra o primeiro WhatsApp e o primeiro
   e-mail.
 - **Filtros**: busca por nome, sócio ou CNPJ, responsável (todos, meus, sem responsável ou uma pessoa),
-  etapa (só na lista) e **Lembretes pendentes**, que mostra só os leads com lembrete atrasado ou
-  de hoje e traz a contagem no botão.
+  etapa (só na lista) e **Lembretes** (contagem no botão), que mostra só os leads com lembrete
+  atrasado ou de hoje.
+- **Cabeçalho enxuto** (14/12/2026): para o quadro ganhar altura, os filtros viraram uma faixa
+  só, sem cartão, com busca e responsável na altura dos botões pequenos (36px) e os aeroportos e a
+  contagem de leads na mesma linha; em tela estreita os grupos quebram sozinhos. Na tela cheia o
+  título "Prospecção" divide a linha com o alternador de visão, sem a linha de subtítulo.
 - **Aeroportos** (11/12/2026): um botão por aeroporto, com a quantidade de leads, e vários podem
   ficar ligados ao mesmo tempo (nenhum ligado é "Todos"). A escolha fica guardada no navegador por
   usuário (`prospect-airports:<user_id>`), porque cada vendedor trabalha as mesmas praças todo

@@ -33,15 +33,14 @@ export function AirportFilter({ airports, selected, onToggle, onAll }: FilterPro
     <div
       role="group"
       aria-label="Filtrar por aeroporto"
-      className="flex flex-wrap items-center gap-2"
+      className="flex flex-wrap items-center gap-1.5"
     >
-      <span className="text-caption text-muted">Aeroportos</span>
       <button
         type="button"
         aria-pressed={none}
         onClick={onAll}
         className={cn(
-          "rounded-full border px-3 py-1 text-caption font-medium transition-colors",
+          "rounded-full border px-2.5 py-0.5 text-caption font-medium transition-colors",
           none
             ? "border-ink bg-ink text-on-primary"
             : "border-hairline bg-canvas text-ink hover:border-ink/40",
@@ -59,7 +58,7 @@ export function AirportFilter({ airports, selected, onToggle, onAll }: FilterPro
             aria-pressed={on}
             data-testid={`airport-filter-${code}`}
             onClick={() => onToggle(code)}
-            className="flex items-center gap-1.5 rounded-full border px-3 py-1 text-caption font-medium transition-colors"
+            className="flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-caption font-medium transition-colors"
             style={
               on
                 ? { backgroundColor: c.bg, borderColor: c.fg, color: c.fg }

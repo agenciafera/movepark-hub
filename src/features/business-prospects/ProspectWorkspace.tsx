@@ -18,7 +18,6 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -328,6 +327,7 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
     <div className="flex flex-wrap items-center justify-between gap-2">
       {/* Mesmo botão e mesmo lugar da aba Solicitações: colado no alternador de visão. */}
       <div className="flex items-center gap-2">
+        {fullscreen && <h1 className="mr-1 font-semibold text-body text-ink">Prospecção</h1>}
         <ViewToggle view={view} onChange={setView} />
         <Button
           variant="secondary"
@@ -398,81 +398,87 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
   const goalBar = <ProspectGoalBar isAdmin={isAdmin} now={now} />;
 
   const filterBar = !isLoading && all.length > 0 && (
-    <Card>
-      <CardContent className="flex flex-col gap-3 p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            value={filters.search}
-            onChange={(e) => patch({ search: e.target.value })}
-            placeholder="Buscar por nome ou CNPJ"
-            aria-label="Buscar lead"
-            className="w-full tablet:w-60"
-          />
-          <Select value={filters.responsible} onValueChange={(v) => patch({ responsible: v })}>
-            <SelectTrigger className="w-full tablet:w-52" aria-label="Filtrar por responsável">
+    // Uma faixa só, sem cartão e com controles de 36px (14/12/2026): o cabeçalho encolhe e o
+    // quadro ganha altura. Em tela estreita os grupos quebram de linha sozinhos.
+    <div data-testid="prospect-filters" className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          value={filters.search}
+          onChange={(e) => patch({ search: e.target.value })}
+          placeholder="Buscar por nome ou CNPJ"
+          aria-label="Buscar lead"
+          className="h-9 w-full px-3 text-body-sm tablet:w-56"
+        />
+        <Select value={filters.responsible} onValueChange={(v) => patch({ responsible: v })}>
+          <SelectTrigger
+            className="h-9 w-full px-3 text-body-sm tablet:w-48"
+            aria-label="Filtrar por responsável"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos os responsáveis</SelectItem>
+            <SelectItem value="mine">Meus leads</SelectItem>
+            <SelectItem value="none">Sem responsável</SelectItem>
+            {(team ?? [])
+              .filter((m) => m.user_id !== session?.userId)
+              .map((m) => (
+                <SelectItem key={m.user_id} value={m.user_id}>
+                  {personLabel(m.full_name, m.email)}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
+        {view === "list" && (
+          <Select
+            value={filters.status ?? TODOS}
+            onValueChange={(v) => patch({ status: v === TODOS ? null : (v as ProspectStatus) })}
+          >
+            <SelectTrigger
+              className="h-9 w-full px-3 text-body-sm tablet:w-44"
+              aria-label="Filtrar por etapa"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Todos os responsáveis</SelectItem>
-              <SelectItem value="mine">Meus leads</SelectItem>
-              <SelectItem value="none">Sem responsável</SelectItem>
-              {(team ?? [])
-                .filter((m) => m.user_id !== session?.userId)
-                .map((m) => (
-                  <SelectItem key={m.user_id} value={m.user_id}>
-                    {personLabel(m.full_name, m.email)}
-                  </SelectItem>
-                ))}
+              <SelectItem value={TODOS}>Todas as etapas</SelectItem>
+              {PROSPECT_STAGES.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {prospectStatusLabel[s]}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
-          {view === "list" && (
-            <Select
-              value={filters.status ?? TODOS}
-              onValueChange={(v) => patch({ status: v === TODOS ? null : (v as ProspectStatus) })}
-            >
-              <SelectTrigger className="w-full tablet:w-48" aria-label="Filtrar por etapa">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={TODOS}>Todas as etapas</SelectItem>
-                {PROSPECT_STAGES.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {prospectStatusLabel[s]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          <Button
-            size="sm"
-            variant={filters.onlyDue ? "primary" : "outline"}
-            aria-pressed={filters.onlyDue}
-            onClick={() => patch({ onlyDue: !filters.onlyDue })}
-            className="gap-1.5"
-          >
-            <BellRinging className="h-4 w-4" />
-            Lembretes pendentes ({due})
+        )}
+        <Button
+          size="sm"
+          variant={filters.onlyDue ? "primary" : "outline"}
+          aria-pressed={filters.onlyDue}
+          onClick={() => patch({ onlyDue: !filters.onlyDue })}
+          className="gap-1.5"
+        >
+          <BellRinging className="h-4 w-4" />
+          Lembretes ({due})
+        </Button>
+        {filtering && (
+          <Button size="sm" variant="ghost" onClick={() => setFilters(EMPTY_BOARD_FILTERS)}>
+            Limpar filtros
           </Button>
-          {filtering && (
-            <Button size="sm" variant="ghost" onClick={() => setFilters(EMPTY_BOARD_FILTERS)}>
-              Limpar filtros
-            </Button>
-          )}
-        </div>
-        <AirportFilter
-          airports={airports}
-          selected={activeAirports}
-          onToggle={(code) =>
-            setFilters((f) => ({ ...f, aeroportos: toggleAirport(activeAirports, code) }))
-          }
-          onAll={() => patch({ aeroportos: [] })}
-        />
-        <p className="text-body-sm text-muted">
-          {visible.length} {visible.length === 1 ? "lead" : "leads"}
-          {filtering ? ` de ${all.length}` : ""}
-        </p>
-      </CardContent>
-    </Card>
+        )}
+      </div>
+      <AirportFilter
+        airports={airports}
+        selected={activeAirports}
+        onToggle={(code) =>
+          setFilters((f) => ({ ...f, aeroportos: toggleAirport(activeAirports, code) }))
+        }
+        onAll={() => patch({ aeroportos: [] })}
+      />
+      <p className="ml-auto whitespace-nowrap text-caption text-muted">
+        {visible.length} {visible.length === 1 ? "lead" : "leads"}
+        {filtering ? ` de ${all.length}` : ""}
+      </p>
+    </div>
   );
 
   const dialogs = (
@@ -489,12 +495,8 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
       <>
         <div
           data-testid="prospect-fullscreen"
-          className="fixed inset-0 z-50 flex flex-col gap-3 bg-canvas p-4"
+          className="fixed inset-0 z-50 flex flex-col gap-2 bg-canvas p-3"
         >
-          <div className="flex items-baseline gap-2">
-            <h1 className="font-semibold text-body text-ink">Prospecção</h1>
-            <span className="text-caption-sm text-muted">quadro em tela cheia</span>
-          </div>
           {toolbar}
           {goalBar}
           {filterBar}
@@ -508,7 +510,7 @@ export function ProspectWorkspace({ now }: { now?: Date }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       {toolbar}
       {goalBar}
       {filterBar}

@@ -79,6 +79,24 @@ describe("ProspectWorkspace", () => {
     }
   });
 
+  it("cabeçalho enxuto: título na mesma linha dos botões e filtros numa faixa de 36px", () => {
+    renderWithProviders(<ProspectWorkspace />);
+    fireEvent.click(screen.getByTestId("prospect-fullscreen-toggle"));
+    // O título divide a linha com o alternador de visão, sem a linha "quadro em tela cheia".
+    const title = screen.getByRole("heading", { name: "Prospecção" });
+    expect(title.parentElement?.contains(screen.getByTestId("prospect-fullscreen-toggle"))).toBe(
+      true,
+    );
+    expect(screen.queryByText("quadro em tela cheia")).toBeNull();
+    // Busca e responsável na altura dos botões pequenos, aeroportos e contagem na mesma faixa.
+    const filters = screen.getByTestId("prospect-filters");
+    expect(screen.getByLabelText("Buscar lead").className).toContain("h-9");
+    expect(screen.getByLabelText("Filtrar por responsável").className).toContain("h-9");
+    expect(filters.contains(screen.getByRole("group", { name: "Filtrar por aeroporto" }))).toBe(
+      true,
+    );
+  });
+
   it("liga e desliga a tela cheia pelo mesmo botão", () => {
     renderWithProviders(<ProspectWorkspace />);
     expect(screen.queryByTestId("prospect-fullscreen")).toBeNull();
