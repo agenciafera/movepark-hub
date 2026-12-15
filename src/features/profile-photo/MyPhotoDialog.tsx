@@ -98,7 +98,7 @@ export function MyPhotoDialog({
           onChange={onPick}
           data-testid="my-photo-input"
         />
-        <DialogFooter className="sm:justify-between gap-2">
+        <DialogFooter className="tablet:justify-between gap-2">
           {photo ? (
             <Button
               type="button"

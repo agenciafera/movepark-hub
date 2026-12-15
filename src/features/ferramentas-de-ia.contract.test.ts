@@ -146,6 +146,11 @@ const SO_NA_TELA: string[] = [
   "rpc:manager_business_prospect_reminder_set_done", // business-prospects (11/12/2026: kanban de prospecção interno, sem tool, mesma decisão de 09/12)
   "rpc:manager_prospect_team", // business-prospects (11/12/2026: kanban de prospecção interno, sem tool, mesma decisão de 09/12)
   "rpc:manager_prospect_seller_revoke", // business-prospects (11/12/2026: kanban de prospecção interno, sem tool, mesma decisão de 09/12)
+  "rpc:manager_business_prospect_contact_add", // business-prospects (15/12/2026: prospecção B2B interna, sem tool, mesma decisão de 09/12)
+  "rpc:manager_prospect_goal_config", // business-prospects (15/12/2026: prospecção B2B interna, sem tool, mesma decisão de 09/12)
+  "rpc:manager_prospect_goal_set", // business-prospects (15/12/2026: prospecção B2B interna, sem tool, mesma decisão de 09/12)
+  "rpc:manager_prospect_ranking", // business-prospects (15/12/2026: prospecção B2B interna, sem tool, mesma decisão de 09/12)
+  "rpc:manager_prospect_team_goal", // business-prospects (15/12/2026: prospecção B2B interna, sem tool, mesma decisão de 09/12)
   "rpc:operator_delete_discount", // discounts
   "rpc:operator_list_api_keys", // api-keys
   "rpc:operator_location_occupancy", // availability
