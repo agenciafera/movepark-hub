@@ -35,6 +35,18 @@ paths = [
   # Edge que lê app_setting pelo NOME da chave (`.eq("key", "go2park_leads_inbox")`); a regra
   # generic-api-key acusa pela palavra "key" e o allowlist por regex não alcança o histórico.
   '''^supabase/functions/submit-go2park-interest/index\.ts$''',
+  # Pasta temporária do build SSG, commitada por engano em out/2026 e removida em 3717ae7d (09/10/2026).
+  # Só existe no histórico. Os achados são a chave do Google Maps do navegador (pública por design,
+  # vai no bundle) e o exemplo de curl da documentação com "Bearer mp_live_...".
+  '''^\.vite-react-ssg-temp/''',
+  # Plano do assistente de marketing v2: exemplo de curl com token inventado ("mpm_inventado_…") e
+  # token de teste do plano ("…teste…").
+  '''^docs/superpowers/plans/2026-11-26-assistente-marketing-v2\.md$''',
+  # Teste do descadastro de marketing: UUID de fixture usado como token do link.
+  '''^supabase/functions/marketing-unsubscribe/logic\.test\.ts$''',
+  # Originais das rodadas de frescor: o campo "key" é o UUID da linha em blog_post_i18n/faq, não uma chave.
+  # A regra generic-api-key acusa pela palavra "key".
+  '''^docs/specs/frescor-originais/.*\.json$''',
 ]
 regexes = [
   # Leitura de app_setting pelo nome da chave (`.eq("key", "go2park_leads_inbox")`): é o NOME de
