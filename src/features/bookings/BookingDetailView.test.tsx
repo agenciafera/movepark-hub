@@ -92,6 +92,7 @@ const trailPago = {
 function abre(
   audience: "manager" | "operator" = "manager",
   hasScope: (escopo: string) => boolean = () => true,
+  sessionRole: "hub_admin" | "company_operator" = "company_operator",
 ) {
   return renderWithProviders(
     <Routes>
@@ -99,7 +100,11 @@ function abre(
     </Routes>,
     {
       route: "/x/MP-7E2482",
-      auth: mockAuth(audience === "manager" ? { effectiveRole: "hub_admin", hasScope: () => true } : { effectiveRole: "company_operator", hasScope }),
+      auth: mockAuth(
+        audience === "manager"
+          ? { effectiveRole: "hub_admin", hasScope: () => true, session: { role: "hub_admin" } as never }
+          : { effectiveRole: "company_operator", hasScope, session: { role: sessionRole } as never },
+      ),
     },
   );
 }
@@ -233,7 +238,7 @@ describe("BookingDetailView", () => {
     open.mockRestore();
   });
 
-  it("envia o voucher por e-mail só pelo Manager, com confirmação mostrando o destino", async () => {
+  it("envia o voucher por e-mail só para admin do hub, com confirmação mostrando o destino", async () => {
     const { toast } = await import("sonner");
     resendConfirmation.mockResolvedValue({ ok: true, code: "MP-7E2482", to: "cliente@example.com", outcome: "sent" });
     state.trail = trailPago;
@@ -252,6 +257,11 @@ describe("BookingDetailView", () => {
     const o = abre("operator");
     expect(screen.queryByTestId("enviar-voucher-email")).not.toBeInTheDocument();
     o.unmount();
+
+    // Admin do hub na visão de um parceiro (painel do Operator) continua vendo: é por ali que atende.
+    const a = abre("operator", () => true, "hub_admin");
+    expect(screen.getByTestId("enviar-voucher-email")).toBeInTheDocument();
+    a.unmount();
 
     // Concluída baixa o voucher como comprovante, mas o e-mail afirma "reserva confirmada": fica de fora.
     state.booking = booking("completed", [pago]);

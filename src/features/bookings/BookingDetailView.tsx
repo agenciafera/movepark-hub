@@ -347,13 +347,11 @@ export function BookingDetailView({
                 {voucherPdf.isPending ? "Gerando..." : "Gerar voucher"}
               </Button>
             )}
-            {audience === "manager" && (
-              <SendVoucherEmailButton
-                code={booking.code}
-                status={booking.status}
-                email={booking.customer_email}
-              />
-            )}
+            <SendVoucherEmailButton
+              code={booking.code}
+              status={booking.status}
+              email={booking.customer_email}
+            />
           </div>
         }
       />

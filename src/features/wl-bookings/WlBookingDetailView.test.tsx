@@ -48,7 +48,7 @@ function setup(opts: {
   } as never);
   vi.mocked(useWlBookingAction).mockReturnValue({ mutate: opts.mutate ?? vi.fn(), isPending: false } as never);
   renderWithProviders(<WlBookingDetailView id="w-1" audience={opts.audience ?? "operator"} />, {
-    auth: mockAuth({ effectiveCompanyIds: ["company-1"], hasScope: () => true, ...(opts.role ? { effectiveRole: opts.role } : {}) }),
+    auth: mockAuth({ effectiveCompanyIds: ["company-1"], hasScope: () => true, ...(opts.role ? { session: { role: opts.role } as never } : {}) }),
   });
 }
 
@@ -192,5 +192,11 @@ describe("WlBookingDetailView", () => {
     setup({ audience: "operator", role: "company_operator", data });
     expect(screen.getByRole("link", { name: "Voucher" })).toBeInTheDocument();
     expect(screen.queryByTestId("enviar-voucher-email")).not.toBeInTheDocument();
+  });
+
+  it("admin do hub na visão do parceiro (painel do Operator) também envia o voucher", () => {
+    const data = { ...RESERVA, voucher_url: "https://cdn.ex/v.pdf", customer_email: "ana@example.com" };
+    setup({ audience: "operator", role: "hub_admin", data });
+    expect(screen.getByTestId("enviar-voucher-email")).toBeInTheDocument();
   });
 });

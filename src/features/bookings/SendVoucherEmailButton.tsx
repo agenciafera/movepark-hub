@@ -6,10 +6,10 @@ import { canEmailVoucher, emailVoucherFeedback } from "./voucher.logic";
 
 /**
  * "Enviar voucher por e-mail" (15/12/2026): manda de novo ao cliente o e-mail de confirmação, que
- * leva o voucher em PDF em anexo. Só a equipe Movepark vê (hub_admin, e não quando está entrando
- * como parceiro); o servidor confere o papel de novo na Edge `resend-booking-confirmation`. Como é
- * e-mail para o cliente, pede confirmação mostrando para onde vai. Serve à ficha do Manager e à
- * página da reserva do cliente.
+ * leva o voucher em PDF em anexo. Só a equipe Movepark vê (hub_admin, inclusive quando está na visão
+ * de um parceiro); o servidor confere o papel de novo na Edge `resend-booking-confirmation`. Como é
+ * e-mail para o cliente, pede confirmação mostrando para onde vai. Serve à ficha da reserva, no
+ * Manager e no painel do parceiro, e à página da reserva do cliente.
  */
 export function SendVoucherEmailButton({
   code,
@@ -27,10 +27,12 @@ export function SendVoucherEmailButton({
   variant?: ButtonProps["variant"];
   className?: string;
 }) {
-  const { effectiveRole } = useAuth();
+  const { session } = useAuth();
   const resend = useResendBookingConfirmation();
 
-  if (effectiveRole !== "hub_admin" || !canEmailVoucher(status)) return null;
+  // Papel REAL, e não o efetivo, de propósito: o admin que entrou na visão de um parceiro continua
+  // sendo quem a Edge autoriza (`is_hub_admin`), e é por ali que a equipe atende no dia a dia.
+  if (session?.role !== "hub_admin" || !canEmailVoucher(status)) return null;
 
   return (
     <VoucherEmailDialogButton

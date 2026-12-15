@@ -344,9 +344,10 @@ white-label. Nasceu do mesmo pedido que pôs o botão "Enviar voucher por e-mail
 - **Remetente:** o endereço de `app_setting.partner_email_from`, com o nome
   `<Estacionamento> via Movepark`. O cliente comprou no site do parceiro e o nome diz de quem é a
   reserva. Só este e-mail leva nome de exibição; os demais transacionais seguem sem.
-- **Quem envia:** só `hub_admin`, pelo botão da ficha (`/manager/bookings/site/<id>`, ao lado do
-  link "Voucher"), com confirmação mostrando o destino. A Edge `wl-voucher-email` confere o papel.
-  O parceiro não vê o botão.
+- **Quem envia:** só `hub_admin`, pelo botão da ficha (ao lado do link "Voucher"), no Manager
+  (`/manager/bookings/site/<id>`) e no painel do parceiro quando o admin está na visão de uma
+  empresa. Vale o papel real da sessão, não o efetivo. Há confirmação mostrando o destino, e a
+  Edge `wl-voucher-email` confere o papel. O parceiro não vê o botão.
 - **Quais reservas:** confirmada no site (`wl_booking.status = 'confirmed'`), com voucher emitido e
   e-mail de contato. Cancelada, estornada, expirada e pendente são recusadas (409), mesmo com PDF
   antigo guardado.

@@ -472,8 +472,10 @@ normal, mas não é uma sentença: dinheiro que chega atrasado é honrado ou dev
 - **Enviar voucher por e-mail, na tela (15/12/2026, ✅):** o reenvio ganhou o botão "Enviar voucher
   por e-mail" (`SendVoucherEmailButton`), em dois lugares: no cabeçalho da ficha da reserva do
   Manager, ao lado de "Gerar voucher", e na página da reserva do cliente (`/bookings/<código>`),
-  embaixo do bilhete. Só `hub_admin` vê, e não quando está entrando como parceiro; a Edge confere
-  o papel de novo. Antes de enviar, a tela pede confirmação e mostra o destino (o contato do
+  embaixo do bilhete. Desde a tarde de 15/12 aparece também na ficha do painel do parceiro
+  (`/operator`), para o admin que entrou na visão de uma empresa: a equipe atende por ali. Só
+  `hub_admin` vê, pelo papel real da sessão e não pelo efetivo (exceção deliberada à regra do
+  `effectiveRole`); o parceiro não vê, e a Edge confere o papel de novo. Antes de enviar, a tela pede confirmação e mostra o destino (o contato do
   pedido). Reserva concluída baixa o voucher como comprovante, mas não tem o botão, porque o
   e-mail afirma que a reserva está confirmada (`canEmailVoucher` espelha `canResendConfirmation`).
   A regra do envio saiu da Edge para `_shared/booking-resend.ts`, usada também pela tool
