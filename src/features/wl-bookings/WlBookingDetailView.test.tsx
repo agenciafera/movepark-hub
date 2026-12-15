@@ -3,7 +3,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { mockAuth, renderWithProviders } from "@/test/utils";
 import { WlBookingDetailView } from "./WlBookingDetailView";
-import { useWlBookingAction, useWlBookingActions, useWlBookingDetail } from "./api";
+import { useSendWlVoucherEmail, useWlBookingAction, useWlBookingActions, useWlBookingDetail } from "./api";
 import type { WlBookingDetailData } from "@/types/domain";
 
 // Quem recorta é o servidor (wl_booking_detail, pgTAP wl_booking_detail). Aqui, a tela: o mesmo
@@ -11,7 +11,7 @@ import type { WlBookingDetailData } from "@/types/domain";
 // ações que o site aceita (reservas-unificadas-hub-wl.md § 4.2).
 vi.mock("./api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./api")>();
-  return { ...actual, useWlBookingDetail: vi.fn(), useWlBookingActions: vi.fn(), useWlBookingAction: vi.fn() };
+  return { ...actual, useWlBookingDetail: vi.fn(), useWlBookingActions: vi.fn(), useWlBookingAction: vi.fn(), useSendWlVoucherEmail: vi.fn() };
 });
 
 const RESERVA: WlBookingDetailData = {
@@ -38,14 +38,17 @@ function setup(opts: {
   actions?: { enabled: boolean; attendance: boolean; license_plate: boolean };
   mutate?: ReturnType<typeof vi.fn>;
   audience?: "manager" | "operator";
+  role?: "hub_admin" | "company_operator";
+  sendVoucher?: ReturnType<typeof vi.fn>;
 }) {
+  vi.mocked(useSendWlVoucherEmail).mockReturnValue({ mutateAsync: opts.sendVoucher ?? vi.fn(), isPending: false } as never);
   vi.mocked(useWlBookingDetail).mockReturnValue({ data: opts.data === undefined ? RESERVA : opts.data, isLoading: false } as never);
   vi.mocked(useWlBookingActions).mockReturnValue({
     data: opts.actions ?? { enabled: false, attendance: false, license_plate: false },
   } as never);
   vi.mocked(useWlBookingAction).mockReturnValue({ mutate: opts.mutate ?? vi.fn(), isPending: false } as never);
   renderWithProviders(<WlBookingDetailView id="w-1" audience={opts.audience ?? "operator"} />, {
-    auth: mockAuth({ effectiveCompanyIds: ["company-1"], hasScope: () => true }),
+    auth: mockAuth({ effectiveCompanyIds: ["company-1"], hasScope: () => true, ...(opts.role ? { effectiveRole: opts.role } : {}) }),
   });
 }
 
@@ -159,5 +162,35 @@ describe("WlBookingDetailView", () => {
   it("duplicata aponta o pedido original", () => {
     setup({ data: { ...RESERVA, is_duplicate: true, duplicate_of_id: "w-0", duplicate_of_order_number: "271001-0000" } });
     expect(screen.getByRole("link", { name: "271001-0000" })).toHaveAttribute("href", "/operator/bookings/site/w-0");
+  });
+
+  it("envia o voucher por e-mail só para a equipe Movepark, com confirmação mostrando o destino", async () => {
+    const sendVoucher = vi.fn().mockResolvedValue({ ok: true, order_number: "271001-0001", company_name: "Abbapark", to: "ana@example.com", attached: true });
+    const data = { ...RESERVA, voucher_url: "https://cdn.ex/v.pdf", customer_email: "ana@example.com" };
+    setup({ audience: "manager", role: "hub_admin", data, sendVoucher });
+    await userEvent.click(screen.getByTestId("enviar-voucher-email"));
+    expect(sendVoucher).not.toHaveBeenCalled();
+    expect(screen.getByTestId("enviar-voucher-destino")).toHaveTextContent("ana@example.com");
+    await userEvent.click(screen.getByTestId("enviar-voucher-confirmar"));
+    expect(sendVoucher).toHaveBeenCalledWith("w-1");
+  });
+
+  it("sem voucher emitido, o botão de envio não aparece", () => {
+    const data = { ...RESERVA, voucher_url: "https://cdn.ex/v.pdf", customer_email: "ana@example.com" };
+    setup({ audience: "manager", role: "hub_admin", data: { ...data, voucher_url: null } });
+    expect(screen.queryByTestId("enviar-voucher-email")).not.toBeInTheDocument();
+  });
+
+  it("reserva cancelada no site não oferece o envio do voucher", () => {
+    const data = { ...RESERVA, voucher_url: "https://cdn.ex/v.pdf", customer_email: "ana@example.com", site_status: "cancelled" as const };
+    setup({ audience: "manager", role: "hub_admin", data });
+    expect(screen.queryByTestId("enviar-voucher-email")).not.toBeInTheDocument();
+  });
+
+  it("o parceiro vê o link do voucher, mas não o envio por e-mail", () => {
+    const data = { ...RESERVA, voucher_url: "https://cdn.ex/v.pdf", customer_email: "ana@example.com" };
+    setup({ audience: "operator", role: "company_operator", data });
+    expect(screen.getByRole("link", { name: "Voucher" })).toBeInTheDocument();
+    expect(screen.queryByTestId("enviar-voucher-email")).not.toBeInTheDocument();
   });
 });

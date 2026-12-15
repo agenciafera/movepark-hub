@@ -479,7 +479,9 @@ normal, mas não é uma sentença: dinheiro que chega atrasado é honrado ou dev
   A regra do envio saiu da Edge para `_shared/booking-resend.ts`, usada também pela tool
   `resend_booking_confirmation` do MCP do Manager (ADR-012; escopo de plataforma
   `bookings:resend`, migration `20261215120000_reenvio_confirmacao_mcp.sql`), que só envia com
-  `confirm: true` e, sem ele, devolve o destinatário e a data do último envio.
+  `confirm: true` e, sem ele, devolve o destinatário e a data do último envio. Reserva do site
+  white-label tem o envio próprio, com o voucher que o site emitiu:
+  [reservas-wl-no-hub.md](./reservas-wl-no-hub.md) § 12.
 - **Dois status, e tentar de novo (17/09/2026, ✅):** a reserva tem o status dela (Cancelada) e o
   dinheiro tem o dele (`paymentBadge`: Pago, Estorno em processamento, Devolvido, Devolução
   pendente, Pagamento recusado, Aguardando pagamento). Os dois aparecem lado a lado na ficha do

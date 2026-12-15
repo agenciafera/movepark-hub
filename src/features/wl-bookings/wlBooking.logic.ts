@@ -90,6 +90,14 @@ export function wlActionTimelineLabel(a: {
     const placa = req.license_plate ? String(req.license_plate).toUpperCase() : null;
     const motivo = req.reason ? String(req.reason) : null;
     texto = `Placa trocada${placa ? ` para ${placa}` : ""}${motivo ? ` (${motivo})` : ""}`;
+  } else if (a.action === "voucher_email") {
+    texto = `Voucher enviado por e-mail${req.to ? ` para ${String(req.to)}` : ""}`;
+    if (a.by_name) texto += ` por ${a.by_name}`;
+    // O envio é do Hub, não passa pelo site: quando falha, o motivo é do e-mail.
+    if (a.result !== "ok") {
+      texto = `Não enviou: ${texto.charAt(0).toLowerCase()}${texto.slice(1)}${a.message ? `. ${a.message}` : ""}`;
+    }
+    return texto;
   } else {
     texto = a.action;
   }
@@ -132,7 +140,9 @@ export function buildWlTimeline(b: TimelineInput): WlTimelineEntry[] {
   }
   for (const a of b.actions) {
     const depoisDaCopia = new Date(a.created_at).getTime() > copiadoAte;
-    if (temHistorico && a.result === "ok" && !depoisDaCopia) continue;
+    // O histórico do site já conta as ações que gravaram lá. O voucher por e-mail é só do Hub
+    // e nunca aparece no histórico do site, então não some.
+    if (temHistorico && a.result === "ok" && !depoisDaCopia && a.action !== "voucher_email") continue;
     out.push({ at: a.created_at, text: wlActionTimelineLabel(a), tone: a.result === "ok" ? "muted" : "error" });
   }
   if (!temHistorico && b.attendance_marked_at && !b.actions.some((a) => a.action === "attendance")) {
@@ -148,4 +158,27 @@ export function buildWlTimeline(b: TimelineInput): WlTimelineEntry[] {
 export function wlPaymentMethodLabel(name: string | null | undefined): string | null {
   if (!name) return null;
   return name.split(" - ")[0].trim() || name;
+}
+
+/**
+ * Quando a equipe pode mandar o voucher da reserva do site por e-mail: confirmada no site, com
+ * voucher emitido e e-mail de contato. Espelha `resolveWlVoucherTarget` de
+ * `supabase/functions/_shared/wl-voucher-email.ts`; o servidor recusa as demais.
+ */
+export function canEmailWlVoucher(b: {
+  site_status: string;
+  voucher_url?: string | null;
+  customer_email?: string | null;
+}): boolean {
+  return b.site_status === "confirmed" && !!b.voucher_url && !!(b.customer_email ?? "").trim();
+}
+
+/** O que dizer à equipe depois do envio. Sem anexo, o e-mail saiu só com o botão do voucher. */
+export function wlVoucherEmailFeedback(r: { to: string; attached: boolean }): { ok: boolean; message: string } {
+  return {
+    ok: true,
+    message: r.attached
+      ? `Voucher enviado para ${r.to}.`
+      : `E-mail enviado para ${r.to} com o link do voucher. O PDF não pôde ir em anexo.`,
+  };
 }

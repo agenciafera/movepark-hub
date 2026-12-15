@@ -1,16 +1,7 @@
-import * as React from "react";
-import { toast } from "sonner";
-import { Button, type ButtonProps } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import type { ButtonProps } from "@/components/ui/button";
 import { useAuth } from "@/auth/context";
 import { useResendBookingConfirmation } from "./api";
+import { VoucherEmailDialogButton } from "./VoucherEmailDialogButton";
 import { canEmailVoucher, emailVoucherFeedback } from "./voucher.logic";
 
 /**
@@ -24,8 +15,8 @@ export function SendVoucherEmailButton({
   code,
   status,
   email,
-  size = "sm",
-  variant = "secondary",
+  size,
+  variant,
   className,
 }: {
   code: string;
@@ -38,62 +29,18 @@ export function SendVoucherEmailButton({
 }) {
   const { effectiveRole } = useAuth();
   const resend = useResendBookingConfirmation();
-  const [open, setOpen] = React.useState(false);
 
   if (effectiveRole !== "hub_admin" || !canEmailVoucher(status)) return null;
 
-  async function enviar() {
-    try {
-      const feedback = emailVoucherFeedback(await resend.mutateAsync(code));
-      if (feedback.ok) toast.success(feedback.message);
-      else toast.error(feedback.message);
-      setOpen(false);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Não foi possível enviar o voucher.");
-    }
-  }
-
-  const destino = (email ?? "").trim();
-
   return (
-    <>
-      <Button
-        size={size}
-        variant={variant}
-        className={className}
-        onClick={() => setOpen(true)}
-        data-testid="enviar-voucher-email"
-      >
-        Enviar voucher por e-mail
-      </Button>
-      <Dialog open={open} onOpenChange={(v) => !resend.isPending && setOpen(v)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Enviar voucher por e-mail</DialogTitle>
-            <DialogDescription>
-              O cliente recebe de novo o e-mail de confirmação da reserva {code}, com o voucher em
-              PDF em anexo.
-            </DialogDescription>
-          </DialogHeader>
-          <p className="text-pretty text-body-sm text-ink" data-testid="enviar-voucher-destino">
-            {destino ? (
-              <>
-                Vai para <strong>{destino}</strong>.
-              </>
-            ) : (
-              "Vai para o e-mail de contato da reserva."
-            )}
-          </p>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)} disabled={resend.isPending}>
-              Voltar
-            </Button>
-            <Button onClick={enviar} disabled={resend.isPending} data-testid="enviar-voucher-confirmar">
-              {resend.isPending ? "Enviando…" : "Enviar"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+    <VoucherEmailDialogButton
+      description={`O cliente recebe de novo o e-mail de confirmação da reserva ${code}, com o voucher em PDF em anexo.`}
+      email={email}
+      pending={resend.isPending}
+      onSend={async () => emailVoucherFeedback(await resend.mutateAsync(code))}
+      size={size}
+      variant={variant}
+      className={className}
+    />
   );
 }

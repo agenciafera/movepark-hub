@@ -3,7 +3,7 @@ import { waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import { edge, falha, renderMutation, rpc } from "@/test/msw/supabase";
 import { supabase } from "@/lib/supabase";
-import { useWlBookingAction, useWlBookingActions } from "./api";
+import { useSendWlVoucherEmail, useWlBookingAction, useWlBookingActions } from "./api";
 
 function comSessao() {
   vi.spyOn(supabase.auth, "getSession").mockResolvedValue({
@@ -56,5 +56,23 @@ describe("useWlBookingAction", () => {
     await expect(
       result.current.mutateAsync({ action: "attendance", wlBookingId: "w-1", status: "compareceu" }),
     ).rejects.toThrow("Só reserva paga aceita essa ação.");
+  });
+});
+
+// Voucher da reserva do site por e-mail (15/12/2026): contrato de rede da Edge wl-voucher-email.
+describe("useSendWlVoucherEmail", () => {
+  it("manda o id da reserva do site para a Edge e propaga a recusa do servidor", async () => {
+    comSessao();
+    const chamada = edge("wl-voucher-email", {
+      json: { ok: true, order_number: "271001-0001", company_name: "Abbapark", to: "ana@example.com", attached: true },
+    });
+    const { result } = renderMutation(() => useSendWlVoucherEmail());
+    const r = await result.current.mutateAsync("w-1");
+    expect(chamada.ultimoBody).toEqual({ wl_booking_id: "w-1" });
+    expect(r.to).toBe("ana@example.com");
+
+    falha("edge", "wl-voucher-email", 409, "Só reserva confirmada no site recebe o voucher por e-mail.");
+    const { result: r2 } = renderMutation(() => useSendWlVoucherEmail());
+    await expect(r2.current.mutateAsync("w-1")).rejects.toThrow(/Só reserva confirmada no site/);
   });
 });
