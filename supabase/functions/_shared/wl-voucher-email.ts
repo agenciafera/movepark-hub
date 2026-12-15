@@ -10,6 +10,7 @@
 // linha do tempo da ficha. Spec: docs/specs/reservas-wl-no-hub.md § 12.
 
 import { parseTypedEmail } from "./email-address.ts";
+import { wlSetContactEmail } from "./wl/client.ts";
 import {
   type EmailAttachment,
   fromWithName,
@@ -67,6 +68,10 @@ export type WlVoucherTarget = {
   to: string;
   /** true: o destino foi digitado por quem enviou e não é o e-mail do pedido. */
   informed: boolean;
+  /** A reserva já tinha e-mail de contato antes deste envio. */
+  had_email: boolean;
+  wl_domain: string | null;
+  wl_tenant_key: string | null;
   customer_name: string | null;
   voucher_url: string;
   check_in_at: string | null;
@@ -81,6 +86,8 @@ export type WlVoucherResult = {
   to: string;
   /** false: o PDF não baixou e o e-mail saiu só com o botão do voucher. */
   attached: boolean;
+  /** O e-mail digitado ficou gravado no pedido do site (só reserva que não tinha e-mail). */
+  saved_on_site: boolean;
 };
 
 /** Quem pediu: o usuário logado (Manager) ou o rótulo da chave de API (MCP). */
@@ -105,7 +112,7 @@ export async function resolveWlVoucherTarget(
     .select(
       `id, company_id, wl_order_number, status, customer_name, customer_email, voucher_url,
        check_in_at, check_out_at,
-       company:company(name, logo_url, logo_dark_url),
+       company:company(name, logo_url, logo_dark_url, wl_domain, wl_tenant_key),
        location:location(name, logo_url, logo_dark_url)`,
     )
     .eq("id", id)
@@ -135,6 +142,9 @@ export async function resolveWlVoucherTarget(
     location_name: w.location?.name ?? null,
     to,
     informed: !!informedEmail && informedEmail !== doPedido.toLowerCase(),
+    had_email: !!doPedido,
+    wl_domain: w.company?.wl_domain ?? null,
+    wl_tenant_key: w.company?.wl_tenant_key ?? null,
     customer_name: w.customer_name ?? null,
     voucher_url: w.voucher_url,
     check_in_at: w.check_in_at ?? null,
@@ -161,18 +171,74 @@ type Deps = {
   download: (url: string) => Promise<Uint8Array | null>;
   config: typeof getEmailConfig;
   send: typeof sendEmail;
+  /** Grava o e-mail no pedido do site. true só quando o site aceitou. Nunca lança. */
+  // deno-lint-ignore no-explicit-any
+  saveOnSite: (admin: any, t: WlVoucherTarget, actor: WlVoucherActor) => Promise<boolean>;
 };
-const DEPS: Deps = { download: (url) => downloadVoucherPdf(url), config: getEmailConfig, send: sendEmail };
+const DEPS: Deps = {
+  download: (url) => downloadVoucherPdf(url),
+  config: getEmailConfig,
+  send: sendEmail,
+  saveOnSite: saveContactEmailOnSite,
+};
 
+/**
+ * Reserva comprada sem e-mail: o endereço que o atendimento digitou é guardado no pedido do site,
+ * para não se perder na sincronização seguinte. Melhor esforço: o voucher já saiu, e falha aqui
+ * só deixa a reserva como estava. O site recusa sobrescrever e-mail existente e não toca na conta
+ * do comprador (nada de unir cadastro por endereço não verificado).
+ */
 // deno-lint-ignore no-explicit-any
-async function registrar(admin: any, t: WlVoucherTarget, actor: WlVoucherActor, attached: boolean, erro: string | null) {
+async function saveContactEmailOnSite(admin: any, t: WlVoucherTarget, actor: WlVoucherActor): Promise<boolean> {
+  try {
+    // @ts-expect-error - Deno env
+    const token = Deno.env.get("WL_BACKEND_TOKEN");
+    if (!token || !t.wl_domain || !t.wl_tenant_key) return false;
+    let nome: string | null = null;
+    if (actor.profileId) {
+      const { data } = await admin.from("profiles").select("full_name").eq("id", actor.profileId).maybeSingle();
+      nome = data?.full_name ?? null;
+    }
+    const r = await wlSetContactEmail(
+      { wl_domain: t.wl_domain, wl_tenant_key: t.wl_tenant_key, wl_sync_enabled: true },
+      token,
+      { orderNumber: t.order_number, email: t.to, actor: nome ?? "equipe Movepark" },
+    );
+    if (r.kind !== "ok") {
+      console.warn(`[wl-voucher-email] site não gravou o e-mail da ${t.order_number}: ${r.code}`);
+      return false;
+    }
+    // Espelha na cópia local para a ficha mostrar na hora; a sincronização traz o mesmo valor.
+    await admin.from("wl_booking").update({ customer_email: t.to }).eq("id", t.id);
+    return true;
+  } catch (e) {
+    console.warn(`[wl-voucher-email] site não gravou o e-mail da ${t.order_number}:`, e);
+    return false;
+  }
+}
+
+async function registrar(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  t: WlVoucherTarget,
+  actor: WlVoucherActor,
+  attached: boolean,
+  erro: string | null,
+  savedOnSite = false,
+) {
   // O rastro nunca derruba o envio: se a linha não gravar, o e-mail já saiu (ou já falhou).
   try {
     const { error } = await admin.from("wl_booking_action_log").insert({
       wl_booking_id: t.id,
       company_id: t.company_id,
       action: "voucher_email",
-      request: { to: t.to, attached, by: actor.label, ...(t.informed ? { informed: true } : {}) },
+      request: {
+        to: t.to,
+        attached,
+        by: actor.label,
+        ...(t.informed ? { informed: true } : {}),
+        ...(savedOnSite ? { saved_on_site: true } : {}),
+      },
       requested_by: actor.profileId,
       result: erro ? "error" : "ok",
       message: erro,
@@ -227,12 +293,15 @@ export async function sendWlVoucherEmail(
     await registrar(admin, t, actor, attachments.length > 0, erro);
     return { ok: false, status: 502, error: `O e-mail não saiu: ${erro}` };
   }
-  await registrar(admin, t, actor, attachments.length > 0, null);
+  // Só reserva que não tinha e-mail: o site recusa trocar o que o cliente informou.
+  const savedOnSite = t.informed && !t.had_email ? await deps.saveOnSite(admin, t, actor) : false;
+  await registrar(admin, t, actor, attachments.length > 0, null, savedOnSite);
   return {
     ok: true,
     order_number: t.order_number,
     company_name: t.company_name,
     to: t.to,
     attached: attachments.length > 0,
+    saved_on_site: savedOnSite,
   };
 }

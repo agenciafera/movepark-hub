@@ -98,13 +98,14 @@ Deno.test("sendWlVoucherEmail: anexa o PDF, assina com o nome do estacionamento 
   let enviado: any = null;
   const r = await sendWlVoucherEmail(admin, ID, { profileId: "u1", label: "u1" }, null, {
     config,
+    saveOnSite: () => Promise.resolve(false),
     download: () => Promise.resolve(pdf),
     send: (args) => {
       enviado = args;
       return Promise.resolve({ ok: true });
     },
   });
-  assertEquals(r, { ok: true, order_number: "271001-0001", company_name: "Abbapark", to: "ana@example.com", attached: true });
+  assertEquals(r, { ok: true, order_number: "271001-0001", company_name: "Abbapark", to: "ana@example.com", attached: true, saved_on_site: false });
   assertEquals(enviado.from, '"Abbapark via Movepark" <contato@movepark.co>');
   assertEquals(enviado.to, "ana@example.com");
   assertEquals(enviado.subject, "Seu voucher da reserva 271001-0001 no Abbapark");
@@ -123,6 +124,7 @@ Deno.test("sendWlVoucherEmail: PDF que não baixa não segura o e-mail, que sai 
   let enviado: any = null;
   const r = await sendWlVoucherEmail(admin, ID, { profileId: null, label: "chave (MCP)" }, null, {
     config,
+    saveOnSite: () => Promise.resolve(false),
     download: () => Promise.resolve(null),
     send: (args) => {
       enviado = args;
@@ -140,6 +142,7 @@ Deno.test("sendWlVoucherEmail: falha no SMTP vira 502 e o rastro guarda o erro",
   const { admin, log } = fakeAdmin(base);
   const r = await sendWlVoucherEmail(admin, ID, { profileId: "u1", label: "u1" }, null, {
     config,
+    saveOnSite: () => Promise.resolve(false),
     download: () => Promise.resolve(pdf),
     send: () => Promise.resolve({ ok: false, error: "caixa cheia" }),
   });
@@ -153,6 +156,7 @@ Deno.test("sendWlVoucherEmail: reserva recusada não envia nem deixa rastro", as
   let enviou = false;
   const r = await sendWlVoucherEmail(admin, ID, { profileId: "u1", label: "u1" }, null, {
     config,
+    saveOnSite: () => Promise.resolve(false),
     download: () => Promise.resolve(pdf),
     send: () => {
       enviou = true;
@@ -224,6 +228,7 @@ Deno.test("o destino digitado vale com ou sem e-mail na reserva e fica marcado n
   let enviado: any = null;
   const r = await sendWlVoucherEmail(admin, ID, { profileId: "u1", label: "u1" }, "novo@example.com", {
     config,
+    saveOnSite: () => Promise.resolve(false),
     download: () => Promise.resolve(pdf),
     send: (args) => {
       enviado = args;
@@ -233,4 +238,29 @@ Deno.test("o destino digitado vale com ou sem e-mail na reserva e fica marcado n
   assertEquals(r.ok && r.to, "novo@example.com");
   assertEquals(enviado.to, "novo@example.com");
   assertEquals(log[0].request, { to: "novo@example.com", attached: true, by: "u1", informed: true });
+});
+
+Deno.test("e-mail digitado é gravado no site só quando a reserva não tinha e-mail", async () => {
+  const deps = (chamadas: string[]) => ({
+    config,
+    download: () => Promise.resolve(pdf),
+    send: () => Promise.resolve({ ok: true }),
+    // deno-lint-ignore no-explicit-any
+    saveOnSite: (_a: unknown, t: any) => (chamadas.push(t.to), Promise.resolve(true)),
+  });
+  // Sem e-mail na reserva: grava e marca no rastro.
+  const semEmail = fakeAdmin({ ...base, customer_email: null });
+  const c1: string[] = [];
+  const r1 = await sendWlVoucherEmail(semEmail.admin, ID, { profileId: "u1", label: "u1" }, "novo@example.com", deps(c1));
+  assertEquals(c1, ["novo@example.com"]);
+  assertEquals(r1.ok && r1.saved_on_site, true);
+  assertEquals(semEmail.log[0].request.saved_on_site, true);
+
+  // Reserva com e-mail, envio a outro endereço: não tenta gravar (o do cliente não é trocado).
+  const comEmail = fakeAdmin(base);
+  const c2: string[] = [];
+  const r2 = await sendWlVoucherEmail(comEmail.admin, ID, { profileId: "u1", label: "u1" }, "outro@example.com", deps(c2));
+  assertEquals(c2, []);
+  assertEquals(r2.ok && r2.saved_on_site, false);
+  assertEquals("saved_on_site" in comEmail.log[0].request, false);
 });

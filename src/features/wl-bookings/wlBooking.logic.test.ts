@@ -157,3 +157,12 @@ describe("lastInformedVoucherEmail", () => {
     ).toBe("novo@example.com");
   });
 });
+
+describe("wlVoucherEmailFeedback: e-mail gravado na reserva", () => {
+  it("avisa quando o endereço digitado ficou gravado no site", () => {
+    expect(wlVoucherEmailFeedback({ to: "a@ex.com", attached: true, saved_on_site: true }).message).toBe(
+      "Voucher enviado para a@ex.com. O e-mail ficou gravado na reserva.",
+    );
+    expect(wlVoucherEmailFeedback({ to: "a@ex.com", attached: true }).message).toBe("Voucher enviado para a@ex.com.");
+  });
+});

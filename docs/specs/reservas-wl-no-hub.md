@@ -355,12 +355,17 @@ white-label. Nasceu do mesmo pedido que pôs o botão "Enviar voucher por e-mail
   confirmadas chegam sem (Virapark, 30 dias até 15/12/2026: 1.890 de 4.424): nelas o diálogo só
   pede o destino. Envio a e-mail digitado fica marcado no rastro (`informed: true`), e o diálogo
   da mesma reserva já abre com o último digitado.
-- **O e-mail digitado não é gravado na reserva nem no site.** A cópia em `wl_booking` é do site e
-  a sincronização seguinte a sobrescreve. Gravar no site exigiria rota nova no backoffice (hoje só
-  existem as de comparecimento e de placa, PR `agenciafera/movepark-backoffice#615`). Unificar
-  cadastros do site (o cliente que entrou por WhatsApp e tem outro por e-mail) a partir de um
-  e-mail digitado por atendente não é feito: juntar contas por endereço não verificado é o
-  caminho do sequestro de conta (mesmo princípio da ADR-006).
+- **Reserva sem e-mail: o digitado fica gravado no site.** Depois que o voucher sai, o Hub chama
+  `POST /api/v3/backend/order/contact-email` (`agenciafera/movepark-backoffice#682`,
+  `wlSetContactEmail`) e espelha o valor em `wl_booking.customer_email`. É melhor esforço: se o
+  site recusar ou não responder, o voucher já foi e a reserva fica como estava. O rastro marca
+  `saved_on_site: true` e a tela avisa "O e-mail ficou gravado na reserva".
+- **Reserva com e-mail: nada é gravado.** Envio a outro endereço não troca o e-mail do pedido (o
+  site recusa com `has_email`, e o Hub nem tenta).
+- **Conta do cliente não é tocada.** O site grava só no pedido. Unir cadastros (o cliente que
+  entrou por WhatsApp e tem outro por e-mail) a partir de endereço digitado por atendente não é
+  feito: juntar contas por endereço não verificado é o caminho do sequestro de conta (mesmo
+  princípio da ADR-006).
 - **Só do bucket do site.** O link tem que ser https em `movepark.s3.sa-east-1.amazonaws.com`, que
   é onde estão os 123 mil vouchers copiados. Outro host é recusado (422): o Hub não baixa nem
   manda ao cliente link de origem desconhecida. O download não segue redirecionamento.

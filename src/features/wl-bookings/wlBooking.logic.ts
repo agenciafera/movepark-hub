@@ -182,11 +182,13 @@ export function lastInformedVoucherEmail(actions: WlBookingActionEntry[] | null 
 }
 
 /** O que dizer à equipe depois do envio. Sem anexo, o e-mail saiu só com o botão do voucher. */
-export function wlVoucherEmailFeedback(r: { to: string; attached: boolean }): { ok: boolean; message: string } {
-  return {
-    ok: true,
-    message: r.attached
-      ? `Voucher enviado para ${r.to}.`
-      : `E-mail enviado para ${r.to} com o link do voucher. O PDF não pôde ir em anexo.`,
-  };
+export function wlVoucherEmailFeedback(r: {
+  to: string;
+  attached: boolean;
+  saved_on_site?: boolean;
+}): { ok: boolean; message: string } {
+  const base = r.attached
+    ? `Voucher enviado para ${r.to}.`
+    : `E-mail enviado para ${r.to} com o link do voucher. O PDF não pôde ir em anexo.`;
+  return { ok: true, message: r.saved_on_site ? `${base} O e-mail ficou gravado na reserva.` : base };
 }

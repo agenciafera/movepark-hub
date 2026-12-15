@@ -509,7 +509,8 @@ export async function wlListOrders(
 }
 
 // ── Ações sobre o pedido (fase 4 das reservas do site no Hub) ─────────────────────────────────
-// POST /api/v3/backend/order/attendance e /order/license-plate (legado: agenciafera/movepark-backoffice#615,
+// POST /api/v3/backend/order/attendance, /order/license-plate (legado: agenciafera/movepark-backoffice#615)
+// e /order/contact-email (#682,
 // contrato em .claude/specs/api-backend-acoes-pedido.md daquele repo). Regra recusada volta 409
 // com data.code; aqui isso NÃO vira exceção, porque é resposta esperada que vira mensagem na tela.
 
@@ -547,6 +548,23 @@ export function wlMarkAttendance(
   return wlPostAction(c, token, "order/attendance", {
     order_number: p.orderNumber,
     status: p.status,
+    actor: p.actor ?? null,
+  });
+}
+
+/**
+ * Guarda no pedido do site o e-mail de contato que o atendimento usou (legado:
+ * agenciafera/movepark-backoffice#682). O site só aceita em pedido pago e SEM e-mail: com outro
+ * e-mail já gravado ele recusa (`has_email`), e não mexe na conta do comprador.
+ */
+export function wlSetContactEmail(
+  c: WlConfig,
+  token: string,
+  p: { orderNumber: string; email: string; actor?: string | null },
+): Promise<WlActionResult> {
+  return wlPostAction(c, token, "order/contact-email", {
+    order_number: p.orderNumber,
+    email: p.email,
     actor: p.actor ?? null,
   });
 }

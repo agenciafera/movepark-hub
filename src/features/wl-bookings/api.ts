@@ -140,7 +140,8 @@ export type WlVoucherEmailResult = {
   company_name: string;
   to: string;
   /** false: o PDF não baixou e o e-mail saiu só com o botão que abre o voucher. */
-  attached: boolean;
+  attached: boolean;  /** O e-mail digitado ficou gravado na reserva do site (só reserva que não tinha e-mail). */
+  saved_on_site?: boolean;
 };
 
 /**
