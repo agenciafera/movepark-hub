@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Voucher } from "@/features/bookings/Voucher";
+import { SendVoucherEmailButton } from "@/features/bookings/SendVoucherEmailButton";
 import { canDownloadVoucher } from "@/features/bookings/voucher.logic";
 import { CancelBookingDialog } from "@/features/bookings/CancelBookingDialog";
 import { customerSelfCancel } from "@/features/bookings/cancellation.logic";
@@ -230,7 +231,15 @@ export default function BookingDetailPage({ backTo = "/bookings" }: { backTo?: s
               é o que a pessoa abre no aeroporto. */}
           <aside className="order-first w-full shrink-0 desktop:order-2 desktop:sticky desktop:top-8 desktop:w-[372px]">
             {canSeeVoucher ? (
-              <Voucher booking={booking} />
+              <>
+                <Voucher booking={booking} />
+                {/* Só a equipe Movepark vê: o componente se esconde para os demais papéis. */}
+                <SendVoucherEmailButton
+                  code={booking.code}
+                  status={booking.status}
+                  className="mt-3 w-full print:hidden"
+                />
+              </>
             ) : booking.status === "pending" ? (
               <div className="rounded-lg border border-warning bg-badge-pending-bg p-5 text-body-sm text-warning">
                 <strong>Pagamento pendente.</strong> Finalize o pagamento pra receber seu voucher.

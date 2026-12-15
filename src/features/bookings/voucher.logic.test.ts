@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   canDownloadVoucher,
+  canEmailVoucher,
+  emailVoucherFeedback,
   isVoucherReceipt,
   VOUCHER_BOOKING_STATUSES,
   voucherQrContent,
@@ -53,5 +55,27 @@ describe("voucherQrContent", () => {
   it("sem código, segue a página de validação do Hub", () => {
     expect(voucherQrContent("https://movepark.co", "MP-1", null)).toBe("https://movepark.co/voucher/validate?code=MP-1");
     expect(voucherQrContent("https://movepark.co", "MP 1", "  ")).toBe("https://movepark.co/voucher/validate?code=MP%201");
+  });
+});
+
+describe("canEmailVoucher", () => {
+  it("só reserva confirmada ou com check-in feito; concluída baixa o voucher mas não recebe o e-mail", () => {
+    expect(canEmailVoucher("confirmed")).toBe(true);
+    expect(canEmailVoucher("checked_in")).toBe(true);
+    for (const s of ["completed", "pending", "cancelled", "expired", "no_show"]) {
+      expect(canEmailVoucher(s), s).toBe(false);
+    }
+  });
+});
+
+describe("emailVoucherFeedback", () => {
+  it("diz para onde foi, avisa quando a cancela segura o e-mail e trata como erro o que não saiu", () => {
+    expect(emailVoucherFeedback({ outcome: "sent", to: "a@b.co" })).toEqual({
+      ok: true,
+      message: "Voucher enviado para a@b.co.",
+    });
+    expect(emailVoucherFeedback({ outcome: "held", to: "a@b.co" }).ok).toBe(true);
+    expect(emailVoucherFeedback({ outcome: "held", to: "a@b.co" }).message).toMatch(/código da cancela/);
+    expect(emailVoucherFeedback({ outcome: "not_sent", to: "a@b.co" }).ok).toBe(false);
   });
 });

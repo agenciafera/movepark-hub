@@ -456,6 +456,22 @@ export const MANAGER_TOOLS: ToolDef[] = [
       ["id"],
     ),
   },
+  // Reenvio da confirmação com o voucher em anexo (ADR-012, 15/12/2026). A mesma regra do botão
+  // "Enviar voucher por e-mail" da ficha da reserva no Manager (_shared/booking-resend.ts). Manda
+  // e-mail ao cliente, então só executa com `confirm: true`; sem ele devolve para quem iria.
+  {
+    name: "resend_booking_confirmation",
+    scope: "bookings:resend",
+    description:
+      "Reenvia ao cliente o e-mail de confirmação da reserva, com o voucher em PDF em anexo. Só reserva confirmada ou com check-in feito. Sem confirm=true a tool só devolve o destinatário e a data do último envio, para a pessoa confirmar.",
+    inputSchema: obj(
+      {
+        code: { type: "string", description: "Código da reserva (ex.: MP-7K2Q9X)." },
+        confirm: { type: "boolean", description: "true depois que uma pessoa confirmou o envio." },
+      },
+      ["code"],
+    ),
+  },
   // Automação de marketing inteira (segmento, campanha, cupom, leads e disparo), em três escopos de
   // plataforma. Registro único em _shared/marketing. Spec: docs/specs/marketing-mcp.md.
   ...MARKETING_TOOLS,

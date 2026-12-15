@@ -32,3 +32,28 @@ export function voucherQrContent(origin: string, code: string, accessCode?: stri
   const c = (accessCode ?? "").trim();
   return c || `${origin}/voucher/validate?code=${encodeURIComponent(code)}`;
 }
+
+/**
+ * Quando a equipe pode mandar o voucher por e-mail. O envio é o e-mail de confirmação de novo, e
+ * ele afirma "sua reserva está confirmada": por isso a reserva concluída, que ainda baixa o
+ * voucher como comprovante, fica de fora. Espelha `canResendConfirmation` de
+ * `supabase/functions/_shared/booking-resend.ts`; o servidor recusa as demais com 409.
+ */
+export function canEmailVoucher(status: string): boolean {
+  return status === "confirmed" || status === "checked_in";
+}
+
+/** O que dizer à equipe depois do pedido de envio, conforme o desfecho que a Edge devolveu. */
+export function emailVoucherFeedback(r: {
+  outcome: "sent" | "held" | "not_sent";
+  to: string;
+}): { ok: boolean; message: string } {
+  if (r.outcome === "sent") return { ok: true, message: `Voucher enviado para ${r.to}.` };
+  if (r.outcome === "held") {
+    return {
+      ok: true,
+      message: "A unidade ainda espera o código da cancela. O e-mail sai sozinho quando ele chegar.",
+    };
+  }
+  return { ok: false, message: "O e-mail não saiu. Tente de novo." };
+}

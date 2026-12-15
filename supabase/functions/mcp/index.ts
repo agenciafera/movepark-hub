@@ -74,6 +74,7 @@ import { formatosDoTelefone } from "../_shared/booking-actor.ts";
 import { callMarketing } from "../_shared/marketing/handlers.ts";
 import { alertarDisparoLigado } from "../_shared/marketing/alerta.ts";
 import { beastBotsDoAmbiente, retomarConversa } from "../_shared/inbox-retomada.ts";
+import { parseResendInput, resendBookingConfirmation, resolveResendTarget } from "../_shared/booking-resend.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -1093,6 +1094,28 @@ async function callManager(
     });
     if (error) throw new Error(error.message);
     return { nota: data };
+  }
+  // Reenvio da confirmação com o voucher em anexo: a mesma regra do botão da ficha da reserva.
+  // E-mail ao cliente é disparo (ADR-012): sem `confirm: true` devolve só para quem iria.
+  if (name === "resend_booking_confirmation") {
+    const parsed = parseResendInput(a);
+    if (!parsed.ok) throw new Error(parsed.error);
+    if (a.confirm !== true) {
+      const alvo = await resolveResendTarget(admin, parsed.input.code);
+      if (!alvo.ok) throw new Error(alvo.error);
+      return {
+        confirmacao_necessaria: true,
+        aviso:
+          "Isto manda ao cliente o e-mail de confirmação com o voucher em anexo. Mostre o destinatário à pessoa e chame de novo com confirm=true se ela confirmar.",
+        code: alvo.code,
+        to: alvo.to,
+        status: alvo.status,
+        previous_sent_at: alvo.previous_sent_at,
+      };
+    }
+    const r = await resendBookingConfirmation(admin, parsed.input.code, (await atorDaChave(admin, apiKeyId)).label);
+    if (!r.ok) throw new Error(r.error);
+    return r;
   }
   if (name.startsWith("price_research_")) {
     return callPriceResearch(admin, name, a, (await atorDaChave(admin, apiKeyId)).label);

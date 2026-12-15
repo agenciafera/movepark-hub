@@ -358,6 +358,8 @@ Deno.test("toda tool do Manager exige escopo de plataforma", () => {
     "dashboard:read",
     // Pesquisa de preço (10/12/2026): 20261211620000_pesquisa_de_preco_mcp (is_platform_scope).
     "price-research:read", "price-research:write",
+    // Reenvio da confirmação (15/12/2026): 20261215120000_reenvio_confirmacao_mcp (is_platform_scope).
+    "bookings:resend",
   ]);
   for (const t of MANAGER_TOOLS) {
     assertEquals(typeof t.scope, "string", `${t.name} sem escopo`);
@@ -441,4 +443,17 @@ Deno.test("pesquisa de preço: aplicar e desfazer aceitam confirm, e a ação é
   assertEquals(missingRequired(decide, { id: "x" }), "action");
   const revert = findTool("manager", "price_research_revert")!;
   assertEquals("confirm" in (revert.inputSchema as { properties: Record<string, unknown> }).properties, true);
+});
+
+Deno.test("reenvio da confirmação: só no Manager, em escopo próprio e com confirm", () => {
+  const tool = findTool("manager", "resend_booking_confirmation")!;
+  assertEquals(tool.scope, "bookings:resend");
+  assertEquals(missingRequired(tool, {}), "code");
+  assertEquals("confirm" in (tool.inputSchema as { properties: Record<string, unknown> }).properties, true);
+  assertEquals(isToolCallable("manager", "resend_booking_confirmation", ["bookings:resend"]), true);
+  // Escopo de reserva de parceiro não alcança o disparo de e-mail ao cliente.
+  assertEquals(isToolCallable("manager", "resend_booking_confirmation", ["bookings:write", "bookings:read"]), false);
+  for (const superficie of ["public", "partner", "customer", "operator"] as const) {
+    assertEquals(findTool(superficie, "resend_booking_confirmation"), null);
+  }
 });

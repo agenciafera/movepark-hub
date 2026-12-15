@@ -566,6 +566,47 @@ export function useRefundPayment() {
   });
 }
 
+const RESEND_CONFIRMATION_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/resend-booking-confirmation`;
+
+export type ResendConfirmationResult = {
+  ok: boolean;
+  code: string;
+  to: string;
+  outcome: "sent" | "held" | "not_sent";
+  previous_sent_at: string | null;
+  sent_at: string | null;
+};
+
+/**
+ * Manda de novo ao cliente o e-mail de confirmação, com o voucher em PDF em anexo (hub_admin, Edge
+ * `resend-booking-confirmation`, 15/12/2026). `held`: a unidade tem integração de cancela e o
+ * e-mail sai quando o código chegar.
+ */
+export function useResendBookingConfirmation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (code: string): Promise<ResendConfirmationResult> => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) throw new Error("Sessão expirada. Entre novamente.");
+      const res = await fetch(RESEND_CONFIRMATION_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ code }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `Falha (HTTP ${res.status})`);
+      return body;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: bookingsKeys.all }),
+  });
+}
+
 const RECONCILE_FEES_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/reconcile-gateway-fees`;
 
 /**

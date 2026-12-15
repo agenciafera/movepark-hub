@@ -14,7 +14,9 @@ const updateMutate = vi.hoisted(() => vi.fn());
 const byCodeArgs = vi.hoisted(() => vi.fn());
 const updateArgs = vi.hoisted(() => vi.fn());
 const reconcileFees = vi.hoisted(() => vi.fn());
+const resendConfirmation = vi.hoisted(() => vi.fn());
 vi.mock("./api", () => ({
+  useResendBookingConfirmation: () => ({ mutateAsync: resendConfirmation, isPending: false }),
   useReconcileBookingFees: () => ({ mutate: reconcileFees, isPending: false }),
   useBookingByCode: (...args: unknown[]) => {
     byCodeArgs(...args);
@@ -229,6 +231,33 @@ describe("BookingDetailView", () => {
     abre("manager");
     expect(screen.queryByTestId("gerar-voucher")).not.toBeInTheDocument();
     open.mockRestore();
+  });
+
+  it("envia o voucher por e-mail só pelo Manager, com confirmação mostrando o destino", async () => {
+    const { toast } = await import("sonner");
+    resendConfirmation.mockResolvedValue({ ok: true, code: "MP-7E2482", to: "cliente@example.com", outcome: "sent" });
+    state.trail = trailPago;
+    state.booking = { ...(booking("confirmed", [pago]) as object), customer_email: "cliente@example.com" };
+    const { unmount } = abre("manager");
+    fireEvent.click(screen.getByTestId("enviar-voucher-email"));
+    // Nada sai antes da confirmação.
+    expect(resendConfirmation).not.toHaveBeenCalled();
+    expect(screen.getByTestId("enviar-voucher-destino")).toHaveTextContent("cliente@example.com");
+    fireEvent.click(screen.getByTestId("enviar-voucher-confirmar"));
+    await vi.waitFor(() => expect(resendConfirmation).toHaveBeenCalledWith("MP-7E2482"));
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith("Voucher enviado para cliente@example.com."));
+    unmount();
+
+    // O parceiro não vê o botão, mesmo com todos os escopos.
+    const o = abre("operator");
+    expect(screen.queryByTestId("enviar-voucher-email")).not.toBeInTheDocument();
+    o.unmount();
+
+    // Concluída baixa o voucher como comprovante, mas o e-mail afirma "reserva confirmada": fica de fora.
+    state.booking = booking("completed", [pago]);
+    abre("manager");
+    expect(screen.getByTestId("gerar-voucher")).toBeInTheDocument();
+    expect(screen.queryByTestId("enviar-voucher-email")).not.toBeInTheDocument();
   });
 
   it("avisa quando a janela de estorno do gateway já venceu (PIX pago há mais de 90 dias)", () => {

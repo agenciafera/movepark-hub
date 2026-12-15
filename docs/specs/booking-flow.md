@@ -468,8 +468,18 @@ normal, mas não é uma sentença: dinheiro que chega atrasado é honrado ou dev
   propósito. Serve ao cliente que perdeu o e-mail e à conferência do template em produção sem
   compra nova. Só reserva `confirmed` ou `checked_in` recebe (409 nas demais: o template afirma
   que a reserva está confirmada); unidade com integração de cancela e entrega pendente devolve
-  `outcome: "held"`, e o e-mail sai quando o código chegar, como no fluxo original. A ficha do
-  Manager ainda não tem o botão; hoje o reenvio é pela CLI.
+  `outcome: "held"`, e o e-mail sai quando o código chegar, como no fluxo original.
+- **Enviar voucher por e-mail, na tela (15/12/2026, ✅):** o reenvio ganhou o botão "Enviar voucher
+  por e-mail" (`SendVoucherEmailButton`), em dois lugares: no cabeçalho da ficha da reserva do
+  Manager, ao lado de "Gerar voucher", e na página da reserva do cliente (`/bookings/<código>`),
+  embaixo do bilhete. Só `hub_admin` vê, e não quando está entrando como parceiro; a Edge confere
+  o papel de novo. Antes de enviar, a tela pede confirmação e mostra o destino (o contato do
+  pedido). Reserva concluída baixa o voucher como comprovante, mas não tem o botão, porque o
+  e-mail afirma que a reserva está confirmada (`canEmailVoucher` espelha `canResendConfirmation`).
+  A regra do envio saiu da Edge para `_shared/booking-resend.ts`, usada também pela tool
+  `resend_booking_confirmation` do MCP do Manager (ADR-012; escopo de plataforma
+  `bookings:resend`, migration `20261215120000_reenvio_confirmacao_mcp.sql`), que só envia com
+  `confirm: true` e, sem ele, devolve o destinatário e a data do último envio.
 - **Dois status, e tentar de novo (17/09/2026, ✅):** a reserva tem o status dela (Cancelada) e o
   dinheiro tem o dele (`paymentBadge`: Pago, Estorno em processamento, Devolvido, Devolução
   pendente, Pagamento recusado, Aguardando pagamento). Os dois aparecem lado a lado na ficha do

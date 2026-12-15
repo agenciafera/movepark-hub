@@ -490,6 +490,11 @@ verify_jwt = false
 [functions.refund-payment]
 verify_jwt = false
 
+# Reenvio da confirmação com o voucher (Manager). O gate fica LIGADO de propósito: o código lê o
+# claim `role` do JWT sem conferir a assinatura, confiando que a plataforma já conferiu.
+[functions.resend-booking-confirmation]
+verify_jwt = true
+
 [functions.partner-daily-digest]
 verify_jwt = false
 

@@ -24,6 +24,7 @@ import { awaitingRealCheckout, flightNotice, type OperatorExtension } from "./fl
 import { usePayoutReleaseDays } from "@/features/payouts/api";
 import { useChangeBookingVehicle, useVoucherPdf } from "./customerApi";
 import { canDownloadVoucher } from "./voucher.logic";
+import { SendVoucherEmailButton } from "./SendVoucherEmailButton";
 import { BookingMoneyCard } from "./BookingMoneyCard";
 import { ExtraDaysCard } from "./ExtraDaysCard";
 import { dailyRate, dailyRateLabel } from "./unifiedBookingRow.logic";
@@ -345,6 +346,13 @@ export function BookingDetailView({
               >
                 {voucherPdf.isPending ? "Gerando..." : "Gerar voucher"}
               </Button>
+            )}
+            {audience === "manager" && (
+              <SendVoucherEmailButton
+                code={booking.code}
+                status={booking.status}
+                email={booking.customer_email}
+              />
             )}
           </div>
         }
