@@ -472,6 +472,22 @@ export const MANAGER_TOOLS: ToolDef[] = [
       ["code"],
     ),
   },
+  // Voucher de reserva do site white-label por e-mail (ADR-012, 15/12/2026). A mesma regra do
+  // botão da ficha da reserva do site (_shared/wl-voucher-email.ts), no mesmo escopo do reenvio
+  // da confirmação: os dois mandam voucher ao cliente. Só executa com `confirm: true`.
+  {
+    name: "send_wl_booking_voucher",
+    scope: "bookings:resend",
+    description:
+      "Envia ao cliente, por e-mail, o voucher em PDF de uma reserva feita no site white-label do parceiro. Só reserva confirmada no site, com voucher emitido e e-mail de contato. Sem confirm=true a tool só devolve o destinatário e o estacionamento, para a pessoa confirmar.",
+    inputSchema: obj(
+      {
+        wl_booking_id: { type: "string", description: "Id da reserva do site (uuid), o mesmo da URL /manager/bookings/site/<id>." },
+        confirm: { type: "boolean", description: "true depois que uma pessoa confirmou o envio." },
+      },
+      ["wl_booking_id"],
+    ),
+  },
   // Automação de marketing inteira (segmento, campanha, cupom, leads e disparo), em três escopos de
   // plataforma. Registro único em _shared/marketing. Spec: docs/specs/marketing-mcp.md.
   ...MARKETING_TOOLS,

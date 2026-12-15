@@ -169,7 +169,7 @@ quase tudo para as reservas dele mesmo; o que falta é **escrever de volta no WL
 | Compareceu / no-show | Sim | Rota no legado (`attendance_status`) |
 | Trocar placa com motivo | Sim | Rota no legado (já existe o serviço, falta expor) |
 | Trocar status / cancelar | Sim, com estorno | Estorno no WL é manual no Pagar.me: fica no WL |
-| Regerar voucher | Sim (PDF) | Link para o voucher do WL |
+| Regerar voucher | Sim (PDF) | Link para o voucher do WL; a equipe Movepark envia esse PDF por e-mail (§ 12) |
 | Relatórios (receita, UTM, origem, permanência) | Parcial (`/operator/reports`) | Fase 3 |
 | Cupons, descontos, campanhas do site | Sim, só para o Hub | Ficam no WL |
 | Preço por classe PHP | Editor de preço, mas o espelho sobrescreve | Fica no WL; o espelho continua trazendo |
@@ -327,3 +327,38 @@ Migration `20261128235500_wl_booking_actions.sql`, Edge `wl-booking-action`, pgT
   vaga, todos sem nenhum produto no pedido do site.
 - **Estado no fim de 08/10/2026**: 133.299 reservas, as 8 empresas em dia, cron de volta a
   `7,22,37,52`, saúde da integração sem alerta.
+
+## 12. Voucher da reserva do site por e-mail (15/12/2026)
+
+A equipe Movepark manda ao cliente, por e-mail, o voucher de uma reserva vendida no site
+white-label. Nasceu do mesmo pedido que pôs o botão "Enviar voucher por e-mail" na reserva do Hub
+([booking-flow.md](./booking-flow.md)), mas é outro envio, porque a reserva é de outro tipo.
+
+- **O voucher é o do site.** O Hub não gera PDF para `wl_booking`: baixa o que o site emitiu
+  (`voucher_url`) e anexa. Se o download falhar, o e-mail sai mesmo assim, só com o botão que abre
+  o voucher, e a tela avisa que o PDF não foi em anexo.
+- **Template próprio** (`tplWlVoucher`, em `_shared/email.ts`): pedido, estacionamento, unidade e
+  período. Não cita preço, tarifa nem regra de cancelamento, porque a venda foi no site do parceiro
+  e o Hub só guarda a cópia (ADR-009). O topo é do estacionamento e a última linha explica por que
+  o e-mail chega pela Movepark.
+- **Remetente:** o endereço de `app_setting.partner_email_from`, com o nome
+  `<Estacionamento> via Movepark`. O cliente comprou no site do parceiro e o nome diz de quem é a
+  reserva. Só este e-mail leva nome de exibição; os demais transacionais seguem sem.
+- **Quem envia:** só `hub_admin`, pelo botão da ficha (`/manager/bookings/site/<id>`, ao lado do
+  link "Voucher"), com confirmação mostrando o destino. A Edge `wl-voucher-email` confere o papel.
+  O parceiro não vê o botão.
+- **Quais reservas:** confirmada no site (`wl_booking.status = 'confirmed'`), com voucher emitido e
+  e-mail de contato. Cancelada, estornada, expirada e pendente são recusadas (409), mesmo com PDF
+  antigo guardado.
+- **Só do bucket do site.** O link tem que ser https em `movepark.s3.sa-east-1.amazonaws.com`, que
+  é onde estão os 123 mil vouchers copiados. Outro host é recusado (422): o Hub não baixa nem
+  manda ao cliente link de origem desconhecida. O download não segue redirecionamento.
+- **Rastro:** toda tentativa grava em `wl_booking_action_log` com a ação `voucher_email`
+  (migration `20261215150000_wl_voucher_email_log.sql`) e aparece na linha do tempo da ficha, com
+  destino e autor, inclusive para o parceiro. Diferente das outras ações, ela não some quando o
+  histórico do site é copiado, porque o site não sabe desse envio.
+- **Ferramenta de IA (ADR-012):** `send_wl_booking_voucher` no MCP do Manager, no escopo de
+  plataforma `bookings:resend`, pela mesma regra (`_shared/wl-voucher-email.ts`). Só envia com
+  `confirm: true`.
+- **Dado do cliente é do parceiro** (contrato v2, Anexo A). O envio é atendimento a pedido do
+  cliente, um a um e com confirmação. Não existe envio em lote, e não deve existir.

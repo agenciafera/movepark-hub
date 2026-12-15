@@ -457,3 +457,14 @@ Deno.test("reenvio da confirmação: só no Manager, em escopo próprio e com co
     assertEquals(findTool(superficie, "resend_booking_confirmation"), null);
   }
 });
+
+Deno.test("voucher de reserva do site: só no Manager, no escopo do reenvio e com confirm", () => {
+  const tool = findTool("manager", "send_wl_booking_voucher")!;
+  assertEquals(tool.scope, "bookings:resend");
+  assertEquals(missingRequired(tool, {}), "wl_booking_id");
+  assertEquals("confirm" in (tool.inputSchema as { properties: Record<string, unknown> }).properties, true);
+  assertEquals(isToolCallable("manager", "send_wl_booking_voucher", ["bookings:read", "bookings:write"]), false);
+  for (const superficie of ["public", "partner", "customer", "operator"] as const) {
+    assertEquals(findTool(superficie, "send_wl_booking_voucher"), null);
+  }
+});

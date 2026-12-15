@@ -1290,6 +1290,67 @@ export function tplBookingVehicleChanged(b: BookingNoticeData, customerName: str
   };
 }
 
+/** Dados do e-mail de voucher de uma reserva feita no site white-label do parceiro. */
+export interface WlVoucherEmailData {
+  order_number: string;
+  company_name: string;
+  location_name: string | null;
+  check_in_at: string | null;
+  check_out_at: string | null;
+  parking_logo?: ParkingLogo | null;
+}
+
+/**
+ * Voucher de reserva do site white-label, enviado pela equipe Movepark a pedido do cliente
+ * (15/12/2026, docs/specs/reservas-wl-no-hub.md § 12). O voucher é o PDF que o site do parceiro
+ * emitiu: vai em anexo quando o download funcionou (`attached`) e sempre no botão. O texto não
+ * afirma preço, tarifa nem regra de cancelamento, porque a venda foi no site do parceiro e o Hub
+ * só guarda a cópia. A última linha explica por que o e-mail chega pela Movepark.
+ */
+export function tplWlVoucher(
+  d: WlVoucherEmailData,
+  customerName: string | null,
+  voucherUrl: string,
+  attached: boolean,
+): { subject: string; html: string } {
+  const fn = primeiroNome(customerName);
+  const empresa = escapeHtml(d.company_name);
+  const unidade = d.location_name && d.location_name.trim() !== d.company_name.trim()
+    ? `, unidade ${escapeHtml(d.location_name)}`
+    : "";
+  const periodo = d.check_in_at && d.check_out_at
+    ? checkItem(`Entrada em ${escapeHtml(formatBRDateTime(d.check_in_at))}, saída em ${escapeHtml(formatBRDateTime(d.check_out_at))}.`)
+    : "";
+  const comoUsar = attached
+    ? "O voucher vai em anexo neste e-mail. Mostre na chegada."
+    : "Baixe o voucher pelo botão abaixo e mostre na chegada.";
+  return {
+    subject: `Seu voucher da reserva ${d.order_number} no ${d.company_name}`,
+    html: shell(
+      "Seu voucher",
+      `
+      <p style="margin:0 0 24px;">${fn ? `${escapeHtml(fn)}, aqui` : "Aqui"} está o voucher da reserva <strong style="color:${BRAND.navy};">${escapeHtml(d.order_number)}</strong> no ${empresa}${unidade}.</p>
+      ${periodo}
+      ${checkItem(comoUsar)}
+      <p style="margin:28px 0 0;">${button(voucherUrl, "Baixar voucher")}</p>
+      <p style="margin:28px 0 0;font-size:13px;line-height:1.55;color:${BRAND.muted};">A Movepark cuida das reservas online do ${empresa}. Por isso este e-mail chega por aqui.</p>`,
+      { preheader: `Voucher da reserva ${d.order_number} no ${d.company_name}`, partner: partnerFrom(d) },
+    ),
+  };
+}
+
+/**
+ * Remetente com nome de exibição: `"Nome" <endereco>`. Aceita a configuração com ou sem nome
+ * (`contato@x` ou `Movepark <contato@x>`) e troca só o nome. Aspas, quebras de linha e sinais de
+ * menor e maior saem do nome, para ele não quebrar o cabeçalho nem injetar outro.
+ */
+export function fromWithName(from: string, name: string): string {
+  const m = from.match(/<([^<>]+)>/);
+  const address = (m ? m[1] : from).trim();
+  const limpo = name.replace(/["<>\r\n\\]/g, " ").replace(/\s+/g, " ").trim();
+  return limpo ? `"${limpo}" <${address}>` : address;
+}
+
 /**
  * QR de entrada novo (docs/specs/integracoes.md § 5.6 e § 5.8), com o voucher em anexo:
  *   "atraso"    o provedor da cancela demorou mais que a retenção de 15 minutos, o cliente recebeu o

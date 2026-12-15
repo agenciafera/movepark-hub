@@ -495,6 +495,11 @@ verify_jwt = false
 [functions.resend-booking-confirmation]
 verify_jwt = true
 
+# Voucher de reserva do site white-label por e-mail (Manager). Mesmo motivo: o código confia no
+# gate para ler o claim `role`.
+[functions.wl-voucher-email]
+verify_jwt = true
+
 [functions.partner-daily-digest]
 verify_jwt = false
 

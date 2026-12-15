@@ -1096,7 +1096,7 @@ export type BookingsPageSummary = {
 /** Uma ação do Hub numa reserva do site (comparecimento, troca de placa), para a linha do tempo. */
 export type WlBookingActionEntry = {
   id: string;
-  action: "attendance" | "license_plate";
+  action: "attendance" | "license_plate" | "voucher_email";
   request: Record<string, unknown>;
   result: "ok" | "refused" | "error";
   result_code: string | null;

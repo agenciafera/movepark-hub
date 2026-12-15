@@ -12,6 +12,7 @@ import { parkingTitle } from "@/lib/parkingName";
 import { wlListRowToBooking, wlOriginLabel } from "@/features/bookings/unifiedBookingRow.logic";
 import { useWlBookingDetail } from "./api";
 import { WlBookingActions } from "./WlBookingActions";
+import { SendWlVoucherEmailButton } from "./SendWlVoucherEmailButton";
 import {
   attendanceLabel,
   buildWlTimeline,
@@ -101,6 +102,7 @@ export function WlBookingDetailView({
                 </a>
               </Button>
             )}
+            {audience === "manager" && <SendWlVoucherEmailButton booking={b} />}
           </div>
         }
       />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attendanceLabel, buildWlTimeline, canMarkArrived, centsToReais, wlActionTimelineLabel, wlPaymentMethodLabel, wlBookingStatusLabel, wlBookingStatusTone } from "./wlBooking.logic";
+import { attendanceLabel, buildWlTimeline, canEmailWlVoucher, canMarkArrived, wlVoucherEmailFeedback, centsToReais, wlActionTimelineLabel, wlPaymentMethodLabel, wlBookingStatusLabel, wlBookingStatusTone } from "./wlBooking.logic";
 
 describe("wlBooking.logic", () => {
   it("rotula o status vindo do site, com fallback para desconhecido", () => {
@@ -94,5 +94,49 @@ describe("wlPaymentMethodLabel", () => {
     expect(wlPaymentMethodLabel("PIX - Pagarme V5")).toBe("PIX");
     expect(wlPaymentMethodLabel("Movepark Checkout")).toBe("Movepark Checkout");
     expect(wlPaymentMethodLabel(null)).toBeNull();
+  });
+});
+
+describe("voucher da reserva do site por e-mail", () => {
+  const ok = { site_status: "confirmed", voucher_url: "https://x/v.pdf", customer_email: "ana@example.com" };
+
+  it("só reserva confirmada no site, com voucher e com e-mail", () => {
+    expect(canEmailWlVoucher(ok)).toBe(true);
+    expect(canEmailWlVoucher({ ...ok, site_status: "cancelled" })).toBe(false);
+    expect(canEmailWlVoucher({ ...ok, site_status: "refunded" })).toBe(false);
+    expect(canEmailWlVoucher({ ...ok, voucher_url: null })).toBe(false);
+    expect(canEmailWlVoucher({ ...ok, customer_email: " " })).toBe(false);
+  });
+
+  it("diz para onde foi e avisa quando o PDF não foi em anexo", () => {
+    expect(wlVoucherEmailFeedback({ to: "a@b.co", attached: true }).message).toBe("Voucher enviado para a@b.co.");
+    expect(wlVoucherEmailFeedback({ to: "a@b.co", attached: false }).message).toMatch(/link do voucher/);
+  });
+
+  it("entra na linha do tempo com destino e autor, e a falha não soa como envio", () => {
+    const a = { action: "voucher_email", request: { to: "ana@example.com", attached: true }, message: null, by_name: "Bia" };
+    expect(wlActionTimelineLabel({ ...a, result: "ok" })).toBe("Voucher enviado por e-mail para ana@example.com por Bia");
+    expect(wlActionTimelineLabel({ ...a, result: "error", message: "caixa cheia" })).toBe(
+      "Não enviou: voucher enviado por e-mail para ana@example.com por Bia. caixa cheia",
+    );
+  });
+
+  it("não some da linha do tempo quando o histórico do site já foi copiado", () => {
+    const t = buildWlTimeline({
+      wl_created_at: "2027-10-01T10:00:00Z",
+      synced_at: "2027-10-05T10:00:00Z",
+      attendance_status: null,
+      attendance_marked_at: null,
+      site_events: [{ kind: "history", occurred_at: "2027-10-01T10:00:05Z", actor: "Maria", note: "Voucher gerado" }],
+      actions: [
+        { action: "voucher_email", request: { to: "ana@example.com" }, result: "ok", message: null, by_name: "Bia", created_at: "2027-10-02T08:00:00Z" },
+        { action: "attendance", request: { status: "compareceu" }, result: "ok", message: null, by_name: "Bia", created_at: "2027-10-02T09:00:00Z" },
+      ],
+    } as never);
+    expect(t.map((e) => e.text)).toEqual([
+      "Comprada no site",
+      "Voucher gerado (Maria)",
+      "Voucher enviado por e-mail para ana@example.com por Bia",
+    ]);
   });
 });

@@ -131,3 +131,42 @@ export function useWlBookingAction() {
     },
   });
 }
+
+const WL_VOUCHER_EMAIL_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/wl-voucher-email`;
+
+export type WlVoucherEmailResult = {
+  ok: boolean;
+  order_number: string;
+  company_name: string;
+  to: string;
+  /** false: o PDF não baixou e o e-mail saiu só com o botão que abre o voucher. */
+  attached: boolean;
+};
+
+/**
+ * Manda ao cliente o voucher que o site do parceiro emitiu (hub_admin, Edge `wl-voucher-email`,
+ * 15/12/2026). O envio entra na linha do tempo da reserva, então o detalhe é relido.
+ */
+export function useSendWlVoucherEmail() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (wlBookingId: string): Promise<WlVoucherEmailResult> => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("Faça login de novo.");
+      const res = await fetch(WL_VOUCHER_EMAIL_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ wl_booking_id: wlBookingId }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `Falha (HTTP ${res.status})`);
+      return body;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: wlBookingsKeys.all }),
+  });
+}

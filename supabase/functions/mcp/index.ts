@@ -75,6 +75,7 @@ import { callMarketing } from "../_shared/marketing/handlers.ts";
 import { alertarDisparoLigado } from "../_shared/marketing/alerta.ts";
 import { beastBotsDoAmbiente, retomarConversa } from "../_shared/inbox-retomada.ts";
 import { parseResendInput, resendBookingConfirmation, resolveResendTarget } from "../_shared/booking-resend.ts";
+import { parseWlVoucherInput, resolveWlVoucherTarget, sendWlVoucherEmail } from "../_shared/wl-voucher-email.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -1114,6 +1115,27 @@ async function callManager(
       };
     }
     const r = await resendBookingConfirmation(admin, parsed.input.code, (await atorDaChave(admin, apiKeyId)).label);
+    if (!r.ok) throw new Error(r.error);
+    return r;
+  }
+  // Voucher de reserva do site white-label: a mesma regra do botão da ficha da reserva do site.
+  if (name === "send_wl_booking_voucher") {
+    const parsed = parseWlVoucherInput(a);
+    if (!parsed.ok) throw new Error(parsed.error);
+    if (a.confirm !== true) {
+      const alvo = await resolveWlVoucherTarget(admin, parsed.id);
+      if (!alvo.ok) throw new Error(alvo.error);
+      return {
+        confirmacao_necessaria: true,
+        aviso:
+          "Isto manda ao cliente o voucher da reserva do site, por e-mail. Mostre o destinatário à pessoa e chame de novo com confirm=true se ela confirmar.",
+        order_number: alvo.order_number,
+        company_name: alvo.company_name,
+        to: alvo.to,
+      };
+    }
+    const ator = await atorDaChave(admin, apiKeyId);
+    const r = await sendWlVoucherEmail(admin, parsed.id, { profileId: null, label: ator.label });
     if (!r.ok) throw new Error(r.error);
     return r;
   }
