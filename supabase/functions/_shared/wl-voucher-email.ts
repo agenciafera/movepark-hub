@@ -9,6 +9,7 @@
 // que esta reserva não tem. Toda tentativa deixa linha em `wl_booking_action_log`, e aparece na
 // linha do tempo da ficha. Spec: docs/specs/reservas-wl-no-hub.md § 12.
 
+import { parseTypedEmail } from "./email-address.ts";
 import {
   type EmailAttachment,
   fromWithName,
@@ -43,12 +44,15 @@ export function canSendWlVoucher(siteStatus: string | null | undefined): boolean
 
 export function parseWlVoucherInput(
   body: unknown,
-): { ok: true; id: string } | { ok: false; error: string } {
-  const id = String((body as { wl_booking_id?: unknown } | null)?.wl_booking_id ?? "").trim();
+): { ok: true; id: string; email: string | null } | { ok: false; error: string } {
+  const b = (body ?? {}) as { wl_booking_id?: unknown; email?: unknown };
+  const id = String(b.wl_booking_id ?? "").trim();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
     return { ok: false, error: "wl_booking_id é obrigatório (o id da reserva do site)." };
   }
-  return { ok: true, id };
+  const typed = parseTypedEmail(b.email);
+  if (!typed.ok) return { ok: false, error: "O e-mail informado não é válido." };
+  return { ok: true, id, email: typed.email };
 }
 
 export type WlVoucherFailure = { ok: false; status: 404 | 409 | 422 | 500 | 502; error: string };
@@ -61,6 +65,8 @@ export type WlVoucherTarget = {
   company_name: string;
   location_name: string | null;
   to: string;
+  /** true: o destino foi digitado por quem enviou e não é o e-mail do pedido. */
+  informed: boolean;
   customer_name: string | null;
   voucher_url: string;
   check_in_at: string | null;
@@ -80,9 +86,20 @@ export type WlVoucherResult = {
 /** Quem pediu: o usuário logado (Manager) ou o rótulo da chave de API (MCP). */
 export type WlVoucherActor = { profileId: string | null; label: string };
 
-/** Confere se a reserva pode receber o voucher e para quem ele iria, sem enviar nada. */
-// deno-lint-ignore no-explicit-any
-export async function resolveWlVoucherTarget(admin: any, id: string): Promise<WlVoucherTarget | WlVoucherFailure> {
+/**
+ * Confere se a reserva pode receber o voucher e para quem ele iria, sem enviar nada.
+ *
+ * `informedEmail` é o destino que a pessoa da equipe digitou. Quando vem, é para ele que o voucher
+ * vai, mesmo que a reserva tenha e-mail (o cliente pede em outro endereço, ou o do pedido está
+ * errado). Sem ele, vai para o contato do pedido. O site não exige e-mail na compra, e cerca de
+ * 40% das reservas chegam sem: nelas o destino digitado é o único caminho.
+ */
+export async function resolveWlVoucherTarget(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  id: string,
+  informedEmail: string | null = null,
+): Promise<WlVoucherTarget | WlVoucherFailure> {
   const { data: w, error } = await admin
     .from("wl_booking")
     .select(
@@ -98,8 +115,11 @@ export async function resolveWlVoucherTarget(admin: any, id: string): Promise<Wl
   if (!canSendWlVoucher(w.status)) {
     return { ok: false, status: 409, error: "Só reserva confirmada no site recebe o voucher por e-mail." };
   }
-  const to = String(w.customer_email ?? "").trim();
-  if (!to) return { ok: false, status: 422, error: "A reserva não tem e-mail de contato." };
+  const doPedido = String(w.customer_email ?? "").trim();
+  const to = informedEmail || doPedido;
+  if (!to) {
+    return { ok: false, status: 422, error: "A reserva não tem e-mail de contato. Informe o e-mail para o envio." };
+  }
   if (!w.voucher_url) {
     return { ok: false, status: 422, error: "O site ainda não emitiu o voucher desta reserva." };
   }
@@ -114,6 +134,7 @@ export async function resolveWlVoucherTarget(admin: any, id: string): Promise<Wl
     company_name: String(w.company?.name ?? "Estacionamento"),
     location_name: w.location?.name ?? null,
     to,
+    informed: !!informedEmail && informedEmail !== doPedido.toLowerCase(),
     customer_name: w.customer_name ?? null,
     voucher_url: w.voucher_url,
     check_in_at: w.check_in_at ?? null,
@@ -151,7 +172,7 @@ async function registrar(admin: any, t: WlVoucherTarget, actor: WlVoucherActor, 
       wl_booking_id: t.id,
       company_id: t.company_id,
       action: "voucher_email",
-      request: { to: t.to, attached, by: actor.label },
+      request: { to: t.to, attached, by: actor.label, ...(t.informed ? { informed: true } : {}) },
       requested_by: actor.profileId,
       result: erro ? "error" : "ok",
       message: erro,
@@ -167,9 +188,10 @@ export async function sendWlVoucherEmail(
   admin: any,
   id: string,
   actor: WlVoucherActor,
+  informedEmail: string | null = null,
   deps: Deps = DEPS,
 ): Promise<WlVoucherResult | WlVoucherFailure> {
-  const t = await resolveWlVoucherTarget(admin, id);
+  const t = await resolveWlVoucherTarget(admin, id, informedEmail);
   if (!t.ok) return t;
 
   const { from } = await deps.config(admin);

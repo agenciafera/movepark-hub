@@ -36,10 +36,10 @@ export function SendVoucherEmailButton({
 
   return (
     <VoucherEmailDialogButton
-      description={`O cliente recebe de novo o e-mail de confirmação da reserva ${code}, com o voucher em PDF em anexo.`}
+      description={`Manda de novo o e-mail de confirmação da reserva ${code}, com o voucher em PDF em anexo.`}
       email={email}
       pending={resend.isPending}
-      onSend={async () => emailVoucherFeedback(await resend.mutateAsync(code))}
+      onSend={async (typed) => emailVoucherFeedback(await resend.mutateAsync({ code, email: typed }))}
       size={size}
       variant={variant}
       className={className}

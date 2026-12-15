@@ -80,12 +80,12 @@ Deno.serve(async (req: Request) => {
   }
   const parsed = parseResendInput(body);
   if (!parsed.ok) return json({ error: parsed.error }, 400);
-  const { code } = parsed.input;
+  const { code, email } = parsed.input;
 
   const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
 
   // A regra do envio é a mesma da tool do MCP do Manager: _shared/booking-resend.ts.
-  const r = await resendBookingConfirmation(admin, code, callerId);
+  const r = await resendBookingConfirmation(admin, code, callerId, undefined, email);
   if (!r.ok) return json({ error: r.error }, r.status);
   return json(r);
 });

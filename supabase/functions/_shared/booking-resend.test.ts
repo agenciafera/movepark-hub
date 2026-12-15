@@ -61,6 +61,7 @@ const base: Row = {
 };
 const recipient = (_a: unknown, b: { customer_email?: string | null }) =>
   Promise.resolve({ email: b.customer_email ?? null, name: null });
+const held = () => Promise.resolve(false);
 
 Deno.test("resolveResendTarget: devolve o destinatário e o último envio sem mexer na reserva", async () => {
   const { admin, updates } = fakeAdmin([{ ...base }]);
@@ -71,6 +72,7 @@ Deno.test("resolveResendTarget: devolve o destinatário e o último envio sem me
     code: "MP-7K2Q9X",
     status: "confirmed",
     to: "cliente@example.com",
+    informed: false,
     previous_sent_at: "2026-12-01T10:00:00Z",
   });
   assertEquals(updates.length, 0);
@@ -103,7 +105,7 @@ Deno.test("resendBookingConfirmation: zera a guarda, envia e devolve o carimbo n
     r.confirmation_email_sent_at = "2026-12-15T12:00:00Z";
     return Promise.resolve();
   };
-  const r = await resendBookingConfirmation(admin, "MP-7K2Q9X", "teste", { recipient, send });
+  const r = await resendBookingConfirmation(admin, "MP-7K2Q9X", "teste", { recipient, send, held });
   assertEquals(guardaNaHoraDoEnvio, null);
   assertEquals(r, {
     ok: true,
@@ -119,7 +121,7 @@ Deno.test("resendBookingConfirmation: falha no envio vira 502 e o carimbo antigo
   const rows = [{ ...base }];
   const { admin } = fakeAdmin(rows);
   const send = () => Promise.reject(new Error("falha no SMTP"));
-  const r = await resendBookingConfirmation(admin, "MP-7K2Q9X", "teste", { recipient, send });
+  const r = await resendBookingConfirmation(admin, "MP-7K2Q9X", "teste", { recipient, send, held });
   assertEquals(r.ok, false);
   if (!r.ok) {
     assertEquals(r.status, 502);
@@ -133,7 +135,7 @@ Deno.test("resendBookingConfirmation: retido pela integração devolve held e pr
   const { admin } = fakeAdmin(rows);
   // O helper volta sem carimbar quando a unidade espera o código da cancela.
   const send = () => Promise.resolve();
-  const r = await resendBookingConfirmation(admin, "MP-7K2Q9X", "teste", { recipient, send });
+  const r = await resendBookingConfirmation(admin, "MP-7K2Q9X", "teste", { recipient, send, held });
   assertEquals(r.ok && r.outcome, "held");
   assertEquals(rows[0].confirmation_email_sent_at, "2026-12-01T10:00:00Z");
 });
@@ -146,8 +148,40 @@ Deno.test("resendBookingConfirmation: reserva que não pode receber não tem a g
     enviou = true;
     return Promise.resolve();
   };
-  const r = await resendBookingConfirmation(admin, "MP-7K2Q9X", "teste", { recipient, send });
+  const r = await resendBookingConfirmation(admin, "MP-7K2Q9X", "teste", { recipient, send, held });
   assertEquals(r.ok, false);
   assertEquals(enviou, false);
   assertEquals(updates.length, 0);
+});
+
+Deno.test("destino digitado: vale no lugar do contato da reserva, e espera quando a cancela está pendente", async () => {
+  const rows = [{ ...base }];
+  const { admin } = fakeAdmin(rows);
+  const alvo = await resolveResendTarget(admin, "MP-7K2Q9X", { recipient }, "outro@example.com");
+  assertEquals(alvo.ok && [alvo.to, alvo.informed], ["outro@example.com", true]);
+  // Digitar o mesmo e-mail da reserva não conta como destino informado.
+  const mesmo = await resolveResendTarget(admin, "MP-7K2Q9X", { recipient }, "cliente@example.com");
+  assertEquals(mesmo.ok && mesmo.informed, false);
+
+  let destino: string | null | undefined;
+  const send = (_a: unknown, id: string, to?: string | null) => {
+    destino = to;
+    rows.find((x) => x.id === id)!.confirmation_email_sent_at = "2026-12-15T12:00:00Z";
+    return Promise.resolve();
+  };
+  const r = await resendBookingConfirmation(admin, "MP-7K2Q9X", "teste", { recipient, send, held }, "outro@example.com");
+  assertEquals(r.ok && r.to, "outro@example.com");
+  assertEquals(destino, "outro@example.com");
+
+  // Cancela pendente: o e-mail sairia depois, para o contato da reserva. Recusa sem zerar a guarda.
+  const rows2 = [{ ...base }];
+  const r2 = await resendBookingConfirmation(
+    fakeAdmin(rows2).admin,
+    "MP-7K2Q9X",
+    "teste",
+    { recipient, send, held: () => Promise.resolve(true) },
+    "outro@example.com",
+  );
+  assertEquals(r2.ok === false && r2.status, 409);
+  assertEquals(rows2[0].confirmation_email_sent_at, "2026-12-01T10:00:00Z");
 });

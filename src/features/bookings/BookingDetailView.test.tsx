@@ -249,8 +249,18 @@ describe("BookingDetailView", () => {
     expect(resendConfirmation).not.toHaveBeenCalled();
     expect(screen.getByTestId("enviar-voucher-destino")).toHaveTextContent("cliente@example.com");
     fireEvent.click(screen.getByTestId("enviar-voucher-confirmar"));
-    await vi.waitFor(() => expect(resendConfirmation).toHaveBeenCalledWith("MP-7E2482"));
+    await vi.waitFor(() => expect(resendConfirmation).toHaveBeenCalledWith({ code: "MP-7E2482", email: undefined }));
     await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith("Voucher enviado para cliente@example.com."));
+
+    // Outro e-mail: só envia com endereço válido, e ele vai no pedido.
+    fireEvent.click(screen.getByTestId("enviar-voucher-email"));
+    fireEvent.click(screen.getByTestId("enviar-voucher-opcao-outro"));
+    expect(screen.getByTestId("enviar-voucher-confirmar")).toBeDisabled();
+    fireEvent.change(screen.getByTestId("enviar-voucher-email-input"), { target: { value: " Outro@Example.com " } });
+    fireEvent.click(screen.getByTestId("enviar-voucher-confirmar"));
+    await vi.waitFor(() =>
+      expect(resendConfirmation).toHaveBeenCalledWith({ code: "MP-7E2482", email: "outro@example.com" }),
+    );
     unmount();
 
     // O parceiro não vê o botão, mesmo com todos os escopos.

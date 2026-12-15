@@ -172,7 +172,7 @@ describe("WlBookingDetailView", () => {
     expect(sendVoucher).not.toHaveBeenCalled();
     expect(screen.getByTestId("enviar-voucher-destino")).toHaveTextContent("ana@example.com");
     await userEvent.click(screen.getByTestId("enviar-voucher-confirmar"));
-    expect(sendVoucher).toHaveBeenCalledWith("w-1");
+    expect(sendVoucher).toHaveBeenCalledWith({ wlBookingId: "w-1", email: undefined });
   });
 
   it("sem voucher emitido, o botão de envio não aparece", () => {
@@ -198,5 +198,18 @@ describe("WlBookingDetailView", () => {
     const data = { ...RESERVA, voucher_url: "https://cdn.ex/v.pdf", customer_email: "ana@example.com" };
     setup({ audience: "operator", role: "hub_admin", data });
     expect(screen.getByTestId("enviar-voucher-email")).toBeInTheDocument();
+  });
+
+  it("reserva sem e-mail: o diálogo pede o destino e só envia com um e-mail válido", async () => {
+    const sendVoucher = vi.fn().mockResolvedValue({ ok: true, order_number: "271001-0001", company_name: "Abbapark", to: "novo@example.com", attached: true });
+    const data = { ...RESERVA, voucher_url: "https://cdn.ex/v.pdf", customer_email: null };
+    setup({ audience: "operator", role: "hub_admin", data, sendVoucher });
+    await userEvent.click(screen.getByTestId("enviar-voucher-email"));
+    expect(screen.getByTestId("enviar-voucher-confirmar")).toBeDisabled();
+    await userEvent.type(screen.getByTestId("enviar-voucher-email-input"), "novo@");
+    expect(screen.getByTestId("enviar-voucher-confirmar")).toBeDisabled();
+    await userEvent.type(screen.getByTestId("enviar-voucher-email-input"), "example.com");
+    await userEvent.click(screen.getByTestId("enviar-voucher-confirmar"));
+    expect(sendVoucher).toHaveBeenCalledWith({ wlBookingId: "w-1", email: "novo@example.com" });
   });
 });

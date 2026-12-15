@@ -105,7 +105,13 @@ export async function customerRecipient(
 }
 
 // deno-lint-ignore no-explicit-any
-export async function sendBookingConfirmationEmail(admin: any, bookingId: string): Promise<void> {
+export async function sendBookingConfirmationEmail(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  bookingId: string,
+  /** Só o reenvio manual da equipe passa: manda a este endereço em vez do contato da reserva. */
+  toOverride: string | null = null,
+): Promise<void> {
   // 0. Unidade com integração de cancela: o e-mail espera o código do provedor por até 15
   // minutos (decisão D4). Quem processa a entrega solta o e-mail depois (integrations/process.ts).
   if (await holdConfirmationEmail(admin, bookingId)) return;
@@ -130,7 +136,9 @@ export async function sendBookingConfirmationEmail(admin: any, bookingId: string
     if (!b) throw new Error("reserva não encontrada");
 
     // 3. Resolve destinatário.
-    const { email, name } = await customerRecipient(admin, b);
+    const recipient = await customerRecipient(admin, b);
+    const name = recipient.name;
+    const email = toOverride || recipient.email;
     if (!email) throw new Error("sem e-mail de contato para a reserva");
 
     const { from } = await getEmailConfig(admin);

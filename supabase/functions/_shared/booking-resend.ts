@@ -8,15 +8,23 @@
 // (`booking.confirmation_email_sent_at`) zerada antes, de propósito, para o helper enviar de novo.
 
 import { customerRecipient, sendBookingConfirmationEmail } from "./booking-confirmation.ts";
+import { holdConfirmationEmail } from "./integrations/access-code.ts";
+import { parseTypedEmail } from "./email-address.ts";
 
-export type ResendInput = { code: string };
+export type ResendInput = {
+  code: string;
+  /** Destino digitado por quem envia. `null`: vai para o contato da reserva. */
+  email: string | null;
+};
 
 /** Valida o corpo do pedido. Devolve o erro pronto para a resposta 400. */
 export function parseResendInput(body: unknown): { ok: true; input: ResendInput } | { ok: false; error: string } {
-  const b = (body ?? {}) as { code?: unknown };
+  const b = (body ?? {}) as { code?: unknown; email?: unknown };
   const code = typeof b.code === "string" ? b.code.trim().toUpperCase() : "";
   if (!/^MP-[A-Z0-9]{4,12}$/.test(code)) return { ok: false, error: "code é obrigatório (ex.: MP-7K2Q9X)." };
-  return { ok: true, input: { code } };
+  const typed = parseTypedEmail(b.email);
+  if (!typed.ok) return { ok: false, error: "O e-mail informado não é válido." };
+  return { ok: true, input: { code, email: typed.email } };
 }
 
 /**
@@ -45,6 +53,8 @@ export type ResendTarget = {
   code: string;
   status: string;
   to: string;
+  /** true: o destino foi digitado por quem envia e não é o contato da reserva. */
+  informed: boolean;
   previous_sent_at: string | null;
 };
 
@@ -60,8 +70,13 @@ export type ResendResult = {
 type Deps = {
   recipient: typeof customerRecipient;
   send: typeof sendBookingConfirmationEmail;
+  held: typeof holdConfirmationEmail;
 };
-const DEPS: Deps = { recipient: customerRecipient, send: sendBookingConfirmationEmail };
+const DEPS: Deps = {
+  recipient: customerRecipient,
+  send: sendBookingConfirmationEmail,
+  held: holdConfirmationEmail,
+};
 
 /**
  * Confere se a reserva pode receber o e-mail e para quem ele iria, sem enviar nada. É o que a
@@ -72,6 +87,7 @@ export async function resolveResendTarget(
   admin: any,
   code: string,
   deps: Pick<Deps, "recipient"> = DEPS,
+  informedEmail: string | null = null,
 ): Promise<ResendTarget | ResendFailure> {
   const { data: b, error } = await admin
     .from("booking")
@@ -88,14 +104,19 @@ export async function resolveResendTarget(
       error: `A reserva está ${b.status}; só reserva confirmada recebe o e-mail de confirmação.`,
     };
   }
-  const { email } = await deps.recipient(admin, b);
-  if (!email) return { ok: false, status: 422, error: "A reserva não tem e-mail de contato." };
+  const { email: daReserva } = await deps.recipient(admin, b);
+  // Destino digitado por quem envia vale mesmo com e-mail na reserva (o cliente pediu em outro).
+  const email = informedEmail || daReserva;
+  if (!email) {
+    return { ok: false, status: 422, error: "A reserva não tem e-mail de contato. Informe o e-mail para o envio." };
+  }
   return {
     ok: true,
     id: b.id,
     code: b.code,
     status: b.status,
     to: email,
+    informed: !!informedEmail && informedEmail !== String(daReserva ?? "").toLowerCase(),
     previous_sent_at: b.confirmation_email_sent_at ?? null,
   };
 }
@@ -110,10 +131,21 @@ export async function resendBookingConfirmation(
   code: string,
   actor: string,
   deps: Deps = DEPS,
+  informedEmail: string | null = null,
 ): Promise<ResendResult | ResendFailure> {
-  const target = await resolveResendTarget(admin, code, deps);
+  const target = await resolveResendTarget(admin, code, deps, informedEmail);
   if (!target.ok) return target;
   const previousSentAt = target.previous_sent_at;
+
+  // Com a cancela ainda pendente o e-mail não sai agora: sai depois, sozinho, e para o contato da
+  // reserva. Prometer o destino digitado seria mentira, então o envio a outro e-mail espera.
+  if (target.informed && (await deps.held(admin, target.id))) {
+    return {
+      ok: false,
+      status: 409,
+      error: "A unidade ainda espera o código da cancela. Para enviar a outro e-mail, tente de novo em alguns minutos.",
+    };
+  }
 
   // Zera a guarda de propósito: o helper só envia quando o carimbo está NULL.
   const { error: clearErr } = await admin
@@ -122,10 +154,12 @@ export async function resendBookingConfirmation(
     .eq("id", target.id);
   if (clearErr) return { ok: false, status: 500, error: clearErr.message };
 
-  console.log(`[resend-booking-confirmation] ${actor} reenviou a confirmação da ${target.code}`);
+  console.log(
+    `[resend-booking-confirmation] ${actor} reenviou a confirmação da ${target.code}${target.informed ? " para um e-mail informado" : ""}`,
+  );
 
   try {
-    await deps.send(admin, target.id);
+    await deps.send(admin, target.id, target.informed ? target.to : null);
   } catch (e) {
     // O helper já devolveu a guarda a NULL; regrava o carimbo antigo para a ficha não perder o histórico.
     if (previousSentAt) {

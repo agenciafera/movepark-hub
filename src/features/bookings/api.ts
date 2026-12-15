@@ -585,7 +585,11 @@ export type ResendConfirmationResult = {
 export function useResendBookingConfirmation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (code: string): Promise<ResendConfirmationResult> => {
+    mutationFn: async (args: {
+      code: string;
+      /** Destino digitado por quem envia. Sem ele, vai para o contato da reserva. */
+      email?: string;
+    }): Promise<ResendConfirmationResult> => {
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -597,7 +601,7 @@ export function useResendBookingConfirmation() {
           apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
           Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ code }),
+        body: JSON.stringify({ code: args.code, ...(args.email ? { email: args.email } : {}) }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? `Falha (HTTP ${res.status})`);

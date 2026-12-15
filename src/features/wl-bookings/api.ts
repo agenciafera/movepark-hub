@@ -150,7 +150,11 @@ export type WlVoucherEmailResult = {
 export function useSendWlVoucherEmail() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (wlBookingId: string): Promise<WlVoucherEmailResult> => {
+    mutationFn: async (args: {
+      wlBookingId: string;
+      /** Destino digitado, só para reserva sem e-mail de contato. */
+      email?: string;
+    }): Promise<WlVoucherEmailResult> => {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
       if (!token) throw new Error("Faça login de novo.");
@@ -161,7 +165,7 @@ export function useSendWlVoucherEmail() {
           apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ wl_booking_id: wlBookingId }),
+        body: JSON.stringify({ wl_booking_id: args.wlBookingId, ...(args.email ? { email: args.email } : {}) }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? `Falha (HTTP ${res.status})`);

@@ -4,7 +4,7 @@
  * O status vem do legado já traduzido para o vocabulário do Hub (`wl_booking_status` no banco);
  * aqui é só como ele aparece. Spec: docs/specs/reservas-wl-no-hub.md § 9.
  */
-import type { WlBookingStatus } from "@/types/domain";
+import type { WlBookingActionEntry, WlBookingStatus } from "@/types/domain";
 
 type BadgeTone = "confirmed" | "pending" | "cancelled" | "completed" | "noshow" | "neutral";
 
@@ -161,16 +161,24 @@ export function wlPaymentMethodLabel(name: string | null | undefined): string | 
 }
 
 /**
- * Quando a equipe pode mandar o voucher da reserva do site por e-mail: confirmada no site, com
- * voucher emitido e e-mail de contato. Espelha `resolveWlVoucherTarget` de
+ * Quando a equipe pode mandar o voucher da reserva do site por e-mail: confirmada no site e com
+ * voucher emitido. Reserva sem e-mail de contato também pode (o site não exige e-mail na compra):
+ * o diálogo pede o destino. Espelha `resolveWlVoucherTarget` de
  * `supabase/functions/_shared/wl-voucher-email.ts`; o servidor recusa as demais.
  */
-export function canEmailWlVoucher(b: {
-  site_status: string;
-  voucher_url?: string | null;
-  customer_email?: string | null;
-}): boolean {
-  return b.site_status === "confirmed" && !!b.voucher_url && !!(b.customer_email ?? "").trim();
+export function canEmailWlVoucher(b: { site_status: string; voucher_url?: string | null }): boolean {
+  return b.site_status === "confirmed" && !!b.voucher_url;
+}
+
+/**
+ * Último e-mail digitado num envio de voucher desta reserva que deu certo. O e-mail digitado não
+ * é gravado na reserva (a cópia é do site), então o rastro é a memória: o diálogo já abre com ele.
+ */
+export function lastInformedVoucherEmail(actions: WlBookingActionEntry[] | null | undefined): string | null {
+  const feitos = (actions ?? [])
+    .filter((a) => a.action === "voucher_email" && a.result === "ok" && a.request?.informed === true && a.request?.to)
+    .sort((x, y) => new Date(y.created_at).getTime() - new Date(x.created_at).getTime());
+  return feitos.length ? String(feitos[0].request.to) : null;
 }
 
 /** O que dizer à equipe depois do envio. Sem anexo, o e-mail saiu só com o botão do voucher. */

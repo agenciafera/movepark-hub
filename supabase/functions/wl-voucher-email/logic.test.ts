@@ -70,7 +70,11 @@ Deno.test("canSendWlVoucher e parseWlVoucherInput", () => {
   for (const s of ["pending", "cancelled", "expired", "refund_requested", "refunded", "unknown", null]) {
     assertEquals(canSendWlVoucher(s), false, String(s));
   }
-  assertEquals(parseWlVoucherInput({ wl_booking_id: ` ${ID} ` }), { ok: true, id: ID });
+  assertEquals(parseWlVoucherInput({ wl_booking_id: ` ${ID} ` }), { ok: true, id: ID, email: null });
+  assertEquals(parseWlVoucherInput({ wl_booking_id: ID, email: " Ana@Example.com " }), { ok: true, id: ID, email: "ana@example.com" });
+  for (const ruim of ["ana", "ana@", "a b@x.co", "a@x.co, b@y.co", "a@x.co\r\nBcc: z@y.co", "<a@x.co>"]) {
+    assertEquals(parseWlVoucherInput({ wl_booking_id: ID, email: ruim }).ok, false, ruim);
+  }
   assertEquals(parseWlVoucherInput({ wl_booking_id: "271001-0001" }).ok, false);
   assertEquals(parseWlVoucherInput(null).ok, false);
 });
@@ -92,7 +96,7 @@ Deno.test("sendWlVoucherEmail: anexa o PDF, assina com o nome do estacionamento 
   const { admin, log } = fakeAdmin(base);
   // deno-lint-ignore no-explicit-any
   let enviado: any = null;
-  const r = await sendWlVoucherEmail(admin, ID, { profileId: "u1", label: "u1" }, {
+  const r = await sendWlVoucherEmail(admin, ID, { profileId: "u1", label: "u1" }, null, {
     config,
     download: () => Promise.resolve(pdf),
     send: (args) => {
@@ -117,7 +121,7 @@ Deno.test("sendWlVoucherEmail: PDF que não baixa não segura o e-mail, que sai 
   const { admin, log } = fakeAdmin(base);
   // deno-lint-ignore no-explicit-any
   let enviado: any = null;
-  const r = await sendWlVoucherEmail(admin, ID, { profileId: null, label: "chave (MCP)" }, {
+  const r = await sendWlVoucherEmail(admin, ID, { profileId: null, label: "chave (MCP)" }, null, {
     config,
     download: () => Promise.resolve(null),
     send: (args) => {
@@ -134,7 +138,7 @@ Deno.test("sendWlVoucherEmail: PDF que não baixa não segura o e-mail, que sai 
 
 Deno.test("sendWlVoucherEmail: falha no SMTP vira 502 e o rastro guarda o erro", async () => {
   const { admin, log } = fakeAdmin(base);
-  const r = await sendWlVoucherEmail(admin, ID, { profileId: "u1", label: "u1" }, {
+  const r = await sendWlVoucherEmail(admin, ID, { profileId: "u1", label: "u1" }, null, {
     config,
     download: () => Promise.resolve(pdf),
     send: () => Promise.resolve({ ok: false, error: "caixa cheia" }),
@@ -147,7 +151,7 @@ Deno.test("sendWlVoucherEmail: falha no SMTP vira 502 e o rastro guarda o erro",
 Deno.test("sendWlVoucherEmail: reserva recusada não envia nem deixa rastro", async () => {
   const { admin, log } = fakeAdmin({ ...base, status: "refunded" });
   let enviou = false;
-  const r = await sendWlVoucherEmail(admin, ID, { profileId: "u1", label: "u1" }, {
+  const r = await sendWlVoucherEmail(admin, ID, { profileId: "u1", label: "u1" }, null, {
     config,
     download: () => Promise.resolve(pdf),
     send: () => {
@@ -202,4 +206,31 @@ Deno.test("fromWithName: troca só o nome e não deixa o nome quebrar o cabeçal
   assertEquals(fromWithName("Movepark <contato@movepark.co>", "Abbapark via Movepark"), '"Abbapark via Movepark" <contato@movepark.co>');
   assertEquals(fromWithName("contato@movepark.co", 'A"b\r\nBcc: x@y.z <z>'), '"A b Bcc: x@y.z z" <contato@movepark.co>');
   assertEquals(fromWithName("contato@movepark.co", "  "), "contato@movepark.co");
+});
+
+Deno.test("o destino digitado vale com ou sem e-mail na reserva e fica marcado no rastro", async () => {
+  const semEmail = { ...base, customer_email: null };
+  const a = await resolveWlVoucherTarget(fakeAdmin(semEmail).admin, ID, "novo@example.com");
+  assertEquals(a.ok && [a.to, a.informed], ["novo@example.com", true]);
+  // Com e-mail no pedido, o digitado vale (o cliente pediu em outro endereço) e fica marcado.
+  const b = await resolveWlVoucherTarget(fakeAdmin(base).admin, ID, "outro@example.com");
+  assertEquals(b.ok && [b.to, b.informed], ["outro@example.com", true]);
+  // Digitar o mesmo e-mail do pedido não conta como destino informado.
+  const c = await resolveWlVoucherTarget(fakeAdmin(base).admin, ID, "ana@example.com");
+  assertEquals(c.ok && [c.to, c.informed], ["ana@example.com", false]);
+
+  const { admin, log } = fakeAdmin(semEmail);
+  // deno-lint-ignore no-explicit-any
+  let enviado: any = null;
+  const r = await sendWlVoucherEmail(admin, ID, { profileId: "u1", label: "u1" }, "novo@example.com", {
+    config,
+    download: () => Promise.resolve(pdf),
+    send: (args) => {
+      enviado = args;
+      return Promise.resolve({ ok: true });
+    },
+  });
+  assertEquals(r.ok && r.to, "novo@example.com");
+  assertEquals(enviado.to, "novo@example.com");
+  assertEquals(log[0].request, { to: "novo@example.com", attached: true, by: "u1", informed: true });
 });

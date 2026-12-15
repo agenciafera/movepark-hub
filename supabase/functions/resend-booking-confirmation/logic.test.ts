@@ -2,7 +2,12 @@ import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { canResendConfirmation, parseResendInput, resendOutcome } from "./logic.ts";
 
 Deno.test("parseResendInput: aceita o código da reserva e normaliza caixa e espaços", () => {
-  assertEquals(parseResendInput({ code: " mp-7k2q9x " }), { ok: true, input: { code: "MP-7K2Q9X" } });
+  assertEquals(parseResendInput({ code: " mp-7k2q9x " }), { ok: true, input: { code: "MP-7K2Q9X", email: null } });
+  assertEquals(parseResendInput({ code: "MP-7K2Q9X", email: " Ana@Example.com " }), {
+    ok: true,
+    input: { code: "MP-7K2Q9X", email: "ana@example.com" },
+  });
+  assertEquals(parseResendInput({ code: "MP-7K2Q9X", email: "a@x.co, b@y.co" }).ok, false);
 });
 
 Deno.test("parseResendInput: recusa código ausente ou fora do formato", () => {

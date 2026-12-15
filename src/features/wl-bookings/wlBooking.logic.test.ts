@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attendanceLabel, buildWlTimeline, canEmailWlVoucher, canMarkArrived, wlVoucherEmailFeedback, centsToReais, wlActionTimelineLabel, wlPaymentMethodLabel, wlBookingStatusLabel, wlBookingStatusTone } from "./wlBooking.logic";
+import { attendanceLabel, buildWlTimeline, lastInformedVoucherEmail, canEmailWlVoucher, canMarkArrived, wlVoucherEmailFeedback, centsToReais, wlActionTimelineLabel, wlPaymentMethodLabel, wlBookingStatusLabel, wlBookingStatusTone } from "./wlBooking.logic";
 
 describe("wlBooking.logic", () => {
   it("rotula o status vindo do site, com fallback para desconhecido", () => {
@@ -100,12 +100,12 @@ describe("wlPaymentMethodLabel", () => {
 describe("voucher da reserva do site por e-mail", () => {
   const ok = { site_status: "confirmed", voucher_url: "https://x/v.pdf", customer_email: "ana@example.com" };
 
-  it("só reserva confirmada no site, com voucher e com e-mail", () => {
+  it("só reserva confirmada no site e com voucher; sem e-mail também pode, o diálogo pede o destino", () => {
     expect(canEmailWlVoucher(ok)).toBe(true);
     expect(canEmailWlVoucher({ ...ok, site_status: "cancelled" })).toBe(false);
     expect(canEmailWlVoucher({ ...ok, site_status: "refunded" })).toBe(false);
     expect(canEmailWlVoucher({ ...ok, voucher_url: null })).toBe(false);
-    expect(canEmailWlVoucher({ ...ok, customer_email: " " })).toBe(false);
+    expect(canEmailWlVoucher({ site_status: "confirmed", voucher_url: "https://x/v.pdf" })).toBe(true);
   });
 
   it("diz para onde foi e avisa quando o PDF não foi em anexo", () => {
@@ -138,5 +138,22 @@ describe("voucher da reserva do site por e-mail", () => {
       "Voucher gerado (Maria)",
       "Voucher enviado por e-mail para ana@example.com por Bia",
     ]);
+  });
+});
+
+describe("lastInformedVoucherEmail", () => {
+  const acao = (to: string, quando: string, extra: object = {}) =>
+    ({ id: quando, action: "voucher_email", request: { to, informed: true }, result: "ok", result_code: null, message: null, created_at: quando, by_name: null, ...extra }) as never;
+
+  it("devolve o último e-mail digitado que deu certo, ignorando envio ao e-mail da reserva e falha", () => {
+    expect(lastInformedVoucherEmail([])).toBeNull();
+    expect(
+      lastInformedVoucherEmail([
+        acao("velho@example.com", "2026-12-10T10:00:00Z"),
+        acao("novo@example.com", "2026-12-14T10:00:00Z"),
+        acao("falhou@example.com", "2026-12-15T10:00:00Z", { result: "error" }),
+        acao("reserva@example.com", "2026-12-15T11:00:00Z", { request: { to: "reserva@example.com" } }),
+      ]),
+    ).toBe("novo@example.com");
   });
 });

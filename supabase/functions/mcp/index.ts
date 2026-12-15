@@ -1102,7 +1102,7 @@ async function callManager(
     const parsed = parseResendInput(a);
     if (!parsed.ok) throw new Error(parsed.error);
     if (a.confirm !== true) {
-      const alvo = await resolveResendTarget(admin, parsed.input.code);
+      const alvo = await resolveResendTarget(admin, parsed.input.code, undefined, parsed.input.email);
       if (!alvo.ok) throw new Error(alvo.error);
       return {
         confirmacao_necessaria: true,
@@ -1110,11 +1110,18 @@ async function callManager(
           "Isto manda ao cliente o e-mail de confirmação com o voucher em anexo. Mostre o destinatário à pessoa e chame de novo com confirm=true se ela confirmar.",
         code: alvo.code,
         to: alvo.to,
+        destino_informado: alvo.informed,
         status: alvo.status,
         previous_sent_at: alvo.previous_sent_at,
       };
     }
-    const r = await resendBookingConfirmation(admin, parsed.input.code, (await atorDaChave(admin, apiKeyId)).label);
+    const r = await resendBookingConfirmation(
+      admin,
+      parsed.input.code,
+      (await atorDaChave(admin, apiKeyId)).label,
+      undefined,
+      parsed.input.email,
+    );
     if (!r.ok) throw new Error(r.error);
     return r;
   }
@@ -1123,7 +1130,7 @@ async function callManager(
     const parsed = parseWlVoucherInput(a);
     if (!parsed.ok) throw new Error(parsed.error);
     if (a.confirm !== true) {
-      const alvo = await resolveWlVoucherTarget(admin, parsed.id);
+      const alvo = await resolveWlVoucherTarget(admin, parsed.id, parsed.email);
       if (!alvo.ok) throw new Error(alvo.error);
       return {
         confirmacao_necessaria: true,
@@ -1132,10 +1139,11 @@ async function callManager(
         order_number: alvo.order_number,
         company_name: alvo.company_name,
         to: alvo.to,
+        destino_informado: alvo.informed,
       };
     }
     const ator = await atorDaChave(admin, apiKeyId);
-    const r = await sendWlVoucherEmail(admin, parsed.id, { profileId: null, label: ator.label });
+    const r = await sendWlVoucherEmail(admin, parsed.id, { profileId: null, label: ator.label }, parsed.email);
     if (!r.ok) throw new Error(r.error);
     return r;
   }

@@ -475,7 +475,10 @@ normal, mas não é uma sentença: dinheiro que chega atrasado é honrado ou dev
   embaixo do bilhete. Desde a tarde de 15/12 aparece também na ficha do painel do parceiro
   (`/operator`), para o admin que entrou na visão de uma empresa: a equipe atende por ali. Só
   `hub_admin` vê, pelo papel real da sessão e não pelo efetivo (exceção deliberada à regra do
-  `effectiveRole`); o parceiro não vê, e a Edge confere o papel de novo. Antes de enviar, a tela pede confirmação e mostra o destino (o contato do
+  `effectiveRole`); o parceiro não vê, e a Edge confere o papel de novo. O diálogo oferece o e-mail da
+  reserva ou outro e-mail digitado (`email` no corpo). O digitado não altera a reserva nem a conta
+  do cliente (ADR-006: e-mail só vira credencial com verificação). Com a cancela ainda pendente, o
+  envio a outro e-mail é recusado (409), porque o e-mail retido sai depois para o contato da reserva. Antes de enviar, a tela pede confirmação e mostra o destino (o contato do
   pedido). Reserva concluída baixa o voucher como comprovante, mas não tem o botão, porque o
   e-mail afirma que a reserva está confirmada (`canEmailVoucher` espelha `canResendConfirmation`).
   A regra do envio saiu da Edge para `_shared/booking-resend.ts`, usada também pela tool

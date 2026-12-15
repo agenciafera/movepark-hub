@@ -6,10 +6,11 @@
 //
 // POST /functions/v1/wl-voucher-email
 //   Authorization: Bearer <JWT de hub_admin>  (ou a service role, para uso interno pela CLI)
-//   { wl_booking_id: "<uuid>" }
+//   { wl_booking_id: "<uuid>", email?: "destino@exemplo.com" }
+//   `email` é opcional: quando vem, o voucher vai para ele em vez do contato da reserva.
 // → { ok: true, order_number, company_name, to, attached }
 //   403 se não for hub_admin | 404 reserva inexistente | 409 reserva que não está confirmada no site
-//   422 sem e-mail, sem voucher ou link fora do bucket do site | 502 falha no envio
+//   422 sem e-mail na reserva nem informado, sem voucher ou link fora do bucket do site | 502 falha no envio
 //
 // `attached: false`: o PDF não baixou e o e-mail saiu só com o botão que abre o voucher.
 // Toda tentativa de envio deixa linha em `wl_booking_action_log` (ação `voucher_email`).
@@ -77,7 +78,7 @@ Deno.serve(async (req: Request) => {
   if (!parsed.ok) return json({ error: parsed.error }, 400);
 
   const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
-  const r = await sendWlVoucherEmail(admin, parsed.id, actor);
+  const r = await sendWlVoucherEmail(admin, parsed.id, actor, parsed.email);
   if (!r.ok) return json({ error: r.error }, r.status);
   return json(r);
 });

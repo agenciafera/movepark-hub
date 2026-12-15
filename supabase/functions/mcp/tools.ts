@@ -467,6 +467,7 @@ export const MANAGER_TOOLS: ToolDef[] = [
     inputSchema: obj(
       {
         code: { type: "string", description: "Código da reserva (ex.: MP-7K2Q9X)." },
+        email: { type: "string", description: "Opcional: manda a este e-mail em vez do contato da reserva." },
         confirm: { type: "boolean", description: "true depois que uma pessoa confirmou o envio." },
       },
       ["code"],
@@ -479,10 +480,11 @@ export const MANAGER_TOOLS: ToolDef[] = [
     name: "send_wl_booking_voucher",
     scope: "bookings:resend",
     description:
-      "Envia ao cliente, por e-mail, o voucher em PDF de uma reserva feita no site white-label do parceiro. Só reserva confirmada no site, com voucher emitido e e-mail de contato. Sem confirm=true a tool só devolve o destinatário e o estacionamento, para a pessoa confirmar.",
+      "Envia ao cliente, por e-mail, o voucher em PDF de uma reserva feita no site white-label do parceiro. Só reserva confirmada no site e com voucher emitido; vai para o e-mail da reserva ou para o informado em email. Sem confirm=true a tool só devolve o destinatário e o estacionamento, para a pessoa confirmar.",
     inputSchema: obj(
       {
         wl_booking_id: { type: "string", description: "Id da reserva do site (uuid), o mesmo da URL /manager/bookings/site/<id>." },
+        email: { type: "string", description: "Opcional: manda a este e-mail em vez do contato da reserva. Obrigatório quando a reserva não tem e-mail." },
         confirm: { type: "boolean", description: "true depois que uma pessoa confirmou o envio." },
       },
       ["wl_booking_id"],

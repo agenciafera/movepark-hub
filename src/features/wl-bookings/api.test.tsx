@@ -67,12 +67,15 @@ describe("useSendWlVoucherEmail", () => {
       json: { ok: true, order_number: "271001-0001", company_name: "Abbapark", to: "ana@example.com", attached: true },
     });
     const { result } = renderMutation(() => useSendWlVoucherEmail());
-    const r = await result.current.mutateAsync("w-1");
+    const r = await result.current.mutateAsync({ wlBookingId: "w-1" });
     expect(chamada.ultimoBody).toEqual({ wl_booking_id: "w-1" });
     expect(r.to).toBe("ana@example.com");
+    // Reserva sem e-mail: o destino digitado vai junto.
+    await result.current.mutateAsync({ wlBookingId: "w-1", email: "novo@example.com" });
+    expect(chamada.ultimoBody).toEqual({ wl_booking_id: "w-1", email: "novo@example.com" });
 
     falha("edge", "wl-voucher-email", 409, "Só reserva confirmada no site recebe o voucher por e-mail.");
     const { result: r2 } = renderMutation(() => useSendWlVoucherEmail());
-    await expect(r2.current.mutateAsync("w-1")).rejects.toThrow(/Só reserva confirmada no site/);
+    await expect(r2.current.mutateAsync({ wlBookingId: "w-1" })).rejects.toThrow(/Só reserva confirmada no site/);
   });
 });

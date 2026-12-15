@@ -348,9 +348,19 @@ white-label. Nasceu do mesmo pedido que pôs o botão "Enviar voucher por e-mail
   (`/manager/bookings/site/<id>`) e no painel do parceiro quando o admin está na visão de uma
   empresa. Vale o papel real da sessão, não o efetivo. Há confirmação mostrando o destino, e a
   Edge `wl-voucher-email` confere o papel. O parceiro não vê o botão.
-- **Quais reservas:** confirmada no site (`wl_booking.status = 'confirmed'`), com voucher emitido e
-  e-mail de contato. Cancelada, estornada, expirada e pendente são recusadas (409), mesmo com PDF
-  antigo guardado.
+- **Quais reservas:** confirmada no site (`wl_booking.status = 'confirmed'`) e com voucher emitido.
+  Cancelada, estornada, expirada e pendente são recusadas (409), mesmo com PDF antigo guardado.
+- **Para onde vai:** quem envia escolhe, no diálogo, entre o e-mail da reserva e outro e-mail
+  digitado (`email` no corpo do pedido). O site não exige e-mail na compra, e cerca de 40% das
+  confirmadas chegam sem (Virapark, 30 dias até 15/12/2026: 1.890 de 4.424): nelas o diálogo só
+  pede o destino. Envio a e-mail digitado fica marcado no rastro (`informed: true`), e o diálogo
+  da mesma reserva já abre com o último digitado.
+- **O e-mail digitado não é gravado na reserva nem no site.** A cópia em `wl_booking` é do site e
+  a sincronização seguinte a sobrescreve. Gravar no site exigiria rota nova no backoffice (hoje só
+  existem as de comparecimento e de placa, PR `agenciafera/movepark-backoffice#615`). Unificar
+  cadastros do site (o cliente que entrou por WhatsApp e tem outro por e-mail) a partir de um
+  e-mail digitado por atendente não é feito: juntar contas por endereço não verificado é o
+  caminho do sequestro de conta (mesmo princípio da ADR-006).
 - **Só do bucket do site.** O link tem que ser https em `movepark.s3.sa-east-1.amazonaws.com`, que
   é onde estão os 123 mil vouchers copiados. Outro host é recusado (422): o Hub não baixa nem
   manda ao cliente link de origem desconhecida. O download não segue redirecionamento.
