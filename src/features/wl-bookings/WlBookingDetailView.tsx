@@ -102,7 +102,7 @@ export function WlBookingDetailView({
                 </a>
               </Button>
             )}
-            {audience === "manager" && <SendWlVoucherEmailButton booking={b} />}
+            <SendWlVoucherEmailButton booking={b} />
           </div>
         }
       />

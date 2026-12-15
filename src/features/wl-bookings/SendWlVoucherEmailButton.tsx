@@ -6,7 +6,7 @@ import { canEmailWlVoucher, wlVoucherEmailFeedback } from "./wlBooking.logic";
 /**
  * "Enviar voucher por e-mail" na reserva do site white-label (15/12/2026): manda ao cliente o
  * voucher que o site do parceiro emitiu, pela Edge `wl-voucher-email`. Só a equipe Movepark vê
- * (hub_admin, e não quando está entrando como parceiro), e só em reserva confirmada no site que
+ * (hub_admin, inclusive quando está na visão de um parceiro), e só em reserva confirmada no site que
  * tenha voucher e e-mail de contato. O servidor confere tudo de novo.
  */
 export function SendWlVoucherEmailButton({
@@ -20,10 +20,11 @@ export function SendWlVoucherEmailButton({
     customer_email?: string | null;
   };
 }) {
-  const { effectiveRole } = useAuth();
+  const { session } = useAuth();
   const send = useSendWlVoucherEmail();
 
-  if (effectiveRole !== "hub_admin" || !canEmailWlVoucher(booking)) return null;
+  // Papel REAL, e não o efetivo: o admin na visão de um parceiro continua podendo enviar.
+  if (session?.role !== "hub_admin" || !canEmailWlVoucher(booking)) return null;
 
   return (
     <VoucherEmailDialogButton
