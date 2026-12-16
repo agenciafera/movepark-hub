@@ -6,17 +6,18 @@ import type { ConversaAberta, ConversaDaLista } from "@/features/inbox/api";
 
 // `vi.hoisted` porque o `vi.mock` sobe acima de qualquer const. As refs precisam ser
 // estáveis: objeto novo a cada render dispara efeito de ressincronização em laço.
-const { lista, paginas, aberta, carregando, marcar, assumir, devolver, responder, retomar } = vi.hoisted(() => ({
-  lista: { current: [] as ConversaDaLista[] },
-  paginas: { current: null as { conversas: ConversaDaLista[] }[] | null },
-  aberta: { current: null as ConversaAberta | null },
-  carregando: { current: false },
-  marcar: vi.fn(),
-  assumir: vi.fn(),
-  devolver: vi.fn(),
-  responder: vi.fn(),
-  retomar: vi.fn(),
-}));
+const { lista, paginas, aberta, carregando, marcar, assumir, devolver, responder, retomar } =
+  vi.hoisted(() => ({
+    lista: { current: [] as ConversaDaLista[] },
+    paginas: { current: null as { conversas: ConversaDaLista[] }[] | null },
+    aberta: { current: null as ConversaAberta | null },
+    carregando: { current: false },
+    marcar: vi.fn(),
+    assumir: vi.fn(),
+    devolver: vi.fn(),
+    responder: vi.fn(),
+    retomar: vi.fn(),
+  }));
 
 vi.mock("@/features/inbox/api", async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -37,7 +38,11 @@ vi.mock("@/features/inbox/api", async (original) => ({
   useResponderConversa: () => ({ mutate: responder, isPending: false }),
   useRetomarConversa: () => ({ mutate: retomar, isPending: false }),
   // O anexo carrega sozinho; no teste de tela ele chega pronto.
-  useAnexo: () => ({ data: { dados: "data:image/jpeg;base64,AAA", nome: "" }, isPending: false, isError: false }),
+  useAnexo: () => ({
+    data: { dados: "data:image/jpeg;base64,AAA", nome: "" },
+    isPending: false,
+    isError: false,
+  }),
   useAnexoPublico: () => ({ data: undefined, isPending: false, isError: false }),
 }));
 
@@ -126,9 +131,30 @@ describe("caixa de entrada", () => {
       lidaAte: null,
       assumidaPor: "uid",
       falas: [
-        { id: "m1", papel: "agente", autor: "Mia", texto: "Posso ajudar?", em: "2026-08-27T20:00:00.000Z", anexos: [] },
-        { id: "m2", papel: "agente", autor: "Kallef", texto: "Eu assumo daqui.", em: "2026-08-27T20:01:00.000Z", anexos: [] },
-        { id: "m3", papel: "cliente", autor: "", texto: "ola", em: "2026-08-27T20:02:00.000Z", anexos: [] },
+        {
+          id: "m1",
+          papel: "agente",
+          autor: "Mia",
+          texto: "Posso ajudar?",
+          em: "2026-08-27T20:00:00.000Z",
+          anexos: [],
+        },
+        {
+          id: "m2",
+          papel: "agente",
+          autor: "Kallef",
+          texto: "Eu assumo daqui.",
+          em: "2026-08-27T20:01:00.000Z",
+          anexos: [],
+        },
+        {
+          id: "m3",
+          papel: "cliente",
+          autor: "",
+          texto: "ola",
+          em: "2026-08-27T20:02:00.000Z",
+          anexos: [],
+        },
       ],
     };
     renderWithProviders(<ManagerConversas />);
@@ -145,8 +171,22 @@ describe("caixa de entrada", () => {
       lidaAte: null,
       assumidaPor: null,
       falas: [
-        { id: "m1", papel: "cliente", autor: "", texto: "ola", em: "2026-08-27T20:00:00.000Z", anexos: [] },
-        { id: "m2", papel: "agente", autor: "Mia", texto: "Posso ajudar?", em: "2026-08-27T20:05:00.000Z", anexos: [] },
+        {
+          id: "m1",
+          papel: "cliente",
+          autor: "",
+          texto: "ola",
+          em: "2026-08-27T20:00:00.000Z",
+          anexos: [],
+        },
+        {
+          id: "m2",
+          papel: "agente",
+          autor: "Mia",
+          texto: "Posso ajudar?",
+          em: "2026-08-27T20:05:00.000Z",
+          anexos: [],
+        },
       ],
     };
     renderWithProviders(<ManagerConversas />);
@@ -170,8 +210,22 @@ describe("caixa de entrada", () => {
       lidaAte: null,
       assumidaPor: null,
       falas: [
-        { id: "m1", papel: "cliente", autor: "", texto: "ola", em: "2026-08-27T20:00:00.000Z", anexos: [] },
-        { id: "m2", papel: "agente", autor: "Mia", texto: "Posso ajudar? **Virapark**", em: "2026-08-27T20:01:00.000Z", anexos: [] },
+        {
+          id: "m1",
+          papel: "cliente",
+          autor: "",
+          texto: "ola",
+          em: "2026-08-27T20:00:00.000Z",
+          anexos: [],
+        },
+        {
+          id: "m2",
+          papel: "agente",
+          autor: "Mia",
+          texto: "Posso ajudar? **Virapark**",
+          em: "2026-08-27T20:01:00.000Z",
+          anexos: [],
+        },
       ],
     };
     renderWithProviders(<ManagerConversas />);
@@ -223,8 +277,22 @@ describe("caixa de entrada", () => {
       lidaAte: null,
       assumidaPor: null,
       falas: [
-        { id: "m1", papel: "cliente", autor: "", texto: "ola", em: "2026-08-28T23:00:00.000Z", anexos: [] },
-        { id: "m2", papel: "agente", autor: "Mia", texto: "Oi! Posso ajudar?", em: "2026-08-28T23:01:00.000Z", anexos: [] },
+        {
+          id: "m1",
+          papel: "cliente",
+          autor: "",
+          texto: "ola",
+          em: "2026-08-28T23:00:00.000Z",
+          anexos: [],
+        },
+        {
+          id: "m2",
+          papel: "agente",
+          autor: "Mia",
+          texto: "Oi! Posso ajudar?",
+          em: "2026-08-28T23:01:00.000Z",
+          anexos: [],
+        },
       ],
     };
     renderWithProviders(<ManagerConversas />);
@@ -260,7 +328,14 @@ describe("caixa de entrada", () => {
       lidaAte: null,
       assumidaPor: null,
       falas: [
-        { id: "m1", papel: "cliente", autor: "", texto: "ola", em: "2026-08-28T23:00:00.000Z", anexos: [] },
+        {
+          id: "m1",
+          papel: "cliente",
+          autor: "",
+          texto: "ola",
+          em: "2026-08-28T23:00:00.000Z",
+          anexos: [],
+        },
       ],
     };
     renderWithProviders(<ManagerConversas />);
@@ -292,7 +367,13 @@ describe("caixa de entrada", () => {
 
   it("abrir uma conversa não lida marca como lida, sem passo manual", () => {
     lista.current = [linha()];
-    aberta.current = { threadId: "t-41", telefone: "5541988149449", lidaAte: null, assumidaPor: null, falas: [] };
+    aberta.current = {
+      threadId: "t-41",
+      telefone: "5541988149449",
+      lidaAte: null,
+      assumidaPor: null,
+      falas: [],
+    };
     renderWithProviders(<ManagerConversas />);
     fireEvent.click(screen.getByLabelText("Conversa com (41) 98814-9449"));
     expect(marcar).toHaveBeenCalledWith({ threadId: "t-41", lida: true });
@@ -314,8 +395,22 @@ describe("caixa de entrada", () => {
       lidaAte: null,
       assumidaPor: null,
       falas: [
-        { id: "m1", papel: "cliente", autor: "", texto: "quero reservar", em: "2026-08-27T20:00:00.000Z", anexos: [] },
-        { id: "m2", papel: "agente", autor: "Mia", texto: "Para quais datas?", em: "2026-08-27T20:00:10.000Z", anexos: [] },
+        {
+          id: "m1",
+          papel: "cliente",
+          autor: "",
+          texto: "quero reservar",
+          em: "2026-08-27T20:00:00.000Z",
+          anexos: [],
+        },
+        {
+          id: "m2",
+          papel: "agente",
+          autor: "Mia",
+          texto: "Para quais datas?",
+          em: "2026-08-27T20:00:10.000Z",
+          anexos: [],
+        },
       ],
     };
     renderWithProviders(<ManagerConversas />);
@@ -327,8 +422,11 @@ describe("caixa de entrada", () => {
   it("diz quem está respondendo: a Mia ou a equipe", async () => {
     lista.current = [linha({ assumida_por: "uid-1" })];
     aberta.current = {
-      threadId: "t-41", telefone: "5541988149449", lidaAte: null,
-      assumidaPor: "uid-1", falas: [],
+      threadId: "t-41",
+      telefone: "5541988149449",
+      lidaAte: null,
+      assumidaPor: "uid-1",
+      falas: [],
     };
     renderWithProviders(<ManagerConversas />);
     fireEvent.click(screen.getByLabelText("Conversa com (41) 98814-9449"));
@@ -350,7 +448,13 @@ describe("caixa de entrada", () => {
   it("não deixa escrever antes de assumir", async () => {
     // Responder sem assumir deixaria a Mia e a pessoa falando por cima uma da outra.
     lista.current = [linha()];
-    aberta.current = { threadId: "t-41", telefone: "5541988149449", lidaAte: null, assumidaPor: null, falas: [] };
+    aberta.current = {
+      threadId: "t-41",
+      telefone: "5541988149449",
+      lidaAte: null,
+      assumidaPor: null,
+      falas: [],
+    };
     renderWithProviders(<ManagerConversas />);
     fireEvent.click(screen.getByLabelText("Conversa com (41) 98814-9449"));
     await waitFor(() => expect(screen.getByText(/Assuma a conversa para escrever/)).toBeTruthy());
@@ -359,7 +463,13 @@ describe("caixa de entrada", () => {
 
   it("assume, e o botão passa a oferecer devolver", async () => {
     lista.current = [linha()];
-    aberta.current = { threadId: "t-41", telefone: "5541988149449", lidaAte: null, assumidaPor: null, falas: [] };
+    aberta.current = {
+      threadId: "t-41",
+      telefone: "5541988149449",
+      lidaAte: null,
+      assumidaPor: null,
+      falas: [],
+    };
     const { unmount } = renderWithProviders(<ManagerConversas />);
     fireEvent.click(screen.getByLabelText("Conversa com (41) 98814-9449"));
     fireEvent.click(await screen.findByRole("button", { name: /Assumir/ }));
@@ -374,7 +484,13 @@ describe("caixa de entrada", () => {
 
   it("abre direto a conversa do link ?c= (o Ir para a conversa do chamado)", async () => {
     lista.current = [linha()];
-    aberta.current = { threadId: "t-41", telefone: "5541988149449", lidaAte: null, assumidaPor: null, falas: [] };
+    aberta.current = {
+      threadId: "t-41",
+      telefone: "5541988149449",
+      lidaAte: null,
+      assumidaPor: null,
+      falas: [],
+    };
     renderWithProviders(<ManagerConversas />, { route: "/manager/conversas?c=t-41" });
     expect(await screen.findByRole("button", { name: /Assumir/ })).toBeTruthy();
   });
@@ -416,7 +532,13 @@ describe("caixa de entrada", () => {
 
   it("envia a resposta e limpa o campo", async () => {
     lista.current = [linha()];
-    aberta.current = { threadId: "t-41", telefone: "5541988149449", lidaAte: null, assumidaPor: "uid-1", falas: [] };
+    aberta.current = {
+      threadId: "t-41",
+      telefone: "5541988149449",
+      lidaAte: null,
+      assumidaPor: "uid-1",
+      falas: [],
+    };
     renderWithProviders(<ManagerConversas />);
     fireEvent.click(screen.getByLabelText("Conversa com (41) 98814-9449"));
     const campo = await screen.findByLabelText("Resposta para o cliente");
@@ -428,9 +550,66 @@ describe("caixa de entrada", () => {
     );
   });
 
+  it("envia arquivo anexado, com o texto como legenda, e sem texto também", async () => {
+    lista.current = [linha()];
+    aberta.current = {
+      threadId: "t-41",
+      telefone: "5541988149449",
+      lidaAte: null,
+      assumidaPor: "uid-1",
+      falas: [],
+    };
+    renderWithProviders(<ManagerConversas />);
+    fireEvent.click(screen.getByLabelText("Conversa com (41) 98814-9449"));
+    await screen.findByLabelText("Resposta para o cliente");
+    const arquivo = new File(["hello"], "voucher.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByTestId("anexo-da-resposta"), { target: { files: [arquivo] } });
+    expect(await screen.findByText("voucher.pdf")).toBeInTheDocument();
+    // Sem texto o envio já está liberado: o arquivo pode ir sozinho.
+    expect(screen.getByLabelText("Enviar")).not.toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Resposta para o cliente"), {
+      target: { value: "Segue o voucher" },
+    });
+    fireEvent.click(screen.getByLabelText("Enviar"));
+    await waitFor(() =>
+      expect(responder).toHaveBeenCalledWith(
+        {
+          threadId: "t-41",
+          texto: "Segue o voucher",
+          anexo: { nome: "voucher.pdf", mime: "application/pdf", dados: "aGVsbG8=" },
+        },
+        expect.anything(),
+      ),
+    );
+  });
+
+  it("arquivo de tipo não aceito não entra na resposta", async () => {
+    lista.current = [linha()];
+    aberta.current = {
+      threadId: "t-41",
+      telefone: "5541988149449",
+      lidaAte: null,
+      assumidaPor: "uid-1",
+      falas: [],
+    };
+    renderWithProviders(<ManagerConversas />);
+    fireEvent.click(screen.getByLabelText("Conversa com (41) 98814-9449"));
+    await screen.findByLabelText("Resposta para o cliente");
+    const video = new File(["x"], "video.mp4", { type: "video/mp4" });
+    fireEvent.change(screen.getByTestId("anexo-da-resposta"), { target: { files: [video] } });
+    expect(screen.queryByText("video.mp4")).toBeNull();
+    expect(screen.getByLabelText("Enviar")).toBeDisabled();
+  });
+
   it("não envia mensagem vazia", async () => {
     lista.current = [linha()];
-    aberta.current = { threadId: "t-41", telefone: "5541988149449", lidaAte: null, assumidaPor: "uid-1", falas: [] };
+    aberta.current = {
+      threadId: "t-41",
+      telefone: "5541988149449",
+      lidaAte: null,
+      assumidaPor: "uid-1",
+      falas: [],
+    };
     renderWithProviders(<ManagerConversas />);
     fireEvent.click(screen.getByLabelText("Conversa com (41) 98814-9449"));
     const botao = (await screen.findByLabelText("Enviar")) as HTMLButtonElement;
@@ -445,7 +624,11 @@ describe("caixa de entrada", () => {
       lidaAte: null,
       assumidaPor: "uid-1",
       falas: [],
-      janela: { aberta: false, ultimaDoCliente: "2026-12-05T10:00:00.000Z", fechaEm: "2026-12-06T10:00:00.000Z" },
+      janela: {
+        aberta: false,
+        ultimaDoCliente: "2026-12-05T10:00:00.000Z",
+        fechaEm: "2026-12-06T10:00:00.000Z",
+      },
       reservas: [{ customer_name: "PATRICIA trevizan" } as never],
     };
     renderWithProviders(<ManagerConversas />);
@@ -477,16 +660,24 @@ describe("caixa de entrada", () => {
   it("anexo vira imagem de verdade, com link para baixar", async () => {
     lista.current = [linha()];
     aberta.current = {
-      threadId: "t-41", telefone: "5541988149449", lidaAte: null, assumidaPor: null,
-      falas: [{ id: "m1", papel: "cliente", autor: "", texto: "", em: "x", anexos: [
-        { parte: 2, mime: "image/jpeg", tipo: "imagem", nome: "", bytes: 1024 },
-      ] }],
+      threadId: "t-41",
+      telefone: "5541988149449",
+      lidaAte: null,
+      assumidaPor: null,
+      falas: [
+        {
+          id: "m1",
+          papel: "cliente",
+          autor: "",
+          texto: "",
+          em: "x",
+          anexos: [{ parte: 2, mime: "image/jpeg", tipo: "imagem", nome: "", bytes: 1024 }],
+        },
+      ],
     };
     renderWithProviders(<ManagerConversas />);
     fireEvent.click(screen.getByLabelText("Conversa com (41) 98814-9449"));
-    await waitFor(() =>
-      expect(screen.getByAltText("Imagem enviada na conversa")).toBeTruthy(),
-    );
+    await waitFor(() => expect(screen.getByAltText("Imagem enviada na conversa")).toBeTruthy());
     // Baixar sai do proprio `data:`: nao criamos URL publica para midia de cliente.
     const baixar = screen.getByText(/Baixar/).closest("a") as HTMLAnchorElement;
     expect(baixar.getAttribute("href")?.startsWith("data:")).toBe(true);

@@ -161,6 +161,12 @@ export type AnexoDaFala = {
   transcricao?: string | null;
 };
 
+/**
+ * Arquivo ou imagem que a equipe manda junto com a resposta (16/12/2026). `dados` é o base64
+ * puro. O texto da resposta vira a legenda.
+ */
+export type AnexoParaEnviar = { nome: string; mime: string; dados: string };
+
 export type FalaDaConversa = {
   id: string;
   papel: "cliente" | "agente";
@@ -357,8 +363,19 @@ export function useDevolverConversa() {
 export function useResponderConversa() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ threadId, texto }: { threadId: string; texto: string }) =>
-      chamar<{ ok: boolean }>({ acao: "responder", threadId, texto }, "Não consegui enviar."),
+    mutationFn: ({
+      threadId,
+      texto,
+      anexo,
+    }: {
+      threadId: string;
+      texto: string;
+      anexo?: AnexoParaEnviar;
+    }) =>
+      chamar<{ ok: boolean }>(
+        { acao: "responder", threadId, texto, ...(anexo ? { anexo } : {}) },
+        "Não consegui enviar.",
+      ),
     onSuccess: () => qc.invalidateQueries({ queryKey: inboxKeys.all }),
   });
 }

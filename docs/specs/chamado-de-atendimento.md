@@ -115,6 +115,29 @@ quem escreveu.
 - Banco: `20261211430000_inbox_nota_interna.sql` (tabela, RPCs `inbox_notes`, `inbox_note_add`,
   `inbox_note_remove`, só `service_role`) e pgTAP em `supabase/tests/inbox_nota.test.sql`.
 
+### A equipe envia imagem e arquivo (16/12/2026)
+
+Pedido do Peu. A resposta da equipe era só texto: foto, voucher em PDF e mapa saíam pelo celular
+de alguém, sem registro na conversa. Agora a caixa de resposta tem um clipe.
+
+- **Na tela.** O clipe abre o seletor; colar um print na caixa de texto também anexa. O arquivo
+  escolhido aparece acima da caixa (miniatura ou ícone, nome, tamanho, remover), e o texto vira a
+  legenda, que é opcional. Um arquivo por mensagem.
+- **O que passa.** Imagem JPG ou PNG até 5 MB (limite do WhatsApp; WebP lá é figurinha).
+  Documento PDF, Word, Excel, PowerPoint ou texto até 10 MB: o arquivo atravessa a Edge em base64
+  dentro de um JSON, e o que passa disso tem que ir por link. Vídeo e áudio ficam de fora.
+- **Caminho.** A tela manda `anexo { nome, mime, dados }` no `responder` da Edge `mia-inbox`, que
+  confere a forma e repassa ao beast-bots. Lá o arquivo sobe para a Meta
+  (`/{phone-number-id}/media`) e sai como `image` ou `document` pelo id. A janela de 24 horas vale
+  igual: fora dela a caixa de resposta nem aparece.
+- **Só conta como enviado com confirmação.** O beast-bots responde `anexo: true`. Sem isso a Edge
+  devolve erro, porque uma versão antiga de lá ignoraria o campo e mandaria só o texto.
+- **Na conversa.** O anexo enviado aparece como os do cliente, pelo mesmo verbo `anexo`. No
+  beast-bots ele fica em `content.metadata.inbox_anexo`, fora de `parts[]`, para não ir ao modelo
+  quando a conversa volta para a Mia; ela lê só a linha `[A equipe enviou o arquivo "..."]`.
+- Código: `AnexoParaEnviar.tsx` e `anexoParaEnviar.logic.ts` (Hub), `inbox-anexo.ts` e
+  `whatsapp/meta-cloud.ts` (beast-bots).
+
 ### Onde o carro está, no topo da conversa (16/12/2026)
 
 Pedido do Peu, depois de um atendimento em que a estadia já estava em andamento e ninguém viu. O

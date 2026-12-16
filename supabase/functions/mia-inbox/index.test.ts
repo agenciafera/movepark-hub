@@ -1,6 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { assertEquals } from "jsr:@std/assert";
-import { acaoValida, corpoParaOBeastBots, handler, anexarPrioridade, registrarAtendente, textoDaNota } from "./index.ts";
+import { acaoValida, corpoParaOBeastBots, handler, anexarPrioridade, anexoConfirmado, anexoDoCorpo, registrarAtendente, textoDaNota } from "./index.ts";
 
 const URL_ = "http://localhost/mia-inbox";
 
@@ -218,4 +218,27 @@ Deno.test("registrar atendente: manda a conversa, o uid e o nome ao banco", asyn
 Deno.test("registrar atendente: falha no banco não derruba a resposta que já saiu", async () => {
   await registrarAtendente({ rpc: () => Promise.reject(new Error("fora do ar")) }, "t1", "uid-1", "Kallef");
   await registrarAtendente({ rpc: () => Promise.resolve({ error: { message: "x" } }) }, "t1", "uid-1", "Kallef");
+});
+
+// Arquivo e imagem na resposta (16/12/2026).
+Deno.test("responder: o anexo atravessa campo a campo, e só no responder", () => {
+  const anexo = { nome: "voucher.pdf", mime: "application/PDF", dados: "aGVsbG8=", extra: "não passa" };
+  const corpo = corpoParaOBeastBots("responder", "uid", "Kallef", { threadId: "t", texto: "Segue", anexo });
+  assertEquals(corpo.anexo, { nome: "voucher.pdf", mime: "application/pdf", dados: "aGVsbG8=" });
+  assertEquals("anexo" in corpoParaOBeastBots("assumir", "uid", "Kallef", { threadId: "t", anexo }), false);
+});
+
+Deno.test("anexo: recusa o que não tem forma de arquivo", () => {
+  assertEquals(anexoDoCorpo(null), null);
+  assertEquals(anexoDoCorpo({ mime: "image/png" }), null);
+  assertEquals(anexoDoCorpo({ mime: "não é mime", dados: "aGVsbG8=" }), null);
+  assertEquals(anexoDoCorpo({ mime: "image/png", dados: "" }), null);
+  assertEquals(anexoDoCorpo({ mime: "image/png", dados: "a".repeat(14_000_001) }), null);
+  assertEquals(anexoDoCorpo({ mime: "image/png", dados: "aGVsbG8=" })?.nome, "");
+});
+
+Deno.test("anexo: só conta como enviado com a confirmação do beast-bots", () => {
+  assertEquals(anexoConfirmado('{"ok":true,"anexo":true}'), true);
+  assertEquals(anexoConfirmado('{"ok":true}'), false);
+  assertEquals(anexoConfirmado("não é json"), false);
 });

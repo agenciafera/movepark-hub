@@ -36,6 +36,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { ClienteDaConversa, SituacaoNaReserva } from "@/features/inbox/ClienteDaConversa";
 import { reservaEmFoco } from "@/features/inbox/reservaNaConversa.logic";
 import { reservaDaVez } from "@/features/inbox/situacaoDaReserva.logic";
+import { AnexoEscolhido, BotaoDeAnexar, aceitarAnexo } from "@/features/inbox/AnexoParaEnviar";
+import { lerAnexo } from "@/features/inbox/anexoParaEnviar.logic";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Bubble } from "@/features/assistant/ChatBubble";
 import { Anexo } from "@/features/inbox/Anexo";
@@ -173,16 +175,36 @@ export default function ManagerConversas() {
     fim.current?.scrollIntoView({ block: "end" });
   }, [conversa.data?.falas, conversa.data?.notas, aberta]);
 
-  function enviar(e: React.FormEvent) {
+  // Arquivo ou imagem que vai junto com a resposta (16/12/2026). O texto vira a legenda.
+  const [anexo, setAnexo] = React.useState<File | null>(null);
+  const [lendoAnexo, setLendoAnexo] = React.useState(false);
+  // Anexo de uma conversa não vale para a outra.
+  React.useEffect(() => setAnexo(null), [aberta]);
+  const enviando = responder.isPending || lendoAnexo;
+
+  async function enviar(e: React.FormEvent) {
     e.preventDefault();
     const texto = resposta.trim();
-    if (!texto || !aberta || responder.isPending) return;
+    if ((!texto && !anexo) || !aberta || enviando) return;
+    let arquivo;
+    if (anexo) {
+      setLendoAnexo(true);
+      try {
+        arquivo = await lerAnexo(anexo);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Não consegui ler o arquivo.");
+        return;
+      } finally {
+        setLendoAnexo(false);
+      }
+    }
     responder.mutate(
-      { threadId: aberta, texto },
+      { threadId: aberta, texto, ...(arquivo ? { anexo: arquivo } : {}) },
       {
         onSuccess: () => {
           setResposta("");
           setSugestoes([]);
+          setAnexo(null);
         },
         onError: (err) => toast.error(err instanceof Error ? err.message : "Não consegui enviar."),
       },
@@ -833,10 +855,22 @@ export default function ManagerConversas() {
                       ))}
                     </div>
                   ) : null}
+                  {anexo ? (
+                    <AnexoEscolhido arquivo={anexo} onRemover={() => setAnexo(null)} />
+                  ) : null}
                   <div className="flex items-end gap-2">
+                    <BotaoDeAnexar onEscolher={setAnexo} disabled={enviando} />
                     <Textarea
                       value={resposta}
                       onChange={(e) => setResposta(e.target.value)}
+                      onPaste={(e) => {
+                        // Print colado vira anexo, como no WhatsApp Web. Texto colado segue normal.
+                        const colado = Array.from(e.clipboardData?.files ?? [])[0];
+                        if (!colado) return;
+                        e.preventDefault();
+                        const aceito = aceitarAnexo(colado);
+                        if (aceito) setAnexo(aceito);
+                      }}
                       onKeyDown={(e) => {
                         // Enter envia; Shift+Enter quebra a linha, como no WhatsApp Web.
                         if (e.key === "Enter" && !e.shiftKey) {
@@ -844,9 +878,9 @@ export default function ManagerConversas() {
                           enviar(e as unknown as React.FormEvent);
                         }
                       }}
-                      placeholder="Escreva para o cliente…"
+                      placeholder={anexo ? "Legenda (opcional)" : "Escreva para o cliente…"}
                       aria-label="Resposta para o cliente"
-                      disabled={responder.isPending}
+                      disabled={enviando}
                       rows={2}
                       className="min-h-[44px] resize-none"
                     />
@@ -869,9 +903,13 @@ export default function ManagerConversas() {
                       type="submit"
                       size="icon"
                       aria-label="Enviar"
-                      disabled={!resposta.trim() || responder.isPending}
+                      disabled={(!resposta.trim() && !anexo) || enviando}
                     >
-                      <PaperPlaneTilt size={18} />
+                      {enviando && anexo ? (
+                        <CircleNotch size={18} className="animate-spin" />
+                      ) : (
+                        <PaperPlaneTilt size={18} />
+                      )}
                     </Button>
                   </div>
                 </form>

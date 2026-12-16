@@ -23,6 +23,10 @@
 // - "anotar" { threadId, texto } grava uma nota interna (`inbox_note`, no Hub) com o nome de quem
 //   escreveu, e "apagar-nota" { threadId, notaId } apaga a própria nota. "abrir" devolve `notas`.
 //   A nota não passa pelo beast-bots: nem o cliente nem a Mia a leem (08/12/2026).
+// - "responder" aceita `anexo` { nome, mime, dados (base64) } (16/12/2026): imagem JPG ou PNG até
+//   5 MB, documento até 10 MB. O texto vira a legenda e deixa de ser obrigatório. Quem sobe o
+//   arquivo na Meta e grava na conversa é o beast-bots; aqui só se confere o formato e que ele
+//   confirmou o envio (`anexo: true`), porque uma versão antiga de lá mandaria só o texto.
 // - Troca de atendente vira nota sozinha (16/12/2026): "responder" e "assumir" chamam
 //   `inbox_attend`, que grava "<nome> assumiu o atendimento" quando quem atende é outra pessoa
 //   (ou a primeira). "devolver" zera o registro, e "abrir" semeia sem nota a conversa que já
@@ -151,6 +155,7 @@ export function corpoParaOBeastBots(
     cursor?: unknown;
     filtro?: unknown;
     texto?: unknown;
+    anexo?: unknown;
     messageId?: unknown;
     parte?: unknown;
   },
@@ -189,6 +194,8 @@ export function corpoParaOBeastBots(
       nome vem do perfil, nunca do corpo: senão qualquer admin assina como outro.
     */
     base.assumidaPorNome = nome;
+    const anexo = anexoDoCorpo(entrada.anexo);
+    if (anexo) base.anexo = anexo;
   }
   // Os dois apontam um anexo de uma mensagem: o BeastBots confere se ela é desta conversa.
   if (acao === "anexo" || acao === "transcrever") {
@@ -265,7 +272,10 @@ export async function handler(req: Request): Promise<Response> {
   if (corpo.acao !== "listar" && !enviar.threadId) {
     return json({ error: "Faltou a conversa." }, 400);
   }
-  if (corpo.acao === "responder" && !String(enviar.texto ?? "").trim()) {
+  if (corpo.acao === "responder" && corpo.anexo != null && !enviar.anexo) {
+    return json({ error: "Não consegui ler o arquivo. Confira o tipo e o tamanho (até 10 MB)." }, 400);
+  }
+  if (corpo.acao === "responder" && !String(enviar.texto ?? "").trim() && !enviar.anexo) {
     return json({ error: "Escreva a mensagem antes de enviar." }, 400);
   }
 
@@ -375,10 +385,43 @@ export async function handler(req: Request): Promise<Response> {
     await registrarAtendente(admin, String(enviar.threadId), usuario.user.id, nome);
   }
 
+  // O arquivo só conta como enviado se o beast-bots confirmar. Uma versão de lá anterior a
+  // 16/12/2026 ignora o campo e manda só o texto, e a tela diria "enviado" sem o arquivo ter ido.
+  if (corpo.acao === "responder" && enviar.anexo && !anexoConfirmado(texto)) {
+    console.error(`[mia-inbox] anexo não confirmado thread=${String(enviar.threadId)}`);
+    return json({ error: "O arquivo não foi enviado. Se havia texto, ele foi sem o arquivo." }, 502);
+  }
+
   return new Response(texto, {
     status: 200,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+}
+
+/** Teto do base64 do anexo: 10 MB de arquivo viram cerca de 13,4 milhões de caracteres. */
+const MAX_BASE64_DO_ANEXO = 14_000_000;
+
+/**
+ * O anexo que vai ao beast-bots, campo a campo. Tipo e tamanho exatos quem confere é ele
+ * (a regra da Meta mora lá); aqui só não passa o que nem tem forma de arquivo.
+ */
+export function anexoDoCorpo(v: unknown): { nome: string; mime: string; dados: string } | null {
+  if (!v || typeof v !== "object") return null;
+  const a = v as { nome?: unknown; mime?: unknown; dados?: unknown };
+  if (typeof a.mime !== "string" || typeof a.dados !== "string") return null;
+  const mime = a.mime.trim().toLowerCase().slice(0, 120);
+  if (!/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(mime)) return null;
+  if (!a.dados || a.dados.length > MAX_BASE64_DO_ANEXO) return null;
+  return { nome: typeof a.nome === "string" ? a.nome.slice(0, 200) : "", mime, dados: a.dados };
+}
+
+/** O beast-bots responde `{ ok: true, anexo: true }` quando o arquivo saiu. */
+export function anexoConfirmado(resposta: string): boolean {
+  try {
+    return (JSON.parse(resposta) as { anexo?: unknown } | null)?.anexo === true;
+  } catch {
+    return false;
+  }
 }
 
 // deno-lint-ignore no-explicit-any
