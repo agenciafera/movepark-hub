@@ -238,3 +238,59 @@ describe("logo do estacionamento na ficha", () => {
     expect(screen.queryByTestId("listing-logo")).not.toBeInTheDocument();
   });
 });
+
+/**
+ * Chegada e vídeo por tipo de vaga (16/12/2026, docs/specs/chegada-e-video-por-vaga.md). O valet
+ * do Aeropark mora na mesma unidade da coberta, mas o carro é entregue na estação: o texto da vaga
+ * substitui o da unidade só nela, e o vídeo da vaga entra no lugar da foto grande.
+ */
+describe("chegada e vídeo por tipo de vaga", () => {
+  const TEXTO_UNIDADE = "Entre pela rua lateral do pátio.";
+  const TEXTO_VALET = "Ponto de entrega: Estação Aeroporto-Guarulhos (CPTM).";
+
+  function comValetProprio(vaga: string) {
+    const rows = [
+      linha("covered", "Vaga Coberta", 20, 320, { unidade: ["/f/fachada.avif"], porTipo: {} }),
+      linha("valet", "Valet", 40, 40, { unidade: ["/f/fachada.avif"], porTipo: {} }),
+    ].map((r) => ({
+      ...r,
+      directions_text: r.id === "lpt-valet" ? TEXTO_VALET : null,
+      video_url: r.id === "lpt-valet" ? "https://www.youtube.com/watch?v=KZEI32afU4s" : null,
+      location: { ...r.location, directions_text: TEXTO_UNIDADE },
+    }));
+    server.use(http.get(`${BASE}/rest/v1/location_parking_type`, () => HttpResponse.json(rows)));
+    return renderWithProviders(
+      <HelmetProvider>
+        <ListingPage />
+      </HelmetProvider>,
+      {
+        route: `/estacionamentos/${DESTINO}/${LOTE}?vaga=${vaga}`,
+        path: PATH,
+        loader: async () => ({
+          kind: "unidade",
+          listing: await fetchListing(DESTINO, LOTE),
+          faqs: null,
+          showcase: null,
+        }),
+      },
+    );
+  }
+
+  it("no valet, o texto da vaga substitui o da unidade e o vídeo abre a galeria", async () => {
+    comValetProprio("valet");
+    await waitFor(async () => expect(await selecionada()).toBe("Valet"), { timeout: 5000 });
+    expect(await screen.findByText(TEXTO_VALET)).toBeInTheDocument();
+    expect(screen.queryByText(TEXTO_UNIDADE)).not.toBeInTheDocument();
+    expect(screen.getAllByTestId("gallery-video").length).toBeGreaterThan(0);
+    // A foto da unidade segue na galeria, só não no slot grande.
+    expect(screen.getAllByRole("button", { name: "Abrir foto 1 de Aeropark" }).length).toBeGreaterThan(0);
+  });
+
+  it("na coberta, que não tem texto nem vídeo próprios, vale o da unidade", async () => {
+    comValetProprio("covered");
+    await waitFor(async () => expect(await selecionada()).toBe("Vaga Coberta"), { timeout: 5000 });
+    expect(await screen.findByText(TEXTO_UNIDADE)).toBeInTheDocument();
+    expect(screen.queryByText(TEXTO_VALET)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("gallery-video")).not.toBeInTheDocument();
+  });
+});

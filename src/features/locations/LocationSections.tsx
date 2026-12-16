@@ -29,6 +29,9 @@ import {
 } from "./useLocationForm";
 import type { Location } from "@/types/domain";
 
+/** Teto do "Como chegar" da vaga, o mesmo do CHECK `location_parking_type_directions_text_len`. */
+const VAGA_CHEGADA_MAX_CHARS = 4000;
+
 // Sentinela do <Select> para "sem âncora" (o Radix Select não aceita value="").
 const NO_DESTINATION = "__none__";
 
@@ -115,7 +118,7 @@ export function LocationSections({
   companyId: string;
   location: Location | null;
 }) {
-  const { fields: f, operatorMode, isEdit, errors } = form;
+  const { fields: f, operatorMode, isEdit, errors, vagas } = form;
 
   // Âncora de proximidade só é editável no full scope (hub_admin); operator não toca o vínculo.
   const destinations = useAdminDestinations();
@@ -263,6 +266,30 @@ export function LocationSections({
             placeholder="Ex.: Entre pela rua lateral (não pela entrada principal). Recepção coberta à direita."
           />
         </Field>
+        {vagas.lista.length > 0 && (
+          <div className="flex flex-col gap-4 tablet:col-span-2" data-testid="vagas-chegada">
+            <div className="flex flex-col gap-1">
+              <h3 className="text-body-md font-semibold text-ink">Como chegar por tipo de vaga</h3>
+              <p className="text-caption text-muted">
+                Para a vaga que funciona em outro lugar, como um valet com ponto de entrega fora da
+                unidade. Preenchido, substitui o texto acima só na página daquela vaga. Vazio, a
+                vaga usa o texto da unidade.
+              </p>
+            </div>
+            {vagas.lista.map((v) => (
+              <Field key={v.id} label={v.nome} htmlFor={`vaga-chegada-${v.id}`} wide>
+                <Textarea
+                  id={`vaga-chegada-${v.id}`}
+                  value={v.directionsText}
+                  maxLength={VAGA_CHEGADA_MAX_CHARS}
+                  onChange={(e) => vagas.set(v.id, "directionsText", e.target.value)}
+                  placeholder="Vazio: usa o Como chegar da unidade."
+                  rows={v.directionsText ? 8 : 2}
+                />
+              </Field>
+            ))}
+          </div>
+        )}
         <Field
           label="Transfer · frequência (min)"
           htmlFor="shuttle-freq"
@@ -320,6 +347,35 @@ export function LocationSections({
             </p>
           )}
         </div>
+        {vagas.lista.length > 0 && (
+          <div className="flex flex-col gap-4 tablet:col-span-2" data-testid="vagas-video">
+            <div className="flex flex-col gap-1">
+              <h3 className="text-body-md font-semibold text-ink">Vídeo por tipo de vaga</h3>
+              <p className="text-caption text-muted">
+                Link de um vídeo do YouTube. Na página daquela vaga, o vídeo entra no lugar da foto
+                grande da galeria. A capa da busca continua sendo a primeira foto da unidade.
+              </p>
+            </div>
+            {vagas.lista.map((v) => (
+              <Field
+                key={v.id}
+                label={v.nome}
+                htmlFor={`vaga-video-${v.id}`}
+                error={vagas.errors[v.id]}
+              >
+                <Input
+                  id={`vaga-video-${v.id}`}
+                  type="text"
+                  inputMode="url"
+                  value={v.videoUrl}
+                  onChange={(e) => vagas.set(v.id, "videoUrl", e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  {...errorProps(`vaga-video-${v.id}`, vagas.errors[v.id])}
+                />
+              </Field>
+            ))}
+          </div>
+        )}
       </Section>
 
       <Section

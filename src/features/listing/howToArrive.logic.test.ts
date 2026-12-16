@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatShuttle } from "./howToArrive.logic";
+import { formatShuttle, textoDeChegada } from "./howToArrive.logic";
 
 describe("formatShuttle — linha de traslado (PRD-11)", () => {
   it("compõe frequência + tempo até o terminal", () => {
@@ -24,5 +24,24 @@ describe("formatShuttle — linha de traslado (PRD-11)", () => {
 
   it("ignora valores não-positivos (0/negativo não fazem sentido operacional)", () => {
     expect(formatShuttle({ frequencyMinutes: 0, toTerminalMinutes: -3 })).toBeNull();
+  });
+});
+
+describe("textoDeChegada: texto da vaga substitui o da unidade", () => {
+  it("a vaga com texto próprio usa o dela", () => {
+    expect(textoDeChegada("Entregue na estação.", "Entre pela lateral.")).toBe(
+      "Entregue na estação.",
+    );
+  });
+
+  it("vaga sem texto (nulo, vazio ou só espaço) cai no da unidade", () => {
+    expect(textoDeChegada(null, "Entre pela lateral.")).toBe("Entre pela lateral.");
+    expect(textoDeChegada("", "Entre pela lateral.")).toBe("Entre pela lateral.");
+    expect(textoDeChegada("  \n ", "Entre pela lateral.")).toBe("Entre pela lateral.");
+  });
+
+  it("sem texto nenhum, null (o parágrafo some)", () => {
+    expect(textoDeChegada(null, null)).toBeNull();
+    expect(textoDeChegada(undefined, "   ")).toBeNull();
   });
 });

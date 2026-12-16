@@ -12,6 +12,8 @@ import { PhotoGrid } from "@/features/listing/PhotoGrid";
 import { galeriaDaFicha } from "@/features/listing/fotos.logic";
 import { AmenityList } from "@/features/listing/AmenityList";
 import { HowToArrive } from "@/features/listing/HowToArrive";
+import { textoDeChegada } from "@/features/listing/howToArrive.logic";
+import { idDoYoutube } from "@/lib/youtube";
 import { TerminalDistances } from "@/features/listing/TerminalDistances";
 import { ReservationCard } from "@/features/listing/ReservationCard";
 import { trackEcommerce } from "@/lib/analytics";
@@ -559,7 +561,11 @@ export default function ListingPage() {
       </div>
 
       {/* Galeria de fotos */}
-      <PhotoGrid title={listing.location.name} photoUrls={galeria} />
+      <PhotoGrid
+        title={listing.location.name}
+        photoUrls={galeria}
+        videoId={idDoYoutube(listing.vaga_video_url)}
+      />
 
       {/* Mobile: card de reserva logo após as fotos */}
       <div ref={mobileCardRef} className="mt-6 desktop:hidden">
@@ -629,7 +635,10 @@ export default function ListingPage() {
               placeId={listing.location.google_place_id}
               notice={listing.location.notice}
               hasNotice={listing.location.has_notice}
-              directionsText={listing.location.directions_text}
+              directionsText={textoDeChegada(
+                listing.vaga_directions_text,
+                listing.location.directions_text,
+              )}
               shuttleFrequencyMinutes={listing.location.shuttle_frequency_minutes}
               shuttleToTerminalMinutes={listing.location.shuttle_to_terminal_minutes}
               go2park={listing.location.go2park_enabled}

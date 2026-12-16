@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Car, CaretLeft, CaretRight, Image, SquaresFour } from "@phosphor-icons/react";
+import { Car, CaretLeft, CaretRight, Image, Play, SquaresFour } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { imageSrcSet, optimizedImageUrl } from "@/lib/storage";
 import {
@@ -8,7 +8,8 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { wrapIndex } from "./PhotoGrid.logic";
+import { embedDoYoutube, miniaturaDoYoutube } from "@/lib/youtube";
+import { slotsDaGaleria, wrapIndex } from "./PhotoGrid.logic";
 
 /**
  * Grid de fotos do listing — Airbnb-style (1 grande + 4 pequenas) no desktop,
@@ -18,10 +19,16 @@ import { wrapIndex } from "./PhotoGrid.logic";
  * As fotos preenchem o slot com `object-cover` (recorte/máscara) — preserva a
  * proporção sem distorcer, respeitando os limites do layout. Clicar abre o
  * lightbox, que mostra a foto inteira (`object-contain`) e navega por todas.
+ *
+ * Com vídeo da vaga (`videoId`), o vídeo entra no lugar da foto grande no desktop e é o primeiro
+ * item do carrossel no celular; as fotos seguem nos outros slots e o lightbox continua só com
+ * fotos. Ver docs/specs/chegada-e-video-por-vaga.md §3.2.
  */
 type Props = {
   title: string;
   photoUrls?: string[];
+  /** Id do vídeo do YouTube da vaga em evidência. Nulo = galeria só de fotos. */
+  videoId?: string | null;
 };
 
 const placeholderClasses = [
@@ -32,10 +39,11 @@ const placeholderClasses = [
   "bg-soft-gradient",
 ];
 
-export function PhotoGrid({ title, photoUrls }: Props) {
+export function PhotoGrid({ title, photoUrls, videoId = null }: Props) {
   const photos = (photoUrls ?? []).filter(Boolean);
-  const grid = Array.from({ length: 5 }).map((_, i) => photos[i] ?? null);
   const hasPhotos = photos.length > 0;
+  // Cada slot é o vídeo ou o índice da foto (para o lightbox abrir na foto certa).
+  const slots = slotsDaGaleria(photos.length, !!videoId);
 
   const [open, setOpen] = React.useState(false);
   const [active, setActive] = React.useState(0);
@@ -49,35 +57,50 @@ export function PhotoGrid({ title, photoUrls }: Props) {
     <div>
       {/* Mobile — carrossel */}
       <div className="tablet:hidden -mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {grid.map((url, i) => (
-          <Slot
-            key={i}
-            url={url}
-            index={i}
-            title={title}
-            width={680}
-            onOpen={openAt}
-            className="aspect-[4/5] w-[88%] shrink-0 snap-center rounded-md"
-          />
-        ))}
+        {slots.map((slot, i) =>
+          slot === "video" && videoId ? (
+            <VideoSlot
+              key="video"
+              videoId={videoId}
+              title={title}
+              className="aspect-[4/5] w-[88%] shrink-0 snap-center rounded-md"
+            />
+          ) : (
+            <Slot
+              key={i}
+              url={typeof slot === "number" ? (photos[slot] ?? null) : null}
+              index={typeof slot === "number" ? slot : i}
+              placeholderIndex={i}
+              title={title}
+              width={680}
+              onOpen={openAt}
+              className="aspect-[4/5] w-[88%] shrink-0 snap-center rounded-md"
+            />
+          ),
+        )}
       </div>
 
       {/* Desktop — grid 1 grande + 4 pequenas */}
       <div className="relative hidden h-[420px] grid-cols-4 grid-rows-2 gap-2 overflow-hidden rounded-md tablet:grid">
-        <Slot
-          url={grid[0]}
-          index={0}
-          title={title}
-          width={900}
-          large
-          onOpen={openAt}
-          className="col-span-2 row-span-2"
-        />
-        {grid.slice(1).map((url, i) => (
+        {slots[0] === "video" && videoId ? (
+          <VideoSlot videoId={videoId} title={title} large className="col-span-2 row-span-2" />
+        ) : (
+          <Slot
+            url={photos[0] ?? null}
+            index={0}
+            title={title}
+            width={900}
+            large
+            onOpen={openAt}
+            className="col-span-2 row-span-2"
+          />
+        )}
+        {slots.slice(1).map((slot, i) => (
           <Slot
             key={i}
-            url={url}
-            index={i + 1}
+            url={typeof slot === "number" ? (photos[slot] ?? null) : null}
+            index={typeof slot === "number" ? slot : i + 1}
+            placeholderIndex={i + 1}
             title={title}
             width={460}
             onOpen={openAt}
@@ -113,7 +136,10 @@ export function PhotoGrid({ title, photoUrls }: Props) {
 
 type SlotProps = {
   url: string | null;
+  /** Índice da foto na galeria (abre o lightbox nela). */
   index: number;
+  /** Posição do slot, só para alternar a cor do placeholder. Padrão: `index`. */
+  placeholderIndex?: number;
   title: string;
   width: number;
   large?: boolean;
@@ -121,11 +147,26 @@ type SlotProps = {
   className?: string;
 };
 
-function Slot({ url, index, title, width, large = false, onOpen, className }: SlotProps) {
+function Slot({
+  url,
+  index,
+  placeholderIndex = index,
+  title,
+  width,
+  large = false,
+  onOpen,
+  className,
+}: SlotProps) {
   const base = "relative overflow-hidden";
   if (!url) {
     return (
-      <div className={cn(base, placeholderClasses[index % placeholderClasses.length], className)}>
+      <div
+        className={cn(
+          base,
+          placeholderClasses[placeholderIndex % placeholderClasses.length],
+          className,
+        )}
+      >
         <PlaceholderInner large={large} />
       </div>
     );
@@ -146,6 +187,60 @@ function Slot({ url, index, title, width, large = false, onOpen, className }: Sl
         decoding="async"
         className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
       />
+    </button>
+  );
+}
+
+/**
+ * Vídeo do YouTube em fachada: miniatura + play, e o iframe só nasce no clique (já tocando). Não
+ * pesa no carregamento da página nem aciona cookie do YouTube antes de a pessoa pedir.
+ */
+function VideoSlot({
+  videoId,
+  title,
+  large = false,
+  className,
+}: {
+  videoId: string;
+  title: string;
+  large?: boolean;
+  className?: string;
+}) {
+  const [playing, setPlaying] = React.useState(false);
+  const base = "relative overflow-hidden bg-black";
+  if (playing) {
+    return (
+      <div className={cn(base, className)}>
+        <iframe
+          src={embedDoYoutube(videoId)}
+          title={`Vídeo de ${title}`}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+          className="absolute inset-0 h-full w-full border-0"
+        />
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => setPlaying(true)}
+      aria-label={`Assistir ao vídeo de ${title}`}
+      data-testid="gallery-video"
+      className={cn(base, "group", className)}
+    >
+      <img
+        src={miniaturaDoYoutube(videoId)}
+        alt=""
+        loading={large ? "eager" : "lazy"}
+        decoding="async"
+        className="h-full w-full object-cover opacity-90 transition duration-300 group-hover:opacity-100"
+      />
+      <span className="absolute inset-0 flex items-center justify-center">
+        <span className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-black/65 text-white shadow-tier transition group-hover:scale-105 group-hover:bg-black/80">
+          <Play weight="fill" className="h-7 w-7" />
+        </span>
+      </span>
     </button>
   );
 }

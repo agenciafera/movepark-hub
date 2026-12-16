@@ -8,6 +8,18 @@ import {
   type BusinessHours,
 } from "./businessHours";
 import { useLocationAmenities, useSetLocationAmenities } from "@/features/amenities/api";
+import {
+  useLocationParkingTypes,
+  useUpdateLocationParkingType,
+} from "@/features/parking-types/api";
+import { useAuth } from "@/auth/context";
+import {
+  errosDasVagas,
+  patchesDasVagas,
+  vagasDoBanco,
+  type LinhaDeVaga,
+  type VagaDaUnidade,
+} from "./vagasDaUnidade.logic";
 import type { EntityStatus, Location } from "@/types/domain";
 
 /** Minutos do traslado: inteiro positivo ou null (vazio/0/negativo → null, casa com o CHECK do banco). */
@@ -289,6 +301,29 @@ export function useLocationForm({ companyId, location, operatorMode, onSaved }: 
   const amenitiesQuery = useLocationAmenities(location?.id);
   const amenitiesData = amenitiesQuery.data;
 
+  // "Como chegar" e vídeo de cada tipo de vaga moram em `location_parking_type`, e entram no mesmo
+  // salvamento, como as amenidades (docs/specs/chegada-e-video-por-vaga.md). Só na edição, e só
+  // para quem pode gravar a vaga: sem `parking-types:write` a RLS recusaria em silêncio.
+  const { hasScope } = useAuth();
+  const podeEditarVagas = isEdit && hasScope("parking-types:write", companyId);
+  const vagasQuery = useLocationParkingTypes(podeEditarVagas ? location?.id : undefined);
+  const updateVaga = useUpdateLocationParkingType();
+  const vagasBaseline = React.useMemo(
+    () => vagasDoBanco(vagasQuery.data as LinhaDeVaga[] | undefined),
+    [vagasQuery.data],
+  );
+  const [vagas, setVagas] = React.useState<VagaDaUnidade[]>([]);
+  const [vagaErrors, setVagaErrors] = React.useState<Record<string, string>>({});
+  React.useEffect(() => {
+    setVagas(vagasBaseline);
+    setVagaErrors({});
+  }, [vagasBaseline]);
+  const setVagaField = React.useCallback(
+    (id: string, campo: "directionsText" | "videoUrl", valor: string) =>
+      setVagas((atual) => atual.map((v) => (v.id === id ? { ...v, [campo]: valor } : v))),
+    [],
+  );
+
   const [name, setName] = React.useState("");
   const [slug, setSlug] = React.useState("");
   const [address, setAddress] = React.useState("");
@@ -409,8 +444,10 @@ export function useLocationForm({ companyId, location, operatorMode, onSaved }: 
     setAdsConversionLabel(baseline.adsConversionLabel);
     setGa4MeasurementId(baseline.ga4MeasurementId);
     setErrors({});
+    setVagas(vagasBaseline);
+    setVagaErrors({});
     // amenidades chegam depois (query própria); o efeito abaixo semeia quando vierem.
-  }, [baseline]);
+  }, [baseline, vagasBaseline]);
 
   // Semeia as amenidades quando a query responde, só por id, pra não sobrescrever
   // marcação feita durante o carregamento.
@@ -454,7 +491,8 @@ export function useLocationForm({ companyId, location, operatorMode, onSaved }: 
   // primeira é a capa). Sujo = o que está na tela difere do estado original.
   const norm = (s: Snapshot) =>
     JSON.stringify({ ...s, photos: [...s.photos], amenities: [...s.amenities].sort() });
-  const isDirty = norm(current) !== norm(baseline);
+  const isDirty =
+    norm(current) !== norm(baseline) || patchesDasVagas(vagasBaseline, vagas).length > 0;
 
   /** Validação no submit. Devolve o mapa de erros (vazio = pode salvar). */
   function validate(): Partial<Record<LocationFieldError, string>> {
@@ -493,9 +531,14 @@ export function useLocationForm({ companyId, location, operatorMode, onSaved }: 
 
     const found = validate();
     setErrors(found);
+    const errosVagas = podeEditarVagas ? errosDasVagas(vagas) : {};
+    setVagaErrors(errosVagas);
     const first = (Object.keys(errorAnchor) as LocationFieldError[]).find((k) => found[k]);
-    if (first) {
-      const el = document.getElementById(errorAnchor[first]);
+    const primeiraVaga = Object.keys(errosVagas)[0];
+    if (first || primeiraVaga) {
+      const el = document.getElementById(
+        first ? errorAnchor[first] : `vaga-video-${primeiraVaga}`,
+      );
       el?.scrollIntoView({ block: "center", behavior: "smooth" });
       // O bloco de fotos não é focável; o campo de texto é.
       if (el instanceof HTMLElement && typeof el.focus === "function")
@@ -597,6 +640,13 @@ export function useLocationForm({ companyId, location, operatorMode, onSaved }: 
       // Depois da unidade existir, e não antes: numa criação o id só nasce aqui.
       await setAmenities.mutateAsync({ locationId: savedId, codes: amenities });
 
+      // Só as vagas que mudaram; numa criação a unidade ainda não tem vaga.
+      if (podeEditarVagas) {
+        for (const { id, patch } of patchesDasVagas(vagasBaseline, vagas)) {
+          await updateVaga.mutateAsync({ id, patch });
+        }
+      }
+
       toast.success(isEdit ? "Unidade atualizada" : "Unidade criada");
       onSaved();
     } catch (err) {
@@ -612,11 +662,19 @@ export function useLocationForm({ companyId, location, operatorMode, onSaved }: 
   return {
     isEdit,
     operatorMode,
-    submitting: create.isPending || update.isPending || setAmenities.isPending,
+    submitting:
+      create.isPending || update.isPending || setAmenities.isPending || updateVaga.isPending,
     isDirty,
     errors,
     reset,
     submit,
+    /** Campos por tipo de vaga (chegada e vídeo). Vazio quando não há o que editar. */
+    vagas: {
+      editavel: podeEditarVagas,
+      lista: podeEditarVagas ? vagas : [],
+      errors: vagaErrors,
+      set: setVagaField,
+    },
     fields: {
       name,
       setName,

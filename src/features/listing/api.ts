@@ -36,6 +36,13 @@ export type TipoDeVaga = {
   photos: string[];
   /** Estadia mínima em diárias, quando o tipo exige uma. A vitrine de preço começa nela. */
   min_stay_days: number | null;
+  /**
+   * "Como chegar" próprio deste tipo (`location_parking_type.directions_text`). Preenchido,
+   * substitui o da unidade. Ver docs/specs/chegada-e-video-por-vaga.md.
+   */
+  directions_text: string | null;
+  /** Vídeo do YouTube da galeria deste tipo (forma canônica `watch?v=`). Só a ficha mostra. */
+  video_url: string | null;
 };
 
 export type ListingDetail = {
@@ -55,6 +62,10 @@ export type ListingDetail = {
    * (`galeriaDaFicha`), para quem escolhe Descoberta ver o pátio aberto antes do toldo.
    */
   vaga_photos: string[];
+  /** "Como chegar" próprio do tipo em evidência; nulo = vale o da unidade. */
+  vaga_directions_text: string | null;
+  /** Vídeo do YouTube do tipo em evidência; entra no lugar da foto grande da galeria. */
+  vaga_video_url: string | null;
   company: {
     id: string;
     slug: string;
@@ -167,7 +178,7 @@ export type ListingDetail = {
 };
 
 const baseSelect = `
-  id, capacity, is_active, external_checkout_url, photos,
+  id, capacity, is_active, external_checkout_url, photos, directions_text, video_url,
   has_minimum_stay, minimum_stay_unit, minimum_stay_value,
   location:location!inner(
     id, slug, public_slug, public_name, name, address, phone, email, notice, has_notice, legal_name, tax_id, business_hours, is_24h,
@@ -268,6 +279,8 @@ export async function fetchListing(
         r.has_minimum_stay && r.minimum_stay_unit === "days" && r.minimum_stay_value != null
           ? Number(r.minimum_stay_value)
           : null,
+      directions_text: (r.directions_text ?? null) as string | null,
+      video_url: (r.video_url ?? null) as string | null,
     }))
     .sort((a, b) => a.base_price - b.base_price || a.code.localeCompare(b.code));
   const tipos = await ordenarPeloMotor(
@@ -324,6 +337,8 @@ export async function fetchListing(
     is_active: m.is_active,
     external_checkout_url: m.external_checkout_url ?? null,
     vaga_photos: escolhido.photos,
+    vaga_directions_text: escolhido.directions_text,
+    vaga_video_url: escolhido.video_url,
     company: {
       id: m.location.company.id,
       slug: m.location.company.slug,

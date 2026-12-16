@@ -4518,6 +4518,7 @@ export type Database = {
           capacity: number
           company_parking_type_id: string
           created_at: string
+          directions_text: string | null
           has_minimum_date: boolean
           has_minimum_stay: boolean
           id: string
@@ -4532,6 +4533,7 @@ export type Database = {
           near_capacity_threshold: number | null
           photos: NonNullable<Json>
           updated_at: string
+          video_url: string | null
           wl_category_slug: string | null
           wl_product_slug: string | null
           external_checkout_url: string | null
@@ -4541,6 +4543,7 @@ export type Database = {
           capacity: number
           company_parking_type_id: string
           created_at?: string
+          directions_text?: string | null
           has_minimum_date?: boolean
           has_minimum_stay?: boolean
           id?: string
@@ -4555,6 +4558,7 @@ export type Database = {
           near_capacity_threshold?: number | null
           photos?: NonNullable<Json>
           updated_at?: string
+          video_url?: string | null
           wl_category_slug?: string | null
           wl_product_slug?: string | null
         }
@@ -4562,6 +4566,7 @@ export type Database = {
           capacity?: number
           company_parking_type_id?: string
           created_at?: string
+          directions_text?: string | null
           has_minimum_date?: boolean
           has_minimum_stay?: boolean
           id?: string
@@ -4576,6 +4581,7 @@ export type Database = {
           near_capacity_threshold?: number | null
           photos?: NonNullable<Json>
           updated_at?: string
+          video_url?: string | null
           wl_category_slug?: string | null
           wl_product_slug?: string | null
         }

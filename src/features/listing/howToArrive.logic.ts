@@ -18,3 +18,18 @@ export function formatShuttle(info: ShuttleInfo): string | null {
   }
   return parts.length > 0 ? parts.join(" · ") : null;
 }
+
+/**
+ * Texto do "Como chegar" da vaga em evidência (docs/specs/chegada-e-video-por-vaga.md). O texto
+ * próprio da vaga (`location_parking_type.directions_text`) substitui o da unidade; vazio ou só
+ * espaço, vale o da unidade, como antes.
+ */
+export function textoDeChegada(
+  daVaga: string | null | undefined,
+  daUnidade: string | null | undefined,
+): string | null {
+  const vaga = (daVaga ?? "").trim();
+  if (vaga !== "") return vaga;
+  const unidade = (daUnidade ?? "").trim();
+  return unidade !== "" ? unidade : null;
+}

@@ -199,6 +199,7 @@ As tabelas abaixo ainda não foram criadas e são necessárias:
 | `minimum_stay_*`, `minimum_date_*` | `location_parking_type` | [capacity-rules.md](./capacity-rules.md) |
 | `near_capacity_threshold`, `near_capacity_message` | `location_parking_type` | [capacity-rules.md](./capacity-rules.md) |
 | `photos` (jsonb array, default `[]`) | `location_parking_type` | [customer/listing-detail.md](./customer/listing-detail.md) §4 |
+| `directions_text` (text, nulo, até 4.000) e `video_url` (text, nulo, só `https://www.youtube.com/watch?v=<id>`) | `location_parking_type` | [chegada-e-video-por-vaga.md](./chegada-e-video-por-vaga.md) |
 | `reservation_policy`, `has_notice`, `notice` | `location` | [capacity-rules.md](./capacity-rules.md) |
 | `partner_notice_md` (Markdown restrito, até 2.000 chars, sem HTML cru) | `location` | [aviso-do-estacionamento.md](./aviso-do-estacionamento.md) |
 

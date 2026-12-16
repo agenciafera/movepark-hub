@@ -112,6 +112,13 @@ foto da galeria). O `image` do JSON-LD leva as fotos da unidade **e de todos os 
 sendo `location.photos[0]`. Ainda não há tela para editar as fotos por tipo: hoje entram por SQL,
 como as da unidade importadas do legado. Migration `20261201200000_fotos_por_tipo_de_vaga.sql`.
 
+**Vídeo da vaga (16/12/2026).** Com `location_parking_type.video_url` preenchido, o vídeo do
+YouTube da vaga em evidência entra no lugar da foto grande (desktop) e como primeiro item do
+carrossel (celular), em fachada leve que só carrega o player no clique. As fotos seguem nos outros
+slots, a partir da primeira; o lightbox, o contador, o `og:image` e a capa da busca continuam só
+com fotos. Editável no formulário da unidade. Ver
+[chegada-e-video-por-vaga.md](../chegada-e-video-por-vaga.md).
+
 ---
 
 ## 5. Coluna esquerda (conteúdo)
@@ -190,7 +197,9 @@ Ordem de renderização dentro da seção "Como chegar":
    (border/ícone `error`). É o "o GPS erra a entrada", **não** mais o parágrafo "sobre a vaga"
    (que passou a usar só `parking_type.description`). Ex.: "Use a Rua Padre Celestino Pavan — o GPS
    erra a entrada."
-2. **Passo-a-passo** — `location.directions_text` (markdown leve; hoje renderizado preservando
+2. **Passo-a-passo**: `location_parking_type.directions_text` da vaga em evidência quando
+   preenchido (16/12/2026, substitui o da unidade só naquela vaga; ver
+   [chegada-e-video-por-vaga.md](../chegada-e-video-por-vaga.md)), senão `location.directions_text` (markdown leve; hoje renderizado preservando
    quebras com `whitespace-pre-line`, sem dependência de parser — upgrade pós-MVP). O COMO chegar /
    o que fazer ao chegar. Ex.: "Entre pela rua lateral (não a entrada principal). Recepção à direita."
 3. **Traslado** — linha honesta composta de `shuttle_frequency_minutes` + `shuttle_to_terminal_minutes`
