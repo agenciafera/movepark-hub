@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
-import { ArrowSquareOut, Check, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { ArrowSquareOut, Car, Check, MagnifyingGlass, Warning, X } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { useAuth } from "@/auth/context";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -27,7 +27,10 @@ import { StaffChangeDatesDialog } from "@/features/bookings/StaffChangeDatesDial
 import { StaffFareUpgradeDialog } from "@/features/bookings/StaffFareUpgradeDialog";
 import { FlightProtectionDialog } from "@/features/bookings/FlightProtectionDialog";
 import { RefundPaymentDialog } from "@/features/bookings/RefundPaymentDialog";
-import { canRefundPayment, isLastLiveBookingPayment } from "@/features/bookings/refundPayment.logic";
+import {
+  canRefundPayment,
+  isLastLiveBookingPayment,
+} from "@/features/bookings/refundPayment.logic";
 import { upgradeTargets } from "@/features/bookings/staffChange.logic";
 import { wlBookingStatusLabel, wlBookingStatusTone } from "@/features/wl-bookings/wlBooking.logic";
 import { formatBRL, formatDateTime } from "@/lib/format";
@@ -54,6 +57,7 @@ import {
   vinculoDaReserva,
   vinculoDoCliente,
 } from "./reservaNaConversa.logic";
+import { situacaoDaReserva } from "./situacaoDaReserva.logic";
 
 /**
  * O cliente da conversa (07/12/2026).
@@ -90,14 +94,19 @@ export function ClienteDaConversa({
         <div className="flex flex-col gap-0.5">
           {ficha.nome && <p className="text-body-sm font-semibold text-ink">{ficha.nome}</p>}
           {ficha.email && <p className="break-all text-body-sm text-body">{ficha.email}</p>}
-          {ficha.telefone && <p className="text-body-sm text-body">{formatarTelefone(ficha.telefone)}</p>}
+          {ficha.telefone && (
+            <p className="text-body-sm text-body">{formatarTelefone(ficha.telefone)}</p>
+          )}
         </div>
       ) : null}
 
       {vinculos.length > 0 && (
         <ul className="flex flex-col gap-1.5" aria-label="Vínculos desta conversa">
           {vinculos.map((v) => (
-            <li key={v.id} className="flex items-start justify-between gap-2 rounded-md bg-surface-soft px-2.5 py-1.5">
+            <li
+              key={v.id}
+              className="flex items-start justify-between gap-2 rounded-md bg-surface-soft px-2.5 py-1.5"
+            >
               <span className="min-w-0 text-caption">
                 <span className="block break-all text-ink">{rotuloDoVinculo(v)}</span>
                 <span className="text-muted">{ORIGEM_DO_VINCULO[v.source]}</span>
@@ -111,7 +120,10 @@ export function ClienteDaConversa({
                 onClick={() =>
                   desvincular.mutate(
                     { threadId, vinculoId: v.id },
-                    { onError: (e) => toast.error(e instanceof Error ? e.message : "Não consegui desfazer.") },
+                    {
+                      onError: (e) =>
+                        toast.error(e instanceof Error ? e.message : "Não consegui desfazer."),
+                    },
                   )
                 }
               >
@@ -138,7 +150,9 @@ export function ClienteDaConversa({
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-mono text-caption text-ink">{r.code}</span>
                 {r.tipo === "site" ? (
-                  <Badge tone={wlBookingStatusTone(r.status)}>{wlBookingStatusLabel(r.status)}</Badge>
+                  <Badge tone={wlBookingStatusTone(r.status)}>
+                    {wlBookingStatusLabel(r.status)}
+                  </Badge>
                 ) : (
                   <StatusBadge status={r.status as BookingStatus} />
                 )}
@@ -153,6 +167,7 @@ export function ClienteDaConversa({
                 </span>
                 {origemDaReserva(r) && <span className="text-muted"> · {origemDaReserva(r)}</span>}
               </p>
+              <SituacaoNaReserva r={r} />
               <LinhaDeValores r={r} />
               <div className="flex gap-1.5">
                 <Button size="sm" variant="secondary" onClick={() => setDetalhe(r)}>
@@ -195,6 +210,38 @@ export function ClienteDaConversa({
   );
 }
 
+/**
+ * Onde o carro está: no pátio, para entrar, já saiu (16/12/2026). No topo da conversa vem com a
+ * reserva e a unidade (`comReserva`); no cartão da reserva, só o selo e o complemento.
+ */
+export function SituacaoNaReserva({
+  r,
+  comReserva = false,
+}: {
+  r: ReservaDaConversa;
+  comReserva?: boolean;
+}) {
+  const x = situacaoDaReserva(r);
+  return (
+    <p
+      className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption text-body"
+      data-testid="situacao-da-reserva"
+    >
+      <Badge tone={x.tom} className="gap-1">
+        {x.atencao ? <Warning size={12} weight="fill" /> : <Car size={12} weight="fill" />}
+        {x.texto}
+      </Badge>
+      {comReserva && (
+        <span className="text-ink">
+          <span className="font-mono">{r.code}</span>
+          {r.location_name ? ` · ${r.location_name}` : ""}
+        </span>
+      )}
+      {x.detalhe && <span className="text-muted">{x.detalhe}</span>}
+    </p>
+  );
+}
+
 /** Na lista: plano, total, pago e o prazo de cancelamento, numa olhada. */
 function LinhaDeValores({ r }: { r: ReservaDaConversa }) {
   const x = resumoDaReserva(r);
@@ -207,7 +254,9 @@ function LinhaDeValores({ r }: { r: ReservaDaConversa }) {
   return (
     <p className="text-caption text-body" data-testid="linha-de-valores">
       {partes.join(" · ")}
-      {x.estornado ? <span className="text-error"> · Estornado {formatBRL(x.estornado)}</span> : null}
+      {x.estornado ? (
+        <span className="text-error"> · Estornado {formatBRL(x.estornado)}</span>
+      ) : null}
       {x.cancelamento ? (
         <>
           <br />
@@ -231,7 +280,9 @@ function ResumoParaDecidir({ r }: { r: ReservaDaConversa }) {
       {x.cancelamento && (
         <p
           className={`rounded-md px-2.5 py-1.5 ${
-            x.cancelamento.tom === "ok" ? "bg-success/10 text-success" : "bg-warning/10 text-warning"
+            x.cancelamento.tom === "ok"
+              ? "bg-success/10 text-success"
+              : "bg-warning/10 text-warning"
           }`}
         >
           {x.cancelamento.texto}
@@ -270,7 +321,10 @@ function ResumoParaDecidir({ r }: { r: ReservaDaConversa }) {
       {x.plano && (
         <div className="flex flex-col gap-1">
           <p className="font-semibold text-ink">Plano {x.plano}</p>
-          <ul className="grid grid-cols-1 gap-x-3 gap-y-0.5 tablet:grid-cols-2" aria-label="Benefícios do plano">
+          <ul
+            className="grid grid-cols-1 gap-x-3 gap-y-0.5 tablet:grid-cols-2"
+            aria-label="Benefícios do plano"
+          >
             {x.beneficios.map((b) => (
               <li
                 key={b.rotulo}
@@ -313,7 +367,9 @@ function ResumoDaReservaDoSite({ r }: { r: ReservaDaConversa }) {
         <dt className="text-muted">Telefone</dt>
         <dd className="text-ink">{formatarTelefone(r.customer_phone) || "Sem telefone"}</dd>
         <dt className="text-muted">Estacionamento</dt>
-        <dd className="text-ink">{[r.company_name, r.location_name].filter(Boolean).join(" · ")}</dd>
+        <dd className="text-ink">
+          {[r.company_name, r.location_name].filter(Boolean).join(" · ")}
+        </dd>
         <dt className="text-muted">Período</dt>
         <dd className="text-ink">
           {formatDateTime(r.check_in_at)} até {formatDateTime(r.check_out_at)}
@@ -385,7 +441,10 @@ function BuscaDeCliente({
           placeholder="Ex.: cliente@email.com ou MP-8C497E"
           aria-label="Buscar cliente"
         />
-        <div className="flex max-h-[50vh] flex-col gap-2 overflow-y-auto" aria-busy={busca.isFetching || digitando}>
+        <div
+          className="flex max-h-[50vh] flex-col gap-2 overflow-y-auto"
+          aria-busy={busca.isFetching || digitando}
+        >
           {texto.trim().length < 3 ? (
             <p className="text-body-sm text-muted">Digite pelo menos 3 letras.</p>
           ) : digitando || busca.isFetching ? (
@@ -421,7 +480,10 @@ function BuscaDeCliente({
                   </div>
                   <ul className="flex flex-col gap-1">
                     {c.reservas.slice(0, 5).map((r) => (
-                      <li key={`${r.tipo}-${r.id}`} className="flex items-center justify-between gap-2 text-caption">
+                      <li
+                        key={`${r.tipo}-${r.id}`}
+                        className="flex items-center justify-between gap-2 text-caption"
+                      >
                         <span className="min-w-0 truncate text-body">
                           <span className="font-mono text-ink">{r.code}</span> ·{" "}
                           {[r.company_name, r.location_name].filter(Boolean).join(" · ")} ·{" "}
@@ -479,8 +541,7 @@ export function AcoesDaReserva({ code }: { code: string }) {
     temEstornavel: !!estornavel,
     protecaoDeVoo:
       (booking as unknown as { fare_benefits?: { flight_delay_protection?: boolean } | null })
-        .fare_benefits?.flight_delay_protection === true &&
-      !(booking.fare_extensions?.length ?? 0),
+        .fare_benefits?.flight_delay_protection === true && !(booking.fare_extensions?.length ?? 0),
     voucher: canDownloadVoucher(booking.status),
   });
 
@@ -585,7 +646,9 @@ export function AcoesDaReserva({ code }: { code: string }) {
       <FlightProtectionDialog
         bookingCode={booking.code}
         currentCheckOut={booking.check_out_at}
-        flightNumber={(booking as unknown as { flight_number?: string | null }).flight_number ?? null}
+        flightNumber={
+          (booking as unknown as { flight_number?: string | null }).flight_number ?? null
+        }
         open={dialogo === "voo"}
         onOpenChange={(o) => setDialogo(o ? "voo" : null)}
       />
@@ -606,7 +669,11 @@ export function AcoesDaReserva({ code }: { code: string }) {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="secondary" onClick={() => setDialogo(null)} disabled={cancelar.isPending}>
+            <Button
+              variant="secondary"
+              onClick={() => setDialogo(null)}
+              disabled={cancelar.isPending}
+            >
               Voltar
             </Button>
             <Button variant="danger" onClick={confirmarCancelamento} disabled={cancelar.isPending}>

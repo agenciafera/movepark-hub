@@ -33,7 +33,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ClienteDaConversa } from "@/features/inbox/ClienteDaConversa";
+import { ClienteDaConversa, SituacaoNaReserva } from "@/features/inbox/ClienteDaConversa";
+import { reservaEmFoco } from "@/features/inbox/reservaNaConversa.logic";
+import { reservaDaVez } from "@/features/inbox/situacaoDaReserva.logic";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Bubble } from "@/features/assistant/ChatBubble";
 import { Anexo } from "@/features/inbox/Anexo";
@@ -228,6 +230,13 @@ export default function ManagerConversas() {
     origem: linhaAberta?.origem,
     telefone: telefoneDaConversa,
   });
+
+  // A reserva que importa agora (a do chamado, ou a que está acontecendo) e onde o carro está.
+  const reservasDaConversa = conversa.data?.reservas ?? [];
+  const daVez = reservaDaVez(
+    reservasDaConversa,
+    reservaEmFoco(reservasDaConversa, reservaDoChamado),
+  );
 
   const painelDoCliente = !aberta ? null : conversa.isLoading ? (
     <Skeleton className="h-32 w-full" />
@@ -507,6 +516,11 @@ export default function ManagerConversas() {
                   {motivoDoPedido ? (
                     <p className="text-body-sm text-body">Motivo: {motivoDoPedido}</p>
                   ) : null}
+                  {daVez ? (
+                    <div className="mt-1">
+                      <SituacaoNaReserva r={daVez.reserva} comReserva />
+                    </div>
+                  ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <Button
@@ -554,7 +568,11 @@ export default function ManagerConversas() {
                     )}
                     {/* Encerrar o chamado É devolver à Mia: uma ação só, que também fecha o
                       chamado no Hub (Edge mia-inbox). A reserva não tem mais esse botão. */}
-                    {assumidaNoBotao ? (chamadoAberto ? "Encerrar chamado" : "Devolver") : "Assumir"}
+                    {assumidaNoBotao
+                      ? chamadoAberto
+                        ? "Encerrar chamado"
+                        : "Devolver"
+                      : "Assumir"}
                   </Button>
                   {/*
                   Um botao so', com os dois formatos dentro.
@@ -871,9 +889,13 @@ export default function ManagerConversas() {
           os vínculos guardados e a busca para ligar outro cadastro.
         */}
         {aberta ? (
-          <aside className="hidden w-[320px] wide:flex shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-4">
+          <aside className="hidden w-[320px] shrink-0 flex-col gap-3 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-4 wide:flex">
             <AbasDoPainel aba={abaLateral} onAba={setAbaLateral} />
-            {abaLateral === "cliente" ? painelDoCliente : <CopilotoDaConversa key={aberta} threadId={aberta} />}
+            {abaLateral === "cliente" ? (
+              painelDoCliente
+            ) : (
+              <CopilotoDaConversa key={aberta} threadId={aberta} />
+            )}
           </aside>
         ) : null}
         <Dialog open={clienteAberto && !!aberta} onOpenChange={setClienteAberto}>
@@ -919,7 +941,11 @@ function AbasDoPainel({
     </button>
   );
   return (
-    <div role="tablist" aria-label="Painel da conversa" className="flex gap-1 rounded-md bg-neutral-100 p-1">
+    <div
+      role="tablist"
+      aria-label="Painel da conversa"
+      className="flex gap-1 rounded-md bg-neutral-100 p-1"
+    >
       {item("cliente", "Cliente")}
       {item("copiloto", "Copiloto")}
     </div>

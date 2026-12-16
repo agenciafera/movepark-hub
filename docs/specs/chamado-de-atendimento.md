@@ -115,6 +115,25 @@ quem escreveu.
 - Banco: `20261211430000_inbox_nota_interna.sql` (tabela, RPCs `inbox_notes`, `inbox_note_add`,
   `inbox_note_remove`, só `service_role`) e pgTAP em `supabase/tests/inbox_nota.test.sql`.
 
+### Onde o carro está, no topo da conversa (16/12/2026)
+
+Pedido do Peu, depois de um atendimento em que a estadia já estava em andamento e ninguém viu. O
+status da reserva ("Paga") e as duas datas obrigavam quem atende a fazer a conta. Agora a conta
+vira um selo, no topo da conversa e em cada reserva do painel do cliente
+(`situacaoDaReserva.logic.ts`).
+
+- **As frases.** "Carro no pátio", "Carro no pátio, saída vencida", "Período em andamento",
+  "Entra hoje às 14:00" (ou amanhã, ou em N dias), "Já saiu", "Estadia encerrada", "Período
+  encerrado", "Não compareceu", "Aguardando pagamento", "Cancelada", "Expirou sem pagamento".
+- **"No pátio" só com registro.** Vale o check-in do Hub (`checked_in` ou `entrou_em`) ou a
+  presença marcada no site do parceiro (`compareceu`). Dentro do período e sem registro, o selo
+  diz "Período em andamento" e o complemento avisa que a entrada não foi registrada, porque muito
+  parceiro não marca. O site não registra saída: passada a data, vira "Estadia encerrada".
+- **Qual reserva vai ao topo** (`reservaDaVez`). A do chamado manda. Sem chamado: a que tem carro
+  no pátio, depois a que está no período, depois a próxima a entrar, depois a mais recente que
+  passou. Cancelada e expirada ficam por último.
+- Só tela: usa o que o `abrir` já devolve em `reservas`. Nenhuma RPC nova.
+
 ### Troca de atendente vira nota sozinha (16/12/2026)
 
 Pedido do Peu. A equipe escrevia à mão "Diego assumiu" para avisar quem estava com a conversa. O
