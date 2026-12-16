@@ -436,8 +436,10 @@ Medido antes de aplicar: 77 reservas em `pareseguro / site` e 10 em `site / orga
 **O que não mudou.** `utm_campaign`, `landing_url` (a URL crua é a prova do clique) e o pacote de
 comissão congelado. A regra "Site do Pare Seguro" segue com `utm_sources = {pareseguro}` e casa as
 vendas novas pelo **site de origem** (`pareseguro.com`); as 4 reservas de `pareseguro.com / referral`
-que chegaram sem referrer (28/11 a 07/12) caíram em `hub`. Incluir `pareseguro.com` nos
-`utm_sources` da regra é decisão de comissão, pendente.
+que chegaram sem referrer (28/11 a 07/12) caíram em `hub`. **Resolvido em 16/12/2026:** por
+decisão do Kallef, a regra passou a ter `utm_sources = {pareseguro, pareseguro.com}`, então o
+clique do site casa pelo UTM mesmo quando o navegador não manda o Referer. A regra sempre aceitou
+vários UTMs (campo separado por vírgula na tela, `text[]` no banco).
 
 **Regra para a próxima troca.** Troca de UTM no site do parceiro é mudança de contrato de dado:
 avisar antes, ou o histórico volta a quebrar em grafias. A leitura por canal (quando existir) deve
@@ -482,7 +484,9 @@ booleano, nunca a comissão, o nome da regra ou os UTMs. Casa como `resolve_comm
 normalizado ou domínio e subdomínios do site, regra ativa e vigente, da empresa da unidade), com
 uma diferença de propósito: o UTM que é o próprio domínio do parceiro também casa. O site da Pare
 Seguro manda `utm_source=pareseguro.com` desde 27/11 e a regra só tem `pareseguro` nos UTMs; na
-comissão esse clique depende do Referer (pendente, ver a seção de 08/12). Está no inventário
+comissão esse clique dependia do Referer até 16/12, quando `pareseguro.com` entrou nos UTMs da
+regra (ver a seção de 08/12). A exceção segue útil para o próximo parceiro que mandar o domínio
+como UTM. Está no inventário
 `definer_grants_inventory.test.sql` e na allowlist do `security-scan.yml`.
 
 **No navegador.** `useFichaSemNavegacao` (`src/components/shared/`) lê a chegada com
