@@ -155,6 +155,7 @@ export function CommissionRulesCard() {
                             </Badge>
                           ))}
                           {r.match_white_label && <Badge tone="neutral">site white-label</Badge>}
+                          {r.hides_site_navigation && <Badge tone="neutral">ficha sem navegação</Badge>}
                         </div>
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{r.take_rate_bps / 100}%</TableCell>
@@ -343,6 +344,21 @@ function RuleDialog({
               id="rule-wl"
               checked={form.matchWhiteLabel}
               onCheckedChange={(v: boolean) => set("matchWhiteLabel", v)}
+            />
+          </div>
+
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <Label htmlFor="rule-nav">Ficha sem cabeçalho e rodapé</Label>
+              <p className="text-caption text-muted">
+                Quem chega por esta origem abre a ficha das unidades da empresa sem cabeçalho e rodapé,
+                sem caminho para outro estacionamento. Quem chega pela Movepark vê a página completa.
+              </p>
+            </div>
+            <Switch
+              id="rule-nav"
+              checked={form.hidesSiteNavigation}
+              onCheckedChange={(v: boolean) => set("hidesSiteNavigation", v)}
             />
           </div>
 

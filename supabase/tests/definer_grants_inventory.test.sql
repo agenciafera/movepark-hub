@@ -112,9 +112,15 @@ select set_eq(
     -- coluna `research_source` segue fora do grant de anon; a função não recebe parâmetro e só
     -- devolve a fonte das fichas que a vitrine já mostra com preço válido (destino e ficha
     -- publicados, não convertida, pesquisa dentro dos 90 dias). Ver indice-precos.md.
-    'prospect_researched_sources'
+    'prospect_researched_sources',
+    -- 16/12/2026 (20261216140000): a ficha da unidade pergunta, no navegador do visitante
+    -- deslogado, se quem chegou por esta origem (UTM ou site de onde veio) fica sem cabeçalho e
+    -- rodapé. Definer porque `commission_rule` segue fechada para anon (nem SELECT tem). Devolve
+    -- só o booleano: nunca a comissão, o nome da regra nem os UTMs cadastrados. Ver
+    -- comissao-por-origem.md.
+    'ficha_esconde_navegacao'
   ],
-  'as SECURITY DEFINER alcançáveis por anon são exatamente estas 27'
+  'as SECURITY DEFINER alcançáveis por anon são exatamente estas 28'
 );
 
 -- ── nenhuma rotina de cron é chamável pela anon key ──────────────────────────

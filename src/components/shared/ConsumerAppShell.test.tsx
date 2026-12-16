@@ -3,7 +3,7 @@ import { http, HttpResponse } from "msw";
 import { screen } from "@testing-library/react";
 import { mockAuth, mockSession, renderWithProviders } from "@/test/utils";
 import { server } from "@/test/msw/server";
-import { ConsumerAppShell } from "./ConsumerAppShell";
+import { CascaDoConsumidor, ConsumerAppShell } from "./ConsumerAppShell";
 
 describe("ConsumerAppShell", () => {
   // A Topbar dispara fetch de destinos; resolve com [] pra não deixar
@@ -83,5 +83,37 @@ describe("ConsumerAppShell", () => {
 
     expect(screen.getByRole("button", { name: "Abrir menu" })).toBeInTheDocument();
     expect(document.querySelector("footer")).not.toBeNull();
+  });
+
+  /**
+   * A chegada pelo parceiro (16/12/2026) acaba quando o cliente passa a navegar pelo site: a
+   * próxima ficha que ele abrir, até a do mesmo parceiro, mostra a navegação.
+   */
+  it("esquece a chegada pelo parceiro fora da ficha", () => {
+    sessionStorage.setItem("mp_chegada", JSON.stringify({ utm_source: "pareseguro", referrer: null }));
+    renderWithProviders(<ConsumerAppShell />, { route: "/search", auth: mockAuth() });
+    expect(sessionStorage.getItem("mp_chegada")).toBeNull();
+  });
+
+  it("guarda a chegada pelo parceiro dentro da ficha", () => {
+    sessionStorage.setItem("mp_chegada", JSON.stringify({ utm_source: "pareseguro", referrer: null }));
+    renderWithProviders(<ConsumerAppShell />, {
+      route: "/estacionamentos/aeroporto-guarulhos/pare-seguro",
+      auth: mockAuth(),
+    });
+    expect(sessionStorage.getItem("mp_chegada")).not.toBeNull();
+    sessionStorage.clear();
+  });
+
+  it("a casca sem navegação tira cabeçalho e rodapé e mantém o conteúdo", () => {
+    renderWithProviders(
+      <CascaDoConsumidor semNavegacao>
+        <p>conteúdo da ficha</p>
+      </CascaDoConsumidor>,
+      { auth: mockAuth() },
+    );
+    expect(screen.getByText("conteúdo da ficha")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Abrir menu" })).toBeNull();
+    expect(document.querySelector("footer")).toBeNull();
   });
 });

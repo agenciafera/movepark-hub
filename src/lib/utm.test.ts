@@ -8,6 +8,8 @@ import {
   getStoredReferrals,
   getStoredUtm,
   landingUrl,
+  lerChegada,
+  limparChegada,
   MAX_REFERRALS,
   parseUtm,
   resetArrivalForTest,
@@ -262,5 +264,57 @@ describe("corpo do create-booking", () => {
         referrer: null,
       },
     });
+  });
+});
+
+/**
+ * Chegada da VISITA (16/12/2026): decide se a ficha sai sem cabeçalho e rodapé. Vale para a aba,
+ * e não para os 7 dias da atribuição: quem veio do parceiro ontem e hoje chega pelo Google vê a
+ * navegação.
+ */
+describe("chegada da visita", () => {
+  const agora = new Date(Date.UTC(2026, 11, 16, 12));
+
+  it("o link com UTM do parceiro vira a chegada da aba", () => {
+    captureAttribution("?utm_source=pareseguro&utm_medium=parceiro", { now: agora, pathname: "/x", referrer: "" });
+    expect(lerChegada()).toEqual({ utm_source: "pareseguro", referrer: null });
+    expect(localStorage.getItem("mp_chegada")).toBeNull();
+  });
+
+  it("vir do site do parceiro, sem UTM, também vira a chegada", () => {
+    captureAttribution("", { now: agora, pathname: "/x", referrer: "https://www.pareseguro.com/reservar?id=1" });
+    expect(lerChegada()).toEqual({ utm_source: null, referrer: "https://www.pareseguro.com/reservar" });
+  });
+
+  it("uma chegada nova por outra origem substitui a do parceiro", () => {
+    captureAttribution("?utm_source=pareseguro", { now: agora, pathname: "/x", referrer: "" });
+    captureAttribution("", { now: agora, pathname: "/x", referrer: "https://www.google.com/" });
+    expect(lerChegada()).toEqual({ utm_source: null, referrer: "https://www.google.com/" });
+  });
+
+  it("recarregar, voltar do login ou navegar dentro do site não mexe na chegada", () => {
+    captureAttribution("?utm_source=pareseguro", { now: agora, pathname: "/x", referrer: "" });
+    captureAttribution("", { now: agora, pathname: "/x", referrer: "" });
+    captureAttribution("", { now: agora, pathname: "/x", referrer: "https://accounts.google.com/" });
+    captureAttribution("", { now: agora, pathname: "/x", referrer: siteUrl("/busca") });
+    expect(lerChegada()).toEqual({ utm_source: "pareseguro", referrer: null });
+  });
+
+  it("limpar esquece a chegada e avisa quem está ouvindo", () => {
+    captureAttribution("?utm_source=pareseguro", { now: agora, pathname: "/x", referrer: "" });
+    let avisos = 0;
+    const ouvir = () => avisos++;
+    window.addEventListener("mp:chegada", ouvir);
+    limparChegada();
+    limparChegada();
+    window.removeEventListener("mp:chegada", ouvir);
+    expect(lerChegada()).toBeNull();
+    expect(avisos).toBe(1);
+  });
+
+  it("chegada ilegível ou vazia vale como nenhuma", () => {
+    expect(lerChegada("{")).toBeNull();
+    expect(lerChegada(JSON.stringify({ utm_source: "", referrer: null }))).toBeNull();
+    expect(lerChegada(null)).toBeNull();
   });
 });

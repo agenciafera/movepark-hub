@@ -50,6 +50,7 @@ Uma linha por regra. `company_id` nulo = regra global.
 | `utm_sources` | text[] | Valores aceitos, normalizados (minúsculas, sem espaço nas pontas). Pode ser vazio se a regra for só de white-label ou só de site |
 | `referrer_domains` | text[] | Sites de origem (18/11/2026), normalizados por `commission_domain` (sem esquema, caminho, porta e `www.`). Casa o domínio e os subdomínios dele |
 | `match_white_label` | boolean | Casa venda cuja origem é o site white-label da empresa |
+| `hides_site_navigation` | boolean | Quem chega por esta origem vê a ficha das unidades da empresa sem cabeçalho e rodapé (16/12/2026). Só em regra de empresa |
 | `take_rate_bps` | integer | Comissão da Movepark nesta origem, 0 a 10000 |
 | `gateway_fee_payer` | text | `movepark` ou `partner` |
 | `chargeback_bearer` | text | `each` (cada um com a sua parte), `partner`, `movepark` |
@@ -442,6 +443,58 @@ que chegaram sem referrer (28/11 a 07/12) caíram em `hub`. Incluir `pareseguro.
 avisar antes, ou o histórico volta a quebrar em grafias. A leitura por canal (quando existir) deve
 agrupar por regra de classificação, não por `utm_source` cru, para não depender de normalizar
 histórico de novo.
+
+## Ficha sem navegação para a origem do parceiro (16/12/2026)
+
+**Por quê.** Desde 17/11/2026 a ficha de toda unidade parceira saía sem cabeçalho e sem rodapé, a
+pedido da Pare Seguro (ver [capacidades-unidade.md](./capacidades-unidade.md)). O contrato
+diferente é só com ela, e só para o tráfego que o site dela manda: ela não quer que a Movepark
+aproveite esse cliente para levá-lo a outro estacionamento. Quem chega pela Movepark tem que ver a
+navegação inteira, inclusive na ficha da Pare Seguro.
+
+**Onde mora a origem.** Na regra de comissão por origem, que já tem o UTM e o site do parceiro.
+`commission_rule.hides_site_navigation` (boolean, default `false`, `CHECK` que proíbe em regra
+global) liga o comportamento por regra. A migration `20261216140000` ligou na "Site do Pare
+Seguro". No Manager é a chave "Ficha sem cabeçalho e rodapé" do formulário da regra, e a lista
+mostra a etiqueta "ficha sem navegação".
+
+**Chegada da visita, não atribuição.** A atribuição dura 7 dias e decide comissão. Para a
+navegação vale a **chegada desta aba**: `src/lib/utm.ts` grava em `sessionStorage` (`mp_chegada`)
+o `utm_source` e o site de origem de cada chegada com UTM ou vinda de outro site. Chegada nova
+substitui; recarregar, voltar do login ou navegar dentro do site não mexe. O `ConsumerAppShell`
+apaga a chegada assim que o cliente abre qualquer página fora da ficha (home, busca, destino,
+conta): dali em diante ele está navegando pela Movepark, e a próxima ficha que abrir, até a da
+Pare Seguro, mostra a navegação. Login e checkout ficam fora desse shell, então a compra não apaga
+nada.
+
+| Cenário | Ficha da Pare Seguro |
+|---|---|
+| Clicou no link do site dela (`utm_source=pareseguro` ou `pareseguro.com`, ou Referer `pareseguro.com`) | Sem cabeçalho e rodapé |
+| Recarregou, foi ao login ou ao checkout e voltou | Continua sem |
+| Veio do site dela ontem, hoje chega pelo Google ou digitando o endereço | Com navegação |
+| Entrou pela Movepark (home, busca, destino) e abriu a ficha | Com navegação |
+| Chegou pelo site dela e depois passou pela busca da Movepark | Com navegação |
+| Qualquer outra unidade, de qualquer chegada | Com navegação |
+
+**Quem decide.** A RPC pública `ficha_esconde_navegacao(p_location_id, p_utm_source, p_referrer)`,
+`SECURITY DEFINER` porque `commission_rule` segue fechada para anon (nem `SELECT`). Devolve só o
+booleano, nunca a comissão, o nome da regra ou os UTMs. Casa como `resolve_commission` (UTM
+normalizado ou domínio e subdomínios do site, regra ativa e vigente, da empresa da unidade), com
+uma diferença de propósito: o UTM que é o próprio domínio do parceiro também casa. O site da Pare
+Seguro manda `utm_source=pareseguro.com` desde 27/11 e a regra só tem `pareseguro` nos UTMs; na
+comissão esse clique depende do Referer (pendente, ver a seção de 08/12). Está no inventário
+`definer_grants_inventory.test.sql` e na allowlist do `security-scan.yml`.
+
+**No navegador.** `useFichaSemNavegacao` (`src/components/shared/`) lê a chegada com
+`useSyncExternalStore` e só pergunta ao banco quando há chegada. O build pré-renderiza a ficha
+**com** a navegação, porque no build não há visitante: é o que o Google e quem chega pela Movepark
+recebem. Para quem chega pela Pare Seguro, cabeçalho e rodapé somem depois da hidratação e da
+resposta da RPC, sem remontar a ficha. Na dúvida (erro, rede), a navegação fica. Não é capacidade
+operacional, é apresentação da página, por isso não tem ferramenta de IA (ADR-012).
+
+Testes: `supabase/tests/ficha_esconde_navegacao.test.sql` (19 casos), `src/lib/utm.test.ts`
+("chegada da visita"), `ConsumerAppShell.test.tsx`, `listing.capabilities.test.tsx` e
+`rule.logic.test.ts`.
 
 ## Fora do escopo
 

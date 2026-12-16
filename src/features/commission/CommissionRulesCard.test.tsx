@@ -27,6 +27,7 @@ const REGRA: CommissionRule = {
   utm_sources: ["abbapark"],
   referrer_domains: [],
   match_white_label: true,
+  hides_site_navigation: false,
   take_rate_bps: 500,
   gateway_fee_payer: "partner",
   anticipation_fee_payer: null,

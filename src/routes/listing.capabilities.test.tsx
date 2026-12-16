@@ -383,14 +383,35 @@ describe("Contato da van na single", () => {
 });
 
 /**
- * Pedido da Pare Seguro (17/11/2026): a ficha da unidade não aponta para outro estacionamento.
- * O cliente que chega pelo site do parceiro não pode sair dela para a busca nem para um
- * recomendado. A rota leva `dest`, que era o que fazia o carrossel de recomendados aparecer.
+ * Pedido da Pare Seguro (17/11/2026), restrito à origem dela em 16/12/2026: quem chega pelo site
+ * do parceiro não sai da ficha para a busca, para a página de uma pergunta nem para outra ficha.
+ * Quem chega pela Movepark tem as duas saídas. A rota leva `dest`, que é o que faz aparecer o
+ * "voltar pra busca".
  */
-describe("ficha da unidade sem saída para outro estacionamento", () => {
-  it("não tem 'voltar pra busca' nem link para a busca ou outra ficha", async () => {
+describe("saída para outro estacionamento conforme a chegada", () => {
+  const FAQ = {
+    items: [
+      {
+        id: "f1",
+        question: "Como cancelo?",
+        answer: "Pela sua conta.",
+        slug: "como-cancelo",
+        scope: "global",
+        category: null,
+        sort_order: 0,
+      },
+    ],
+  };
+
+  function montar(esconde: boolean | null) {
+    const perguntas: unknown[] = [];
     server.use(
       http.get(`${BASE}/rest/v1/location_parking_type`, () => HttpResponse.json([linha("hub")])),
+      http.post(`${BASE}/functions/v1/get-faq`, () => HttpResponse.json(FAQ)),
+      http.post(`${BASE}/rest/v1/rpc/ficha_esconde_navegacao`, async ({ request }) => {
+        perguntas.push(await request.json());
+        return HttpResponse.json(esconde);
+      }),
     );
     renderWithProviders(
       <HelmetProvider>
@@ -398,13 +419,37 @@ describe("ficha da unidade sem saída para outro estacionamento", () => {
       </HelmetProvider>,
       { route: `${ROTA}&dest=aeroporto-viracopos`, path: PATH },
     );
-    await screen.findAllByText(/Virapark/i);
+    return perguntas;
+  }
 
-    expect(screen.queryByText(/Voltar pra busca/i)).not.toBeInTheDocument();
-    const destinos = [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")!);
-    expect(destinos.filter((h) => h.startsWith("/search") || h.startsWith("/faq/"))).toEqual([]);
-    expect(
-      destinos.filter((h) => h.startsWith("/estacionamentos/") && !h.includes("/virapark")),
-    ).toEqual([]);
+  function links() {
+    return [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")!);
+  }
+
+  it("quem chegou pela origem do parceiro não tem 'voltar pra busca' nem link para outra página", async () => {
+    sessionStorage.setItem("mp_chegada", JSON.stringify({ utm_source: "pareseguro", referrer: null }));
+    const perguntas = montar(true);
+    await screen.findAllByText(/Virapark/i);
+    await screen.findByText("Como cancelo?");
+    await waitFor(() => expect(perguntas).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByText(/Voltar pra busca/i)).not.toBeInTheDocument());
+
+    expect(perguntas[0]).toEqual({ p_location_id: "loc-1", p_utm_source: "pareseguro", p_referrer: null });
+    expect(links().filter((h) => h.startsWith("/search") || h.startsWith("/faq/"))).toEqual([]);
+    expect(links().filter((h) => h.startsWith("/estacionamentos/") && !h.includes("/virapark"))).toEqual([]);
+    sessionStorage.clear();
+  });
+
+  it("quem chegou pela Movepark tem 'voltar pra busca' e o link da pergunta, sem perguntar ao banco", async () => {
+    const perguntas = montar(false);
+    await screen.findAllByText(/Virapark/i);
+    await screen.findByText("Como cancelo?");
+
+    expect(screen.getByRole("link", { name: /Voltar pra busca/i })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/search\?.*dest=aeroporto-viracopos/),
+    );
+    expect(links()).toContain("/faq/como-cancelo");
+    expect(perguntas).toEqual([]);
   });
 });
