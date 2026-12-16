@@ -37,6 +37,11 @@ export type RuleForm = {
   /** Sites de onde o cliente vem (18/11/2026), separados por vírgula. */
   referrerDomainsText: string;
   matchWhiteLabel: boolean;
+  /**
+   * Quem chega por esta origem vê a ficha das unidades da empresa sem cabeçalho e rodapé
+   * (16/12/2026, acordo da Pare Seguro). Só em regra de empresa.
+   */
+  hidesSiteNavigation: boolean;
   takeRatePct: string;
   feePayer: FeePayer;
   chargebackBearer: ChargebackBearer;
@@ -60,6 +65,7 @@ export const EMPTY_RULE_FORM: RuleForm = {
   utmSourcesText: "",
   referrerDomainsText: "",
   matchWhiteLabel: false,
+  hidesSiteNavigation: false,
   takeRatePct: "",
   feePayer: "movepark",
   chargebackBearer: "each",
@@ -129,6 +135,7 @@ export type RulePayload = {
   utm_sources: string[];
   referrer_domains: string[];
   match_white_label: boolean;
+  hides_site_navigation: boolean;
   take_rate_bps: number;
   gateway_fee_payer: FeePayer;
   chargeback_bearer: ChargebackBearer;
@@ -164,6 +171,9 @@ export function validateRuleForm(f: RuleForm): { ok: true; payload: RulePayload 
   if (f.matchWhiteLabel && !f.companyId) {
     return { ok: false, error: "Site white-label é sempre de uma empresa: escolha a empresa da regra." };
   }
+  if (f.hidesSiteNavigation && !f.companyId) {
+    return { ok: false, error: "Só dá para esconder a navegação em regra de uma empresa. Escolha a empresa." };
+  }
   if (!f.matchWhiteLabel && utm.length === 0 && sites.domains.length === 0) {
     return {
       ok: false,
@@ -194,6 +204,7 @@ export function validateRuleForm(f: RuleForm): { ok: true; payload: RulePayload 
       utm_sources: utm,
       referrer_domains: sites.domains,
       match_white_label: f.matchWhiteLabel,
+      hides_site_navigation: f.hidesSiteNavigation,
       take_rate_bps: pct.bps,
       gateway_fee_payer: f.feePayer,
       chargeback_bearer: f.chargebackBearer,
@@ -218,6 +229,7 @@ export function formFromRule(r: CommissionRule): RuleForm {
     utmSourcesText: r.utm_sources.join(", "),
     referrerDomainsText: (r.referrer_domains ?? []).join(", "),
     matchWhiteLabel: r.match_white_label,
+    hidesSiteNavigation: r.hides_site_navigation ?? false,
     takeRatePct: String(r.take_rate_bps / 100),
     feePayer: r.gateway_fee_payer === "partner" ? "partner" : "movepark",
     chargebackBearer:

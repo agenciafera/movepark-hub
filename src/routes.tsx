@@ -35,11 +35,8 @@ import { caminhoFicha, caminhoMaisBarato, caminhoPrecos } from "@/lib/urls";
 
 import { AppProviders } from "@/components/shared/AppProviders";
 import { RootErrorBoundary } from "@/components/shared/RootErrorBoundary";
-import {
-  CascaDaFicha,
-  CascaDoConsumidor,
-  ConsumerAppShell,
-} from "@/components/shared/ConsumerAppShell";
+import { CascaDoConsumidor, ConsumerAppShell } from "@/components/shared/ConsumerAppShell";
+import { useFichaSemNavegacao } from "@/components/shared/useFichaSemNavegacao";
 import { AccountAppShell } from "@/components/shared/AccountAppShell";
 import { CheckoutShell } from "@/components/shared/CheckoutShell";
 import { RequireRole } from "@/auth/RequireRole";
@@ -222,19 +219,16 @@ function RedirectToLogin() {
  */
 function FichaEstacionamento() {
   const data = useLoaderData() as FichaLoaderData;
-  // A unidade parceira sai sem cabeçalho e sem rodapé (pedido da Pare Seguro, 17/11/2026): quem
-  // chega pelo site do parceiro não pode ter a busca na mão no meio da compra. O lote mapeado não
-  // tem reserva e a ficha inexistente só tem a volta para a home, então os dois mantêm a casca
-  // inteira. Ver src/components/shared/cascaDaFicha.logic.ts.
-  if (data?.kind === "unidade") {
-    return (
-      <CascaDaFicha>
-        <ListingPage />
-      </CascaDaFicha>
-    );
-  }
+  // A unidade parceira sai sem cabeçalho e sem rodapé só para quem chegou pela origem do parceiro
+  // que pediu isso (Pare Seguro, 17/11/2026; restrito à origem dela em 16/12/2026): esse cliente
+  // não pode ter a busca na mão no meio da compra. Quem chega pela Movepark vê a casca inteira.
+  // O lote mapeado não tem reserva e a ficha inexistente só tem a volta para a home, então os dois
+  // mantêm a casca sempre. Ver src/components/shared/cascaDaFicha.logic.ts.
+  const semNavegacao = useFichaSemNavegacao(
+    data?.kind === "unidade" ? data.listing?.location.id : null,
+  );
   return (
-    <CascaDoConsumidor>
+    <CascaDoConsumidor semNavegacao={data?.kind === "unidade" && semNavegacao}>
       {data?.kind === "mapeado" ? <EstacionamentoMapeadoPage /> : <ListingPage />}
     </CascaDoConsumidor>
   );

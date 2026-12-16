@@ -175,6 +175,79 @@ function remove(key: string): void {
 }
 
 /**
+ * Chegada da VISITA atual (16/12/2026): o link e o site que trouxeram o cliente a esta aba.
+ *
+ * É outra coisa que a atribuição. A atribuição dura dias e decide a comissão; a chegada vale só
+ * para esta visita e decide se a ficha da unidade sai sem cabeçalho e rodapé, o que acontece só
+ * para quem veio pela origem do parceiro que pediu isso (Pare Seguro). Quem veio do site dela
+ * ontem e hoje chega pelo Google ou pela busca do Hub vê a navegação inteira.
+ *
+ * Mora no `sessionStorage`, que é da aba: sobrevive ao recarregar, à ida ao login e ao voltar do
+ * checkout, e morre com a aba. Uma chegada nova (outro link com UTM, outro site) substitui a
+ * anterior; chegada sem UTM e sem site de origem (recarregar, endereço digitado) não mexe nela.
+ * Quem a apaga é o `ConsumerAppShell`, quando o cliente passa a navegar pelo site.
+ */
+export type Chegada = { utm_source: string | null; referrer: string | null };
+
+const CHEGADA_KEY = "mp_chegada";
+/** Evento que avisa quem lê a chegada (a ficha) de que ela mudou nesta aba. */
+export const CHEGADA_EVENTO = "mp:chegada";
+
+function sessao(): Storage | null {
+  try {
+    return typeof sessionStorage !== "undefined" ? sessionStorage : null;
+  } catch {
+    return null; // SSR / storage bloqueado
+  }
+}
+
+function avisarChegada(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(CHEGADA_EVENTO));
+}
+
+function registrarChegada(chegada: Chegada): void {
+  try {
+    sessao()?.setItem(CHEGADA_KEY, JSON.stringify(chegada));
+  } catch {
+    // storage cheio ou bloqueado: a ficha segue com a navegação, que é o padrão
+  }
+  avisarChegada();
+}
+
+/** O texto cru da chegada guardada. Texto, e não objeto, para servir de snapshot estável. */
+export function chegadaCrua(): string | null {
+  try {
+    return sessao()?.getItem(CHEGADA_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** A chegada desta visita, ou null quando não há ou está ilegível. */
+export function lerChegada(raw: string | null = chegadaCrua()): Chegada | null {
+  if (!raw) return null;
+  try {
+    const p = JSON.parse(raw) as Partial<Chegada>;
+    const utm_source = typeof p.utm_source === "string" && p.utm_source ? p.utm_source : null;
+    const referrer = typeof p.referrer === "string" && p.referrer ? p.referrer : null;
+    return utm_source || referrer ? { utm_source, referrer } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Esquece a chegada: o cliente passou a navegar pelo site. */
+export function limparChegada(): void {
+  if (chegadaCrua() === null) return;
+  try {
+    sessao()?.removeItem(CHEGADA_KEY);
+  } catch {
+    // storage bloqueado
+  }
+  avisarChegada();
+}
+
+/**
  * Registra a chegada. Com UTM, é um clique: persiste (o último clique sobrescreve) e descarta as
  * chegadas sem UTM de antes dele. Sem UTM e vindo de outro site, entra na lista de chegadas, sem
  * mexer no clique guardado. `now`, `pathname` e `referrer` entram por parâmetro para o teste não
@@ -189,6 +262,14 @@ export function captureAttribution(
     ctx.pathname !== undefined ? ctx.pathname : typeof window !== "undefined" ? window.location.pathname : null;
   const ref = classifyReferrer(arrivalReferrer(ctx));
   const utm = parseUtm(search);
+
+  // A chegada da visita (ver `Chegada`) muda com qualquer link rastreado ou outro site de origem.
+  if (utm?.utm_source || ref.kind === "external") {
+    registrarChegada({
+      utm_source: utm?.utm_source ?? null,
+      referrer: ref.kind === "external" ? ref.referrer : null,
+    });
+  }
 
   if (utm) {
     const stored = getStoredAttribution(now);

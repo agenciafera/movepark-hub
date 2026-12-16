@@ -1,8 +1,9 @@
 import * as React from "react";
 import { Link, useLoaderData, useParams, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { ArrowRight, Buildings, Bus, CalendarX, Car, Heart, Info, MapPin, SealCheck, ShieldCheck } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, Buildings, Bus, CalendarX, Car, Heart, Info, MapPin, SealCheck, ShieldCheck } from "@phosphor-icons/react";
 import { MarkdownRestrito } from "@/components/shared/MarkdownRestrito";
+import { useFichaSemNavegacao } from "@/components/shared/useFichaSemNavegacao";
 import { temAviso } from "@/lib/markdownRestrito";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -122,6 +123,10 @@ export default function ListingPage() {
     vaga,
     { initialData: loaderBateComVaga ? fichaDoLoader : undefined },
   );
+  // Quem chegou pela origem do parceiro que pediu (Pare Seguro) não ganha saída para outro
+  // estacionamento: sem "voltar pra busca" e sem o link da página de cada pergunta, que tem a
+  // busca no cabeçalho. Quem chega pela Movepark tem os dois. Ver cascaDaFicha.logic.ts.
+  const semNavegacao = useFichaSemNavegacao(listing?.location.id);
   const companySlug = listing?.company.slug;
   const locationSlug = listing?.location.slug;
   const parkingTypeCode = listing?.parking_type.code;
@@ -449,8 +454,17 @@ export default function ListingPage() {
         )}
       </Helmet>
 
-      {/* Sem "voltar pra busca" e sem recomendados: a ficha da unidade não aponta para outro
-          estacionamento (pedido da Pare Seguro, 17/11/2026). Ver cascaDaFicha.logic.ts. */}
+      {/* "Voltar pra busca" só para quem veio de uma busca e não chegou pela origem do parceiro.
+          Sem `dest` o link abriria uma busca vazia (quem chega pelo Google não buscou nada). */}
+      {!semNavegacao && searchParams.get("dest") && (
+        <Button variant="ghost" size="sm" asChild className="-ml-3 mb-4">
+          <Link to={`/search?${searchParams.toString()}`}>
+            <ArrowLeft className="h-4 w-4" />
+            Voltar pra busca
+          </Link>
+        </Button>
+      )}
+
       {/* Header */}
       <div className="mb-6 flex items-start justify-between gap-4">
         <div className="space-y-2">
@@ -718,6 +732,7 @@ export default function ListingPage() {
             items={faqItems}
             isLoading={faqLoading}
             includeGlobal={caps.globalFaq}
+            linkDaPergunta={!semNavegacao}
           />
 
           <Separator />
@@ -758,11 +773,18 @@ export default function ListingPage() {
 type ListingFaqSectionProps = {
   /** Falso na unidade externa: a FAQ global promete o que o Hub cumpre. */
   includeGlobal?: boolean;
+  /** Falso para quem chegou pela origem do parceiro: a página da pergunta tem a busca. */
+  linkDaPergunta?: boolean;
   items: FaqCombinedItem[] | undefined;
   isLoading: boolean;
 };
 
-function ListingFaqSection({ items, isLoading, includeGlobal = true }: ListingFaqSectionProps) {
+function ListingFaqSection({
+  items,
+  isLoading,
+  includeGlobal = true,
+  linkDaPergunta = true,
+}: ListingFaqSectionProps) {
   const [allOpen, setAllOpen] = React.useState(false);
 
   const groupsAll = items ? groupFaqsByScope(items) : null;
@@ -789,7 +811,7 @@ function ListingFaqSection({ items, isLoading, includeGlobal = true }: ListingFa
       <FaqList
         items={isLoading ? undefined : (inlineItems?.length ? inlineItems : visibleItems)}
         isLoading={isLoading}
-        linkDaPergunta={false}
+        linkDaPergunta={linkDaPergunta}
       />
 
       {/* Link para abrir todas as perguntas */}
@@ -806,7 +828,7 @@ function ListingFaqSection({ items, isLoading, includeGlobal = true }: ListingFa
 
       <Dialog open={allOpen} onOpenChange={setAllOpen}>
         <DialogContent className="max-h-[70vh] max-w-3xl overflow-y-auto px-12 py-10">
-          <FaqList items={visibleItems} groupByScope linkDaPergunta={false} />
+          <FaqList items={visibleItems} groupByScope linkDaPergunta={linkDaPergunta} />
         </DialogContent>
       </Dialog>
     </section>

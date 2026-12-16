@@ -1682,6 +1682,7 @@ export type Database = {
           created_by: string | null
           deleted_at: string | null
           gateway_fee_payer: string
+          hides_site_navigation: boolean
           id: string
           installments_interest_free: number | null
           installments_max: number | null
@@ -1706,6 +1707,7 @@ export type Database = {
           created_by?: string | null
           deleted_at?: string | null
           gateway_fee_payer: string
+          hides_site_navigation?: boolean
           id?: string
           installments_interest_free?: number | null
           installments_max?: number | null
@@ -1729,6 +1731,7 @@ export type Database = {
           created_by?: string | null
           deleted_at?: string | null
           gateway_fee_payer?: string
+          hides_site_navigation?: boolean
           id?: string
           installments_interest_free?: number | null
           installments_max?: number | null
@@ -10942,6 +10945,14 @@ export type Database = {
         Returns: string
       }
       faq_slugify: { Args: { t: string }; Returns: string }
+      ficha_esconde_navegacao: {
+        Args: {
+          p_location_id: string
+          p_referrer?: string
+          p_utm_source?: string
+        }
+        Returns: boolean
+      }
       finance_company_ids: {
         Args: Record<PropertyKey, never>
         Returns: string[]
@@ -11687,6 +11698,32 @@ export type Database = {
         Args: { p_id: string; p_note?: string }
         Returns: undefined
       }
+      manager_prospect_goal: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avatar_url: string
+          done: number
+          email: string
+          full_name: string
+          period: string
+          period_end: string
+          period_start: string
+          prev_done: number
+          target: number
+          user_id: string
+        }[]
+      }
+      manager_prospect_goal_config: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          period: string
+          target: number
+        }[]
+      }
+      manager_prospect_goal_set: {
+        Args: { p_period: string; p_target: number }
+        Returns: undefined
+      }
       manager_prospect_location_delete: {
         Args: { p_id: string }
         Returns: undefined
@@ -11773,40 +11810,6 @@ export type Database = {
           updated_at: string
         }[]
       }
-      manager_prospect_seller_grant: {
-        Args: { p_email: string }
-        Returns: string
-      }
-      manager_prospect_seller_revoke: {
-        Args: { p_user_id: string }
-        Returns: undefined
-      }
-      manager_prospect_goal: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          avatar_url: string
-          done: number
-          email: string
-          full_name: string
-          period: string
-          period_end: string
-          period_start: string
-          prev_done: number
-          target: number
-          user_id: string
-        }[]
-      }
-      manager_prospect_goal_config: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          period: string
-          target: number
-        }[]
-      }
-      manager_prospect_goal_set: {
-        Args: { p_period: string; p_target: number }
-        Returns: undefined
-      }
       manager_prospect_ranking: {
         Args: { p_period?: string }
         Returns: {
@@ -11815,6 +11818,24 @@ export type Database = {
           email: string
           full_name: string
           sold: number
+          user_id: string
+        }[]
+      }
+      manager_prospect_seller_grant: {
+        Args: { p_email: string }
+        Returns: string
+      }
+      manager_prospect_seller_revoke: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
+      manager_prospect_team: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          full_name: string
+          is_admin: boolean
+          is_seller: boolean
           user_id: string
         }[]
       }
@@ -11828,16 +11849,6 @@ export type Database = {
           period_start: string
           target_per_person: number
           team_target: number
-        }[]
-      }
-      manager_prospect_team: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          email: string
-          full_name: string
-          is_admin: boolean
-          is_seller: boolean
-          user_id: string
         }[]
       }
       manager_set_platform_coupon_active: {
@@ -12985,6 +12996,14 @@ export type Database = {
       prospect_default_public_slug: {
         Args: { p_destination_id: string; p_self?: string; p_slug: string }
         Returns: string
+      }
+      prospect_goal_bounds: {
+        Args: { p_day: string; p_period: string }
+        Returns: Record<string, unknown>
+      }
+      prospect_goal_config: {
+        Args: Record<PropertyKey, never>
+        Returns: Record<string, unknown>
       }
       prospect_public_path: {
         Args: {

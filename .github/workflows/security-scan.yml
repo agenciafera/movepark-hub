@@ -98,7 +98,7 @@ jobs:
           # Qualquer OUTRA função exposta a `anon` como SECURITY DEFINER = regressão real
           # (mutação nova vazando pra anon) e entra na contagem. Triado na E0.6 (jul/2026);
           # os grants indevidos foram revogados em 20260726000000_revoke_anon_leftover_rpcs.
-          allow='["availability_batch","check_availability","coupon_evaluate","current_company_ids","current_owner_company_ids","current_user_role","discount_evaluate","get_pricing_data","get_unit_fares","is_hub_admin","member_has_scope","popular_locations","simulate_price","validate_coupon"]'
+          allow='["availability_batch","check_availability","coupon_evaluate","current_company_ids","current_owner_company_ids","current_user_role","discount_evaluate","ficha_esconde_navegacao","get_pricing_data","get_unit_fares","is_hub_admin","member_has_scope","popular_locations","simulate_price","validate_coupon"]'
           # Achados reais = lints de SECURITY, excluindo:
           #  • authenticated_security_definer (ruído: exige usuário logado);
           #  • anon_security_definer cuja função está na allowlist acima;

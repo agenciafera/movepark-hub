@@ -8,27 +8,34 @@ import { OgImage } from "@/lib/ogImage";
 import { useLocation } from "react-router-dom";
 import { LocaleProvider } from "@/lib/LocaleContext";
 import { localeDoCaminho } from "@/lib/i18n";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { limparChegada } from "@/lib/utm";
 import { ehFichaDeEstacionamento } from "./cascaDaFicha.logic";
 
-/** Cabeçalho (com a busca), conteúdo e rodapé: a casca de toda página do consumer. */
-export function CascaDoConsumidor({ children }: { children: ReactNode }) {
+/**
+ * Cabeçalho (com a busca), conteúdo e rodapé: a casca de toda página do consumer.
+ *
+ * `semNavegacao` tira o cabeçalho e o rodapé e deixa só o conteúdo. É a ficha de unidade parceira
+ * aberta por quem chegou pela origem do parceiro (hoje a Pare Seguro): sem a busca e sem os links
+ * do rodapé, esse cliente não tem por onde ir para outro estacionamento no meio da compra. Quem
+ * decide é `useFichaSemNavegacao`. O `<main>` fica na mesma posição nos dois casos de propósito:
+ * a decisão chega depois da hidratação, e trocar de casca remontaria a ficha e apagaria as datas
+ * que o cliente já escolheu.
+ */
+export function CascaDoConsumidor({
+  children,
+  semNavegacao = false,
+}: {
+  children: ReactNode;
+  semNavegacao?: boolean;
+}) {
   return (
     <>
-      <ConsumerTopbar />
+      {!semNavegacao && <ConsumerTopbar />}
       <main className="flex-1">{children}</main>
-      <ConsumerFooter />
+      {!semNavegacao && <ConsumerFooter />}
     </>
   );
-}
-
-/**
- * Casca da ficha de unidade parceira: só o conteúdo. Sem a busca do cabeçalho e sem os links do
- * rodapé, o cliente que veio do site do parceiro não tem por onde ir para outro estacionamento
- * no meio da compra.
- */
-export function CascaDaFicha({ children }: { children: ReactNode }) {
-  return <main className="flex-1">{children}</main>;
 }
 
 /**
@@ -48,6 +55,12 @@ export function ConsumerAppShell() {
   const { pathname } = useLocation();
   const { locale } = localeDoCaminho(pathname);
   const ficha = ehFichaDeEstacionamento(pathname);
+  // Fora da ficha o cliente está navegando pelo site: a chegada pelo parceiro acabou ali, e a
+  // próxima ficha que ele abrir (até a do mesmo parceiro) mostra a navegação. Login e checkout
+  // ficam fora deste shell, então a ida ao login e a volta do checkout não apagam nada.
+  useEffect(() => {
+    if (!ficha) limparChegada();
+  }, [ficha, pathname]);
   return (
     <LocaleProvider locale={locale}>
       <div className="flex min-h-screen flex-col bg-canvas">
@@ -55,8 +68,9 @@ export function ConsumerAppShell() {
           sua (o destino usa a hero, a unidade usa a foto); as que não têm imagem
           própria param de compartilhar sem card, que era o caso de quase todas. */}
         <OgImage area="marca" />
-        {/* A ficha de estacionamento escolhe a própria casca (ver cascaDaFicha.logic.ts): a de
-          unidade parceira sai sem cabeçalho e sem rodapé, as outras chamam `CascaDoConsumidor`. */}
+        {/* A ficha de estacionamento escolhe a própria casca (ver cascaDaFicha.logic.ts): sai sem
+          cabeçalho e sem rodapé só a de unidade parceira aberta por quem chegou pela origem do
+          parceiro; as outras chamam `CascaDoConsumidor`. */}
         {ficha ? (
           <Outlet />
         ) : (

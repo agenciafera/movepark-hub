@@ -424,17 +424,28 @@ da unidade no Movepark. Ali o cabeçalho tinha a busca, e o cliente podia procur
 estacionamento no meio da compra. O parceiro lê isso como a Movepark levando o cliente dele para a
 concorrência.
 
-**Regra:** a ficha de **unidade parceira** (`/estacionamentos/<destino>/<lote>`, loader `kind:
-"unidade"`) não tem saída para outro estacionamento. Vale para toda unidade, venda pelo Hub ou
-externa, e para quem chega pelo site do parceiro ou pelo card da busca.
+> **Mudou em 16/12/2026: vale só para quem chega pela origem do parceiro.** O acordo é só com a
+> Pare Seguro e só para o tráfego que o site dela manda. Quem chega pela Movepark (Google, busca do
+> Hub, campanha nossa) vê cabeçalho, rodapé e as saídas em qualquer ficha, inclusive na da Pare
+> Seguro. A origem é a regra de comissão por origem com a chave `hides_site_navigation`; o
+> mecanismo (chegada da visita, RPC `ficha_esconde_navegacao`, quando ela acaba) está em
+> [comissao-por-origem.md](./comissao-por-origem.md#ficha-sem-navegação-para-a-origem-do-parceiro-16122026).
+> O texto abaixo descreve a regra de 17/11, que hoje se aplica só a essa chegada.
 
-- **Sem cabeçalho e sem rodapé.** A ficha usa a `CascaDaFicha` (só o `<main>`), como o checkout já
-  usava a `CheckoutShell`. Quem escolhe a casca é a própria ficha (`FichaEstacionamento` em
-  `src/routes.tsx`), porque só o loader sabe se o slug é de unidade, de lote mapeado ou de nada. O
-  `ConsumerAppShell` reconhece o caminho (`ehFichaDeEstacionamento`, em
-  `src/components/shared/cascaDaFicha.logic.ts`) só para não desenhar a casca em dobro.
-- **Sem "voltar pra busca" e sem carrossel de recomendados** dentro da ficha. O
-  `RecommendedCarousel` saiu do código.
+**Regra:** a ficha de **unidade parceira** (`/estacionamentos/<destino>/<lote>`, loader `kind:
+"unidade"`), aberta por quem chegou pela origem do parceiro, não tem saída para outro
+estacionamento.
+
+- **Sem cabeçalho e sem rodapé.** A ficha usa `CascaDoConsumidor` com `semNavegacao` (só o
+  `<main>`), como o checkout já usava a `CheckoutShell`. O `<main>` fica na mesma posição com ou sem
+  a navegação, porque a decisão chega depois da hidratação e trocar de casca remontaria a ficha.
+  Quem escolhe é a própria ficha (`FichaEstacionamento` em `src/routes.tsx`), porque só o loader
+  sabe se o slug é de unidade, de lote mapeado ou de nada. O `ConsumerAppShell` reconhece o caminho
+  (`ehFichaDeEstacionamento`, em `src/components/shared/cascaDaFicha.logic.ts`) para não desenhar a
+  casca em dobro e para saber quando o cliente saiu da ficha.
+- **Sem "voltar pra busca"** dentro da ficha. Para quem chega pela Movepark ele volta, e só quando
+  a ficha veio de uma busca (`dest` na URL). O carrossel de recomendados saiu do código à parte e
+  não voltou.
 - **Sem o link "Página desta pergunta" no FAQ** (`FaqList` com `linkDaPergunta={false}`). A
   página `/faq/<slug>` tem o cabeçalho com a busca, e perguntas como "qual o estacionamento mais
   barato perto de Guarulhos" levavam direto à comparação. A resposta continua inteira na ficha e
@@ -445,5 +456,6 @@ externa, e para quem chega pelo site do parceiro ou pelo card da busca.
 - **Não vale para o lote mapeado** nem para a ficha inexistente: o mapeado não tem reserva e a
   inexistente só tem a volta para a home, então os dois mantêm cabeçalho e rodapé.
 
-Guardas: `ConsumerAppShell.test.tsx` (casca some na ficha e fica no destino) e
-`listing.capabilities.test.tsx` (nenhum link da ficha leva à busca ou a outra ficha).
+Guardas: `ConsumerAppShell.test.tsx` (a casca da ficha é decidida pela ficha, a chegada some fora
+dela) e `listing.capabilities.test.tsx` (com a chegada do parceiro nenhum link leva à busca ou a
+outra ficha; com a chegada pela Movepark o "voltar pra busca" e o link da pergunta voltam).
