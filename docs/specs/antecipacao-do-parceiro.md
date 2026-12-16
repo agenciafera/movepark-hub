@@ -270,6 +270,40 @@ pelo saldo da Pagar.me, R$ 351,02).
 paga nas últimas ~24 horas antes do corte do repasse (dia 10, 9h) ainda é relida depois dele e fica
 para o mês seguinte.
 
+## Data esperada do parcelado antes da releitura (16/12/2026)
+
+**O que aconteceu.** Entre o pagamento e a releitura do dia 31, `partner_release_at` guarda a data
+da última parcela original. A conta do parceiro mostrava "libera em" 60, 90 e até 363 dias depois
+do pagamento para dinheiro que a antecipação traz em cerca de 30 (MP-2D8C5C, 3x paga em 30/11,
+aparecia com 02/03/2027). Em 16/12 eram 263 vendas assim (40 em 2x, 222 em 3x, 1 em 12x) em Pare
+Seguro, Abbapark e Nationpark, enquanto as 32 parceladas já relidas tinham caído todas entre 29 e 32
+dias. A previsão do próximo repasse automático usava a mesma data e deixava essas vendas de fora.
+
+**Decisão (Kallef, 16/12/2026): corrigir só a previsão.** O saque e o repasse de verdade seguem
+pela data confirmada pela Pagar.me, para nunca sacar dinheiro que ainda não chegou.
+
+| Onde | Data usada |
+|---|---|
+| `partner_account_statement` (coluna Liberação) | esperada |
+| `payout_auto_forecast` (Próximo repasse automático) | esperada |
+| `payout_withdrawable` (Disponível, Retido pelo prazo) e o repasse automático | confirmada, sem mudança |
+
+`payout_sale_expected_release_at(pagamento, data do gateway, prazo, parcelas, relida em, antecipação
+do recebedor)` devolve a regra de sempre (a maior entre a data do gateway e pagamento + prazo),
+menos no parcelado ainda não relido de recebedor com `anticipation_enabled`: aí vale pagamento + 31
+dias, o instante em que a releitura confirma a antecipação. Nunca antes do prazo da empresa, nunca
+depois da data do gateway. À vista não muda. A função só roda dentro das RPCs (sem execute para
+`anon` e `authenticated`).
+
+No extrato, venda cuja data esperada passou sem a releitura confirmar sai como `unknown`
+("aguardando a Pagar.me"), nunca como liberada.
+
+**Efeito medido em 16/12/2026 (previsão do repasse de 10/01).** Pare Seguro R$ 37.236,09 para
+R$ 64.244,52, Abbapark R$ 2.688,64 para R$ 4.091,74, Nationpark R$ 1.508,72 para R$ 1.892,40. O
+disponível para saque não mudou (Pare Seguro R$ 3.047,80 antes e depois).
+
+Migration `20261216200000`; pgTAP `payout_expected_release.test.sql` (7).
+
 ## A taxa que sai do parceiro (11/12/2026)
 
 **O que aconteceu.** Depois da releitura, `payment.gateway_fee_cents` guarda o custo da cobrança
