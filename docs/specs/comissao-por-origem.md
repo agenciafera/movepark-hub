@@ -441,6 +441,21 @@ decisão do Kallef, a regra passou a ter `utm_sources = {pareseguro, pareseguro.
 clique do site casa pelo UTM mesmo quando o navegador não manda o Referer. A regra sempre aceitou
 vários UTMs (campo separado por vírgula na tela, `text[]` no banco).
 
+**Varredura de 16/12/2026: 15 vendas do site da Pare Seguro nos 20%.** De 131 reservas dela no
+padrão do Hub, 17 tinham prova do site dela; 2 estavam certas (clique fora da janela de 7 dias:
+MP-CB60AD e MP-3A8F64, esta com último clique no Google). As outras 15 somam R$ 2.252,80 e
+pagaram 8 pontos a mais de comissão (R$ 180,22), com a Movepark pagando R$ 71,84 de taxa da
+Pagar.me que pela regra seria do parceiro. Causas: 11 com `utm_source=pareseguro.com` sem Referer
+(MP-39BE4B, MP-9563A1, MP-162D6E, MP-AA9F84, MP-DAB6B2, MP-E8409A, MP-515FEC, MP-306166,
+MP-D575E3, MP-EEF54A, MP-A517E9), resolvidas daqui para frente pelo UTM novo; 1 com o par de um
+dia `site / organic` (MP-5F459E); e 3 em que o clique tem hora **depois** da criação da reserva
+(MP-26C301, MP-FA5C5A, MP-940683). Nessas, o cliente criou a reserva, saiu, voltou pelo link do
+parceiro e pagou: `booking_apply_commission` recalcula na cobrança, mas passa `created_at` como a
+hora de referência, e `resolve_commission` só aceita clique até 5 minutos depois dela.
+**Decisão do Kallef (16/12/2026): não acertar o passado e não mudar essa referência de hora.** As
+15 seguem nos 20%, e a venda em que o cliente volta pelo link depois de 5 minutos continua caindo no
+padrão do Hub quando não há outra prova que case.
+
 **Regra para a próxima troca.** Troca de UTM no site do parceiro é mudança de contrato de dado:
 avisar antes, ou o histórico volta a quebrar em grafias. A leitura por canal (quando existir) deve
 agrupar por regra de classificação, não por `utm_source` cru, para não depender de normalizar
