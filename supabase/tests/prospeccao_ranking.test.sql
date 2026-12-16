@@ -28,9 +28,11 @@ begin
     (ucust,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','pr-cust@ex.com', now(),now()),
     (ua,   '00000000-0000-0000-0000-000000000000','authenticated','authenticated','pr-a@ex.com',    now(),now()),
     (ub,   '00000000-0000-0000-0000-000000000000','authenticated','authenticated','pr-b@ex.com',    now(),now());
-  insert into public.profiles(id, role, full_name) values
-    (ucust,'customer','Cliente PR'),(ua,'customer','Vendedor A'),(ub,'customer','Vendedor B')
-    on conflict (id) do update set role = excluded.role, full_name = excluded.full_name;
+  -- full_name é coluna gerada (first_name + last_name): grava-se o par, nunca o nome pronto.
+  insert into public.profiles(id, role, first_name, last_name) values
+    (ucust,'customer','Cliente','PR'),(ua,'customer','Vendedor','A'),(ub,'customer','Vendedor','B')
+    on conflict (id) do update set role = excluded.role, first_name = excluded.first_name,
+      last_name = excluded.last_name;
   insert into public.platform_member_scope (user_id, scope) values
     (ua,'prospects:read'),(ua,'prospects:write'),(ub,'prospects:read'),(ub,'prospects:write');
 
