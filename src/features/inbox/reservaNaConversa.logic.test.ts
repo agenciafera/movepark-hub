@@ -232,6 +232,25 @@ describe("resumoDaReserva", () => {
     expect(x.fatos).toContainEqual({ rotulo: "Presença", valor: "Compareceu" });
   });
 
+  // 16/12/2026, Tauana (261216-0086): o site grava o total em paid_total_cents mesmo sem pagamento,
+  // e o cartão dizia "Aguardando pagamento · Pago R$ 131,60".
+  it("a do site pendente ou expirada não mostra valor pago", () => {
+    for (const status of ["pending", "expired"]) {
+      const x = resumoDaReserva(
+        r("261216-0086", 0, {
+          tipo: "site",
+          status,
+          fare_tier: null,
+          detalhes: { total: 131.6, pago: 131.6, forma: "movepark-checkout", itens: [{ product_name: "Vaga Online", quantity: 1, unit_price: 131.6 }] },
+        }),
+        agora,
+      );
+      expect(x.pago).toBeNull();
+      expect(x.total).toBe(131.6);
+      expect(x.linhas).toEqual([{ rotulo: "Vaga Online", valor: 131.6 }]);
+    }
+  });
+
   it("backend antigo, sem detalhes, não quebra", () => {
     const x = resumoDaReserva(r("MP-AAA111"), agora);
     expect(x.linhas).toEqual([]);

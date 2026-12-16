@@ -120,6 +120,7 @@ export type ResumoDaReserva = {
 };
 
 const ATIVA = ["pending", "confirmed"];
+const SITE_SEM_PAGAMENTO = ["pending", "expired"];
 
 function formaDoPagamento(r: ReservaDaConversa): string | null {
   const d = r.detalhes;
@@ -138,7 +139,9 @@ function formaDoPagamento(r: ReservaDaConversa): string | null {
 export function resumoDaReserva(r: ReservaDaConversa, agora = new Date()): ResumoDaReserva {
   const d = r.detalhes ?? {};
   const total = d.total ?? null;
-  const pago = d.pago ?? null;
+  // O site grava o total em paid_total_cents mesmo sem pagamento (16/12/2026: 351 de 353 pendentes
+  // e todos os expirados). Pedido do site não pago não tem valor pago.
+  const pago = r.tipo === "site" && SITE_SEM_PAGAMENTO.includes(r.status) ? null : (d.pago ?? null);
   const linhas: ResumoDaReserva["linhas"] = [];
 
   if (r.tipo === "hub" && total != null) {
