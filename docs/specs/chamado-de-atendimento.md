@@ -115,6 +115,33 @@ quem escreveu.
 - Banco: `20261211430000_inbox_nota_interna.sql` (tabela, RPCs `inbox_notes`, `inbox_note_add`,
   `inbox_note_remove`, só `service_role`) e pgTAP em `supabase/tests/inbox_nota.test.sql`.
 
+### Troca de atendente vira nota sozinha (16/12/2026)
+
+Pedido do Peu. A equipe escrevia à mão "Diego assumiu" para avisar quem estava com a conversa. O
+servidor já sabe quem atendeu por último, então a nota passou a nascer sozinha:
+**"<nome> assumiu o atendimento"**.
+
+- **Quando nasce.** Quem responde ao cliente, clica em assumir ou manda o "Retomar conversa" passa a
+  ser o atendente. Se for outra pessoa (ou a primeira daquele atendimento), a nota é gravada. A
+  mesma pessoa escrevendo de novo não gera nada. Escrever nota interna não conta como atender.
+- **Devolver à Mia zera.** Encerrar o chamado ou devolver a conversa apaga o registro, e o próximo
+  atendimento humano ganha nota mesmo que seja da mesma pessoa.
+- **Onde mora.** O último atendente fica no Hub (`inbox_thread_attendant`), junto da nota, para a
+  troca e a nota mudarem na mesma transação: dois envios ao mesmo tempo geram uma nota só. A RPC é
+  a `inbox_attend`, só `service_role`. O atendente sai do JWT, nunca do corpo.
+- **Conversa antiga.** A que já estava assumida no beast-bots é semeada sem nota ao abrir
+  (`inbox_attend_seed`), para quem já atendia não ganhar um aviso de troca que não houve.
+- **Na tela** ela é um cartão próprio, diferente da nota amarela: a foto de quem assumiu (ou as
+  iniciais), o nome, de quem a conversa veio ("Antes com Diego"), o e-mail e a hora. É
+  `inbox_note.kind = 'assumiu'`, nasce sem autor e ninguém apaga. A nota guarda o uid do atendente
+  (`attendant_id`) e o nome do anterior (`previous_label`); a foto e o e-mail são lidos na consulta
+  (`inbox_notes` devolve `atendente`), e o e-mail sai do `auth.users` só por essa RPC (ADR-006).
+- **Agente de IA.** A tool `inbox_resume_conversation` do MCP passa pela mesma regra (a chave do
+  atendente é `api_key:<id>`), porque a retomada é a função compartilhada
+  `_shared/inbox-retomada.ts`.
+- Banco: `20261216180000_inbox_troca_de_atendente.sql` e
+  `20261216190000_inbox_nota_de_assumir_com_atendente.sql`; pgTAP no mesmo `inbox_nota.test.sql`.
+
 ## A regra das 24 horas da Meta
 
 A equipe só consegue mandar texto livre no WhatsApp se o cliente escreveu nas últimas 24 horas.

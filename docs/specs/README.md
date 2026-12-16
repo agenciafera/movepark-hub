@@ -521,6 +521,7 @@ Baseada em análise dos projetos legados `movepark-backoffice-v4` e `movepark-ne
 | `20261211720000_prospect_lista_com_socio.sql` | **Sócio no card da prospecção (11/12/2026):** `manager_business_prospects` passa a devolver `socio_admin` (recriada, mesmas permissões, nada para `anon`). Mesma entrega: Edge `invite-prospect-seller`, que convida o vendedor por e-mail. Ver [prospeccao-b2b.md](./prospeccao-b2b.md) |
 | `20261211730000_prospect_etapa_fechado.sql` | **Etapa "Fechado" (11/12/2026):** `prospect_status_label('ganho')` passa a devolver "Fechado", o mesmo rótulo da tela (o enum segue `ganho`). É o texto do apontamento automático de troca de etapa. Ver [prospeccao-b2b.md](./prospeccao-b2b.md) |
 | `20261214190000_faq_virapark_estorno_tag.sql` | **Estorno da tag na Virapark (14/12/2026):** FAQ da unidade com o contato que a Virapark indicou para estorno de cobrança na tag. Entra na base da Mia e na página da unidade. Veio da análise das conversas passadas à equipe |
+| `20261216180000_inbox_troca_de_atendente.sql` + `20261216190000_inbox_nota_de_assumir_com_atendente.sql` | **Troca de atendente vira nota sozinha (16/12/2026):** tabela `inbox_thread_attendant`, colunas `inbox_note.kind`, `attendant_id` e `previous_label`, RPCs `inbox_attend`, `inbox_attend_seed` e `inbox_attend_clear` (só `service_role`). Quem responde ou assume sendo outra pessoa gera a nota "<nome> assumiu o atendimento", que a tela mostra como cartão com a foto. Ver `chamado-de-atendimento.md` |
 
 ## Pendências
 

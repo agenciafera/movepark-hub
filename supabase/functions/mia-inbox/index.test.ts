@@ -1,6 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { assertEquals } from "jsr:@std/assert";
-import { acaoValida, corpoParaOBeastBots, handler, anexarPrioridade, textoDaNota } from "./index.ts";
+import { acaoValida, corpoParaOBeastBots, handler, anexarPrioridade, registrarAtendente, textoDaNota } from "./index.ts";
 
 const URL_ = "http://localhost/mia-inbox";
 
@@ -203,4 +203,19 @@ Deno.test("texto da nota: apara, recusa vazio e longo demais", () => {
   assertEquals(textoDaNota(123), null);
   assertEquals(textoDaNota("a".repeat(4001)), null);
   assertEquals(textoDaNota("a".repeat(4000))?.length, 4000);
+});
+
+// Troca de atendente (16/12/2026): quem atende vai ao banco, que decide se grava a nota.
+Deno.test("registrar atendente: manda a conversa, o uid e o nome ao banco", async () => {
+  const chamadas: any[] = [];
+  const admin = { rpc: (fn: string, args: unknown) => (chamadas.push([fn, args]), Promise.resolve({ data: null, error: null })) };
+  await registrarAtendente(admin, "t1", "uid-1", "Kallef");
+  await registrarAtendente(admin, "t1", "uid-2", "");
+  assertEquals(chamadas[0], ["inbox_attend", { p_thread: "t1", p_actor_key: "uid-1", p_actor_label: "Kallef" }]);
+  assertEquals(chamadas[1][1].p_actor_label, "Equipe");
+});
+
+Deno.test("registrar atendente: falha no banco não derruba a resposta que já saiu", async () => {
+  await registrarAtendente({ rpc: () => Promise.reject(new Error("fora do ar")) }, "t1", "uid-1", "Kallef");
+  await registrarAtendente({ rpc: () => Promise.resolve({ error: { message: "x" } }) }, "t1", "uid-1", "Kallef");
 });

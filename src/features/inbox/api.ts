@@ -183,6 +183,21 @@ export type NotaDaConversa = {
   /** O uid de quem escreveu; vazio quando foi um agente de IA. Só o autor apaga. */
   autor_id: string | null;
   em: string;
+  /**
+   * "assumiu" é a nota que o servidor grava sozinho quando outra pessoa passa a atender
+   * (16/12/2026). Ausente em backend antigo, e aí vale como "manual".
+   */
+  tipo?: "manual" | "assumiu";
+  /** Só na nota de "assumiu": quem passou a atender e de quem a conversa veio. */
+  atendente?: {
+    /** O uid de quem assumiu; vazio quando foi um agente de IA. */
+    id: string | null;
+    nome: string;
+    foto: string | null;
+    email: string | null;
+    /** O nome de quem atendia antes, ou vazio no primeiro atendimento. */
+    anterior: string | null;
+  } | null;
 };
 
 export type ConversaAberta = {

@@ -3340,6 +3340,7 @@ export type Database = {
       }
       inbox_note: {
         Row: {
+          attendant_id: string | null
           author_id: string | null
           author_label: string
           body: string
@@ -3347,11 +3348,14 @@ export type Database = {
           deleted_at: string | null
           deleted_by: string | null
           id: string
+          kind: string
+          previous_label: string | null
           thread_id: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          attendant_id?: string | null
           author_id?: string | null
           author_label: string
           body: string
@@ -3359,10 +3363,13 @@ export type Database = {
           deleted_at?: string | null
           deleted_by?: string | null
           id?: string
+          kind?: string
+          previous_label?: string | null
           thread_id: string
           updated_at?: string
         }
         Update: {
+          attendant_id?: string | null
           author_id?: string | null
           author_label?: string
           body?: string
@@ -3370,6 +3377,33 @@ export type Database = {
           deleted_at?: string | null
           deleted_by?: string | null
           id?: string
+          kind?: string
+          previous_label?: string | null
+          thread_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      inbox_thread_attendant: {
+        Row: {
+          attendant_key: string
+          attendant_label: string | null
+          created_at: string
+          thread_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attendant_key: string
+          attendant_label?: string | null
+          created_at?: string
+          thread_id: string
+          updated_at?: string
+        }
+        Update: {
+          attendant_key?: string
+          attendant_label?: string | null
+          created_at?: string
           thread_id?: string
           updated_at?: string
         }
@@ -11104,6 +11138,15 @@ export type Database = {
         Returns: undefined
       }
       identity_assertion_take: { Args: { p_id: string }; Returns: string }
+      inbox_attend: {
+        Args: { p_actor_key: string; p_actor_label: string; p_thread: string }
+        Returns: Json
+      }
+      inbox_attend_clear: { Args: { p_thread: string }; Returns: undefined }
+      inbox_attend_seed: {
+        Args: { p_actor_key: string; p_thread: string }
+        Returns: undefined
+      }
       inbox_booking_rows: {
         Args: {
           p_booking_ids?: string[]

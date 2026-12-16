@@ -156,5 +156,17 @@ export async function retomarConversa(
   } catch (e) {
     console.error("[inbox-retomada] não registrada:", e instanceof Error ? e.message : e);
   }
+  // Retomar é atender: se quem mandou é outro atendente, o banco grava a nota de troca
+  // (16/12/2026). Mesma regra do "responder" da Edge mia-inbox.
+  try {
+    const { error: erroAtendente } = await deps.admin.rpc("inbox_attend", {
+      p_thread: threadId,
+      p_actor_key: p.ator.id,
+      p_actor_label: p.ator.nome || "Equipe",
+    });
+    if (erroAtendente) console.error("[inbox-retomada] atendente não registrado:", erroAtendente.message);
+  } catch (e) {
+    console.error("[inbox-retomada] atendente não registrado:", e instanceof Error ? e.message : e);
+  }
   return { ok: true, texto, wamid: envio.wamid ?? null, registrada };
 }

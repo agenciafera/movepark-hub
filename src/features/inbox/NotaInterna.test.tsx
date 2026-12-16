@@ -27,6 +27,47 @@ describe("nota interna na conversa", () => {
     expect(screen.getByText(/Nota interna · Kallef/)).toBeInTheDocument();
   });
 
+  it("a troca de atendente vira cartão com quem assumiu e de quem veio, sem apagar", () => {
+    renderWithProviders(
+      <NotaNaConversa
+        nota={{
+          ...nota,
+          texto: "Kallef assumiu o atendimento",
+          autor_id: null,
+          tipo: "assumiu",
+          atendente: {
+            id: "u1",
+            nome: "Kallef",
+            foto: null,
+            email: "kallef@exemplo.com",
+            anterior: "Diego",
+          },
+        }}
+        threadId="t1"
+        minha
+      />,
+    );
+    expect(screen.getByText("Kallef")).toBeInTheDocument();
+    expect(screen.getByText(/assumiu o atendimento/)).toBeInTheDocument();
+    expect(screen.getByText(/Antes com Diego/)).toBeInTheDocument();
+    expect(screen.getByText(/kallef@exemplo\.com/)).toBeInTheDocument();
+    expect(screen.getByText("K")).toBeInTheDocument();
+    expect(screen.queryByText(/Nota interna/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /apagar/i })).toBeNull();
+  });
+
+  it("nota de assumir de backend antigo, sem dados do atendente, ainda aparece", () => {
+    renderWithProviders(
+      <NotaNaConversa
+        nota={{ ...nota, autor: "Diego", autor_id: null, tipo: "assumiu" }}
+        threadId="t1"
+        minha={false}
+      />,
+    );
+    expect(screen.getByText("Diego")).toBeInTheDocument();
+    expect(screen.queryByText(/Antes com/)).toBeNull();
+  });
+
   it("só o autor vê o botão de apagar", () => {
     const { unmount } = renderWithProviders(
       <NotaNaConversa nota={nota} threadId="t1" minha={false} />,

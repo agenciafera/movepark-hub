@@ -1,10 +1,12 @@
 import * as React from "react";
-import { NotePencil, Trash } from "@phosphor-icons/react";
+import { NotePencil, Trash, UserSwitch } from "@phosphor-icons/react";
 import { toast } from "sonner";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAnotarConversa, useApagarNota, type NotaDaConversa } from "@/features/inbox/api";
 import { quandoCompleto } from "@/features/inbox/inbox.logic";
+import { userInitials } from "@/lib/initials";
 
 /**
  * Nota interna na conversa (08/12/2026, no modelo do Chatwoot).
@@ -24,6 +26,39 @@ export function NotaNaConversa({
   minha: boolean;
 }) {
   const apagar = useApagarNota();
+  // Troca de atendente (16/12/2026): gravada pelo servidor. É um cartão com a foto de quem
+  // assumiu, para a equipe bater o olho e saber com quem a conversa está. Ninguém apaga.
+  if (nota.tipo === "assumiu") {
+    const nome = nota.atendente?.nome || nota.autor;
+    const detalhes = [
+      nota.atendente?.anterior ? `Antes com ${nota.atendente.anterior}` : null,
+      nota.atendente?.email ?? null,
+    ].filter(Boolean);
+    return (
+      <div className="mx-auto flex w-fit max-w-[85%] items-center gap-3 rounded-lg border border-hairline bg-surface-soft px-3 py-2">
+        <Avatar className="h-10 w-10">
+          {nota.atendente?.foto ? <AvatarImage src={nota.atendente.foto} alt="" /> : null}
+          <AvatarFallback className="bg-primary/10 font-medium text-primary">
+            {userInitials(nome, nota.atendente?.email)}
+          </AvatarFallback>
+        </Avatar>
+        <div className="min-w-0">
+          <p className="text-body-sm text-ink">
+            <span className="font-medium">{nome}</span> assumiu o atendimento
+          </p>
+          <p className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted">
+            <UserSwitch size={12} className="shrink-0" />
+            {detalhes.map((d) => (
+              <span key={d}>{d} ·</span>
+            ))}
+            {quandoCompleto(nota.em) ? (
+              <time dateTime={nota.em}>{quandoCompleto(nota.em)}</time>
+            ) : null}
+          </p>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="mx-auto w-full max-w-[85%] rounded-md border border-warning/40 bg-badge-pending-bg px-3 py-2">
       <div className="flex items-center gap-1.5 text-[11px] text-muted">

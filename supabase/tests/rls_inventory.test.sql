@@ -60,11 +60,12 @@ select set_eq(
     'marketing_assist_session', -- token mpm_ do assistente da Automação (26/11/2026); só a Edge marketing-assistant e o resolve do MCP
     'inbox_thread_link',     -- cliente ligado à conversa (07/12/2026); só as Edges mia-inbox e support-handoff
     'inbox_note',            -- nota interna da equipe na conversa (08/12/2026); só a Edge mia-inbox
+    'inbox_thread_attendant', -- último atendente da conversa (16/12/2026); só as Edges mia-inbox e mcp
     'team_assist_session',   -- token mpt_ do copiloto da equipe (08/12/2026); só a Edge e o team_assist_resolve
     'team_assistant_message', -- conversa do copiloto da equipe; só Edge
     'team_assistant_action'  -- ação proposta pelo copiloto, confirmada na tela; só Edge
   ],
-  'as tabelas fail-closed são exatamente estas vinte e uma'
+  'as tabelas fail-closed são exatamente estas vinte e duas'
 );
 
 -- ── nenhuma escrita passa com predicado trivial ──────────────────────────────

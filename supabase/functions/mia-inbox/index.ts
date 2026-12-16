@@ -23,6 +23,10 @@
 // - "anotar" { threadId, texto } grava uma nota interna (`inbox_note`, no Hub) com o nome de quem
 //   escreveu, e "apagar-nota" { threadId, notaId } apaga a própria nota. "abrir" devolve `notas`.
 //   A nota não passa pelo beast-bots: nem o cliente nem a Mia a leem (08/12/2026).
+// - Troca de atendente vira nota sozinha (16/12/2026): "responder" e "assumir" chamam
+//   `inbox_attend`, que grava "<nome> assumiu o atendimento" quando quem atende é outra pessoa
+//   (ou a primeira). "devolver" zera o registro, e "abrir" semeia sem nota a conversa que já
+//   estava assumida no beast-bots. O atendente sai do JWT, como o `assumidaPor`.
 //
 // ## Por que existe
 //
@@ -335,6 +339,15 @@ export async function handler(req: Request): Promise<Response> {
     const reservas = ((cliente as { reservas?: unknown } | null)?.reservas ?? []) as ReservaParaSugestao[];
     const vinculos = (cliente as { vinculos?: unknown } | null)?.vinculos ?? [];
     if (corpo.acao === "abrir") {
+      // Conversa assumida antes de existir o registro de atendente: entra sem nota, para a
+      // próxima resposta da mesma pessoa não anunciar uma troca que não houve.
+      if (typeof conversa.assumidaPor === "string" && conversa.assumidaPor) {
+        const { error: erroSemente } = await admin.rpc("inbox_attend_seed", {
+          p_thread: threadId,
+          p_actor_key: conversa.assumidaPor,
+        });
+        if (erroSemente) console.error("[mia-inbox] atendente não semeado:", erroSemente.message);
+      }
       // As notas internas da equipe, que a tela intercala com as falas pela hora.
       const { data: notas, error: erroNotas } = await admin.rpc("inbox_notes", { p_thread: threadId });
       if (erroNotas) console.error("[mia-inbox] notas da conversa:", erroNotas.message);
@@ -351,6 +364,15 @@ export async function handler(req: Request): Promise<Response> {
       p_actor: usuario.user.id,
     });
     if (error) console.error("[mia-inbox] chamado não encerrado:", error.message);
+    // A conversa voltou para a Mia: o próximo atendimento humano ganha nota de novo.
+    const { error: erroAtendente } = await admin.rpc("inbox_attend_clear", { p_thread: String(enviar.threadId) });
+    if (erroAtendente) console.error("[mia-inbox] atendente não zerado:", erroAtendente.message);
+  }
+
+  // Quem escreveu ao cliente ou assumiu passa a ser o atendente. Se for outra pessoa, o banco
+  // grava a nota. A mensagem já saiu: falha aqui não pode virar erro, senão a pessoa manda de novo.
+  if (corpo.acao === "responder" || corpo.acao === "assumir") {
+    await registrarAtendente(admin, String(enviar.threadId), usuario.user.id, nome);
   }
 
   return new Response(texto, {
@@ -361,6 +383,23 @@ export async function handler(req: Request): Promise<Response> {
 
 // deno-lint-ignore no-explicit-any
 type Admin = any;
+
+/**
+ * Registra quem está atendendo a conversa. O banco decide se houve troca e grava a nota
+ * "<nome> assumiu o atendimento" (`inbox_attend`). Nunca lança: a ação principal já aconteceu.
+ */
+export async function registrarAtendente(admin: Admin, threadId: string, chave: string, nome: string) {
+  try {
+    const { error } = await admin.rpc("inbox_attend", {
+      p_thread: threadId,
+      p_actor_key: chave,
+      p_actor_label: nome || "Equipe",
+    });
+    if (error) console.error("[mia-inbox] atendente não registrado:", error.message);
+  } catch (e) {
+    console.error("[mia-inbox] atendente não registrado:", e instanceof Error ? e.message : e);
+  }
+}
 
 /** Liga à conversa o e-mail e as reservas que o cliente escreveu. Falha não derruba a conversa. */
 async function vincularPistas(admin: Admin, threadId: string, telefone: string | null, falas: FalaParaSugestao[]) {

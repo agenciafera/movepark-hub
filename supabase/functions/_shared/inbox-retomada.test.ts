@@ -146,3 +146,16 @@ Deno.test("retomar: falha ao gravar na conversa não vira erro (a mensagem já s
   assertEquals(r.ok && r.registrada, false);
   assertEquals(r.ok, true);
 });
+
+// Troca de atendente (16/12/2026): retomar é atender, então registra quem mandou.
+Deno.test("retomar: registra quem mandou como atendente da conversa", async () => {
+  const { beast } = beastCom(FECHADA);
+  const rpcs: any[] = [];
+  const admin = { ...adminCom(APROVADO), rpc: (fn: string, args: unknown) => (rpcs.push([fn, args]), Promise.resolve({ error: null })) };
+  const r = await retomarConversa(
+    { admin, beast, agora: AGORA, enviar: () => Promise.resolve({ ok: true, wamid: "w" }) },
+    { threadId: "t1", nome: "Patricia", ator: ATOR },
+  );
+  assertEquals(r.ok, true);
+  assertEquals(rpcs, [["inbox_attend", { p_thread: "t1", p_actor_key: "uid-1", p_actor_label: "Kallef" }]]);
+});
