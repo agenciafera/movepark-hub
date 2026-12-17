@@ -1230,6 +1230,78 @@ Guarulhos (frase histórica e Aeropark), fora desta rodada.
 - Confirmar no HTML do build seguinte a linha "Preços conferidos no motor de reservas em 2 de dezembro
   de 2026" num post de preço de Congonhas.
 
+## Rodada extra de 17/12/2026: a Pare Seguro sobe a faixa de 7 a 14 diárias
+
+A Pare Seguro pediu a alta na reunião de 16/12 e aprovou em 17/12 o estudo do mesmo dia (vendas de 1
+a 17/12: 264 reservas na faixa, 42% das vendas e 33% da receita). A descoberta foi trocada pelo
+agendamento (`pricing_schedule` d9fd906c, aplicado pelo cron às 15h47, com a tabela anterior em
+`replaced`). Unidade nativa, sem espelho.
+
+| Faixa da descoberta | Até 17/12 | Desde 17/12/2026 |
+| --- | --- | --- |
+| 2 a 6 diárias | R$ 15,90 por dia | sem mudança |
+| 7 a 14 diárias | R$ 10,90 por dia (7 por R$ 76,30, 14 por R$ 152,60) | **R$ 13,90 por dia** (7 por R$ 97,30, 14 por R$ 194,60) |
+| 15 a 30 diárias | R$ 199,90 fixo | sem mudança |
+| Acima de 30 | R$ 10,90 por dia extra | sem mudança |
+| Balcão (riscado) de 7 a 14 | R$ 11,90 | R$ 15,40 (decisão do Kallef: mantém cerca de 10% e a escada do riscado em ordem; é o único riscado que não termina em ,90) |
+
+Por que R$ 13,90: é o único valor em ,90 entre o piso de R$ 13,63 (abaixo dele 7 diárias seguem mais
+baratas que 6) e o teto de R$ 14,28 (acima dele 14 diárias passam do pacote de R$ 199,90). A coberta
+e a Vaga Max não mudaram.
+
+### O que foi gravado
+
+Migration `20261217190000_frescor_pare_seguro_gru_faixa_7_a_14.sql` (1,1 MB, aplicada por
+`supabase db query --linked -f` e registrada com `migration repair`): **112 campos**, sendo 20 em
+`faq`, 20 em `faq_i18n` (10 en, 10 es), 48 em `blog_post` e 24 em `blog_post_i18n` (12 en, 12 es).
+Leitura de volta: 112 de 112 idênticos. `lint:bloco-fato` ok, 12 blocos (o bloco de Guarulhos é a
+saída do `--print GRU`, que agora traz a nota da Pare Seguro: 4,9 em 11 avaliações).
+
+### O que mudou de sentido
+
+- **A inversão da semana acabou.** "7 diárias custam menos que 6 (ou que 5)" e "viagem de 5 ou 6
+  dias, reserve 7" saíram de toda frase da Pare Seguro: hoje 7 diárias custam R$ 1,90 a mais que 6, e
+  15, R$ 5,30 a mais que 14 (era R$ 47,30). A regra curta do post de como estacionar barato ficou só
+  com o Aerovalet (6 dias, reserve 7) e com a coberta da Pare Seguro (11 a 14 dias, reserve 15), e a
+  linha da Pare Seguro saiu da tabela de degraus. No post do Carnaval o exemplo que abre a seção
+  passou a ser o Aerovalet.
+- **O menor preço de Guarulhos continua sendo o da Pare Seguro** na descoberta de 2 a 30 diárias: a
+  semana (R$ 97,30) fica R$ 28,63 abaixo do Aerovalet e R$ 35,00 abaixo do Aeropark (eram R$ 49,63
+  e R$ 56,00). Contra o Standard do oficial, a semana fica R$ 383,70 abaixo, ou 79,8% (eram
+  R$ 404,70 e 84,1%); contra o oficial do T3, 84% (era 87%).
+- **Post do Uber.** O carro compensa até 8 diárias saindo do Tatuapé, 10 de Santana e 13 de Moema
+  (eram 10, 12 e 14); com dinâmica de 1,5 vez, 12 do Tatuapé (eram 14). Pinheiros e Santo Amaro
+  seguem ganhando o mês.
+- **Post do fim de ano.** As 12 diárias das festas (R$ 166,80) passaram a custar mais que a ida e
+  volta de aplicativo de referência sem dinâmica (R$ 146,00); o carro ganha com dinâmica.
+- **Coberta contra descoberta.** A diferença na semana caiu de R$ 196,00 para R$ 175,00 (256,9%
+  para 179,9%), e de R$ 28,00 para R$ 25,00 por dia.
+- **Online contra balcão.** R$ 10,50 na semana (eram R$ 7,00); a faixa de desconto ficou de 9% a 11%.
+
+### Datas
+
+Toda cifra da Pare Seguro passou a citar a tabela de 17/12/2026, inclusive o pacote de R$ 199,90,
+porque a data é a da tabela inteira. O oficial de Guarulhos segue em 01/12/2026, e frase que juntava
+os dois ("nas tabelas de 1º de dezembro") foi desdobrada. Menção histórica ficou em 01/12 ("a menor
+semana mudou de dono em 1º de dezembro", "desde 1º de dezembro" no mensal).
+
+### Verificador e resíduos
+
+Todo R$ novo sai do `simulate_price` de 17/12 (8 vagas de GRU, 1 a 31 diárias, online e balcão) ou
+de diferença entre dois totais da ficha. Valores procurados: R$ 10,90 e R$ 11,90 e os múltiplos de 7
+a 14 diárias, online e balcão, nos formatos brasileiro e de ponto decimal. Resíduos que ficam:
+R$ 10,90 como diária extra acima de 30 (segue valendo), R$ 119,00 em Confins e R$ 11,90 em Brasília
+e no Virapark (outros pátios). Diferenças sem cifra antiga (R$ 404,70, R$ 56,00, R$ 196,00,
+R$ 19,10, "sete vezes", 87%) foram achadas numa segunda varredura por valor derivado.
+
+### Aberto
+
+- A leitura do efeito é pela participação da faixa nas vendas (42% antes da alta). Abaixo de 36%
+  por 5 dias seguidos, a proposta apresentada ao parceiro é voltar para R$ 12,90.
+- Se a tabela voltar, a rodada se desfaz a partir dos 112 textos originais em
+  `docs/specs/frescor-originais/20261217-pare-seguro-gru.json` (com o md5 de cada um).
+- As traduções em inglês e espanhol não têm o bloco "em números" conferido pelo lint.
+
 ## Conferências com data marcada
 
 Post de calendário publica preço para uma janela futura, então ele vence antes da janela chegar. Cada
