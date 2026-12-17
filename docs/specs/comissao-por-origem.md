@@ -310,6 +310,13 @@ beast-bots) não promete parcelamento.
 **Fora deste corte.** O painel do parceiro (`my_commission_channels`) não mostra o parcelamento dos
 canais dele.
 
+**Primeiro uso em produção (17/12/2026).** A regra "Site do Pare Seguro" herdava o padrão (até 12x,
+3x sem juros) com a taxa do gateway por conta do parceiro. De 07/11 a 17/12, 232 das 385 vendas no
+cartão dessa origem foram parceladas, e na reunião de 16/12 o parceiro reclamou da taxa maior do
+parcelado. Decisão do Kallef: máximo 12, sem juros até 1. O cliente segue podendo parcelar e paga o
+juros desde a 2ª parcela. A taxa do gateway e a antecipação do parcelado continuam com o parceiro.
+Vale para reserva nova. Migration `20261217150000`.
+
 ## Canal de parceiro sem o WhatsApp da Movepark (12/11/2026)
 
 **Pedido da Pare Seguro.** Quem chega ao Hub pelo site do parceiro é cliente que ele trouxe, e a
