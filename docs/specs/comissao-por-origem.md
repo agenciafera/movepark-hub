@@ -313,9 +313,15 @@ canais dele.
 **Primeiro uso em produção (17/12/2026).** A regra "Site do Pare Seguro" herdava o padrão (até 12x,
 3x sem juros) com a taxa do gateway por conta do parceiro. De 07/11 a 17/12, 232 das 385 vendas no
 cartão dessa origem foram parceladas, e na reunião de 16/12 o parceiro reclamou da taxa maior do
-parcelado. Decisão do Kallef: máximo 12, sem juros até 1. O cliente segue podendo parcelar e paga o
-juros desde a 2ª parcela. A taxa do gateway e a antecipação do parcelado continuam com o parceiro.
-Vale para reserva nova. Migration `20261217150000`.
+parcelado. Decisão do Kallef, no mesmo dia: **máximo 3, sem juros até 1, antecipação por conta da
+Movepark** (`anticipation_fee_payer = 'movepark'` na regra). O cliente parcela em até 3x e paga o
+juros desde a 2ª parcela. Esse juros cai na perna da Movepark, então é ela que banca a antecipação:
+o parceiro recebe a perna dele sem esse desconto. Antes, quem recebia o juros não era quem pagava o
+custo de adiantar (MP-DC0953, 12x: R$ 46,04 de juros na Movepark, R$ 30,28 de antecipação estimada
+no parceiro). O teto é 3x porque até aí o juros cobre antecipação e diferença do cartão com folga
+(estimativa: juros de ~4,5% no 2x e ~6% no 3x contra custo de ~2,9% e ~4,4%); em 12x fica no limite.
+A taxa do cartão segue com o parceiro, calculada sobre o valor com juros. Vale para reserva nova.
+Migrations `20261217150000` e `20261217160000`.
 
 ## Canal de parceiro sem o WhatsApp da Movepark (12/11/2026)
 
