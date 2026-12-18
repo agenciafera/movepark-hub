@@ -101,11 +101,10 @@ Google não aceita, em `LocalBusiness`, nota agregada de outro site publicada pe
 página, e marcar assim arrisca ação manual sobre o schema do site inteiro. A nota do Google
 fica em texto visível, com atribuição.
 
-**Versão em inglês da ficha.** Não entra aqui. [multilingue.md](./multilingue.md) já decide
-que busca e ficha de unidade ficam fora da primeira fase do multi-idioma (E3.10, Q-024), e
-que os FAQ de escopo `location` dependem dela. Como todo texto novo desta entrega é gerado
-por função, a tradução, quando vier, é um dicionário por função e não uma reescrita por
-unidade.
+**Versão em inglês da ficha.** Ficou fora da primeira entrega e entrou no mesmo dia, quando
+o Q-024 foi decidido a favor (ver "A ficha em inglês", no fim). Como todo texto novo desta
+entrega é gerado por função, ela nasceu como uma segunda função de texto sobre os mesmos
+dados, e não como reescrita por unidade.
 
 ## Dados da Virapark gravados nesta entrega
 
@@ -187,5 +186,29 @@ coisas diferentes: a regra mora só em `fichaConteudo.logic.ts`.
   `google.logic.ts`). "Resumo de temas" foi descartado: sobre cinco avaliações ele resumiria só
   o destaque, e guardar histórico para ampliar a amostra passa do limite de 30 dias de cache do
   conteúdo do Places.
-- **Versão em inglês: segue fora.** Depende da decisão Q-024 (se a unidade entra no corte 1 do
-  multi-idioma) e da D-010 (fonte da tradução), as duas abertas. Ver `multilingue.md`.
+- **Versão em inglês: entrou depois, no mesmo dia.** Ver a seção seguinte.
+
+## A ficha em inglês (18/12/2026, Q-024)
+
+O Q-024 foi decidido a favor de a unidade entrar no multi-idioma, em inglês. A página é
+`/en/airport-parking/<destino>/<lote>` e vale para toda unidade parceira cujo destino tem
+tradução publicada (as 11 de hoje).
+
+- **Mesmo dado, outro texto.** `fichaEmIngles`
+  ([`fichaIdioma.logic.ts`](../../src/features/listing/fichaIdioma.logic.ts)) consome as
+  contas prontas deste modelo (`tabelaDePrecoDaUnidade`, `porDiaDaUnidade`,
+  `comparativoDoDestino`, `distanciaDaUnidade`) e só as escreve em inglês. As condições de
+  cada ponto forte e de atenção são as de `pontosDaFicha`, repetidas em inglês: ao mudar
+  uma, mude a outra.
+- **O que não entra:** texto livre do banco (aviso, "como chegar", volta de viagem,
+  avaliações), a galeria, o mapa e o calendário. Comodidade e tipo de vaga entram pelo
+  `code`, com nome em inglês no código; código sem nome em inglês fica de fora.
+- **Seções com `data-md`.** O gêmeo Markdown da página em inglês é a própria página, lida
+  do HTML do build por `fichaIdiomaHtmlParaMd`. Seção nova na página entra no gêmeo ao
+  ganhar o atributo.
+- **O que confere o par:** `ficha-idioma.test.tsx` tranca canônica própria e `hreflang`
+  recíproco; `fichaIdioma.logic.test.ts` tranca o texto, a reserva por capacidade (ADR-009)
+  e a ausência de português na página.
+
+O resto (URL, cluster, schema, sitemap, o que segue só em português) está em
+[multilingue.md](./multilingue.md).

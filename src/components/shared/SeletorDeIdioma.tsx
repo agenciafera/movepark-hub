@@ -28,6 +28,11 @@ const NOME_DO_IDIOMA: Record<Locale, string> = {
  * nas 44 páginas de destino, que são as que mais recebem gente, o seletor não aparecia.
  */
 type DadosComIdiomas = {
+  /**
+   * Lista pronta, com o caminho de cada idioma. É o que a ficha de unidade publica: a URL
+   * dela tem dois slugs (destino e lote) e não cabe na regra de um slug por família.
+   */
+  alternativas?: { locale: Locale; caminho: string }[];
   idiomas?: { locale: LocaleTraduzido; slug: string }[];
   traducao?: { slug: string } | null;
   slug?: string;
@@ -82,6 +87,11 @@ export function alternativasDeIdioma(args: {
   // de página nenhuma: a auditoria de 26/10/2026 achou as duas órfãs (Conteúdo 65).
   if (localeDoCaminho(args.pathname).resto.replace(/\/+$/, "") === "") {
     return LOCALES.map((l) => ({ locale: l, caminho: caminhoDaHome(l) }));
+  }
+
+  // Quem publica a lista pronta manda nela (ficha de unidade). Um item só não é cluster.
+  if (args.dados?.alternativas) {
+    return args.dados.alternativas.length > 1 ? args.dados.alternativas : [];
   }
 
   const familia = familiaDoCaminho(args.pathname);

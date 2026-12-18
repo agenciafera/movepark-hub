@@ -275,3 +275,74 @@ export function corpoDaFichaEmMd(partes) {
     ...partes.sobreOsDados,
   ];
 }
+
+/**
+ * O gêmeo Markdown INTEIRO da ficha em idioma (`/en/airport-parking/<destino>/<lote>`).
+ *
+ * Aqui não há nada a buscar no banco: a página em idioma já é texto escrito a partir do
+ * dado, então o gêmeo é a própria página, seção por seção. Entra tudo o que está dentro de
+ * `[data-ficha-idioma]` e leva `data-md`, na ordem do documento; título, descrição e
+ * canônica saem do `<head>` que o build escreveu.
+ *
+ * Devolve `null` quando o HTML não é de uma ficha em idioma (sem o `article` ou sem H1),
+ * para quem chama não escrever um arquivo vazio. Senão, o Markdown e o que o índice do
+ * `llms.txt` precisa: o H1, a canônica e o idioma.
+ *
+ * @param {string} html HTML completo da página, como o build escreveu em `dist/`.
+ * @param {string} siteUrl Origem canônica, para os links saírem absolutos.
+ * @param {string} hoje Data do build (AAAA-MM-DD), para o `updated` do cabeçalho.
+ */
+export function fichaIdiomaHtmlParaMd(html, siteUrl, hoje) {
+  const janela = new Window({
+    settings: {
+      disableJavaScriptEvaluation: true,
+      disableJavaScriptFileLoading: true,
+      disableCSSFileLoading: true,
+      disableComputedStyleRendering: true,
+    },
+  });
+  const doc = janela.document;
+  doc.write(html);
+  const artigo = doc.querySelector("[data-ficha-idioma]");
+  const h1 = artigo?.querySelector("h1");
+  if (!artigo || !h1 || !limpa(h1.textContent)) {
+    janela.happyDOM?.close?.();
+    return null;
+  }
+  // Tudo o que sai do documento é lido ANTES de fechar a janela: depois dela o nó fica vazio.
+  const tituloH1 = limpa(h1.textContent);
+  const meta = (sel, attr) => limpa(doc.querySelector(sel)?.getAttribute(attr) ?? "");
+  const titulo = limpa(doc.querySelector("title")?.textContent ?? "") || tituloH1;
+  const descricao = meta('meta[name="description"]', "content");
+  const canonica = meta('link[rel="canonical"]', "href");
+  const idioma = limpa(doc.documentElement.getAttribute("lang") ?? "");
+  const abertura = artigo.querySelector('[data-testid="abertura-da-ficha"]');
+  const aspas = (t) => `"${t.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+
+  const linhas = [
+    "---",
+    `title: ${aspas(titulo)}`,
+    ...(descricao ? [`description: ${aspas(descricao)}`] : []),
+    ...(canonica ? [`canonical: ${canonica}`] : []),
+    ...(idioma ? [`lang: ${idioma}`] : []),
+    ...(hoje ? [`updated: ${hoje}`] : []),
+    "---",
+    "",
+    `# ${tituloH1}`,
+    "",
+    ...(abertura ? [linha(abertura, siteUrl), ""] : []),
+  ];
+  for (const s of artigo.querySelectorAll("section[data-md]")) {
+    linhas.push(...secao(s, siteUrl));
+  }
+  janela.happyDOM?.close?.();
+  return {
+    md: `${linhas
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trimEnd()}\n`,
+    h1: tituloH1,
+    canonica,
+    idioma,
+  };
+}

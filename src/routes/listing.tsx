@@ -103,6 +103,7 @@ import {
   type SchemaReview,
 } from "@/lib/jsonld";
 import { serializarJsonLd } from "@/lib/jsonld-seguro";
+import { clusterHreflang, type Locale } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
 import { caminhoDestino, caminhoFicha } from "@/lib/urls";
 import { GoogleLogo } from "@phosphor-icons/react";
@@ -122,6 +123,7 @@ type ListingLoaderData =
       comparativo?: ComparativoDoDestino | null;
       vizinhos?: VizinhosDoLote | null;
       posts?: PostDoDestino[] | null;
+      alternativas?: { locale: Locale; caminho: string }[];
     }
   | { kind: "mapeado" }
   | null;
@@ -339,6 +341,12 @@ export default function ListingPage() {
       ? caminhoFicha(listing.location.destination.public_slug, listing.location.public_slug)
       : "";
   const pageUrl = caminho ? `${SITE_URL}${caminho}` : "";
+  const hreflangs = clusterHreflang(
+    (loaderData?.alternativas ?? []).map((a) => ({
+      locale: a.locale,
+      caminho: `${SITE_URL}${a.caminho}`,
+    })),
+  );
   // A galeria abre com as fotos do tipo de vaga em evidência e segue com as da unidade.
   const galeria = listing ? galeriaDaFicha(listing.vaga_photos, listing.location.photos) : [];
   // og:image relativa é inválida (o scraper social não resolve o caminho relativo
@@ -509,6 +517,11 @@ export default function ListingPage() {
         {ogImage && <meta property="og:image:height" content="630" />}
         {ogImage && <meta name="twitter:image" content={ogImage} />}
         <link rel="canonical" href={pageUrl} />
+        {/* O cluster de idiomas da ficha (Q-024): só existe quando o loader achou a versão
+            traduzida, e é recíproco com a canônica própria de `ficha-idioma.tsx`. */}
+        {hreflangs.map((h) => (
+          <link key={h.hreflang} rel="alternate" hrefLang={h.hreflang} href={h.href} />
+        ))}
         <script type="application/ld+json">
           {serializarJsonLd(localBusinessSchema(listing, { description: tldr?.summary, showcase: showcase ?? null }))}
         </script>

@@ -52,6 +52,7 @@ import { RequireScope } from "@/auth/RequireScope";
 import HomePage from "@/routes/home";
 import SearchResultsPage from "@/routes/search";
 import ListingPage from "@/routes/listing";
+import FichaIdiomaPage, { type FichaIdiomaLoaderData } from "@/routes/ficha-idioma";
 import CheckoutPage from "@/routes/checkout";
 import FaqPage from "@/routes/faq";
 import FaqPerguntaPage from "@/routes/faq-pergunta";
@@ -90,15 +91,19 @@ import {
   idiomasDoPost,
 } from "@/features/blog/i18nApi";
 import {
+  LOCALES_DA_FICHA,
   LOCALES_TRADUZIDOS,
   LOCALE_PADRAO,
   SEGMENTO,
+  caminhoDaFichaNoIdioma,
   caminhoDaHome,
   caminhoDoIndice,
   caminhoLocalizado,
   localeDoCaminho,
+  type Locale,
   type LocaleTraduzido,
 } from "@/lib/i18n";
+import { vizinhosEmIngles } from "@/features/listing/fichaIdioma.logic";
 
 /** Base só para o `new URL` do loader resolver caminho relativo. Não vai para a tela. */
 const SITE_URL_INTERNO = "http://local";
@@ -262,7 +267,11 @@ export type FichaLoaderData =
       comparativo: ComparativoDoDestino | null;
       /** As outras unidades do destino, como na ficha do lote mapeado. */
       vizinhos: VizinhosDoLote | null;
-      posts: Awaited<ReturnType<typeof fetchPostsDoDestino>>;
+      posts: Awaited<ReturnType<typeof fetchPostsDoDestino>>; /**
+       * Os idiomas em que esta ficha existe (português e os de `LOCALES_DA_FICHA` cujo destino
+       * tem tradução publicada). Alimenta o `hreflang` da página e o seletor do rodapé.
+       */
+      alternativas: { locale: Locale; caminho: string }[];
     }
   | {
       kind: "mapeado";
@@ -278,6 +287,150 @@ export type FichaLoaderData =
       ladoALado: LadoALado | null;
     }
   | null;
+
+/**
+ * Os idiomas em que a ficha de uma unidade existe, com o caminho de cada um.
+ *
+ * O português entra sempre; o traduzido só quando o destino da unidade tem tradução
+ * publicada naquele idioma, porque o slug do destino na URL é o da tradução. Devolve só o
+ * português quando não há nenhum, e aí a página não emite `hreflang` (cluster de um item
+ * só é ruído). Falha na leitura das traduções cai no mesmo caso, sem derrubar a ficha.
+ */
+async function alternativasDaFicha(
+  destinationId: string | undefined,
+  destinoSlug: string,
+  lote: string,
+): Promise<{ locale: Locale; caminho: string }[]> {
+  const pt = { locale: LOCALE_PADRAO as Locale, caminho: caminhoFicha(destinoSlug, lote) };
+  if (!destinationId) return [pt];
+  const traducoes = await fetchDestinosTraduzidos().catch(() => []);
+  const outras = LOCALES_DA_FICHA.flatMap((locale) => {
+    const t = traducoes.find((x) => x.destination_id === destinationId && x.locale === locale);
+    return t?.slug
+      ? [
+          {
+            locale: locale as Locale,
+            caminho: caminhoDaFichaNoIdioma({ destinoSlug: t.slug, lote, locale }),
+          },
+        ]
+      : [];
+  });
+  return [pt, ...outras];
+}
+
+/**
+ * A ficha de unidade em idioma traduzido (`/en/airport-parking/<destino>/<lote>`).
+ *
+ * Só unidade parceira: o lote mapeado segue só em português. O slug do destino na URL é o
+ * da tradução, e resolve para o português pela `destination_i18n` (RLS: só publicada).
+ * Lê os mesmos dados da ficha portuguesa (cadastro, índice de preço, comparativo), tudo
+ * com cache de build, e nada de texto livre do banco, que é português.
+ */
+async function fichaIdiomaLoader({
+  params,
+  request,
+}: LoaderFunctionArgs): Promise<FichaIdiomaLoaderData> {
+  const { locale } = localeDoCaminho(new URL(request.url, SITE_URL_INTERNO).pathname);
+  if (locale === LOCALE_PADRAO || !LOCALES_DA_FICHA.includes(locale)) return null;
+  const lote = params.lote!;
+
+  try {
+    const traducoes = await fetchDestinosTraduzidos();
+    const t = traducoes.find((x) => x.locale === locale && x.slug === params.destino);
+    if (!t?.slug) return null;
+    const { data: d } = await supabase
+      .from("destination")
+      .select("public_slug, short_name, name")
+      .eq("id", t.destination_id)
+      .eq("is_published", true)
+      .maybeSingle();
+    if (!d?.public_slug) return null;
+    const destinoPt = d.public_slug as string;
+
+    const listing = await fetchListing(destinoPt, lote);
+    if (!listing) return null;
+
+    const terminais = await fetchLocationTerminals(listing.location.id).catch(() => null);
+    const indice = await fetchPriceIndex().catch(() => null);
+    const precos = indice
+      ? indice.destinations
+          .flatMap((x) => x.units)
+          .filter(
+            (u) =>
+              u.company_slug === listing.company.slug && u.location_slug === listing.location.slug,
+          )
+      : null;
+    const unidadesDoDestino =
+      indice?.destinations.find((x) => x.public_slug === destinoPt)?.units ?? [];
+    const prospects = listing.location.destination?.slug
+      ? await fetchDestinationProspects(listing.location.destination.slug).catch(() => [])
+      : [];
+    const caminhoPt = caminhoFicha(destinoPt, lote);
+    const distancia = distanciaDaUnidade(terminais ?? [], precos);
+    const comparativo = indice
+      ? comparativoDoDestino({
+          loteAtual: caminhoPt,
+          unidades: unidadesDoDestino,
+          prospects,
+          distanciaKm: distancia?.km ?? null,
+        })
+      : null;
+
+    return {
+      locale,
+      listing,
+      destinoIdioma: {
+        slug: t.slug,
+        rotulo: t.seo_label?.trim() || (d.short_name as string) || (d.name as string),
+      },
+      caminhoPt,
+      precos,
+      terminais,
+      comparativo,
+      vizinhos: vizinhosEmIngles(unidadesDoDestino, caminhoPt),
+      alternativas: await alternativasDaFicha(t.destination_id, destinoPt, lote),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Uma URL por unidade parceira listada cujo destino tem tradução publicada, em cada idioma
+ * de `LOCALES_DA_FICHA`. Mesmo corte de `fetchAllFichaPaths` para a unidade: gerar página
+ * de unidade que a RLS esconde publicaria HTML vazio com canônica própria.
+ */
+async function fetchLocalizedFichaPaths(): Promise<string[]> {
+  const [traducoes, { data }] = await Promise.all([
+    fetchDestinosTraduzidos().catch(() => []),
+    supabase
+      .from("location")
+      .select(
+        "public_slug, destination:destination!inner(id, is_published), company:company!inner(status, onboarding_status)",
+      )
+      .eq("is_listed", true)
+      .is("deleted_at", null)
+      .eq("status", "active")
+      .eq("destination.is_published", true)
+      .eq("company.status", "active")
+      .eq("company.onboarding_status", "active")
+      .not("public_slug", "is", null),
+  ]);
+  const caminhos = new Set<string>();
+  // deno-lint-ignore no-explicit-any
+  for (const u of (data ?? []) as any[]) {
+    for (const locale of LOCALES_DA_FICHA) {
+      const t = traducoes.find(
+        (x) => x.destination_id === u.destination?.id && x.locale === locale,
+      );
+      if (!t?.slug) continue;
+      caminhos.add(
+        caminhoDaFichaNoIdioma({ destinoSlug: t.slug, lote: u.public_slug as string, locale }),
+      );
+    }
+  }
+  return [...caminhos];
+}
 
 async function fichaLoader({ params, request }: LoaderFunctionArgs): Promise<FichaLoaderData> {
   const destino = params.destino!;
@@ -351,6 +504,7 @@ async function fichaLoader({ params, request }: LoaderFunctionArgs): Promise<Fic
       const posts = destinoDaUnidade?.id
         ? await fetchPostsDoDestino(destinoDaUnidade.id).catch(() => [])
         : [];
+      const alternativas = await alternativasDaFicha(destinoDaUnidade?.id, destino, lote);
       return {
         kind: "unidade",
         listing,
@@ -361,6 +515,7 @@ async function fichaLoader({ params, request }: LoaderFunctionArgs): Promise<Fic
         comparativo,
         vizinhos,
         posts,
+        alternativas,
       };
     }
   } catch {
@@ -1717,6 +1872,14 @@ export const routes: RouteRecord[] = [
             loader: maisBaratoLoader,
             getStaticPaths: fetchAllMaisBaratoPaths,
           },
+          ...LOCALES_DA_FICHA.map((locale) => ({
+            // A ficha de unidade no idioma (Q-024). Página própria, escrita a partir do dado.
+            path: `/${locale}/${SEGMENTO_DESTINO[locale]}/:destino/:lote`,
+            element: <FichaIdiomaPage />,
+            loader: fichaIdiomaLoader,
+            getStaticPaths: async () =>
+              (await fetchLocalizedFichaPaths()).filter((p) => p.startsWith(`/${locale}/`)),
+          })),
           {
             path: "/estacionamentos/:destino/:lote",
             element: <FichaEstacionamento />,

@@ -100,6 +100,35 @@ export function caminhoLocalizado(args: {
 }
 
 /**
+ * Idiomas em que a FICHA DE UNIDADE existe além do português (Q-024, 18/12/2026).
+ *
+ * Só inglês por enquanto: o texto da ficha em idioma é escrito no código a partir do dado
+ * (`src/features/listing/fichaIdioma.logic.ts`), e só o inglês foi escrito. As rotas, o
+ * sitemap, o `hreflang` e o card da página de destino consultam esta lista, então idioma
+ * novo entra aqui no mesmo commit em que o texto dele nasce.
+ */
+export const LOCALES_DA_FICHA: readonly LocaleTraduzido[] = ["en"];
+
+/**
+ * A ficha de unidade no idioma: `/en/airport-parking/<destino no idioma>/<lote>`.
+ *
+ * O slug do destino é o daquele idioma (`destination_i18n.slug`); o do lote é o mesmo do
+ * português, porque é a marca do estacionamento e marca não se traduz.
+ */
+export function caminhoDaFichaNoIdioma(args: {
+  destinoSlug: string;
+  lote: string;
+  locale: LocaleTraduzido;
+}): string {
+  return caminhoLocalizado({
+    familia: "destino",
+    slug: args.destinoSlug,
+    locale: args.locale,
+    sufixo: `/${args.lote}`,
+  });
+}
+
+/**
  * A home naquele idioma: `/`, `/en`, `/es`.
  *
  * Sem barra final nos traduzidos, como nas outras rotas de idioma: `/en/` é 301 para

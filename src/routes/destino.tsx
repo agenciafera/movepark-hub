@@ -32,6 +32,7 @@ import { useSearchResults, type SearchResultItem } from "@/features/search/useSe
 import { useFaqCombined, type FaqCombinedItem } from "@/features/faqs/api";
 import { FaqList } from "@/features/faqs/FaqList";
 import { ResultCard } from "@/features/search/ResultCard";
+import { ROTULO_DAS_FICHAS, fichasDoDestinoNoIdioma } from "@/features/listing/fichaIdioma.logic";
 import { trackEcommerce } from "@/lib/analytics";
 import { destinoList, listEcommerce, resultsSignature } from "@/lib/analytics-ecommerce";
 import { useSavedListings } from "@/features/search/useSavedListings";
@@ -429,6 +430,14 @@ export default function DestinoPage() {
   // o schema continuar descrevendo a tela mesmo quando o motor não respondeu no build.
   // A faixa de preço é opcional em cada item e só entra quando a matriz cobre aquela vaga,
   // que é a mesma que a tabela renderiza logo acima: nunca um cálculo paralelo.
+  const fichasNoIdioma =
+    locale !== LOCALE_PADRAO && traducao?.slug
+      ? fichasDoDestinoNoIdioma(
+          results.map((r) => ({ nome: r.operator.name, caminhoPt: r.location.public_path })),
+          { destinoSlug: traducao.slug, locale },
+        )
+      : [];
+
   const matrixByKey = new Map(
     (priceDest ? carUnits(priceDest.units) : []).map((u) => [
       `${u.company_slug}/${u.location_slug}/${u.parking_type_code}`,
@@ -805,6 +814,26 @@ export default function DestinoPage() {
                     destination={destination.code}
                   />
                 ))}
+              </div>
+            )}
+            {/* A ficha de cada unidade no idioma (Q-024). Os cards acima seguem levando à
+                ficha portuguesa, que é onde a reserva começa; esta lista é o caminho para a
+                página escrita naquele idioma, e o link interno que a tira de órfã. */}
+            {fichasNoIdioma.length > 0 && (
+              <div className="mt-8 space-y-2" data-testid="fichas-no-idioma">
+                <h3 className="text-title-sm text-ink">{ROTULO_DAS_FICHAS[locale]}</h3>
+                <ul className="flex flex-wrap gap-x-6 gap-y-2 text-body-md">
+                  {fichasNoIdioma.map((f) => (
+                    <li key={f.caminho}>
+                      <Link
+                        to={f.caminho}
+                        className="font-medium text-mp-indigo underline-offset-2 hover:underline"
+                      >
+                        {f.nome}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </div>

@@ -38,6 +38,30 @@ describe("alternativasDeIdioma", () => {
     ]);
   });
 
+  // A ficha de unidade tem dois slugs na URL (destino e lote) e publica a lista pronta.
+  it("usa a lista pronta da ficha de unidade, com o destino no slug de cada idioma", () => {
+    const alternativas = [
+      { locale: "pt-BR" as const, caminho: "/estacionamentos/aeroporto-viracopos/virapark" },
+      { locale: "en" as const, caminho: "/en/airport-parking/viracopos-airport/virapark" },
+    ];
+    // Sem a lista pronta, a regra de um slug por família levaria à página do DESTINO.
+    const dados = { alternativas, destination: { public_slug: "aeroporto-viracopos" } };
+    for (const pathname of alternativas.map((a) => a.caminho)) {
+      expect(alternativasDeIdioma({ pathname, dados })).toEqual(alternativas);
+    }
+  });
+
+  it("ficha que só existe em português não oferece idioma nenhum", () => {
+    const dados = {
+      alternativas: [
+        { locale: "pt-BR" as const, caminho: "/estacionamentos/aeroporto-x/lote" },
+      ],
+    };
+    expect(
+      alternativasDeIdioma({ pathname: "/estacionamentos/aeroporto-x/lote", dados }),
+    ).toEqual([]);
+  });
+
   it("dá a mesma lista vista de qualquer idioma", () => {
     const deEn = alternativasDeIdioma({ pathname: "/en/faq/cheapest-parking", dados: FAQ });
     const dePt = alternativasDeIdioma({ pathname: "/faq/qual-o-mais-barato", dados: FAQ });

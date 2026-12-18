@@ -5,6 +5,8 @@ import {
   LOCALE_PADRAO,
   caminhoDaHome,
   caminhoDoIndice,
+  LOCALES_DA_FICHA,
+  caminhoDaFichaNoIdioma,
   caminhoLocalizado,
   canonicalDoIdioma,
   clusterHreflang,
@@ -12,6 +14,24 @@ import {
   localeDoCaminho,
   urlDaHome,
 } from "./i18n";
+
+describe("caminhoDaFichaNoIdioma", () => {
+  it("usa o segmento e o slug do destino do idioma, com o lote igual ao português", () => {
+    expect(
+      caminhoDaFichaNoIdioma({ destinoSlug: "viracopos-airport", lote: "virapark", locale: "en" }),
+    ).toBe("/en/airport-parking/viracopos-airport/virapark");
+  });
+
+  it("não termina em barra, como toda URL traduzida", () => {
+    expect(
+      caminhoDaFichaNoIdioma({ destinoSlug: "guarulhos-airport", lote: "aeropark", locale: "en" }),
+    ).not.toMatch(/\/$/);
+  });
+
+  it("só o inglês tem ficha de unidade por enquanto", () => {
+    expect(LOCALES_DA_FICHA).toEqual(["en"]);
+  });
+});
 
 describe("caminhoLocalizado", () => {
   it("o português não ganha prefixo, porque é a fonte", () => {

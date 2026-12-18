@@ -27,7 +27,7 @@ import { agruparGuiasPorDestino, rebaixarHeadings } from "./llms-indice.mjs";
 import { buildPriceIndexJson } from "./price-index-json.mjs";
 import { faqDaPaginaDeDestino } from "./faq-camadas.mjs";
 import { fraseTraslado } from "./traslado.mjs";
-import { corpoDaFichaEmMd, fichaHtmlParaMd } from "./ficha-html-para-md.mjs";
+import { corpoDaFichaEmMd, fichaHtmlParaMd, fichaIdiomaHtmlParaMd } from "./ficha-html-para-md.mjs";
 import { resumoCurto } from "./resumo-curto.mjs";
 import { respostaMaisBarato } from "../src/lib/resposta-mais-barato.mjs";
 import {
@@ -2098,8 +2098,84 @@ for (const d of destinations) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// <idioma>/<segmento>/<destino>/<lote>.md: gêmeo da ficha de unidade em idioma (Q-024).
+//
+// A página em idioma é texto escrito a partir do dado, então o gêmeo é ela mesma, lida do
+// HTML que o build acabou de gerar. A varredura é pela ÁRVORE do dist, e não por uma lista
+// de rotas refeita aqui: o que tiver `[data-ficha-idioma]` ganha gêmeo, e o segmento
+// traduzido da URL não precisa ser repetido neste arquivo. Sem gêmeo, `Accept:
+// text/markdown` nessas URLs caía no HTML. Falha em uma página não derruba o deploy.
+// ---------------------------------------------------------------------------
+const fichasEmIdioma = [];
+for (const idioma of ["en", "es"]) {
+  const raiz = path.join(DIST, idioma);
+  if (!fs.existsSync(raiz)) continue;
+  const pastas = (dir) =>
+    fs
+      .readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => path.join(dir, e.name));
+  for (const segmento of pastas(raiz)) {
+    for (const destino of pastas(segmento)) {
+      for (const e of fs.readdirSync(destino, { withFileTypes: true })) {
+        const html = e.isDirectory()
+          ? path.join(destino, e.name, "index.html")
+          : e.name.endsWith(".html")
+            ? path.join(destino, e.name)
+            : null;
+        if (!html || !fs.existsSync(html)) continue;
+        try {
+          const ficha = fichaIdiomaHtmlParaMd(fs.readFileSync(html, "utf8"), SITE_URL, hoje);
+          if (!ficha) continue;
+          const base = e.isDirectory()
+            ? path.join(destino, e.name)
+            : path.join(destino, e.name.replace(/\.html$/, ""));
+          fs.writeFileSync(`${base}.md`, ficha.md);
+          fichasEmIdioma.push(ficha);
+        } catch (erro) {
+          console.warn(`[geo] gêmeo de ${html} não saiu: ${erro?.message ?? erro}`);
+        }
+      }
+    }
+  }
+}
+
+// O índice dessas páginas no llms.txt, para o agente que lê em inglês achar a ficha sem
+// passar pela portuguesa. Idempotente: tira a safra anterior antes de escrever.
+{
+  const alvo = path.join(DIST, "llms.txt");
+  if (fs.existsSync(alvo) && fichasEmIdioma.length > 0) {
+    const TITULO = "## Parking lot pages in English";
+    const semAnterior = fs
+      .readFileSync(alvo, "utf8")
+      .replace(new RegExp(`\\n${TITULO}[\\s\\S]*?(?=\\n## |$)`), "\n")
+      .trimEnd();
+    const itens = fichasEmIdioma
+      .filter((f) => f.idioma === "en" && f.canonica)
+      .sort((a, b) => a.h1.localeCompare(b.h1))
+      .map((f) => `- [${f.h1}](${f.canonica})`);
+    if (itens.length > 0) {
+      fs.writeFileSync(
+        alvo,
+        [
+          semAnterior,
+          "",
+          TITULO,
+          "",
+          "Prices, distance, shuttle and how to book, written in English from the same data as the Portuguese pages. Each URL also answers in Markdown (`Accept: text/markdown`).",
+          "",
+          ...itens,
+          "",
+        ].join("\n"),
+      );
+    }
+  }
+}
+
 console.log(
   `geo-artifacts: ${paginas} páginas de FAQ, ${destinosComPreco.length} de preços, ` +
     `${unidadesMd} de unidade (${fichasComCorpo} com o corpo da página) e ${lotesMd} de lote mapeado em Markdown, ` +
+    `${fichasEmIdioma.length} de unidade em idioma, ` +
     `faq.md, precos.md, llms-full.txt, blog/feed.xml e llms.txt (data, bloco por aeroporto e ${posts.length} guias) atualizados`,
 );

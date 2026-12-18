@@ -48,25 +48,69 @@ abre exceção para caminho que **começa** em `/blog/`, então `/en/blog/x/` é
 | Pergunta | `/faq/<slug>` | `/en/faq/<slug>` | `/es/preguntas-frecuentes/<slug>` |
 | Índice do blog | `/blog/` | `/en/blog` | `/es/blog` |
 | Post | `/blog/<slug>/` | `/en/blog/<slug>` | `/es/blog/<slug>` |
+| Ficha da unidade | `/estacionamentos/<destino>/<lote>` | `/en/airport-parking/<destino>/<lote>` | só português |
 
 ## O que ainda é só português, e por quê
 
-- **Busca (`/search`) e ficha da unidade (`/estacionamentos/<destino>/<lote>`).** São as
-  duas rotas do funil de reserva, e nenhuma tem versão localizada. É o que impede
-  traduzir a home portuguesa fiel: ela abre com a barra de busca e com cards de unidade,
-  então a casca em inglês entregaria uma página cujo primeiro clique cai no português.
-- **Os 78 FAQ de escopo `location`.** Dependem da ficha da unidade ter rota localizada:
-  traduzir a resposta sem ter onde publicá-la não entrega página nenhuma.
-- **Checkout.** Consequência das duas acima.
+- **Busca (`/search`) e checkout.** São os passos em que a reserva acontece, e nenhum tem
+  versão localizada. É o que impede traduzir a home portuguesa fiel: ela abre com a barra
+  de busca, então a casca em inglês entregaria uma página cujo primeiro clique cai no
+  português.
+- **A parte interativa da ficha da unidade** (calendário, galeria, mapa, avaliações). A
+  ficha em inglês existe desde 18/12/2026 (ver abaixo), mas é página de conteúdo: quem quer
+  reservar sai dela para o site do parceiro (checkout externo) ou para a ficha portuguesa.
+- **A ficha da unidade em espanhol e a ficha do lote mapeado em qualquer idioma.**
+- **Os 78 FAQ de escopo `location`.** Agora têm onde ser publicados (a ficha em inglês),
+  mas seguem sem tradução: `faq_i18n` não tem linha de escopo `location`, e a ficha em
+  inglês responde com perguntas escritas a partir do dado.
+- **Texto livre da unidade no banco** (aviso do estacionamento, "como chegar", a resposta
+  da volta de viagem). É português e não entra na página em inglês.
 - **Arquivos de taxonomia do blog** (`/blog/categoria/<slug>`, tag, autor, aeroporto).
   Os eixos não têm tradução e as páginas são `noindex, follow` de qualquer jeito.
+
+### A ficha da unidade em inglês (Q-024, decidida em 18/12/2026)
+
+A pergunta do Q-024 era se a unidade entrava no corte 1 do multi-idioma ou ficava só o
+editorial. Entrou, em inglês, pelo motivo que abriu a atividade: o concorrente publica a
+ficha da Virapark em inglês com `hreflang`, e a nossa respondia 404.
+
+- **URL:** `/en/airport-parking/<slug do destino em inglês>/<lote>`. O slug do destino é o de
+  `destination_i18n`; o do lote é o mesmo do português, porque é a marca.
+- **De onde vem o texto:** de **dado**, não de tradução. `fichaEmIngles`
+  ([`fichaIdioma.logic.ts`](../../src/features/listing/fichaIdioma.logic.ts)) escreve em
+  inglês a partir do cadastro, do índice de preço e do comparativo, os mesmos que alimentam
+  a ficha portuguesa. Por isso a página existe para as 11 unidades sem tradutor e sem a
+  D-010 (fonte da tradução), que segue aberta para o que é texto livre.
+- **O que a página tem:** abertura, como reservar, resumo, tabela de 1, 7, 15 e 30 dias,
+  comparativo com o destino, pontos fortes e de atenção, chegada e transfer, comodidades,
+  perguntas, as outras unidades do destino e a origem dos dados
+  ([`ficha-idioma.tsx`](../../src/routes/ficha-idioma.tsx)).
+- **Reserva (ADR-009):** a página não promete cancelamento, alteração nem garantia. Na
+  unidade de checkout externo o botão vai para o site do parceiro e o texto diz de quem são
+  as regras; na de checkout Hub vai para a ficha portuguesa, e a página avisa que a escolha
+  de datas e o pagamento estão em português.
+- **Cluster:** a ficha portuguesa e a inglesa se declaram uma à outra, cada uma com a
+  canônica própria, e o `x-default` é a portuguesa. O loader publica `alternativas` (a lista
+  pronta de caminhos por idioma), que alimenta o `hreflang` e o seletor do rodapé: a URL da
+  ficha tem dois slugs e não cabe na regra de um slug por família do seletor.
+- **Schema:** `WebPage` (`inLanguage: en`, com `mainEntity` apontando para o `@id` do lugar
+  que a ficha portuguesa declara), `BreadcrumbList` e um `FAQPage` idêntico às perguntas
+  visíveis. Sem `Product`/`Offer`: a oferta mora na página onde a reserva começa.
+- **Descoberta:** entra no `sitemap-idiomas.xml`, a página de destino em inglês lista as
+  fichas em inglês abaixo dos cards (os cards seguem levando à ficha portuguesa, que é onde
+  a reserva começa), e cada ficha liga as outras do destino.
+- **Para IA:** cada ficha em inglês tem gêmeo Markdown (`Accept: text/markdown`), lido do
+  HTML do build, e o `llms.txt` ganhou a seção "Parking lot pages in English".
+- **Idioma novo:** `LOCALES_DA_FICHA` em [`i18n.ts`](../../src/lib/i18n.ts) é a lista que
+  rotas, sitemap, `hreflang` e a página de destino consultam. O espanhol entra quando o
+  texto dele for escrito, no mesmo commit.
 
 ### A home traduzida não é a tradução da portuguesa
 
 Por causa do item acima, `/en` e `/es` são **porta de entrada**, não cópia: funilam para
 o que existe no idioma (as páginas de aeroporto, as perguntas e os guias) e declaram em
 voz alta, no corpo da página, que os passos finais da reserva estão em português. Quando
-a unidade e a busca ganharem rota localizada, o funil cresce sem nada para desfazer. Ver
+a busca e o checkout ganharem rota localizada, o funil cresce sem nada para desfazer. Ver
 [`src/routes/home-idioma.tsx`](../../src/routes/home-idioma.tsx).
 
 ### O índice do blog traduzido lista SÓ o que está traduzido

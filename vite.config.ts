@@ -14,7 +14,7 @@ import {
 } from "./src/lib/sitemapRoutes";
 // `src/lib/i18n.ts` não importa nada, então pode entrar aqui sem o alias `@` que o
 // esbuild do vite.config ainda não conhece (mesma restrição do sitemapRoutes).
-import { SEGMENTO } from "./src/lib/i18n";
+import { LOCALES_DA_FICHA, SEGMENTO, caminhoDaFichaNoIdioma } from "./src/lib/i18n";
 // Mesma função que o split usa para o lastmod do índice. Uma só, para as duas pontas não
 // divergirem sobre o que é "a data mais recente".
 import {
@@ -236,8 +236,11 @@ async function getRotasTraduzidas(sb: SupabaseClient | null): Promise<RotaComDat
   const caminho = (familia: keyof typeof SEGMENTO, locale: string, slug: string) =>
     `/${locale}/${SEGMENTO[familia][locale as keyof (typeof SEGMENTO)["blog"]]}/${slug}`;
 
-  const [destinos, faqs, posts] = await Promise.all([
-    sb.from("destination_i18n").select("locale, slug, updated_at").not("slug", "is", null),
+  const [destinos, faqs, posts, unidades] = await Promise.all([
+    sb
+      .from("destination_i18n")
+      .select("destination_id, locale, slug, updated_at")
+      .not("slug", "is", null),
     sb.from("faq_i18n").select("locale, slug, updated_at").not("slug", "is", null),
     sb
       .from("blog_post_i18n")
@@ -245,6 +248,21 @@ async function getRotasTraduzidas(sb: SupabaseClient | null): Promise<RotaComDat
       .not("slug", "is", null)
       .not("title", "is", null)
       .not("body_md", "is", null),
+    // As unidades parceiras, para a ficha em idioma (Q-024). O MESMO corte de
+    // `fetchLocalizedFichaPaths` em `src/routes.tsx`: URL no sitemap sem página gerada é
+    // 404 entregue direto ao Google.
+    sb
+      .from("location")
+      .select(
+        "public_slug, updated_at, destination:destination!inner(id, is_published), company:company!inner(status, onboarding_status)",
+      )
+      .eq("is_listed", true)
+      .is("deleted_at", null)
+      .eq("status", "active")
+      .eq("destination.is_published", true)
+      .eq("company.status", "active")
+      .eq("company.onboarding_status", "active")
+      .not("public_slug", "is", null),
   ]);
 
   const rotas: RotaComData[] = [];
@@ -269,6 +287,22 @@ async function getRotasTraduzidas(sb: SupabaseClient | null): Promise<RotaComDat
   // deno-lint-ignore no-explicit-any
   for (const d of (destinos.data ?? []) as any[])
     rotas.push({ route: caminho("destino", d.locale, d.slug), lastmod: d.updated_at });
+  // A ficha de cada unidade, nos idiomas em que ela existe, com o slug do destino naquele
+  // idioma. Sem `lastmod`: o `updated_at` da unidade não diz quando o preço mudou.
+  const fichas = new Set<string>();
+  // deno-lint-ignore no-explicit-any
+  for (const u of (unidades.data ?? []) as any[]) {
+    for (const locale of LOCALES_DA_FICHA) {
+      // deno-lint-ignore no-explicit-any
+      const t = ((destinos.data ?? []) as any[]).find(
+        (d) => d.destination_id === u.destination?.id && d.locale === locale,
+      );
+      if (t?.slug) {
+        fichas.add(caminhoDaFichaNoIdioma({ destinoSlug: t.slug, lote: u.public_slug, locale }));
+      }
+    }
+  }
+  for (const route of fichas) rotas.push({ route });
   // deno-lint-ignore no-explicit-any
   for (const f of (faqs.data ?? []) as any[])
     rotas.push({ route: caminho("faq", f.locale, f.slug), lastmod: f.updated_at });
