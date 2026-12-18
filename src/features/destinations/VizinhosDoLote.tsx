@@ -3,11 +3,14 @@ import { formatDistance } from "@/lib/format";
 import { textoDoPreco, type Vizinho, type VizinhosDoLote } from "./vizinhosDoLote.logic";
 
 function Linha({ v, sufixoDistancia }: { v: Vizinho; sufixoDistancia: string | null }) {
-  const detalhe = v.preco
-    ? textoDoPreco(v.preco)
-    : v.distanciaM != null
+  // Distância e preço juntos: antes a distância só saía em quem não tinha preço, e quem
+  // compara vizinhos precisa dos dois para escolher (18/12/2026).
+  const distancia =
+    v.distanciaM != null
       ? `${formatDistance(v.distanciaM / 1000)}${sufixoDistancia ? ` ${sufixoDistancia}` : ""}`
       : null;
+  const detalhe =
+    [distancia, v.preco ? textoDoPreco(v.preco) : null].filter(Boolean).join(" · ") || null;
   return (
     <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
       <Link

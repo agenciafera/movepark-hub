@@ -173,3 +173,19 @@ coisas diferentes: a regra mora só em `fichaConteudo.logic.ts`.
 - Se o HTML não existir ou a leitura falhar, o gêmeo sai só com a tabela, como antes, e o
   build segue. A linha final do script diz quantas fichas saíram com o corpo da página.
 - Teste: `scripts/ficha-html-para-md.test.mjs`.
+
+## Ajustes de 18/12/2026 (segunda passada contra a ficha do Xpark)
+
+- **Vizinhos com distância e preço na mesma linha.** Antes a distância só saía em quem não
+  tinha preço. Vale para a ficha da unidade e para a do lote mapeado (`VizinhosDoLote.tsx`).
+- **Nome da via.** Vai em `location.directions_text`, que a ficha renderiza em "Chegada,
+  transfer e volta". Na Virapark: acesso pela Rodovia Santos Dumont (SP-075), gravado por
+  `20261218170000_virapark_como_chegar_sp075.sql`, que só escreve em campo vazio.
+- **Avaliações coerentes com a nota.** A API do Google entrega até cinco avaliações, escolhidas
+  por ela, e a gente não escolhe nenhuma. Quando a média das cinco se afasta 1 ponto ou mais da
+  nota, a frase de contexto passa a dizer as duas médias (`contextoDasAvaliacoes`, em
+  `google.logic.ts`). "Resumo de temas" foi descartado: sobre cinco avaliações ele resumiria só
+  o destaque, e guardar histórico para ampliar a amostra passa do limite de 30 dias de cache do
+  conteúdo do Places.
+- **Versão em inglês: segue fora.** Depende da decisão Q-024 (se a unidade entra no corte 1 do
+  multi-idioma) e da D-010 (fonte da tradução), as duas abertas. Ver `multilingue.md`.

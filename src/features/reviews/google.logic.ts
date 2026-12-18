@@ -54,3 +54,28 @@ export const REVIEW_CLAMP_CHARS = 280;
 export function isLongReviewText(text: string): boolean {
   return text.trim().length > REVIEW_CLAMP_CHARS;
 }
+
+/**
+ * A frase que explica as avaliações em destaque ao lado da nota.
+ *
+ * O Google entrega no máximo cinco avaliações, escolhidas por ele, e a gente não escolhe
+ * nenhuma (ver GoogleReviewsBlock). Quando as cinco puxam para um lado, a trilha contradiz a
+ * nota: na Virapark eram quatro notas 1 ao lado de um 4,0 em 4.116 avaliações (18/12/2026).
+ * A saída honesta é dizer as duas médias, a de todas e a das que aparecem, em vez de esconder
+ * avaliação ou resumir "temas". A segunda parte só entra quando a diferença passa de 1 ponto:
+ * abaixo disso a amostra não contradiz nada e a frase seria ruído.
+ */
+export function contextoDasAvaliacoes(
+  nota: number | null,
+  total: number,
+  notasEmDestaque: number[],
+): string | null {
+  const n = notasEmDestaque.length;
+  if (n === 0 || total <= n) return null;
+  const base = `A nota é a média de todas as ${total.toLocaleString("pt-BR")} avaliações. Abaixo estão as ${n} que o Google destaca agora, em geral as mais recentes, sem seleção nossa.`;
+  if (nota == null) return base;
+  const mediaDoDestaque = notasEmDestaque.reduce((a, b) => a + b, 0) / n;
+  if (Math.abs(mediaDoDestaque - nota) < 1) return base;
+  const br = (v: number) => v.toFixed(1).replace(".", ",");
+  return `${base} Elas não representam o conjunto: a média destas ${n} é ${br(mediaDoDestaque)}, e a de todas é ${br(nota)}.`;
+}

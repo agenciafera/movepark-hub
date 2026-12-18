@@ -57,6 +57,18 @@ describe("VizinhosDoLoteBlock", () => {
     expect(screen.getByText("9,2 km do terminal")).toBeInTheDocument();
   });
 
+  // Quem compara vizinhos precisa de distância e preço na mesma linha (18/12/2026): antes a
+  // distância só aparecia em quem não tinha preço.
+  it("linha com preço também diz a distância", () => {
+    desenhar(vizinhos);
+    expect(
+      screen.getByText(/^1,9 km do terminal · R\$\s18,90 por dia em 7 diárias$/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/^2,9 km do terminal · R\$\s59,90 a diária, conferido em 26\/11\/2026$/),
+    ).toBeInTheDocument();
+  });
+
   it("parceiro mostra o preço do motor sem data", () => {
     expect(textoDoPreco(vizinhos.comReserva[0].preco)).toMatch(/^R\$\s18,90 por dia em 7 diárias$/);
   });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   REVIEW_CLAMP_CHARS,
+  contextoDasAvaliacoes,
   isLongReviewText,
   isSnapshotFresh,
   pickCardBadge,
@@ -74,5 +75,24 @@ describe("isLongReviewText", () => {
 
   it("ignora espaco nas pontas, que nao ocupa linha", () => {
     expect(isLongReviewText(`   ${"a".repeat(270)}   `)).toBe(false);
+  });
+});
+
+describe("contextoDasAvaliacoes (trilha coerente com a nota, 18/12/2026)", () => {
+  it("diz as duas médias quando o destaque contradiz a nota, como na Virapark", () => {
+    const texto = contextoDasAvaliacoes(4.0, 4116, [1, 1, 1, 1, 5]);
+    expect(texto).toContain("todas as 4.116 avaliações");
+    expect(texto).toContain("a média destas 5 é 1,8, e a de todas é 4,0");
+  });
+
+  it("fica só na explicação quando o destaque acompanha a nota", () => {
+    const texto = contextoDasAvaliacoes(4.6, 900, [5, 5, 4, 5, 4]);
+    expect(texto).toContain("sem seleção nossa");
+    expect(texto).not.toContain("não representam");
+  });
+
+  it("não escreve nada sem avaliação em destaque ou quando o destaque é o conjunto todo", () => {
+    expect(contextoDasAvaliacoes(4.0, 100, [])).toBeNull();
+    expect(contextoDasAvaliacoes(3.0, 3, [1, 3, 5])).toBeNull();
   });
 });

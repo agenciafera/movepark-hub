@@ -2,7 +2,7 @@ import * as React from "react";
 import { CaretLeft, CaretRight, GoogleLogo } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import type { GooglePlaceSnapshot, GoogleReviewItem } from "@/types/domain";
-import { isLongReviewText, isSnapshotFresh } from "./google.logic";
+import { contextoDasAvaliacoes, isLongReviewText, isSnapshotFresh } from "./google.logic";
 import { RatingStars, RatingSummary } from "./RatingStars";
 
 /** Respiro entre os cards da trilha, em px. Tem que casar com o `gap-4` da lista. */
@@ -141,6 +141,12 @@ export function GoogleReviewsBlock({
   if (!isSnapshotFresh(snapshot.fetched_at)) return null;
   if (snapshot.rating == null || snapshot.user_rating_count === 0) return null;
 
+  const contexto = contextoDasAvaliacoes(
+    snapshot.rating,
+    snapshot.user_rating_count,
+    reviews.map((r) => r.rating),
+  );
+
   return (
     <section
       id="avaliacoes-google"
@@ -164,11 +170,12 @@ export function GoogleReviewsBlock({
               entrega como destaque (cinco, quase sempre as mais recentes). Sem esta linha, uma
               sequência de notas 1 ao lado de um 4,0 lia como contradição (18/12/2026). Não se
               escolhe avaliação: ver o comentário do componente. */}
-          {reviews.length > 0 && snapshot.user_rating_count > reviews.length && (
-            <p className="max-w-[68ch] text-pretty text-body-sm text-muted" data-testid="google-reviews-context">
-              A nota é a média de todas as {snapshot.user_rating_count.toLocaleString("pt-BR")}{" "}
-              avaliações. Abaixo estão as {reviews.length} que o Google destaca agora, em geral as
-              mais recentes, sem seleção nossa.
+          {contexto && (
+            <p
+              className="max-w-[68ch] text-pretty text-body-sm text-muted"
+              data-testid="google-reviews-context"
+            >
+              {contexto}
             </p>
           )}
         </div>
