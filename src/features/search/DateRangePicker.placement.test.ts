@@ -5,6 +5,7 @@ import {
   VIEWPORT_MARGIN,
   choosePanelPlacement,
   samePlacement,
+  scrollToFitBelow,
   type Box,
   type PanelPlacement,
   type Size,
@@ -184,6 +185,84 @@ describe("choosePanelPlacement: barra de busca (below)", () => {
     const anchor = searchField(viewport, 180, 54);
     expect(choosePanelPlacement({ anchor, viewport, panel: PANEL }).overlapsAnchor).toBe(false);
     expect(choosePanelPlacement({ anchor, viewport }).overlapsAnchor).toBe(true);
+  });
+});
+
+/**
+ * Dez/2026, pedido do dono: no banner da home o painel não pode cobrir o campo de datas.
+ * O campo fica em y=504 (medido no Chrome com a página no topo), sem altura embaixo nem
+ * em cima nas janelas menores. A página rola só o que falta para o painel caber embaixo.
+ */
+describe("scrollToFitBelow: banner da home", () => {
+  const HEADER = 80;
+  const FOLGA = 5000;
+  const HOME: Size[] = DESKTOPS.filter((v) => v.height !== 770);
+
+  for (const viewport of HOME) {
+    for (const panel of [PANEL, PANEL_SIX_WEEKS]) {
+      it(`${viewport.width}x${viewport.height}, painel de ${panel.height}px: depois de rolar, abre inteiro embaixo sem cobrir o campo`, () => {
+        const anchor = searchField(viewport, 504);
+        const delta = scrollToFitBelow({ anchor, viewport, panel, topInset: HEADER, maxScroll: FOLGA });
+        const rolado: Box = { ...anchor, top: anchor.top - delta, bottom: anchor.bottom - delta };
+
+        const p = choosePanelPlacement({ anchor: rolado, viewport, panel });
+        expect(p.overlapsAnchor).toBe(false);
+        expect(p.fits).toBe(true);
+        const box = panelBox(p, rolado, viewport, panel);
+        expectInsideViewport(box, viewport);
+        // O painel não encosta no campo, e o campo segue visível abaixo do header.
+        expect(box.top >= rolado.bottom || box.bottom <= rolado.top).toBe(true);
+        expect(rolado.top).toBeGreaterThanOrEqual(HEADER + PANEL_GAP);
+      });
+    }
+  }
+
+  it("rola só o necessário: a base do painel termina na margem de baixo da janela", () => {
+    const viewport = { width: 1280, height: 720 };
+    const anchor = searchField(viewport, 504);
+    const delta = scrollToFitBelow({ anchor, viewport, panel: PANEL, topInset: HEADER, maxScroll: FOLGA });
+    expect(delta).toBe(504 + 72 + PANEL_GAP + PANEL.height + VIEWPORT_MARGIN - 720);
+  });
+
+  it("não rola quando o painel já cabe embaixo (barra no topo da /search)", () => {
+    for (const viewport of DESKTOPS) {
+      const anchor = searchField(viewport, 13, 54);
+      expect(
+        scrollToFitBelow({ anchor, viewport, panel: PANEL_SIX_WEEKS, topInset: HEADER, maxScroll: FOLGA }),
+      ).toBe(0);
+    }
+  });
+
+  it("não rola quando o painel cabe em cima: aí ele só vira para cima", () => {
+    const viewport = { width: 1440, height: 900 };
+    const anchor = searchField(viewport, 780);
+    expect(scrollToFitBelow({ anchor, viewport, panel: PANEL, topInset: HEADER, maxScroll: FOLGA })).toBe(0);
+  });
+
+  it("fim da página: sem rolagem que chegue, não mexe e deixa a escada antiga agir", () => {
+    const viewport = { width: 1280, height: 720 };
+    const anchor = searchField(viewport, 504);
+    expect(scrollToFitBelow({ anchor, viewport, panel: PANEL, topInset: HEADER, maxScroll: 120 })).toBe(0);
+    expect(scrollToFitBelow({ anchor, viewport, panel: PANEL, topInset: HEADER, maxScroll: 0 })).toBe(0);
+    // A rede de segurança é a mesma de antes: painel inteiro, por cima do campo.
+    const p = choosePanelPlacement({ anchor, viewport, panel: PANEL });
+    expect(p.overlapsAnchor).toBe(true);
+    expect(p.fits).toBe(true);
+  });
+
+  it("não rola se o campo fosse parar atrás do header", () => {
+    // Janela em que header + campo + painel não cabem juntos.
+    const viewport = { width: 1280, height: 640 };
+    const anchor = searchField(viewport, 400);
+    expect(
+      scrollToFitBelow({ anchor, viewport, panel: PANEL_SIX_WEEKS, topInset: HEADER, maxScroll: FOLGA }),
+    ).toBe(0);
+  });
+
+  it("janela mais baixa que o painel: não rola, vale o teto com rolagem interna", () => {
+    const viewport = { width: 1280, height: 420 };
+    const anchor = searchField(viewport, 300, 54);
+    expect(scrollToFitBelow({ anchor, viewport, panel: PANEL, topInset: 0, maxScroll: FOLGA })).toBe(0);
   });
 });
 

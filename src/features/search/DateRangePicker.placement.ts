@@ -20,6 +20,13 @@
  * por último, embaixo com o painel subindo por cima do campo o quanto falta para
  * caber. Só quando a janela é mais baixa que o próprio painel é que volta o teto de
  * altura com rolagem interna (`fits: false`).
+ *
+ * A barra do banner da home tem um degrau a mais (`scrollToFitBelow`): ela fica no meio
+ * da janela, sem altura embaixo nem em cima, e cobrir o campo ali esconde justamente as
+ * datas que a pessoa está escolhendo. Antes de cair no "por cima do campo", a página
+ * rola só o que falta para o painel caber embaixo. Só vale para quem pede
+ * (`scrollToFit`): a barra do header, a do diálogo de busca e o card da ficha não
+ * rolam página nenhuma.
  */
 
 export type PanelPlacementPreference = "below" | "beside";
@@ -99,6 +106,46 @@ export function choosePanelPlacement({
   }
 
   return { ...at(roomBelow >= roomAbove ? "bottom" : "top"), fits: false };
+}
+
+/**
+ * Quanto a página precisa rolar para o painel caber inteiro embaixo do campo, sem
+ * cobri-lo. Devolve 0 quando não há o que fazer, e também quando rolar não resolveria,
+ * que é o que mantém a escada antiga como rede de segurança:
+ *
+ *   - o painel já cabe embaixo ou em cima;
+ *   - a janela é mais baixa que o painel;
+ *   - o campo sairia de vista: depois de rolar ele precisa continuar abaixo de
+ *     `topInset` (a altura do header fixo), com o respiro de sempre;
+ *   - a página não tem tanto para rolar (`maxScroll`, o que resta até o fim dela).
+ *
+ * Rolar pela metade não entra: moveria a página sem tirar o painel de cima do campo.
+ */
+export function scrollToFitBelow({
+  anchor,
+  viewport,
+  panel = PANEL_SIZE_ESTIMATE,
+  topInset = 0,
+  maxScroll,
+}: {
+  anchor: Box;
+  viewport: Size;
+  panel?: Size;
+  /** Faixa do topo da janela ocupada por header fixo, onde o campo não pode parar. */
+  topInset?: number;
+  /** Quanto a página ainda rola para baixo. */
+  maxScroll: number;
+}): number {
+  const placement = choosePanelPlacement({ anchor, viewport, panel, preference: "below" });
+  if (!placement.overlapsAnchor) return 0;
+
+  const needed = Math.ceil(
+    anchor.bottom + PANEL_GAP + panel.height + VIEWPORT_MARGIN - viewport.height,
+  );
+  if (needed <= 0) return 0;
+  if (needed > Math.floor(anchor.top - topInset - PANEL_GAP)) return 0;
+  if (needed > Math.floor(maxScroll)) return 0;
+  return needed;
 }
 
 export function samePlacement(a: PanelPlacement, b: PanelPlacement): boolean {

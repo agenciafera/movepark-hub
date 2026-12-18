@@ -381,6 +381,9 @@ export function Hero() {
             initialFrom={parseDate(params.get("from"))}
             initialTo={parseDate(params.get("to"))}
             className="mx-auto w-full"
+            // Aqui o campo fica no meio da janela: o painel de datas rola a página o
+            // que falta para abrir inteiro embaixo dele, sem cobri-lo.
+            scrollToFitDates
           />
         </div>
 

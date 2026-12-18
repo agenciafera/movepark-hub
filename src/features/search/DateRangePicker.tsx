@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/useMediaQuery";
+import { ALTURA_DO_HEADER } from "@/components/shared/headerOculto.logic";
 import { SEARCH_FIELD_CELL, SEARCH_FIELD_DIVIDER } from "./searchFieldStyles";
 import {
   TIME_SLOTS,
@@ -35,6 +36,7 @@ import {
   VIEWPORT_MARGIN,
   choosePanelPlacement,
   samePlacement,
+  scrollToFitBelow,
   type PanelPlacement,
   type PanelPlacementPreference,
 } from "./DateRangePicker.placement";
@@ -50,7 +52,21 @@ type Props = {
    * caber inteiro com o card grudado no topo. Ver `DateRangePicker.placement.ts`.
    */
   placement?: PanelPlacementPreference;
+  /**
+   * Quando o painel não cabe inteiro nem embaixo nem em cima do campo, rola a página só
+   * o necessário para ele caber embaixo, em vez de subir por cima do campo. É da barra
+   * do banner da home, que fica no meio da janela. Fica desligado por padrão de
+   * propósito: a barra do header já está no topo, e dentro de um diálogo a rolagem
+   * mexeria na página travada atrás dele.
+   */
+  scrollToFit?: boolean;
 };
+
+/**
+ * Teto de espera pelo fim da rolagem suave. O `scrollend` avisa antes nos navegadores
+ * que o têm; este prazo cobre os que não têm e a rolagem interrompida pela pessoa.
+ */
+const SCROLL_SETTLE_MS = 800;
 
 const startOfToday = () => new Date(new Date().toDateString());
 
@@ -106,6 +122,7 @@ export function DateRangePicker({
   onChange,
   triggerClassName,
   placement = "below",
+  scrollToFit = false,
 }: Props) {
   const [open, setOpen] = React.useState(false);
   const [hovered, setHovered] = React.useState<Date | null>(null);
@@ -116,6 +133,8 @@ export function DateRangePicker({
   const footerRef = React.useRef<HTMLDivElement>(null);
   const [panelEl, setPanelEl] = React.useState<HTMLDivElement | null>(null);
   const [position, setPosition] = React.useState<PanelPlacement>(DEFAULT_PLACEMENT);
+  /** A página está rolando para abrir espaço embaixo do campo (só com `scrollToFit`). */
+  const [settling, setSettling] = React.useState(false);
 
   /*
     A posição é decidida aqui, e não só pelo flip do Radix, por dois motivos: o Radix
@@ -127,42 +146,90 @@ export function DateRangePicker({
   React.useLayoutEffect(() => {
     if (!open || isMobile) return;
 
-    function measure() {
+    let frame = 0;
+    let settleTimer = 0;
+    let isSettling = false;
+
+    function measure(mayScroll = false) {
       const anchor = anchorRef.current?.getBoundingClientRect();
       if (!anchor) return;
       // Altura natural: o miolo pode estar encolhido pelo teto, então vale o conteúdo.
       const height = (bodyRef.current?.scrollHeight ?? 0) + (footerRef.current?.offsetHeight ?? 0);
       const width = panelEl?.offsetWidth ?? 0;
-      const next = choosePanelPlacement({
-        anchor,
-        viewport: { width: window.innerWidth, height: window.innerHeight },
-        // +2 da borda do painel. Sem medida (antes de montar), vale o pior caso.
-        panel: height > 0 && width > 0 ? { width, height: height + 2 } : PANEL_SIZE_ESTIMATE,
-        preference: placement,
-      });
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      // +2 da borda do painel. Sem medida (antes de montar), vale o pior caso.
+      const panel = height > 0 && width > 0 ? { width, height: height + 2 } : PANEL_SIZE_ESTIMATE;
+
+      /*
+        Banner da home: antes de aceitar o painel por cima do campo, tenta abrir espaço
+        embaixo rolando a página. Só na abertura e quando o painel muda de altura, nunca
+        em resposta à rolagem da própria pessoa, e só com o painel já montado (a conta
+        com o tamanho real rola menos que a do pior caso).
+      */
+      if (mayScroll && scrollToFit && placement === "below" && panelEl && !isSettling) {
+        const page = document.documentElement;
+        const delta = scrollToFitBelow({
+          anchor,
+          viewport,
+          panel,
+          topInset: ALTURA_DO_HEADER,
+          maxScroll: page.scrollHeight - viewport.height - window.scrollY,
+        });
+        if (delta > 0) {
+          isSettling = true;
+          setSettling(true);
+          settleTimer = window.setTimeout(settled, SCROLL_SETTLE_MS);
+          window.addEventListener("scrollend", settled, { once: true });
+          // Sem `behavior`: vale o `scroll-behavior` da página, suave para quem não
+          // pediu menos movimento ao sistema e instantâneo para quem pediu.
+          window.scrollBy({ top: delta });
+        }
+      }
+
+      /*
+        Enquanto a página rola, o painel já fica no lugar final, embaixo do campo, e
+        sobe junto com ele. A conta de verdade volta quando a rolagem termina: se ela
+        não chegou aonde devia (pessoa interrompeu, página presa), vale a escada.
+      */
+      const next = isSettling
+        ? DEFAULT_PLACEMENT
+        : choosePanelPlacement({ anchor, viewport, panel, preference: placement });
       setPosition((prev) => (samePlacement(prev, next) ? prev : next));
     }
 
-    measure();
+    function settled() {
+      if (!isSettling) return;
+      isSettling = false;
+      window.clearTimeout(settleTimer);
+      window.removeEventListener("scrollend", settled);
+      setSettling(false);
+      measure();
+    }
 
-    let frame = 0;
-    const schedule = () => {
+    measure(true);
+
+    const schedule = (mayScroll: boolean) => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(measure);
+      frame = requestAnimationFrame(() => measure(mayScroll));
     };
+    const onScrollOrResize = () => schedule(false);
     // `capture` pega também a rolagem de contêiner interno, que não borbulha.
-    window.addEventListener("scroll", schedule, { capture: true, passive: true });
-    window.addEventListener("resize", schedule);
-    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(schedule) : null;
+    window.addEventListener("scroll", onScrollOrResize, { capture: true, passive: true });
+    window.addEventListener("resize", onScrollOrResize);
+    const observer =
+      typeof ResizeObserver === "function" ? new ResizeObserver(() => schedule(true)) : null;
     if (panelEl) observer?.observe(panelEl);
 
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule, { capture: true });
-      window.removeEventListener("resize", schedule);
+      window.clearTimeout(settleTimer);
+      window.removeEventListener("scrollend", settled);
+      window.removeEventListener("scroll", onScrollOrResize, { capture: true });
+      window.removeEventListener("resize", onScrollOrResize);
       observer?.disconnect();
+      setSettling(false);
     };
-  }, [open, isMobile, placement, panelEl]);
+  }, [open, isMobile, placement, panelEl, scrollToFit]);
   const range: DateRange | undefined = from ? { from, to: to ?? undefined } : undefined;
   const phase = pickerPhase(from, to);
   const preview = previewRange(from, to, hovered);
@@ -459,19 +526,25 @@ export function DateRangePicker({
         própria janela, porque ali o painel desliza e o espaço útil é ela inteira.
         Quando o painel sobe por cima do campo, a colisão fica desligada: a posição
         já foi calculada para caber e o flip só atrapalharia.
+
+        No banner da home (`scrollToFit`), em vez de cobrir o campo a página rola o
+        que falta para o painel caber embaixo. Enquanto ela rola, colisão e teto ficam
+        desligados: o painel acompanha o campo e termina inteiro, sem virar para cima
+        nem encolher no meio do caminho.
       */}
       <PopoverContent
         ref={setPanelEl}
         align="start"
         side={position.side}
         sideOffset={position.sideOffset}
-        avoidCollisions={!position.overlapsAnchor}
+        avoidCollisions={!position.overlapsAnchor && !settling}
         collisionPadding={VIEWPORT_MARGIN}
         sticky="always"
         data-panel-placement={position.overlapsAnchor ? "overlap" : position.side}
+        data-panel-settling={settling ? "" : undefined}
         className={cn(
           "flex w-auto flex-col overflow-hidden p-0",
-          beside || position.overlapsAnchor
+          beside || position.overlapsAnchor || settling
             ? "max-h-[calc(100dvh-1rem)]"
             : "max-h-[var(--radix-popper-available-height)]",
         )}
