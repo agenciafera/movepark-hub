@@ -30,6 +30,12 @@ type Props = {
   preserveParams?: boolean;
   /** Dispara depois de navegar pra `/search`. Usado pra fechar o modal de busca no mobile. */
   onSubmit?: () => void;
+  /**
+   * Deixa o painel de datas rolar a página para caber embaixo do campo sem cobri-lo. Só o
+   * banner da home liga: a barra do header já está no topo da janela, e a do diálogo de
+   * busca não pode mexer na página travada atrás dele.
+   */
+  scrollToFitDates?: boolean;
 };
 
 export function SearchBarPill({
@@ -42,6 +48,7 @@ export function SearchBarPill({
   initialVehicle = "car",
   preserveParams = false,
   onSubmit,
+  scrollToFitDates = false,
 }: Props) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -102,6 +109,7 @@ export function SearchBarPill({
           from={from}
           to={to}
           triggerClassName={fieldTrigger}
+          scrollToFit={scrollToFitDates}
           onChange={(f, t) => {
             setFrom(f);
             setTo(t);

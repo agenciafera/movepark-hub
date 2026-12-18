@@ -28,6 +28,7 @@ import {
   type LocaleTraduzido,
 } from "@/lib/i18n";
 import { nomeDaVaga } from "@/lib/i18nVaga";
+import { localBusinessSchema, productOfferSchema } from "@/lib/jsonld";
 import { isSnapshotFresh } from "@/features/reviews/google.logic";
 import { getLocationCapabilities } from "./capabilities";
 import {
@@ -40,6 +41,7 @@ import {
 } from "./fichaConteudo.logic";
 import { tabelaDePrecoDaUnidade } from "./fatosDaUnidade.logic";
 import type { ListingDetail } from "./api";
+import type { PriceShowcase } from "./reservation.logic";
 import type { PriceUnit } from "@/features/price-index/priceIndex.logic";
 
 // ---------------------------------------------------------------------------
@@ -657,4 +659,70 @@ export function fichasDoDestinoNoIdioma(
     });
   }
   return [...vistos.values()];
+}
+
+/**
+ * O lugar e a oferta da ficha em inglês, em dado estruturado.
+ *
+ * Saem dos MESMOS construtores da ficha portuguesa (`localBusinessSchema`,
+ * `productOfferSchema`), para que endereço, coordenada, horário, faixa de preço e os gates de
+ * capacidade (ADR-009) não tenham segunda cópia. O que muda é só o que é texto: descrição,
+ * nome das comodidades e a unidade da faixa de preço.
+ *
+ * Os `@id` são os da ficha portuguesa de propósito: é o mesmo estacionamento e a mesma oferta
+ * descritos em outro idioma, e um `@id` novo criaria um segundo lugar para o buscador
+ * consolidar. O `url` de cada nó é o da página em inglês, que é onde este texto está.
+ *
+ * A nota das avaliações internas não entra: a página em inglês não mostra essas avaliações,
+ * e schema sem par visível é o que o ADR-009 proíbe. Sem oferta, o `Product` não existe.
+ */
+export function schemaDaFichaEmIngles(e: {
+  listing: ListingDetail;
+  urlEn: string;
+  descricao: string;
+  comodidades: string[];
+  showcase: PriceShowcase | null;
+}) {
+  const opts = { description: e.descricao, showcase: e.showcase };
+  const base = localBusinessSchema(e.listing, opts);
+  const lugar = {
+    ...base,
+    url: e.urlEn,
+    amenityFeature: e.comodidades.length
+      ? e.comodidades.map((name) => ({
+          "@type": "LocationFeatureSpecification",
+          name,
+          value: true,
+        }))
+      : undefined,
+    priceRange: e.showcase
+      ? `${brlEn(e.showcase.lowDaily)} - ${brlEn(e.showcase.highDaily)} per day`
+      : undefined,
+    paymentAccepted: base.paymentAccepted ? "PIX, credit card" : undefined,
+  };
+
+  const produto = productOfferSchema(e.listing, [], opts);
+  const oferta = produto?.offers
+    ? {
+        ...produto,
+        offers: {
+          ...produto.offers,
+          url: e.urlEn,
+          // A escada de preço traz a unidade por extenso ("dia", "dias"): em inglês aqui.
+          ...("priceSpecification" in produto.offers && produto.offers.priceSpecification
+            ? {
+                priceSpecification: produto.offers.priceSpecification.map((faixa) => ({
+                  ...faixa,
+                  unitText: "day",
+                  eligibleQuantity: { ...faixa.eligibleQuantity, unitText: "days" },
+                })),
+              }
+            : {}),
+        },
+        aggregateRating: undefined,
+        review: undefined,
+      }
+    : null;
+
+  return { lugar, oferta };
 }

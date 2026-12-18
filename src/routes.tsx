@@ -360,6 +360,13 @@ async function fichaIdiomaLoader({
               u.company_slug === listing.company.slug && u.location_slug === listing.location.slug,
           )
       : null;
+    // A mesma faixa do motor que a ficha portuguesa publica no `AggregateOffer`.
+    const showcase = await fetchPriceShowcase(
+      listing.company.slug,
+      listing.location.slug,
+      listing.parking_type.code,
+      listing.tipos.find((t) => t.code === listing.parking_type.code)?.min_stay_days,
+    ).catch(() => null);
     const unidadesDoDestino =
       indice?.destinations.find((x) => x.public_slug === destinoPt)?.units ?? [];
     const prospects = listing.location.destination?.slug
@@ -385,6 +392,7 @@ async function fichaIdiomaLoader({
       },
       caminhoPt,
       precos,
+      showcase,
       terminais,
       comparativo,
       vizinhos: vizinhosEmIngles(unidadesDoDestino, caminhoPt),

@@ -25,7 +25,12 @@ import {
   linksDeRota,
   type ComparativoDoDestino,
 } from "@/features/listing/fichaConteudo.logic";
-import { fichaEmIngles, type VizinhoEn } from "@/features/listing/fichaIdioma.logic";
+import {
+  fichaEmIngles,
+  schemaDaFichaEmIngles,
+  type VizinhoEn,
+} from "@/features/listing/fichaIdioma.logic";
+import type { PriceShowcase } from "@/features/listing/reservation.logic";
 import { galeriaDaFicha } from "@/features/listing/fotos.logic";
 import type { PriceUnit } from "@/features/price-index/priceIndex.logic";
 import {
@@ -54,6 +59,8 @@ export type FichaIdiomaLoaderData = {
   /** Caminho da ficha em português, a âncora `pt-BR` e `x-default` do cluster. */
   caminhoPt: string;
   precos: PriceUnit[] | null;
+  /** A faixa de diária do motor de preço, a mesma que alimenta a oferta da ficha portuguesa. */
+  showcase: PriceShowcase | null;
   terminais: TerminalDistance[] | null;
   comparativo: ComparativoDoDestino | null;
   vizinhos: VizinhoEn[];
@@ -92,8 +99,17 @@ export default function FichaIdiomaPage() {
     );
   }
 
-  const { locale, listing, destinoIdioma, caminhoPt, precos, terminais, comparativo, vizinhos } =
-    dados;
+  const {
+    locale,
+    listing,
+    destinoIdioma,
+    caminhoPt,
+    precos,
+    showcase,
+    terminais,
+    comparativo,
+    vizinhos,
+  } = dados;
   const lote = listing.location.public_slug ?? listing.location.slug;
   const distancia = distanciaDaUnidade(terminais ?? [], precos);
   const F = fichaEmIngles({
@@ -119,6 +135,14 @@ export default function FichaIdiomaPage() {
     { locale: LOCALE_PADRAO, caminho: urlPt },
     { locale, caminho: canonical },
   ]);
+
+  const schema = schemaDaFichaEmIngles({
+    listing,
+    urlEn: canonical,
+    descricao: F.abertura,
+    comodidades: F.comodidades,
+    showcase,
+  });
 
   const rota = linksDeRota({
     latitude: listing.location.latitude,
@@ -147,10 +171,13 @@ export default function FichaIdiomaPage() {
         <meta property="og:url" content={canonical} />
         {capaUrl && <meta property="og:image" content={capaUrl} />}
         {/*
-          O lugar é a MESMA entidade nos dois idiomas: a página aponta para o `@id` do nó que
-          a ficha portuguesa declara, em vez de criar um segundo estacionamento em inglês.
-          Sem `Product`/`Offer` aqui: a oferta mora na página onde a reserva começa.
+          O lugar e a oferta são as MESMAS entidades nos dois idiomas: os nós repetem o `@id`
+          da ficha portuguesa, em vez de criar um segundo estacionamento em inglês.
         */}
+        <script type="application/ld+json">{serializarJsonLd(schema.lugar)}</script>
+        {schema.oferta && (
+          <script type="application/ld+json">{serializarJsonLd(schema.oferta)}</script>
+        )}
         <script type="application/ld+json">
           {serializarJsonLd(
             webPageSchema({ url: canonical, name: F.titulo, locale, mainEntity: NO.lugar(urlPt) }),

@@ -164,17 +164,23 @@ export function proximityAnchorLabel(d: SeoDestination): string | null {
 }
 
 /**
- * `<title>` da unidade: "Aeropark Guarulhos: preço, endereço e traslado | Movepark".
+ * `<title>` da unidade: "Aeropark Guarulhos: preço, traslado e reserva | Movepark".
  *
  * A forma é a da consulta de marca, que é quem chega na ficha: "aeropark guarulhos",
- * "virapark viracopos preço", "abbapark curitiba endereço". O título antigo repetia o nome da
+ * "virapark viracopos preço", "abbapark curitiba reserva". O título antigo repetia o nome da
  * ficha ("Aeropark - Estacionamento Aeroporto Guarulhos | Movepark"), que não traz nenhum dos
  * modificadores que a pessoa digita, e em out/2026 as 146 fichas ficaram entre as posições 5 e
- * 9 com 0,9% de cliques. O comparador que aparece na frente delas usa exatamente esta forma
- * (ver a auditoria de 02/12/2026 em docs/specs/agent-readiness-seo.md).
+ * 9 com 0,9% de cliques (ver a auditoria de 02/12/2026 em docs/specs/agent-readiness-seo.md).
  *
- * "traslado" só entra quando a unidade declara (`has_shuttle`): sem van, o título fala de
- * preço e endereço, porque a palavra no título é promessa lida antes do clique (ADR-009).
+ * **"reserva" entrou em 18/12/2026.** De 02/12 até ali o título era "<marca> <lugar>: preço,
+ * endereço e traslado", palavra por palavra o do comparador que aparece ao lado na busca, e
+ * dois resultados iguais não dão motivo para escolher o nosso. A diferença real entre as duas
+ * páginas é que a nossa leva à reserva e a dele só compara, então é isso que o título diz.
+ * Toda unidade listada tem reserva online, no Hub ou no site do parceiro, então a palavra
+ * não promete o que a página não entrega (ADR-009).
+ *
+ * "traslado" só entra quando a unidade declara (`has_shuttle`): sem van, o lugar dele fica
+ * com "endereço", porque a palavra no título é promessa lida antes do clique (ADR-009).
  * O H1 continua sendo o nome da ficha (`nomeDaFicha`); só o título muda de forma.
  */
 export function listingTitle(args: {
@@ -188,8 +194,8 @@ export function listingTitle(args: {
 }): string {
   const base = `${marcaDaFicha(args)} ${lugarDaMarca(args)}`;
   const [completo, curto] = args.hasShuttle
-    ? ["preço, endereço e traslado", "preço e traslado"]
-    : ["preço e endereço", "preço"];
+    ? ["preço, traslado e reserva", "preço e reserva"]
+    : ["preço, endereço e reserva", "preço e reserva"];
   return pickTitle(
     `${base}: ${completo} | Movepark`,
     `${base}: ${completo}`,

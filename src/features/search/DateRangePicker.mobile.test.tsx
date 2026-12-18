@@ -121,4 +121,19 @@ describe("DateRangePicker no celular", () => {
     fireEvent.click(screen.getByRole("button", { name: "abrir por fora" }));
     expect(document.querySelector("[data-radix-popper-content-wrapper]")).not.toBeNull();
   });
+
+  it("no celular a folha nunca rola a página, nem na barra que liga scrollToFit", () => {
+    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    try {
+      renderWithProviders(
+        <DateRangePicker from={null} to={null} onChange={() => {}} scrollToFit />,
+      );
+      fireEvent.click(screen.getAllByText("Check-in")[0]);
+
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      expect(scrollBy).not.toHaveBeenCalled();
+    } finally {
+      scrollBy.mockRestore();
+    }
+  });
 });

@@ -93,9 +93,13 @@ ficha da Virapark em inglês com `hreflang`, e a nossa respondia 404.
   canônica própria, e o `x-default` é a portuguesa. O loader publica `alternativas` (a lista
   pronta de caminhos por idioma), que alimenta o `hreflang` e o seletor do rodapé: a URL da
   ficha tem dois slugs e não cabe na regra de um slug por família do seletor.
-- **Schema:** `WebPage` (`inLanguage: en`, com `mainEntity` apontando para o `@id` do lugar
-  que a ficha portuguesa declara), `BreadcrumbList` e um `FAQPage` idêntico às perguntas
-  visíveis. Sem `Product`/`Offer`: a oferta mora na página onde a reserva começa.
+- **Schema:** `WebPage` (`inLanguage: en`), `BreadcrumbList`, um `FAQPage` idêntico às
+  perguntas visíveis e, desde o segundo ajuste de 18/12/2026, o lugar (`LocalBusiness` +
+  `ParkingFacility`) e a oferta (`Product` com `AggregateOffer`). Os dois últimos saem dos
+  mesmos construtores da ficha portuguesa (`schemaDaFichaEmIngles`), com o **mesmo `@id`**
+  dela e o `url` da página em inglês: é o mesmo estacionamento em outro idioma, e não um
+  segundo lugar. Só o texto muda (descrição, comodidades, unidade do preço). A nota das
+  avaliações internas não entra, porque a página em inglês não as mostra (ADR-009).
 - **Descoberta:** entra no `sitemap-idiomas.xml`, a página de destino em inglês lista as
   fichas em inglês abaixo dos cards (os cards seguem levando à ficha portuguesa, que é onde
   a reserva começa), e cada ficha liga as outras do destino.

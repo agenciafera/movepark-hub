@@ -357,6 +357,10 @@ Corrigido no mesmo dia:
 - **`<title>` no formato da consulta de marca** (`listingTitle`): "<marca> <lugar>: preço,
   endereço e traslado | Movepark", com "traslado" só quando `location.has_shuttle`. O H1
   continua o nome da ficha.
+  **Revisto em 18/12/2026:** esse título era, palavra por palavra, o da ficha do comparador,
+  e os dois resultados apareciam iguais na busca. Passou a ser "<marca> <lugar>: preço,
+  traslado e reserva | Movepark" (sem van: "preço, endereço e reserva"). "Reserva" é o que
+  a nossa página entrega e a dele não. O efeito no clique ainda precisa ser medido no GSC.
 - **Breadcrumb do parceiro** com o aeroporto no meio. Só no JSON-LD: a tela segue sem link
   para a praça.
 - **Lote mapeado:** razão social fora do título, do H1 e do schema (`nomeDeExibicaoDoLote`),
