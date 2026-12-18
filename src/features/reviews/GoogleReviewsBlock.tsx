@@ -96,9 +96,9 @@ function GoogleReviewCard({ review }: { review: GoogleReviewItem }) {
  * perfil no Maps, e cada avaliação com nome do autor, foto e link para a avaliação original.
  * O texto sai como veio, sem editar, sem cortar e sem traduzir.
  *
- * A trilha mostra só as avaliações de 5 estrelas (`avaliacoesEmDestaque`), por decisão de
- * produto de 18/12/2026. A nota média e o total são os do Google, sobre todas as avaliações,
- * e não mudam com o corte. Com menos de cinco de 5 estrelas aparecem as que existem; sem
+ * A trilha mostra só as avaliações de 4 estrelas ou mais (`avaliacoesEmDestaque`), por decisão
+ * de produto de 18/12/2026. A nota média e o total são os do Google, sobre todas as avaliações,
+ * e não mudam com o corte. Com menos de cinco de 4 estrelas ou mais aparecem as que existem; sem
  * nenhuma, a trilha e as setas somem e ficam a nota, o total e o link para o Google. A frase
  * de contexto diz que a trilha é um recorte, para ela não passar por amostra do conjunto.
  * Fora isso não há moderação por avaliação: o liga e desliga é por unidade e é do hub_admin.
@@ -170,8 +170,8 @@ export function GoogleReviewsBlock({
             <RatingSummary avg={snapshot.rating} count={snapshot.user_rating_count} />
             <span className="text-body-sm text-muted">no Google</span>
           </div>
-          {/* A nota é a média de todas as avaliações; a trilha abaixo são só as de 5 estrelas
-              entre as que o Google entrega como destaque. Esta linha diz que é um recorte. */}
+          {/* A nota é a média de todas as avaliações; a trilha abaixo são só as de 4 estrelas
+              ou mais entre as que o Google entrega como destaque. Esta linha diz que é um recorte. */}
           {contexto && (
             <p
               className="max-w-[68ch] text-pretty text-body-sm text-muted"
@@ -214,7 +214,7 @@ export function GoogleReviewsBlock({
         )}
       </div>
 
-      {/* Sem avaliação de 5 estrelas não existe trilha: `ul` vazia é lista sem item para o
+      {/* Sem avaliação de 4 estrelas ou mais não existe trilha: `ul` vazia é lista sem item para o
           leitor de tela e um vão no layout. Ficam a nota, o total e o link para o Google. */}
       {reviews.length > 0 && (
         <ul

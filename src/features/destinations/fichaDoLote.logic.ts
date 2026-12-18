@@ -302,7 +302,7 @@ export function sobreOsDadosDoLote(opts: {
   if (opts.googleFetchedAt) {
     itens.push({
       rotulo: "Avaliações",
-      texto: `Nota e avaliações do perfil do estacionamento no Google, lidas em ${formatDate(opts.googleFetchedAt)}. A ficha exibe só as avaliações de 5 estrelas, e o texto sai como foi escrito, sem edição.`,
+      texto: `Nota e avaliações do perfil do estacionamento no Google, lidas em ${formatDate(opts.googleFetchedAt)}. A ficha exibe só as avaliações de 4 estrelas ou mais, e o texto sai como foi escrito, sem edição.`,
     });
   }
   itens.push({

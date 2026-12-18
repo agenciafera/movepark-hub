@@ -314,26 +314,33 @@ descarta snapshot vencido na hora de montar o HTML.
 inteiro daquele lote. Não existe esconder avaliação individual do Google à mão, nem no banco
 nem no Manager.
 
-**A trilha mostra só as avaliações de 5 estrelas (18/12/2026, decisão de produto, item 6 da
-atividade ClickUp `17tn9eadwdz`, prova social).** Substitui a regra anterior, que exibia as
-cinco como vinham e tratava qualquer corte como fabricar prova social. O que vale agora:
+**A trilha mostra só as avaliações de 4 estrelas ou mais (18/12/2026, decisão de produto, item
+6 da atividade ClickUp `17tn9eadwdz`, prova social).** Substitui a regra anterior, que exibia as
+cinco como vinham e tratava qualquer corte como fabricar prova social. A primeira versão do
+corte, do mesmo dia, era só nota 5 (`rating === 5`); **ainda em 18/12/2026 o Developer Fera
+revisou, achou que uma trilha só de 5 estrelas ficava artificial e pediu 4 ou mais.** O que vale
+agora:
 
-- O corte é por regra fixa e igual para toda unidade: `rating === 5`, em
+- O corte é por regra fixa e igual para toda unidade: `rating >= 4`
+  (`NOTA_MINIMA_EM_DESTAQUE`), em
   `avaliacoesEmDestaque` (`src/features/reviews/google.logic.ts`), aplicado dentro do
   `GoogleReviewsBlock`. Como a ficha da unidade (`listing.tsx`) e a do lote mapeado
   (`estacionamento-mapeado.tsx`) usam o mesmo componente, a regra vale para as duas sem cópia.
 - **A nota média e o total são os do Google, sobre todas as avaliações, e nunca são
   recalculados pela lista filtrada.** Selo do card, resumo do bloco, ficha em inglês, gêmeo
   Markdown e bloco "em números" seguem lendo `rating` e `user_rating_count` do snapshot.
-- **Menos de cinco de 5 estrelas:** aparecem as que existem. A lista nunca é completada com
-  nota menor.
-- **Nenhuma de 5 estrelas:** a trilha, as setas e a frase de contexto somem. Ficam o título, a
-  nota, o total e o link "Ver todas as avaliações no Google".
+- Entram as notas 4 e 5, na ordem em que o Google entregou. Nota 3 ou menor fica de fora. A
+  comparação é `>=`, então nota fracionária a partir de 4 (4,9) entraria e 3,9 não; nota
+  ausente no espelho (0) fica de fora.
+- **Menos de cinco de 4 estrelas ou mais:** aparecem as que existem. A lista nunca é completada
+  com nota menor.
+- **Nenhuma de 4 estrelas ou mais:** a trilha, as setas e a frase de contexto somem. Ficam o
+  título, a nota, o total e o link "Ver todas as avaliações no Google".
 - O espelho (`google_place_snapshot.reviews`) continua guardando o conjunto como o Google
   entregou. O corte é só de exibição, sem migration e sem mexer na Edge `google-place-refresh`.
 - **A página diz que é um recorte.** A frase de contexto ao lado da nota
-  (`contextoDasAvaliacoes`) e a linha de origem dos dados dizem que a ficha exibe só as de 5
-  estrelas. O texto antigo ("sem seleção nossa") saiu, porque deixou de ser verdade.
+  (`contextoDasAvaliacoes`) e a linha de origem dos dados dizem que a ficha exibe só as de 4
+  estrelas ou mais. O texto antigo ("sem seleção nossa") saiu, porque deixou de ser verdade.
 - O texto de cada avaliação segue sem edição, sem corte e sem tradução, com autor, foto e link.
 - **JSON-LD:** nada muda. Avaliação do Google nunca virou `Review` nem `aggregateRating`
   (§8); os nós `Review` da ficha parceira vêm da tabela `review` (avaliação Movepark).
