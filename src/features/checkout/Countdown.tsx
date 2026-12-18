@@ -76,6 +76,7 @@ export function Countdown({ expiresAt, onExpire }: Props) {
     return (
       <div
         role="timer"
+        data-checkout-fixo="topo"
         className="sticky top-16 z-30 flex items-center justify-center gap-2 border-b border-hairline bg-badge-cancelled-bg px-4 py-3 text-body-sm text-error desktop:px-8"
       >
         <Warning className="h-4 w-4 shrink-0" aria-hidden />
@@ -90,6 +91,7 @@ export function Countdown({ expiresAt, onExpire }: Props) {
   return (
     <div
       role="timer"
+      data-checkout-fixo="topo"
       className={cn(
         "sticky top-16 z-30 py-2.5 text-white",
         // Violeta pro vermelho da marca. Nos últimos minutos, só vermelho.

@@ -326,6 +326,12 @@
   border: 2px solid hsl(var(--ink));
   padding: 0 calc(0.75rem - 1px);
 }
+/* Erro: mesma borda do Input (`aria-invalid`), inclusive com o foco no campo. */
+.mp-phone-field .PhoneInputInput[aria-invalid="true"],
+.mp-phone-field .PhoneInputInput[aria-invalid="true"]:focus {
+  border: 2px solid hsl(var(--error));
+  padding: 0 calc(0.75rem - 1px);
+}
 .mp-phone-field .PhoneInputInput:disabled,
 .mp-phone-field .PhoneInputCountry[disabled] {
   background: hsl(var(--surface-soft));

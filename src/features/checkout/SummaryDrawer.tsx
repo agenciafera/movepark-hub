@@ -45,7 +45,9 @@ export function SummaryDrawer({ total, subtitle, cta, children }: Props) {
         />
       )}
 
+      {/* A marca deixa quem rola a página medir a gaveta (ver `revealBlock`). */}
       <div
+        data-checkout-fixo="rodape"
         className={cn(
           "sticky bottom-0 z-50 border-t border-hairline bg-canvas transition-[border-radius] duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none desktop:hidden",
           open && "rounded-t-lg shadow-[0_-8px_24px_0_rgba(41,38,63,0.10)]",

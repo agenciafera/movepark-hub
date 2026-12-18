@@ -51,6 +51,54 @@ export function validateStep1Identity(i: Step1IdentityInput): string | null {
   return null;
 }
 
+/** Campos do passo 1 que podem receber erro, na ordem em que aparecem na tela. */
+export const STEP1_FIELDS = [
+  "firstName",
+  "lastName",
+  "email",
+  "phone",
+  "otherFirstName",
+  "otherLastName",
+  "otherPhone",
+] as const;
+export type Step1Field = (typeof STEP1_FIELDS)[number];
+export type Step1FieldErrors = Partial<Record<Step1Field, string>>;
+
+/** Mensagem que aparece embaixo de cada campo do passo 1. */
+export const STEP1_FIELD_MESSAGES: Record<Step1Field, string> = {
+  firstName: "Conta seu nome.",
+  lastName: "Conta seu sobrenome.",
+  email: "Informe um e-mail de contato válido.",
+  phone: "Informe um telefone de contato válido.",
+  otherFirstName: "Conta o nome de quem vai usar a vaga.",
+  otherLastName: "Conta o sobrenome de quem vai usar a vaga.",
+  otherPhone: "Informe um telefone válido de quem vai usar a vaga.",
+};
+
+/**
+ * Os mesmos erros de `validateStep1Identity`, um por campo, para a tela mostrar a mensagem
+ * embaixo de cada um em vez de um aviso solto. As condições são as mesmas, uma a uma: o objeto
+ * sai vazio exatamente quando `validateStep1Identity` devolve null (o teste compara os dois em
+ * todas as combinações). Regra nova entra nas duas funções, nunca só aqui.
+ */
+export function step1IdentityFieldErrors(i: Step1IdentityInput): Step1FieldErrors {
+  const errors: Step1FieldErrors = {};
+  if (!i.firstName.trim()) errors.firstName = STEP1_FIELD_MESSAGES.firstName;
+  if (!i.lastName.trim()) errors.lastName = STEP1_FIELD_MESSAGES.lastName;
+  if (!i.loggedInWithEmail && !EMAIL_RE.test(i.email.trim())) {
+    errors.email = STEP1_FIELD_MESSAGES.email;
+  }
+  if (!i.phone || !isValidPhoneNumber(i.phone)) errors.phone = STEP1_FIELD_MESSAGES.phone;
+  if (i.forOther) {
+    if (!i.otherFirstName.trim()) errors.otherFirstName = STEP1_FIELD_MESSAGES.otherFirstName;
+    if (!i.otherLastName.trim()) errors.otherLastName = STEP1_FIELD_MESSAGES.otherLastName;
+    if (!i.otherPhone || !isValidPhoneNumber(i.otherPhone)) {
+      errors.otherPhone = STEP1_FIELD_MESSAGES.otherPhone;
+    }
+  }
+  return errors;
+}
+
 /** Decisão de "tela" antes de montar o layout do checkout. */
 export type CheckoutGate =
   | { kind: "loading" }
