@@ -55,7 +55,10 @@ export function PrecoPorDiaBlock({
           </p>
         </div>
       )}
-      <p className="max-w-[68ch] text-pretty text-caption-sm text-muted" data-testid="fonte-do-preco">
+      <p
+        className="max-w-[68ch] text-pretty text-caption-sm text-muted"
+        data-testid="fonte-do-preco"
+      >
         {fonte}
       </p>
     </section>
@@ -212,7 +215,8 @@ export function LinksDoDestinoBlock({
   rotuloDaTabela: string;
   posts: PostDoDestino[];
 }) {
-  const link = "text-body-md font-medium text-ink underline-offset-2 hover:text-mp-primary hover:underline";
+  const link =
+    "text-body-md font-medium text-ink underline-offset-2 hover:text-mp-primary hover:underline";
   return (
     <section className="space-y-4" id="guias" aria-labelledby="guias-titulo">
       <h2 id="guias-titulo" className={H2}>
@@ -237,7 +241,11 @@ export function LinksDoDestinoBlock({
               {p.title}
             </Link>
             {p.excerpt && (
-              <p className="mt-1 text-pretty text-body-sm text-muted">{p.excerpt}</p>
+              // O resumo do post vem do banco com marcação de negrito ("**R$ 5,00**"), que
+              // aqui sairia como asterisco na tela.
+              <p className="mt-1 text-pretty text-body-sm text-muted">
+                {p.excerpt.replace(/\*\*|__/g, "")}
+              </p>
             )}
           </li>
         ))}

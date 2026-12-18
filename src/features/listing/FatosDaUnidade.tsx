@@ -52,7 +52,9 @@ export function FatosDaUnidadeBlock({
       )}
 
       {tabela && tabela.linhas.length > 0 && (
-        <div className="space-y-3">
+        // `data-md-ignore`: o gêmeo Markdown já traz esta tabela direto do índice de preço,
+        // com a coluna "Por dia" (scripts/ficha-html-para-md.mjs).
+        <div className="space-y-3" data-md-ignore="">
           <h3 className="text-balance text-title-sm text-ink">Quanto custa?</h3>
           {/* Rolagem horizontal só se faltar largura: com valet, o total de 30 diárias passa
               de R$ 1.000 e quatro colunas de número não cabem em 375px. */}

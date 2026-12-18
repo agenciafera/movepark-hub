@@ -147,3 +147,29 @@ origem dos dados são os mesmos. Ver
   abertura, nota do CTA externo, rota, e o que muda entre unidade do Hub e externa.
 - O caso "quem chegou pela origem do parceiro" do mesmo arquivo segue provando que nenhum
   link para outro estacionamento aparece nessa visita.
+
+## Gêmeo Markdown da ficha (o que agente de IA lê)
+
+A ficha responde em Markdown a quem pede `Accept: text/markdown`. Até 18/12/2026 esse arquivo
+trazia só a tabela de preço, e nada do que a página ganhou neste modelo chegava aos agentes.
+
+Agora o corpo do gêmeo sai do **HTML que o build renderizou**, por
+`scripts/ficha-html-para-md.mjs`, chamado em `scripts/generate-geo-artifacts.mjs`. A escolha
+foi essa, e não recalcular os textos no script, para a página e o gêmeo nunca responderem
+coisas diferentes: a regra mora só em `fichaConteudo.logic.ts`.
+
+- Entram, nesta ordem: abertura, menor preço por dia, tabela de preços (do índice, com a coluna
+  "Por dia"), resumo, quanto sai por dia e faixas, comparativo e distância comparada, pontos
+  fortes e de atenção, chegada, transfer e volta (com os links de rota), como é a reserva,
+  todas as perguntas com resposta, outros estacionamentos, guias e origem dos dados.
+- Não entra o texto das avaliações de clientes. A nota agregada vai no resumo.
+- O conversor acha cada bloco pelo `id` da `<section>` (`resumo`, `preco-por-dia`,
+  `comparativo`, `pontos`, `como-chegar`, `faq`, `guias`, `sobre-os-dados`), pelo
+  `aria-labelledby="vizinhos-titulo"` e pelos `data-testid` `abertura-da-ficha` e
+  `external-checkout-note`. **Renomear um desses tira o bloco do gêmeo sem erro**; bloco novo
+  na página só chega ao gêmeo se ganhar um `id` e entrar em `fichaHtmlParaMd`.
+- `data-md-ignore` num elemento o deixa fora do gêmeo. Hoje marca a tabela "Quanto custa?" do
+  resumo, que o gêmeo já traz do índice.
+- Se o HTML não existir ou a leitura falhar, o gêmeo sai só com a tabela, como antes, e o
+  build segue. A linha final do script diz quantas fichas saíram com o corpo da página.
+- Teste: `scripts/ficha-html-para-md.test.mjs`.

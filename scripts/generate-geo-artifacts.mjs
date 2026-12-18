@@ -27,6 +27,7 @@ import { agruparGuiasPorDestino, rebaixarHeadings } from "./llms-indice.mjs";
 import { buildPriceIndexJson } from "./price-index-json.mjs";
 import { faqDaPaginaDeDestino } from "./faq-camadas.mjs";
 import { fraseTraslado } from "./traslado.mjs";
+import { corpoDaFichaEmMd, fichaHtmlParaMd } from "./ficha-html-para-md.mjs";
 import { resumoCurto } from "./resumo-curto.mjs";
 import { respostaMaisBarato } from "../src/lib/resposta-mais-barato.mjs";
 import {
@@ -1449,6 +1450,8 @@ const comCodigo = (dest, nome) =>
   /^[A-Z]{3}$/.test(dest.code ?? "") ? `${nome} (${dest.code})` : nome;
 
 let unidadesMd = 0;
+/** Quantos gêmeos de unidade saíram com o corpo da página, além da tabela. */
+let fichasComCorpo = 0;
 for (const dest of destinosComPreco) {
   const nome = nomeCurto(dest)
     .replace(/\s*\([^)]*\)\s*$/, "")
@@ -1522,6 +1525,23 @@ for (const dest of destinosComPreco) {
       : [];
     const distancia =
       primeira.distance_m != null ? ` a ${fmtDistancia(primeira.distance_m)} do terminal` : "";
+    const destino = path.join(DIST, caminho.replace(/^\/+/, ""));
+    // O resto do gêmeo (resumo, comparativo, pontos, chegada e volta, perguntas, vizinhos,
+    // origem dos dados) sai do HTML que o build acabou de renderizar, para dizer o mesmo que
+    // a página. Sem o HTML, ou se a leitura falhar, o gêmeo sai só com a tabela, como antes:
+    // artefato de IA nunca derruba o deploy.
+    let daPagina = null;
+    const htmlDaFicha = [`${destino}.html`, path.join(destino, "index.html")].find((f) =>
+      fs.existsSync(f),
+    );
+    if (htmlDaFicha) {
+      try {
+        daPagina = fichaHtmlParaMd(fs.readFileSync(htmlDaFicha, "utf8"), SITE_URL);
+        fichasComCorpo += 1;
+      } catch (e) {
+        console.warn(`[geo] gêmeo de ${caminho} sem o corpo da página: ${e?.message ?? e}`);
+      }
+    }
     const linhas = [
       "---",
       `title: "${primeira.company_name} perto de ${comCodigo(dest, nome)}: preço por diária | Movepark"`,
@@ -1545,18 +1565,29 @@ for (const dest of destinosComPreco) {
       "",
       `# ${primeira.company_name}: quanto custa perto de ${nome}`,
       "",
-      `O ${primeira.company_name} é um estacionamento perto de ${comCodigo(dest, nome)}${distancia}, com reserva online pela Movepark. Preços do motor de reservas, os mesmos do checkout.`,
-      "",
+      // Com o HTML da ficha em mãos, a abertura é a da página. A frase antiga dizia "com
+      // reserva online pela Movepark" também para a unidade de checkout externo, cuja reserva
+      // fecha no site do estacionamento (ADR-009).
+      ...(daPagina?.abertura.length
+        ? daPagina.abertura
+        : [
+            primeira.checkout_mode === "hub"
+              ? `O ${primeira.company_name} é um estacionamento perto de ${comCodigo(dest, nome)}${distancia}, com reserva online pela Movepark. Preços do motor de reservas, os mesmos do checkout.`
+              : `O ${primeira.company_name} é um estacionamento perto de ${comCodigo(dest, nome)}${distancia}. A reserva é concluída no site do próprio estacionamento.`,
+            "",
+          ]),
       ...resumoDaFicha,
+      "## Tabela de preços",
+      "",
       `A coluna "Por dia" mostra a diária de cada faixa de duração:`,
       "",
-      ...corpo,
+      ...corpo.map((l) => (l.startsWith("## ") ? `#${l}` : l)),
+      ...(daPagina ? corpoDaFichaEmMd(daPagina) : []),
       `Reservar ou ver a página completa (fotos, traslado, avaliações): ${urlPagina}`,
       `Comparar com os outros estacionamentos da região: ${SITE_URL}${cPrecos(dest)}`,
       `Todos os estacionamentos em ${nome}: ${SITE_URL}${cDestino(dest)}`,
       "",
     ];
-    const destino = path.join(DIST, caminho.replace(/^\/+/, ""));
     fs.mkdirSync(path.dirname(destino), { recursive: true });
     fs.writeFileSync(`${destino}.md`, linhas.join("\n"));
     unidadesMd += 1;
@@ -2069,6 +2100,6 @@ for (const d of destinations) {
 
 console.log(
   `geo-artifacts: ${paginas} páginas de FAQ, ${destinosComPreco.length} de preços, ` +
-    `${unidadesMd} de unidade e ${lotesMd} de lote mapeado em Markdown, ` +
+    `${unidadesMd} de unidade (${fichasComCorpo} com o corpo da página) e ${lotesMd} de lote mapeado em Markdown, ` +
     `faq.md, precos.md, llms-full.txt, blog/feed.xml e llms.txt (data, bloco por aeroporto e ${posts.length} guias) atualizados`,
 );
