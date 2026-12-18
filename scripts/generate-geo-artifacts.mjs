@@ -34,6 +34,7 @@ import {
   perguntasDoLoteMapeado,
   sujeitoDoLote,
   tituloDoLoteMapeado,
+  h1DoLoteMapeado,
 } from "../src/lib/ficha-lote-mapeado.mjs";
 import {
   fraseMenorPorDia,
@@ -1585,6 +1586,52 @@ const destinosComReserva = new Set(
   destinosComPreco.filter((x) => unidadesCarro(x).length > 0).map((x) => x.slug),
 );
 
+/**
+ * Quem reserva online no destino, com o preço em texto: o mesmo que `vizinhosDoLote` e
+ * `textoDoPreco` (src/features/destinations/vizinhosDoLote.logic.ts) entregam à página, para a
+ * pergunta "quais as alternativas com reserva online?" sair igual nos dois lugares.
+ */
+const alternativasDoDestino = (dest) => {
+  const porFicha = new Map();
+  for (const u of unidadesCarro(dest)) {
+    if (!u.public_path) continue;
+    const validos = (u.prices ?? [])
+      .filter((p) => p.days > 0 && Number.isFinite(p.total) && p.total > 0)
+      .sort((a, b) => a.days - b.days);
+    const estadia = validos.find((p) => p.days === 7) ?? validos[0] ?? null;
+    const porDia = estadia ? Math.round((estadia.total / estadia.days) * 100) / 100 : null;
+    const atual = porFicha.get(u.public_path);
+    if (!atual || (porDia != null && (atual.porDia == null || porDia < atual.porDia))) {
+      porFicha.set(u.public_path, {
+        nome: (u.location_public_name ?? "").split(" - ")[0].trim() || u.company_name.trim(),
+        porDia: porDia ?? atual?.porDia ?? null,
+        dias: estadia?.days ?? atual?.dias ?? null,
+        total: estadia?.total ?? atual?.total ?? null,
+        distancia: u.distance_m ?? Infinity,
+      });
+    }
+  }
+  return [...porFicha.values()]
+    .sort(
+      (a, b) =>
+        (a.porDia ?? Infinity) - (b.porDia ?? Infinity) ||
+        a.distancia - b.distancia ||
+        a.nome.localeCompare(b.nome, "pt-BR"),
+    )
+    .map((v) => ({
+      nome: v.nome,
+      preco:
+        v.porDia == null
+          ? null
+          : v.dias === 1
+            ? `${brl(v.total)} a diária`
+            : `${brl(v.porDia)} por dia em ${v.dias} diárias`,
+    }));
+};
+const alternativasPorDestino = new Map(
+  destinosComPreco.map((x) => [x.slug, alternativasDoDestino(x)]),
+);
+
 let lotesMd = 0;
 for (const d of destinations) {
   const cards = prospectsPorDestino.get(d.slug) ?? [];
@@ -1616,6 +1663,7 @@ for (const d of destinations) {
       referencia,
       preco,
       temReservaNoDestino: destinosComReserva.has(d.slug),
+      alternativas: alternativasPorDestino.get(d.slug) ?? [],
     });
     const resumo = [
       m.address && `- Endereço: ${m.address}`,
@@ -1623,6 +1671,7 @@ for (const d of destinations) {
       temAvaliacoes &&
         `- Nota no Google: ${m.google_rating.toFixed(1).replace(".", ",")} de 5, em ${m.google_rating_count.toLocaleString("pt-BR")} avaliações`,
       "- Reserva: direto com o estacionamento. Ainda não vende pela Movepark.",
+      "- Traslado, horário e vaga coberta: não informados. A Movepark ainda não conferiu com o estacionamento.",
     ].filter(Boolean);
     const tabela = preco
       ? [
@@ -1647,12 +1696,23 @@ for (const d of destinations) {
                 const l = preco.linhas[0];
                 const data = preco.researchedAt.slice(0, 10).split("-").reverse().join("/");
                 const periodo = l.days === 1 ? "a diária" : `em ${l.days} diárias`;
+                // As duas primeiras variações levam a nota do Google, como
+                // `ganchoDoPrecoPesquisado` na página.
+                const nota = temAvaliacoes ? m.google_rating.toFixed(1).replace(".", ",") : null;
                 return [
+                  ...(nota
+                    ? [
+                        `Nota ${nota} no Google (${m.google_rating_count.toLocaleString("pt-BR")} avaliações). Preço pesquisado em ${data}: ${brl(l.total)} ${periodo}.`,
+                        `Nota ${nota} no Google. ${brl(l.total)} ${periodo}, pesquisado em ${data}.`,
+                      ]
+                    : []),
                   `Preço no site do estacionamento, conferido em ${data}: ${brl(l.total)} ${periodo}.`,
                   `${brl(l.total)} ${periodo} no site do estacionamento (${data}).`,
                 ];
               })()
-            : null,
+            : temAvaliacoes
+              ? `Nota ${m.google_rating.toFixed(1).replace(".", ",")} no Google, em ${m.google_rating_count.toLocaleString("pt-BR")} avaliações.`
+              : null,
           cta: "consultar",
         }),
       )}`,
@@ -1660,7 +1720,7 @@ for (const d of destinations) {
       `updated: ${hoje}`,
       "---",
       "",
-      `# ${nome}`,
+      `# ${h1DoLoteMapeado({ marca: nome, lugar, temPreco: preco != null, temAvaliacoes })}`,
       "",
       aberturaDoLoteMapeado({ nome, distanciaTexto, referencia, preco }),
       "",

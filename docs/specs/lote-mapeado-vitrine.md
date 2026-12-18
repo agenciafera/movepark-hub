@@ -372,6 +372,112 @@ descrição estão vazios nos lotes mapeados (os 12 de Viracopos, em 07/12/2026)
 renderiza `amenities` e `description` quando o painel `/manager/lotes-mapeados` os preencher.
 Traslado e horário pedem coluna nova, nullable, e só entram pela regra de crescimento do ADR-010.
 
+### Blueprint da ficha: parceiros no topo, comparativo e origem dos dados (18/12/2026)
+
+Atividade do ClickUp "Single de unidades não parceiras: blueprint SEO, GEO e conversão"
+(`17tn9eadx4u`). O diagnóstico veio da ficha do Bandeira Park: 2.029 impressões e 3 cliques no
+Search Console entre 20/11 e 16/12/2026 (CTR de 0,15%, posição média 9,4), 313 impressões sem
+clique nas buscas por avaliação e confiabilidade, 18 sessões no GA4 sem nenhum evento-chave. Na
+página, o primeiro caminho para um parceiro vinha depois de cinco comentários do Google, como
+link de texto. A ficha tinha o dado e não o cruzava.
+
+A regra é a mesma de [ficha-unidade-modelo.md](./ficha-unidade-modelo.md): **nenhum texto é
+escrito à mão por lote**. Todo bloco sai de dado que já existe, vale para as fichas de todos os
+destinos no mesmo deploy, e a que não tem o dado só não ganha o bloco. Não houve migration.
+
+#### Os blocos, na ordem da página
+
+| Bloco | Fonte | Some quando |
+|---|---|---|
+| Trilha e H1 "<marca> <lugar>: preço, endereço e avaliações" | `h1DoLoteMapeado` | nunca (cada palavra só entra com o dado) |
+| Selo "Sem reserva online" e abertura | `aberturaDoLoteMapeado` | nunca |
+| "Com reserva online perto do <destino>": aviso de que o lote não vende pela Movepark e cartões dos parceiros com "Ver preço e reservar" | `vizinhos.comReserva` (até 3) | destino sem unidade vendável |
+| "<marca> em resumo", com a linha "Traslado, horário e vaga coberta: não informados" | cadastro do lote | nunca |
+| "Quanto custa?" | `precoPesquisado` | vira "Preço: não informado" |
+| "<marca> ou um estacionamento com reserva online?": o lote, até 3 parceiros e o estacionamento oficial, em 1, 7, 15 e 30 diárias | `ladoALado` | lote sem preço em dia, ou ninguém para comparar |
+| "Como o estacionamento <marca> fica entre os estacionamentos do <destino>?" (posição, mediana, distância) | `comparativoDoDestino` | menos de 3 estacionamentos na duração |
+| Avaliações do Google | snapshot | sem snapshot |
+| Mapa, "Traçar rota no Google Maps" e "Abrir no Waze" | `linksDeRota` | nunca |
+| "Pontos fortes e pontos de atenção" | `pontosDoLote` | nunca (os de atenção sempre existem) |
+| "Sobre os dados desta página", com o link de correção para `/contato` | `sobreOsDadosDoLote` | nunca |
+| Perguntas do lote: preço, endereço, traslado, reserva e alternativas | `perguntasDoLoteMapeado` | a de alternativas, sem parceiro no destino |
+| "Alternativas ao estacionamento <marca> com reserva online" e, separado, os lotes sem reserva | `VizinhosDoLoteBlock` | destino sem vizinho |
+| "Quer reservar neste estacionamento?" e "Reivindicar esta página" | como antes | nunca |
+| FAQ do destino e posts | como antes | sem FAQ ou sem post |
+| Barra fixa do celular "Ver opções com reserva online" | `BarraDeReservaOnline` | destino sem unidade vendável |
+
+No desktop o bloco dos parceiros vira coluna lateral, grudada na rolagem (o mesmo nó do DOM,
+reposicionado por grade, para não duplicar link). A lógica é pura e mora em
+`src/features/destinations/fichaDoLote.logic.ts`; os componentes, em
+`src/features/destinations/FichaDoLote.tsx`. O loader (`fichaMapeadaLoader`, em `src/routes.tsx`)
+calcula o comparativo e a tabela lado a lado no build.
+
+#### Decisões
+
+**O cartão do parceiro não é botão de reserva deste lote.** As proibições da single seguem
+valendo: sem botão de reserva do lote, sem seletor de data, sem link para o site dele. O cartão
+leva à ficha do parceiro, onde a reserva existe, e o texto diz antes que este estacionamento não
+vende pela Movepark.
+
+**Comparativo (ADR-010).** `comparativoDoDestino` passou a aceitar o lote mapeado como "esta
+unidade": o preço dele na conta é o pesquisado, e os outros lotes entram como já entravam. A
+tabela lado a lado põe a data no cabeçalho de toda coluna de preço pesquisado, e a nota embaixo
+diz que só o preço de quem tem reserva online fecha na hora.
+
+**Estacionamento oficial.** É o lote mapeado do mesmo destino cujo nome traz "oficial", com preço
+pesquisado em dia. Entra como última coluna da tabela e rende a frase da diferença em reais
+("R$ 274,07 a menos, pelos preços pesquisados"). Destino sem esse lote mapeado não ganha a
+coluna: a pesquisa é uma por aeroporto e vale para todas as fichas dele.
+
+**"Não informado" em vez de silêncio.** Traslado, horário e vaga coberta não têm coluna nem
+fonte. A página diz que a Movepark não conferiu, no resumo, nos pontos de atenção, em "Sobre os
+dados" e na pergunta "tem traslado?". Não afirma nem nega: a regra de crescimento do ADR-010
+continua valendo, e a linha vira fato no dia em que a coluna existir.
+
+**Pontos fortes e de atenção.** Só o que a página já afirma em outro bloco: posição de preço,
+distância contra a mediana e nota do Google (forte a partir de 4,5 com 50 avaliações, atenção
+abaixo de 4). Nada vem de texto de avaliação.
+
+**Links externos.** Entraram os de rota (Google Maps e Waze), que levam ao endereço. Site e
+motor de reserva do lote seguem proibidos, e o teste da página só aceita `google.com` e
+`waze.com`.
+
+**Description.** Quando há nota do Google, ela abre a prova ("Nota 4,1 no Google (1.403
+avaliações). Preço pesquisado em ..."), porque as buscas por avaliação não tinham resposta no
+snippet. Se não couber, valem as variações antigas, só de preço. O gêmeo Markdown monta a mesma
+frase.
+
+**Medição.** Quatro eventos novos no dataLayer (`src/lib/analytics.ts`), todos com
+`prospect_slug` e `destination_slug`: `prospect_partner_click` (com `partner_path` e `position`;
+a barra fixa manda `position: 0`), `prospect_reviews_click` (uma vez por visita),
+`prospect_comparison_view` (a tabela lado a lado entrou na tela) e `prospect_route_click` (com
+`app`). Somam-se a `prospect_demand_signal` e `prospect_claim_intent`. **Chegam ao dataLayer;
+para virarem evento no GA4 precisam do acionador no GTM**, como os dois antigos.
+
+#### O que a atividade pedia e não entrou, e por quê
+
+| Pedido | Por que ficou de fora |
+|---|---|
+| `telephone` no `ParkingFacility` | Q-021: o telefone é guardado e não exibido, nem na tela nem no schema. O grant de coluna nem deixa o build ler. Mudar exige reabrir o Q. |
+| `Product` + `AggregateOffer` com o preço pesquisado | ADR-010: preço pesquisado nunca vira `Offer`. O preço está em tabela HTML visível, com data, e na resposta do `FAQPage`. |
+| `openingHoursSpecification` e `amenityFeature` | Sem fonte. `amenities` está vazio em todos os lotes e não existe coluna de horário. |
+| `Organization` da operadora com CNPJ | Não há razão social nem CNPJ conferidos em `prospect_location`. |
+| Resumo temático das avaliações ("é confiável?") | A Places API entrega cinco avaliações, as que o Google destaca. Um resumo de temas sobre cinco textos seria amostra apresentada como retrato, o mesmo problema registrado em [ficha-unidade-modelo.md](./ficha-unidade-modelo.md). Pede histórico de avaliações guardado, que é decisão de produto e do termo de uso da API. |
+| Série histórica do preço pesquisado | As colunas `researched_*` guardam só o valor vigente. Pede tabela de histórico, alimentada a cada pesquisa. |
+| Tempo de rota de carro e ponto da van no terminal | Sem fonte. Tempo de rota calculado entraria pelo PostGIS ou por API de rotas, nunca no front (ADR-001). |
+| Marcas no mesmo pátio (Bandeira Park, Aerovalet, MultiPark) | Hoje é nota de curadoria, não dado estruturado. Pede relação explícita entre fichas. |
+| Preço do parceiro para as datas do visitante | A ficha do lote não tem seletor de data, por regra. O cartão leva à ficha do parceiro, onde a cotação por data existe. |
+| Versão em inglês com `hreflang` | [multilingue.md](./multilingue.md) deixa a ficha de unidade fora da primeira fase (E3.10, Q-024). |
+| Tabela para o clique em "me avise quando abrir" | Segue como evento, pela decisão desta spec ("instrumentação, não mecanismo"). |
+
+#### Testes
+
+- `src/features/destinations/fichaDoLote.logic.test.ts`: lado a lado, frase contra o oficial,
+  comparativo com o lote mapeado como unidade atual, pontos, origem dos dados e CEP.
+- `src/lib/ficha-lote-mapeado.test.ts`: H1 e as perguntas de traslado e de alternativas.
+- `src/routes/estacionamento-mapeado.test.tsx`, bloco "blueprint da ficha": ordem do aviso
+  contra o resumo, clique medido, schema sem telefone nem oferta, description com a nota.
+
 ### Notas de implementação
 
 - **Colisão de slug entre as duas tabelas é possível e precisa ser impedida na origem.** Resolver `location` primeiro na rota, e garantir unicidade cruzada na hora de gerar o slug do prospect (checar contra `location.slug` antes de gravar).
@@ -390,6 +496,9 @@ Traslado e horário pedem coluna nova, nullable, e só entram pela regra de cres
 `ParkingFacility` (subtipo de `LocalBusiness`) na single, servindo as duas fontes:
 
 - Sempre: `name`, `address` (PostalAddress), `geo` (GeoCoordinates), `url`, `amenityFeature`.
+- Desde 18/12/2026: `address.postalCode` (o CEP escrito no endereço mapeado), `hasMap` (`google_maps_url`) e `containedInPlace` com `Airport` e `iataCode`, o mesmo nó da ficha do parceiro. São fato do lugar.
+- `WebPage.dateModified` e `lastReviewed` levam a data da pesquisa de preço, com `reviewedBy` apontando para a organização. Sem preço em dia, os três não saem: data de build seria frescor inventado.
+- `ItemList` com nome e URL de quem reserva online no mesmo destino, uma entrada por ficha. Não é `Product` nem `Offer`.
 - `telephone`: **não sai em prospect** (Q-021: guardado, não exibido); em parceiro também não entra (lá o caminho é a reserva).
 - `openingHoursSpecification`: **não sai em prospect**, porque não existe campo de horário na tabela. É proposital.
 - `aggregateRating`: só com avaliação real. Não existe em prospect.

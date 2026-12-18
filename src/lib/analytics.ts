@@ -18,7 +18,15 @@
 import type { Ecommerce } from "@/lib/analytics-ecommerce";
 
 /** Nome do evento de produto no dataLayer. Fechado de propósito: evento novo passa por revisão. */
-export type ProductEvent = "prospect_demand_signal" | "prospect_claim_intent";
+export type ProductEvent =
+  | "prospect_demand_signal"
+  | "prospect_claim_intent"
+  // Ficha do lote mapeado (18/12/2026): sem estes quatro não dava para saber se a ficha manda
+  // gente para o parceiro. GA4 e Clarity mostravam 18 sessões e nenhum evento-chave.
+  | "prospect_partner_click"
+  | "prospect_reviews_click"
+  | "prospect_comparison_view"
+  | "prospect_route_click";
 
 /**
  * Eventos de e-commerce. Os sete primeiros são os nomes recomendados pelo GA4 (lista "Online

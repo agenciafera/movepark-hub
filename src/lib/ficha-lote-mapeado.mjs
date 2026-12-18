@@ -89,6 +89,18 @@ export function tituloDoLoteMapeado({ marca, lugar, temPreco, temAvaliacoes }) {
   return corte.slice(0, corte.lastIndexOf(" ") > 0 ? corte.lastIndexOf(" ") : TITULO_MAX).trim();
 }
 
+/**
+ * O H1 da ficha: "<marca> <lugar>: preço, endereço e avaliações", a mesma frase do `<title>`
+ * sem a assinatura e sem teto de tamanho. Até 18/12/2026 o H1 era só a marca ("Bandeira Park"),
+ * sem o aeroporto que a pessoa digita junto dela.
+ */
+export function h1DoLoteMapeado({ marca, lugar, temPreco, temAvaliacoes }) {
+  const base =
+    lugar && !normalizar(marca).includes(normalizar(lugar)) ? `${marca} ${lugar}` : marca;
+  const partes = [temPreco && "preço", "endereço", temAvaliacoes && "avaliações"].filter(Boolean);
+  return `${base}: ${juntar(partes)}`;
+}
+
 /** "1 diária por R$ 24,99" / "7 diárias por R$ 125,93 (R$ 17,99 por diária)". */
 function fraseDaLinha(l) {
   const total = `${l.label} por ${brl.format(l.total)}`;
@@ -107,7 +119,13 @@ function fraseDaLinha(l) {
  * há unidade vendável, e mandar a pessoa para "os parceiros perto do aeroporto" ali seria
  * promessa sem oferta.
  *
- * @returns {{ chave: "preco" | "endereco" | "reserva", question: string, answer: string }[]}
+ * Desde 18/12/2026 entram mais duas. "Tem traslado?" responde a consulta mais comum depois do
+ * preço com o que a Movepark sabe de verdade: ninguém conferiu, e a página diz isso em vez de
+ * calar (ADR-010: sem fonte, não se afirma nem se nega). "Quais as alternativas com reserva
+ * online?" só existe quando `alternativas` traz parceiro do mesmo destino, com o preço do motor.
+ *
+ * @param {{ alternativas?: { nome: string, preco: string | null }[] }} args
+ * @returns {{ chave: "preco" | "endereco" | "reserva" | "traslado" | "alternativas", question: string, answer: string }[]}
  */
 export function perguntasDoLoteMapeado({
   nome,
@@ -116,6 +134,7 @@ export function perguntasDoLoteMapeado({
   referencia,
   preco,
   temReservaNoDestino,
+  alternativas = [],
 }) {
   const perguntas = [];
 
@@ -146,6 +165,14 @@ export function perguntasDoLoteMapeado({
   }
 
   perguntas.push({
+    chave: "traslado",
+    question: `${capitalizar(sujeitoDoLote(nome))} tem traslado até o ${referencia}?`,
+    answer:
+      `A Movepark não conferiu se ${sujeitoDoLote(nome)} oferece traslado, nem o horário de ` +
+      `funcionamento ou se a vaga é coberta. Confirme direto com o estacionamento antes de sair de casa.`,
+  });
+
+  perguntas.push({
     chave: "reserva",
     question: `Dá para reservar ${sujeitoDoLote(nome)} pela Movepark?`,
     answer:
@@ -155,6 +182,17 @@ export function perguntasDoLoteMapeado({
         ? ` Para reservar online com o preço fechado na hora, veja os estacionamentos parceiros perto do ${referencia}.`
         : ""),
   });
+
+  if (alternativas.length > 0) {
+    const lista = juntar(alternativas.map((a) => (a.preco ? `${a.nome} (${a.preco})` : a.nome)));
+    perguntas.push({
+      chave: "alternativas",
+      question: `Quais as alternativas ${sujeitoDoLote(nome, "a")} com reserva online?`,
+      answer:
+        `Perto do ${referencia}, ${alternativas.length === 1 ? "quem vende" : "vendem"} reserva online pela Movepark` +
+        `${alternativas.length === 1 ? " é" : ":"} ${lista}. O preço é o de hoje na tabela de cada um, e o total da estadia fecha na hora da reserva.`,
+    });
+  }
 
   return perguntas;
 }

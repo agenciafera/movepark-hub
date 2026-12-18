@@ -14,7 +14,7 @@ export interface PrecoDoLote {
 }
 
 export interface PerguntaDoLote {
-  chave: "preco" | "endereco" | "reserva";
+  chave: "preco" | "endereco" | "reserva" | "traslado" | "alternativas";
   question: string;
   answer: string;
 }
@@ -22,6 +22,13 @@ export interface PerguntaDoLote {
 export function sujeitoDoLote(nome: string, preposicao?: "o" | "de" | "em" | "a"): string;
 
 export function tituloDoLoteMapeado(args: {
+  marca: string;
+  lugar: string | null;
+  temPreco: boolean;
+  temAvaliacoes: boolean;
+}): string;
+
+export function h1DoLoteMapeado(args: {
   marca: string;
   lugar: string | null;
   temPreco: boolean;
@@ -37,6 +44,8 @@ export function perguntasDoLoteMapeado(args: {
   referencia: string;
   preco: PrecoDoLote | null;
   temReservaNoDestino: boolean;
+  /** Parceiros do mesmo destino com reserva online, com o preço já em texto. */
+  alternativas?: { nome: string; preco: string | null }[];
 }): PerguntaDoLote[];
 
 export function aberturaDoLoteMapeado(args: {

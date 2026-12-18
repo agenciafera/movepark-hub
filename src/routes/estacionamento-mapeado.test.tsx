@@ -84,7 +84,12 @@ describe("Página do lote mapeado (E0.17-e · ADR-010)", () => {
   it("mostra o que a página tem: nome, selo, endereço, distância e a ausência de preço", () => {
     render();
 
-    expect(screen.getByRole("heading", { level: 1, name: "Talentos Park" })).toBeInTheDocument();
+    // O H1 leva o aeroporto junto da marca (18/12/2026), e só nomeia o que a página tem.
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Talentos Park Recife: endereço" }),
+    ).toBeInTheDocument();
+    // O que ninguém conferiu é declarado, não omitido nem inventado.
+    expect(screen.getByText(/Não informados\. A Movepark ainda não conferiu/)).toBeInTheDocument();
     expect(screen.getByText("Sem reserva online")).toBeInTheDocument();
     // No resumo e na resposta de "Onde fica?": o endereço é fato do lote nos dois lugares.
     expect(screen.getAllByText(/R\. Projetada, 169/).length).toBeGreaterThan(0);
@@ -120,8 +125,13 @@ describe("Página do lote mapeado (E0.17-e · ADR-010)", () => {
     const externos = [...document.querySelectorAll("a")].filter((a) =>
       /^https?:\/\//.test(a.getAttribute("href") ?? ""),
     );
-    // Referral da Movepark no Analytics dele é a venda dos 20% morrendo.
-    expect(externos).toHaveLength(0);
+    // Referral da Movepark no Analytics dele é a venda dos 20% morrendo. Os únicos links
+    // externos sem snapshot do Google são os de rota (Google Maps e Waze), que levam ao
+    // endereço e não ao site do lote.
+    expect(externos.map((a) => new URL(a.href).hostname).sort()).toEqual([
+      "waze.com",
+      "www.google.com",
+    ]);
     // Q-021: o telefone é guardado e não exibido. Ele nem chega ao componente (a RPC não
     // devolve a coluna), e esta asserção é o alarme para o dia em que alguém "só adicionar
     // o campo" no retorno.
@@ -154,7 +164,9 @@ describe("Página do lote mapeado (E0.17-e · ADR-010)", () => {
       .map((a) => a.getAttribute("href") ?? "")
       .filter((h) => /^https?:\/\//.test(h));
     expect(externos.length).toBeGreaterThan(0);
-    expect(externos.every((h) => /^https:\/\/(maps|www)\.google\.com\//.test(h))).toBe(true);
+    expect(externos.every((h) => /^https:\/\/((maps|www)\.google\.com|waze\.com)\//.test(h))).toBe(
+      true,
+    );
     // A nota do Google NÃO entra no JSON-LD: `aggregateRating` no schema afirmaria em nome
     // da Movepark uma nota que é do Google.
     const blocos = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) =>
@@ -277,6 +289,7 @@ describe("Página do lote mapeado (E0.17-e · ADR-010)", () => {
       expect(faqPage?.mainEntity?.map((q: { name: string }) => q.name)).toEqual([
         "Quanto custa o estacionamento Talentos Park?",
         "Onde fica o estacionamento Talentos Park?",
+        "O estacionamento Talentos Park tem traslado até o Recife (REC)?",
         "Dá para reservar o estacionamento Talentos Park pela Movepark?",
         "Tem traslado no Recife?",
       ]);
@@ -477,5 +490,260 @@ describe("link contextual para o destino (Conteúdo 64)", () => {
 
     expect(screen.queryByRole("link", { name: /estacionamento no aeroporto de/i })).toBeNull();
     expect(screen.queryByText(/Para reservar online, veja as outras opções/)).toBeNull();
+  });
+});
+
+/**
+ * Blueprint da ficha do lote não parceiro (ClickUp 17tn9eadx4u, 18/12/2026). A ficha do
+ * Bandeira Park teve 2.029 impressões e 3 cliques em 27 dias, e o primeiro caminho para um
+ * parceiro vinha depois de cinco comentários do Google.
+ */
+describe("blueprint da ficha: parceiros no topo, comparativo e origem dos dados", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T12:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const VIRAPARK = "/estacionamentos/aeroporto-viracopos/virapark";
+  const vcp = () =>
+    dest({
+      code: "VCP",
+      name: "Aeroporto Internacional de Viracopos",
+      short_name: "Viracopos (VCP)",
+      slug: "aeroporto-de-viracopos",
+      public_slug: "aeroporto-viracopos",
+      city: "Campinas",
+      state: "SP",
+    });
+  const bandeira = () =>
+    prospect({
+      name: "Bandeira Park",
+      slug: "bandeira-park-viracopos",
+      public_slug: "bandeira-park",
+      public_path: "/estacionamentos/aeroporto-viracopos/bandeira-park",
+      address: "R. Antônio Luchiari, 1100 - Distrito Industrial, Campinas - SP, 13030-150",
+      google_maps_url: "https://maps.google.com/?q=place_id:ChIJ_b",
+      google_place_id: "ChIJ_b",
+      distance_km: 2.9,
+      researched_daily_brl: 24.99,
+      researched_weekly_brl: 125.93,
+      researched_at: "2026-12-10",
+    });
+  const comParceiros = () => ({
+    destination: vcp(),
+    prospect: bandeira(),
+    vizinhos: {
+      comReserva: [
+        {
+          nome: "Virapark",
+          caminho: VIRAPARK,
+          preco: { dias: 7, total: 209.3, porDia: 29.9, conferidoEm: null },
+          distanciaM: 3695,
+        },
+      ],
+      semReserva: [
+        {
+          nome: "MultiPark",
+          caminho: "/estacionamentos/aeroporto-viracopos/multipark",
+          preco: null,
+          distanciaM: 2900,
+        },
+      ],
+    },
+    comparativo: {
+      preco: [{ dias: 7, total: 125.93, posicao: 1, de: 4, mediana: 209.3 }],
+      distancia: { km: 2.9, medianaKm: 3.2, de: 5 },
+      temPesquisado: true,
+    },
+    ladoALado: {
+      dias: [1, 7],
+      colunas: [
+        {
+          nome: "Bandeira Park",
+          caminho: null,
+          tipo: "lote",
+          totais: [24.99, 125.93],
+          conferidoEm: "2026-12-10",
+        },
+        {
+          nome: "Virapark",
+          caminho: VIRAPARK,
+          tipo: "parceiro",
+          totais: [40, 209.3],
+          conferidoEm: null,
+        },
+        {
+          nome: "Estacionamento Oficial de Viracopos",
+          caminho: "/estacionamentos/aeroporto-viracopos/oficial",
+          tipo: "oficial",
+          totais: [90, 400],
+          conferidoEm: "2026-12-01",
+        },
+      ],
+    },
+  });
+
+  it("mostra quem reserva online logo abaixo do topo, antes do resumo, e mede o clique", async () => {
+    const user = userEvent.setup();
+    loaderData.mockReturnValue(comParceiros());
+    render();
+
+    const aviso = screen.getByRole("heading", {
+      name: "Com reserva online perto do Viracopos (VCP)",
+    });
+    const resumo = screen.getByRole("heading", { name: "Bandeira Park em resumo" });
+    // Ordem no documento: o aviso com os parceiros vem antes do resumo do lote.
+    expect(aviso.compareDocumentPosition(resumo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      screen.getByText(/não vende reserva pela Movepark\. Os preços dele nesta página/),
+    ).toBeInTheDocument();
+
+    const link = screen.getByRole("link", { name: "Ver preço e reservar: Virapark" });
+    expect(link).toHaveAttribute("href", VIRAPARK);
+    await user.click(link);
+    expect(window.dataLayer).toContainEqual(
+      expect.objectContaining({
+        event: "prospect_partner_click",
+        prospect_slug: "bandeira-park-viracopos",
+        partner_path: VIRAPARK,
+        position: 1,
+      }),
+    );
+    // A barra fixa do celular volta para o mesmo bloco.
+    expect(screen.getByRole("link", { name: "Ver opções com reserva online" })).toHaveAttribute(
+      "href",
+      "#reserva-online",
+    );
+  });
+
+  it("sem parceiro no destino, não há aviso, barra nem link de reserva", () => {
+    loaderData.mockReturnValue({ destination: vcp(), prospect: bandeira() });
+    render();
+    expect(screen.queryByRole("heading", { name: /Com reserva online perto/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Ver opções com reserva online/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Ver preço e reservar/ })).toBeNull();
+  });
+
+  it("compara o lote com o parceiro e o oficial, com a data em quem é preço pesquisado", () => {
+    loaderData.mockReturnValue(comParceiros());
+    render();
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Bandeira Park ou um estacionamento com reserva online?",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/sem reserva online, pesquisado em 10\/12\/2026/)).toBeInTheDocument();
+    // A economia contra o oficial, em número.
+    expect(document.body).toHaveTextContent(/R\$\s274,07 a menos, pelos preços pesquisados/);
+    // Posição de preço no destino e os pontos derivados dela.
+    expect(screen.getByText("o menor preço entre 4 estacionamentos")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Tem o menor preço entre 4 estacionamentos da região em 7 diárias/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Traslado até o terminal, horário de funcionamento e vaga coberta não foram conferidos/,
+      ),
+    ).toBeInTheDocument();
+    // Alternativas com H2 próprio, e o grupo sem reserva separado.
+    expect(
+      screen.getByRole("heading", {
+        level: 2,
+        name: "Alternativas ao estacionamento Bandeira Park com reserva online",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("diz de onde vem cada dado e como corrigir", () => {
+    loaderData.mockReturnValue(comParceiros());
+    render();
+    expect(
+      screen.getByRole("heading", { name: "Sobre os dados desta página" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Pesquisados pela Movepark no canal do próprio estacionamento em 10\/12\/2026/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Fale com a Movepark" })).toHaveAttribute(
+      "href",
+      "/contato",
+    );
+  });
+
+  it("links de rota levam ao endereço e viram evento", async () => {
+    const user = userEvent.setup();
+    loaderData.mockReturnValue(comParceiros());
+    render();
+    const waze = screen.getByRole("link", { name: "Abrir no Waze" });
+    expect(waze.getAttribute("href")).toMatch(/^https:\/\/waze\.com\/ul\?ll=/);
+    await user.click(waze);
+    expect(window.dataLayer).toContainEqual(
+      expect.objectContaining({ event: "prospect_route_click", app: "waze" }),
+    );
+  });
+
+  it("schema: aeroporto, CEP, mapa, data da conferência e lista de parceiros, sem oferta nem telefone", async () => {
+    loaderData.mockReturnValue(comParceiros());
+    render();
+
+    const blocos = await waitFor(() => {
+      const b = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) =>
+        JSON.parse(s.textContent ?? "{}"),
+      );
+      expect(b.find((x) => x["@type"] === "ItemList")).toBeTruthy();
+      return b;
+    });
+    const lugar = blocos.find((b) => b["@type"] === "ParkingFacility");
+    expect(lugar.address.postalCode).toBe("13030-150");
+    expect(lugar.hasMap).toBe("https://maps.google.com/?q=place_id:ChIJ_b");
+    expect(lugar.containedInPlace).toEqual({
+      "@type": "Airport",
+      name: "Aeroporto Internacional de Viracopos",
+      iataCode: "VCP",
+    });
+    const pagina = blocos.find((b) => b["@type"] === "WebPage");
+    expect(pagina.dateModified).toBe("2026-12-10");
+    expect(pagina.lastReviewed).toBe("2026-12-10");
+    const lista = blocos.find((b) => b["@type"] === "ItemList");
+    expect(lista.itemListElement).toEqual([
+      { "@type": "ListItem", position: 1, name: "Virapark", url: `https://movepark.co${VIRAPARK}` },
+    ]);
+    // Q-021 e ADR-010: telefone, oferta, nota de terceiro e horário seguem fora do schema.
+    const texto = JSON.stringify(blocos);
+    for (const proibido of [
+      "telephone",
+      '"Offer"',
+      "AggregateOffer",
+      '"Product"',
+      "aggregateRating",
+      "openingHours",
+    ]) {
+      expect(texto).not.toContain(proibido);
+    }
+  });
+
+  it("a description abre a prova com a nota do Google quando ela existe", async () => {
+    loaderData.mockReturnValue({
+      ...comParceiros(),
+      google: {
+        place_id: "ChIJ_b",
+        rating: 4.1,
+        user_rating_count: 1403,
+        maps_uri: "https://maps.google.com/?cid=1",
+        fetched_at: "2026-12-17T10:00:00Z",
+        reviews: [],
+      },
+    });
+    render();
+    await waitFor(() =>
+      expect(document.querySelector('meta[name="description"]')?.getAttribute("content")).toMatch(
+        /Nota 4,1 no Google/,
+      ),
+    );
   });
 });

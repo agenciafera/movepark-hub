@@ -33,9 +33,16 @@ export function VizinhosDoLoteBlock({
   heading,
   sufixoDistancia,
   className,
+  tituloComReserva,
 }: {
   vizinhos: VizinhosDoLote | null | undefined;
   heading: string;
+  /**
+   * Na ficha do lote mapeado, quem reserva online ganha H2 próprio ("Alternativas ao
+   * estacionamento X com reserva online"), que é a consulta comparativa de marca. Com ele, o
+   * `heading` passa a titular só o grupo sem reserva.
+   */
+  tituloComReserva?: string;
   /** "do terminal" em aeroporto e rodoviária (`proximityAnchorLabel`). */
   sufixoDistancia: string | null;
   className?: string;
@@ -43,6 +50,37 @@ export function VizinhosDoLoteBlock({
   if (!vizinhos) return null;
   const { comReserva, semReserva } = vizinhos;
   if (comReserva.length === 0 && semReserva.length === 0) return null;
+  if (tituloComReserva && comReserva.length > 0) {
+    return (
+      <div className={className}>
+        <section id="alternativas" aria-labelledby="alternativas-titulo">
+          <h2 id="alternativas-titulo" className="mb-4 text-balance text-display-md text-ink">
+            {tituloComReserva}
+          </h2>
+          <ul className="divide-y divide-hairline border-y border-hairline">
+            {comReserva.map((v) => (
+              <Linha key={v.caminho} v={v} sufixoDistancia={sufixoDistancia} />
+            ))}
+          </ul>
+        </section>
+        {semReserva.length > 0 && (
+          <section className="mt-10" aria-labelledby="vizinhos-titulo">
+            <h2 id="vizinhos-titulo" className="mb-4 text-balance text-display-md text-ink">
+              {heading}
+            </h2>
+            <h3 className="text-balance text-body-md font-semibold text-ink">
+              Sem reserva online, preço pesquisado por nós
+            </h3>
+            <ul className="mt-2 divide-y divide-hairline border-y border-hairline">
+              {semReserva.map((v) => (
+                <Linha key={v.caminho} v={v} sufixoDistancia={sufixoDistancia} />
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    );
+  }
   return (
     <section className={className} aria-labelledby="vizinhos-titulo">
       <h2 id="vizinhos-titulo" className="mb-4 text-balance text-display-md text-ink">

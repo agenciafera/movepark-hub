@@ -19,6 +19,7 @@ import { fetchFaqBySlug, fetchFaqCombined, fetchFaqIndex } from "@/features/faqs
 import type { FaqPrecoContexto } from "@/features/faqs/faqPagina.logic";
 import { fetchDestinosComPrecoPesquisado, fetchPriceIndex } from "@/features/price-index/api";
 import { vizinhosDoLote, type VizinhosDoLote } from "@/features/destinations/vizinhosDoLote.logic";
+import { ladoALado, type LadoALado } from "@/features/destinations/fichaDoLote.logic";
 import {
   comparativoDoDestino,
   distanciaDaUnidade,
@@ -271,6 +272,10 @@ export type FichaLoaderData =
       google: Awaited<ReturnType<typeof fetchGooglePlaceSnapshot>> | null;
       posts: Awaited<ReturnType<typeof fetchPostsDoDestino>>;
       vizinhos: VizinhosDoLote | null;
+      /** Posição do lote contra o destino, pelo preço pesquisado (ClickUp 17tn9eadx4u). */
+      comparativo: ComparativoDoDestino | null;
+      /** O lote ao lado de quem reserva online e do estacionamento oficial. */
+      ladoALado: LadoALado | null;
     }
   | null;
 
@@ -336,7 +341,12 @@ async function fichaLoader({ params, request }: LoaderFunctionArgs): Promise<Fic
           })
         : null;
       const vizinhos = indice
-        ? vizinhosDoLote({ destinoSlug: destino, loteAtual, prospects, unidades: unidadesDoDestino })
+        ? vizinhosDoLote({
+            destinoSlug: destino,
+            loteAtual,
+            prospects,
+            unidades: unidadesDoDestino,
+          })
         : null;
       const posts = destinoDaUnidade?.id
         ? await fetchPostsDoDestino(destinoDaUnidade.id).catch(() => [])
@@ -402,18 +412,39 @@ async function fichaMapeadaLoader(destino: string, lote: string): Promise<FichaL
   // As outras unidades do aeroporto, com preço, para a ficha ligar as vizinhas como a página
   // do destino liga. O índice é single-flight com cache: as ~130 fichas dividem UMA chamada da
   // RPC no build. Falhou, o bloco só não aparece.
-  const vizinhos = await fetchPriceIndex()
-    .then((indice) =>
-      vizinhosDoLote({
-        destinoSlug: destino,
-        loteAtual: caminhoFicha(destino, lote),
-        prospects,
-        unidades: indice?.destinations.find((d) => d.slug === destination.slug)?.units ?? [],
-      }),
-    )
+  // Do mesmo índice saem o comparativo (posição e mediana) e a tabela lado a lado: o lote
+  // entra com o preço pesquisado, os parceiros com o do motor (ADR-010). Tudo no build.
+  const loteAtual = caminhoFicha(destino, lote);
+  const unidades = await fetchPriceIndex()
+    .then((indice) => indice?.destinations.find((d) => d.slug === destination.slug)?.units ?? [])
     .catch(() => null);
+  const vizinhos = unidades
+    ? vizinhosDoLote({ destinoSlug: destino, loteAtual, prospects, unidades })
+    : null;
+  const comparativo = unidades
+    ? comparativoDoDestino({
+        loteAtual,
+        unidades,
+        prospects,
+        distanciaKm: prospect.distance_km,
+        destinoSlug: destino,
+      })
+    : null;
+  const ladoALadoDoLote = unidades
+    ? ladoALado({ prospect, loteAtual, destinoSlug: destino, prospects, unidades })
+    : null;
 
-  return { kind: "mapeado", destination, prospect, faqs, google, posts, vizinhos };
+  return {
+    kind: "mapeado",
+    destination,
+    prospect,
+    faqs,
+    google,
+    posts,
+    vizinhos,
+    comparativo,
+    ladoALado: ladoALadoDoLote,
+  };
 }
 
 /**
@@ -710,8 +741,8 @@ async function blogPostLoader({ params, request }: LoaderFunctionArgs) {
   const post = flattenTags([data])[0];
 
   // Normalizar quebras de linha escapadas do JSON (proteção contra duplo-escape do banco)
-  if (post?.body_md && typeof post.body_md === 'string') {
-    post.body_md = post.body_md.replace(/\\n/g, '\n');
+  if (post?.body_md && typeof post.body_md === "string") {
+    post.body_md = post.body_md.replace(/\\n/g, "\n");
   }
 
   const idiomas = await fetchTraducoesDePostLeve()

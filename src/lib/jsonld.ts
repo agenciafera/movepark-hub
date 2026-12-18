@@ -147,10 +147,7 @@ const VINTE_E_QUATRO_HORAS = [
  * `NOT NULL DEFAULT true` e emitir horário a partir dela seria afirmar uma escala que
  * ninguém tinha verificado. A confirmação é o que a transformou em dado.
  */
-function horariosDaUnidade(
-  bh: ListingDetail["location"]["business_hours"],
-  is24h?: boolean,
-) {
+function horariosDaUnidade(bh: ListingDetail["location"]["business_hours"], is24h?: boolean) {
   if (!bh) return is24h ? VINTE_E_QUATRO_HORAS : undefined;
   const specs = Object.entries(bh)
     .filter(([dia, faixa]) => DIA_SCHEMA[dia] && faixa != null)
@@ -217,7 +214,9 @@ export function localBusinessSchema(
       listing.location.is_24h,
     ),
     // Espelho da tabela de diárias visível; sem preço na tela, sem faixa no schema.
-    priceRange: showcase ? `${REAL(showcase.lowDaily)} - ${REAL(showcase.highDaily)} por diária` : undefined,
+    priceRange: showcase
+      ? `${REAL(showcase.lowDaily)} - ${REAL(showcase.highDaily)} por diária`
+      : undefined,
     // Meio de pagamento é promessa de transação: só onde a reserva fecha no Hub.
     paymentAccepted: caps.hubCheckout ? "PIX, Cartão de crédito" : undefined,
     currenciesAccepted: caps.hubCheckout ? "BRL" : undefined,
@@ -341,15 +340,21 @@ export function productOfferSchema(
           worstRating: 1,
         }
       : undefined,
-    review: hasRating && reviews.length
-      ? reviews.map((r) => ({
-          "@type": "Review",
-          author: { "@type": "Person", name: r.author ?? "Cliente Movepark" },
-          datePublished: r.date.slice(0, 10),
-          reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5, worstRating: 1 },
-          reviewBody: r.comment ?? undefined,
-        }))
-      : undefined,
+    review:
+      hasRating && reviews.length
+        ? reviews.map((r) => ({
+            "@type": "Review",
+            author: { "@type": "Person", name: r.author ?? "Cliente Movepark" },
+            datePublished: r.date.slice(0, 10),
+            reviewRating: {
+              "@type": "Rating",
+              ratingValue: r.rating,
+              bestRating: 5,
+              worstRating: 1,
+            },
+            reviewBody: r.comment ?? undefined,
+          }))
+        : undefined,
   };
 }
 
@@ -401,7 +406,11 @@ export function destinationSchema(d: {
   type?: string | null;
   code?: string | null;
 }) {
-  const image = Array.isArray(d.image) ? (d.image.length ? d.image : undefined) : (d.image ?? undefined);
+  const image = Array.isArray(d.image)
+    ? d.image.length
+      ? d.image
+      : undefined
+    : (d.image ?? undefined);
   // Aeroporto ganha o subtipo e o código IATA: é o que liga a página à entidade
   // que buscador e LLM já conhecem ("GRU"), em vez de um Place genérico. O código
   // só entra quando tem cara de IATA (3 letras); "tiete" e "centro-sp" ficam de fora.
@@ -462,6 +471,12 @@ export function parkingFacilitySchema(p: {
   country: string;
   description?: string | null;
   amenities?: string[];
+  /** CEP, quando o endereço mapeado traz um. */
+  postalCode?: string | null;
+  /** Link do lugar no Google Maps (`google_maps_url` do lote ou o do snapshot). */
+  hasMap?: string | null;
+  /** O aeroporto do destino. Só vira `containedInPlace` com código IATA. */
+  airport?: { name: string; iataCode: string | null } | null;
 }) {
   return {
     "@context": "https://schema.org",
@@ -478,6 +493,7 @@ export function parkingFacilitySchema(p: {
       streetAddress: p.address ?? undefined,
       addressLocality: p.city,
       addressRegion: p.state ?? undefined,
+      postalCode: p.postalCode ?? undefined,
       addressCountry: p.country,
     },
     geo: {
@@ -485,6 +501,12 @@ export function parkingFacilitySchema(p: {
       latitude: p.latitude,
       longitude: p.longitude,
     },
+    hasMap: p.hasMap ?? undefined,
+    // O mesmo nó de aeroporto da ficha do parceiro (`localBusinessSchema`). Fato do lugar.
+    // `telephone`, `openingHoursSpecification` e `offers` seguem fora: Q-021 e ADR-010.
+    containedInPlace: p.airport?.iataCode
+      ? { "@type": "Airport", name: p.airport.name, iataCode: p.airport.iataCode }
+      : undefined,
     amenityFeature: p.amenities?.length
       ? p.amenities.map((a) => ({
           "@type": "LocationFeatureSpecification",
@@ -538,9 +560,9 @@ export function blogPostingSchema(p: {
     wordCount: p.wordCount,
     inLanguage: "pt-BR",
     // Nome próprio assina como Person (E-E-A-T); sem autor, assina a casa.
-  author: p.authorName
-    ? { "@type": "Person", name: p.authorName }
-    : { "@type": "Organization", name: "Movepark" },
+    author: p.authorName
+      ? { "@type": "Person", name: p.authorName }
+      : { "@type": "Organization", name: "Movepark" },
     publisher: editorEntidade(),
     mainEntityOfPage: { "@type": "WebPage", "@id": url },
     url,
@@ -741,6 +763,11 @@ export function webPageSchema(args: {
    * do lugar se liga ao site: `Place` e `LocalBusiness` não aceitam `isPartOf`.
    */
   mainEntity?: string;
+  /**
+   * Data REAL da última conferência do conteúdo por alguém da Movepark (na ficha do lote
+   * mapeado, a da pesquisa de preço). Sai com `reviewedBy` apontando para a organização.
+   */
+  lastReviewed?: string | null;
 }) {
   return {
     "@context": "https://schema.org",
@@ -757,6 +784,8 @@ export function webPageSchema(args: {
     // Sem data conhecida o campo sai fora. Carimbar a data do build diria "mudou hoje"
     // todo dia, e frescor que mente é pior que frescor ausente.
     dateModified: args.dateModified ?? undefined,
+    lastReviewed: args.lastReviewed ?? undefined,
+    reviewedBy: args.lastReviewed ? { "@id": ORG_ID } : undefined,
     mainEntity: args.mainEntity ? { "@id": args.mainEntity } : undefined,
     speakable: args.speakable
       ? {
@@ -848,9 +877,7 @@ export function webApplicationSchema(args: { name: string; url: string; descript
   };
 }
 
-export function breadcrumbSchema(
-  crumbs: { name: string; url: string }[],
-) {
+export function breadcrumbSchema(crumbs: { name: string; url: string }[]) {
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",

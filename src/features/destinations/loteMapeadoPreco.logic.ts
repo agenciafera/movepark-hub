@@ -98,14 +98,33 @@ const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" 
  * porque preço de terceiro sem data é afirmação sem lastro. Usa a linha da estadia mais curta,
  * a mesma que abre a lista na página.
  */
-export function ganchoDoPrecoPesquisado(preco: PrecoPesquisado | null): string[] {
+export function ganchoDoPrecoPesquisado(
+  preco: PrecoPesquisado | null,
+  google: { rating: number; count: number } | null = null,
+): string[] {
+  // A nota do Google abre a prova quando existe (18/12/2026): as buscas por avaliação e por
+  // "é bom" somaram 313 impressões e nenhum clique na ficha do Bandeira Park, com a description
+  // falando só de preço. Vem atribuída e é a mesma que a página mostra. Se a frase com a nota
+  // não couber, valem as variações antigas, só de preço.
+  const nota = google
+    ? google.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    : null;
+  const avaliacoes = google ? google.count.toLocaleString("pt-BR") : null;
   const linha = preco?.linhas[0];
-  if (!preco || !linha) return [];
+  if (!preco || !linha) {
+    return nota ? [`Nota ${nota} no Google, em ${avaliacoes} avaliações.`] : [];
+  }
   const [ano, mes, dia] = preco.researchedAt.slice(0, 10).split("-");
   const data = `${dia}/${mes}/${ano}`;
   const valor = brl.format(linha.total);
   const periodo = linha.days === 1 ? "a diária" : `em ${linha.days} diárias`;
   return [
+    ...(nota
+      ? [
+          `Nota ${nota} no Google (${avaliacoes} avaliações). Preço pesquisado em ${data}: ${valor} ${periodo}.`,
+          `Nota ${nota} no Google. ${valor} ${periodo}, pesquisado em ${data}.`,
+        ]
+      : []),
     `Preço no site do estacionamento, conferido em ${data}: ${valor} ${periodo}.`,
     `${valor} ${periodo} no site do estacionamento (${data}).`,
   ];

@@ -131,6 +131,14 @@ O código já vale para todas. O que varia é dado, e cada bloco aparece quando 
 5. Onde a FAQ do destino contradiz a regra da unidade, uma FAQ `location` com a mesma
    pergunta.
 
+## A ficha do lote mapeado
+
+No mesmo dia o modelo foi levado à ficha do lote não parceiro (ClickUp `17tn9eadx4u`), com o
+que muda por ela não vender reserva: os parceiros no topo, a tabela lado a lado e o "não
+informado" declarado. `comparativoDoDestino`, `linksDeRota` e os blocos de comparativo, pontos e
+origem dos dados são os mesmos. Ver
+[lote-mapeado-vitrine.md](./lote-mapeado-vitrine.md), "Blueprint da ficha".
+
 ## Testes
 
 - `src/features/listing/fichaConteudo.logic.test.ts`: cada função, com os números da

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   aberturaDoLoteMapeado,
+  h1DoLoteMapeado,
   perguntasDoLoteMapeado,
   sujeitoDoLote,
   tituloDoLoteMapeado,
@@ -61,6 +62,30 @@ describe("tituloDoLoteMapeado (consulta de marca, 07/12/2026)", () => {
   });
 });
 
+describe("h1DoLoteMapeado (18/12/2026)", () => {
+  it("leva o aeroporto junto da marca, sem a assinatura do site", () => {
+    expect(
+      h1DoLoteMapeado({
+        marca: "Bandeira Park",
+        lugar: "Viracopos",
+        temPreco: true,
+        temAvaliacoes: true,
+      }),
+    ).toBe("Bandeira Park Viracopos: preço, endereço e avaliações");
+  });
+
+  it("só nomeia o que a página tem e não repete o lugar", () => {
+    expect(
+      h1DoLoteMapeado({
+        marca: "MultiPark Viracopos",
+        lugar: "Viracopos",
+        temPreco: false,
+        temAvaliacoes: false,
+      }),
+    ).toBe("MultiPark Viracopos: endereço");
+  });
+});
+
 describe("sujeitoDoLote", () => {
   it("usa o substantivo para não depender do gênero da marca", () => {
     expect(sujeitoDoLote("Pare Seguro")).toBe("o estacionamento Pare Seguro");
@@ -86,6 +111,7 @@ describe("perguntasDoLoteMapeado", () => {
     expect(ps.map((p) => p.question)).toEqual([
       "Quanto custa o estacionamento Bandeira Park?",
       "Onde fica o estacionamento Bandeira Park?",
+      "O estacionamento Bandeira Park tem traslado até o Viracopos (VCP)?",
       "Dá para reservar o estacionamento Bandeira Park pela Movepark?",
     ]);
     expect(ps[0].answer).toMatch(/27\/11\/2026/);
@@ -104,7 +130,47 @@ describe("perguntasDoLoteMapeado", () => {
 
   it("sem endereço, a pergunta de endereço não existe", () => {
     const ps = perguntasDoLoteMapeado({ ...base, endereco: null, preco: null });
-    expect(ps.map((p) => p.chave)).toEqual(["preco", "reserva"]);
+    expect(ps.map((p) => p.chave)).toEqual(["preco", "traslado", "reserva"]);
+  });
+
+  // ClickUp 17tn9eadx4u (18/12/2026). A resposta de traslado não afirma nem nega: ninguém
+  // conferiu, e ADR-010 não deixa a página inventar o que o lote oferece.
+  it("a pergunta de traslado diz que a Movepark não conferiu", () => {
+    const p = perguntasDoLoteMapeado({ ...base, preco: null }).find((x) => x.chave === "traslado")!;
+    expect(p.answer).toMatch(/não conferiu/);
+    expect(p.answer).not.toMatch(/gratuito|a cada|24 horas/);
+  });
+
+  it("lista as alternativas com reserva online, com o preço de cada uma", () => {
+    const ps = perguntasDoLoteMapeado({
+      ...base,
+      preco: null,
+      alternativas: [
+        { nome: "Virapark", preco: "R$ 29,90 por dia em 7 diárias" },
+        { nome: "Garageinn", preco: null },
+      ],
+    });
+    const p = ps.at(-1)!;
+    expect(p.chave).toBe("alternativas");
+    expect(p.question).toBe(
+      "Quais as alternativas ao estacionamento Bandeira Park com reserva online?",
+    );
+    expect(p.answer).toBe(
+      "Perto do Viracopos (VCP), vendem reserva online pela Movepark: Virapark (R$ 29,90 por dia em 7 diárias) e Garageinn. O preço é o de hoje na tabela de cada um, e o total da estadia fecha na hora da reserva.",
+    );
+    const uma = perguntasDoLoteMapeado({
+      ...base,
+      preco: null,
+      alternativas: [{ nome: "Virapark", preco: null }],
+    }).at(-1)!;
+    expect(uma.answer).toMatch(
+      /^Perto do Viracopos \(VCP\), quem vende reserva online pela Movepark é Virapark\./,
+    );
+  });
+
+  it("sem parceiro no destino, a pergunta de alternativas não existe", () => {
+    const ps = perguntasDoLoteMapeado({ ...base, preco: null, temReservaNoDestino: false });
+    expect(ps.some((p) => p.chave === "alternativas")).toBe(false);
   });
 
   // Em 21 dos 26 destinos não há unidade vendável: mandar a pessoa para "os parceiros perto do

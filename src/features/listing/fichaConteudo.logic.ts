@@ -21,11 +21,8 @@ import type { ProspectCard } from "@/types/domain";
 import { formatBRL, formatDate, formatDistance } from "@/lib/format";
 import { artigoDoDestino, seoLabelPrimary, type SeoDestination } from "@/lib/seo";
 import { precoPesquisado } from "@/features/destinations/loteMapeadoPreco.logic";
-import {
-  INDEX_DURATIONS,
-  carUnits,
-  type PriceUnit,
-} from "@/features/price-index/priceIndex.logic";
+import { caminhoFicha } from "@/lib/urls";
+import { INDEX_DURATIONS, carUnits, type PriceUnit } from "@/features/price-index/priceIndex.logic";
 import { getLocationCapabilities } from "./capabilities";
 import type { TabelaDePreco } from "./fatosDaUnidade.logic";
 import type { ListingDetail, TerminalDistance } from "./api";
@@ -219,7 +216,8 @@ export function faixasDePreco(serie: PorDia[]): FaixaDePreco[] {
       faixas.push({ rotulo: "Diária avulsa", texto: `${formatBRL(p.total)}, sem desconto.` });
       continue;
     }
-    const pct = avulsa && avulsa.porDia > p.porDia ? Math.round((1 - p.porDia / avulsa.porDia) * 100) : null;
+    const pct =
+      avulsa && avulsa.porDia > p.porDia ? Math.round((1 - p.porDia / avulsa.porDia) * 100) : null;
     faixas.push({
       rotulo: `Estadia de ${p.dias} diárias`,
       texto:
@@ -282,6 +280,10 @@ function totaisDosParceiros(unidades: PriceUnit[], dias: number): Map<string, nu
  * destino, onde cada preço pesquisado aparece com a data. Nada disso vira `Offer`.
  * Com menos de três estacionamentos na duração a linha não sai: posição entre dois não é
  * comparativo.
+ *
+ * Vale também para a ficha do lote mapeado (blueprint de 18/12/2026): quando `loteAtual` é um
+ * dos `prospects`, o preço dele na conta é o pesquisado, que já estava entre os "todos".
+ * `destinoSlug` só serve para achar esse lote quando a RPC não trouxe o `public_path`.
  */
 export function comparativoDoDestino(args: {
   /** Caminho da ficha atual (`/estacionamentos/<destino>/<lote>`). */
@@ -290,9 +292,16 @@ export function comparativoDoDestino(args: {
   prospects: ProspectCard[];
   /** Distância que a ficha publica para esta unidade, em km. */
   distanciaKm: number | null;
+  /** Slug público do destino, para reconhecer o lote mapeado sem `public_path`. */
+  destinoSlug?: string;
   now?: Date;
 }): ComparativoDoDestino {
   const now = args.now ?? new Date();
+  const caminhoDoLote = (p: ProspectCard) =>
+    p.public_path ??
+    (args.destinoSlug ? caminhoFicha(args.destinoSlug, p.public_slug ?? p.slug) : null);
+  const loteMapeado = args.prospects.find((p) => caminhoDoLote(p) === args.loteAtual) ?? null;
+  const minhaPesquisa = loteMapeado ? precoPesquisado(loteMapeado, now) : null;
   const pesquisas = args.prospects
     .map((p) => precoPesquisado(p, now))
     .filter((p): p is NonNullable<typeof p> => p != null);
@@ -300,7 +309,10 @@ export function comparativoDoDestino(args: {
   const preco: LinhaDoComparativo[] = [];
   for (const dias of INDEX_DURATIONS) {
     const parceiros = totaisDosParceiros(args.unidades, dias);
-    const meu = parceiros.get(args.loteAtual);
+    const meu =
+      parceiros.get(args.loteAtual) ??
+      minhaPesquisa?.linhas.find((l) => l.days === dias)?.total ??
+      null;
     if (meu == null) continue;
     const pesquisados = pesquisas
       .map((p) => p.linhas.find((l) => l.days === dias)?.total ?? null)
@@ -324,7 +336,9 @@ export function comparativoDoDestino(args: {
       if (chave === args.loteAtual || u.distance_m == null) continue;
       outros.set(chave, u.distance_m / 1000);
     }
+    // O próprio lote mapeado já entra por `distanciaKm`: sem o filtro contaria duas vezes.
     const mapeados = args.prospects
+      .filter((p) => p !== loteMapeado)
       .map((p) => p.distance_km)
       .filter((km): km is number => km != null && Number.isFinite(km));
     const todas = [args.distanciaKm, ...outros.values(), ...mapeados];
@@ -350,7 +364,8 @@ export function fraseDaDistanciaComparada(
   destino: SeoDestination,
 ): string {
   const base = `${marca} fica a ${formatDistance(d.km)} ${doDestino(destino)}, em linha reta. A mediana dos ${d.de} estacionamentos da região é ${formatDistance(d.medianaKm)}`;
-  if (d.km > d.medianaKm) return `${base}: esta unidade fica mais longe que a maioria, e o caminho até o terminal é pelo transfer.`;
+  if (d.km > d.medianaKm)
+    return `${base}: esta unidade fica mais longe que a maioria, e o caminho até o terminal é pelo transfer.`;
   if (d.km < d.medianaKm) return `${base}: esta unidade fica mais perto que a maioria.`;
   return `${base}.`;
 }
@@ -397,7 +412,8 @@ export function pontosDaFicha(
         : `Transfer ${gratis} até o terminal.`,
     );
   }
-  if (loc.go2park_enabled) fortes.push("Transfer ao vivo: você acompanha a van no mapa pelo celular.");
+  if (loc.go2park_enabled)
+    fortes.push("Transfer ao vivo: você acompanha a van no mapa pelo celular.");
   if (loc.is_24h) fortes.push("Funciona 24 horas, todos os dias.");
   const seguros = [
     temAmenidade(listing, "insured") ? "estacionamento segurado" : null,
