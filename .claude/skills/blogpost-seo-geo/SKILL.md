@@ -208,6 +208,41 @@ ou uma regra de arquitetura do projeto.
 | Slug novo **nunca** pode estar em `BLOG_CONSOLIDATED_SLUGS` | O worker responde 301 antes de servir a página. O post existiria no banco e apareceria no Manager, mas a URL nunca abriria, e a falha é silenciosa |
 | Republicar post despublicado = republicar **e** tirar do mapa | Mexer só no `is_published` não basta: enquanto a entrada viver em `BLOG_CONSOLIDATED_SLUGS`, a URL segue em 301 e a página fica inalcançável |
 
+## Imparcialidade e terceiros (obrigatório)
+
+Vale para todo post, do rascunho à republicação, e não tem exceção por "tom" ou
+por SEO. Um post que quebra qualquer item abaixo não é publicado, mesmo com o
+analisador verde. A regra nasceu em 18/12/2026, quando um post foi retirado do
+ar por conflito editorial com um estacionamento citado.
+
+1. **Nada inventado sobre pessoas.** É proibido criar cliente, depoimento, caso,
+   relato ou "história real". Só entra avaliação pública identificável e com
+   data (por exemplo, a nota e a contagem de avaliações do Google, com a data da
+   leitura) ou dado verificável na fonte.
+2. **Nenhuma acusação a concorrente ou a não parceiro.** É proibido atribuir a
+   eles dano, golpe, recusa de seguro ou de indenização, propaganda enganosa ou
+   má-fé. São proibidos títulos do tipo "quem ganha e quem perde" e frases como
+   "o site anuncia um preço e cobra outro". Divergência de cupom ou de tabela é
+   descrita de forma neutra e datada: "em DD/MM/AAAA, a tabela publicada
+   mostrava R$ X e a simulação de reserva mostrava R$ Y".
+3. **Comparação só por critério objetivo e datado.** Preço com data, distância,
+   traslado, cobertura da vaga, nota e número de avaliações com data. Adjetivo
+   depreciativo sobre terceiro não é critério.
+4. **Não parceiro sem reserva na plataforma tem frase fixa e link.** Ao dizer
+   que um estacionamento não parceiro não tem reserva online na plataforma,
+   escreva "não tem reserva online em parceria com a Movepark" (ou "sem reserva
+   online pela Movepark" onde o espaço é curto, como célula de tabela). Sempre
+   junto do link para o comparador de preços daquele aeroporto específico:
+   `/estacionamentos/<slug-do-destino>/precos` (ou `/estacionamentos/<slug-do-destino>`
+   quando a praça ainda não tem página de preços).
+5. **Atenção redobrada com marcas do mesmo grupo de parceiros.** Aeropark,
+   Aerovalet, Bandeira Park e Multipark pertencem ao mesmo grupo. Antes de
+   escrever qualquer frase sobre uma delas, releia os itens 1 a 4: o que parece
+   comentário sobre um não parceiro pode atingir um parceiro.
+6. **Rascunho despublicado com conteúdo contestado não volta ao ar.** Não
+   republique, não reaproveite trecho e não use como modelo. O tema só volta
+   como post novo, escrito dentro desta seção.
+
 ## Passo 3: o arquivo de trabalho
 
 Escreva o rascunho como um `.md` com front matter. Um arquivo só alimenta a
@@ -679,7 +714,12 @@ Antes de dizer que o post está pronto:
 12. Nenhuma imagem com carro antigo ou cenário datado. Cada uma foi olhada, não
     só gerada: frota dos anos 2020, pátio conservado, sem ferrugem, sem pintura
     fosca e sem placa legível.
-13. Publicação só depois do "pode publicar" do usuário.
+13. Seção "Imparcialidade e terceiros" conferida item por item: nenhum relato
+    inventado, nenhuma acusação ou adjetivo depreciativo sobre concorrente ou não
+    parceiro, comparação só por critério objetivo e datado, e todo não parceiro
+    citado como "não tem reserva online em parceria com a Movepark" com o link do
+    comparador de preços do aeroporto dele.
+14. Publicação só depois do "pode publicar" do usuário.
 
 ## Referências
 

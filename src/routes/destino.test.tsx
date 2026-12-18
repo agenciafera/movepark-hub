@@ -280,7 +280,12 @@ describe("DestinoPage · lotes mapeados (E0.17-d)", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Talentos Park" })).toBeInTheDocument();
     // Selo é TEXTO, não tooltip nem title: o crawler precisa ler.
-    expect(screen.getByText("Sem reserva online")).toBeInTheDocument();
+    expect(screen.getByText("Sem reserva pela Movepark")).toBeInTheDocument();
+    // O rótulo é o curto; a frase completa fica no `title` do próprio selo.
+    expect(screen.getByText("Sem reserva pela Movepark")).toHaveAttribute(
+      "title",
+      "Sem reserva online em parceria com a Movepark",
+    );
     // Mesmo `formatDistance` do lado vendável, então 1,01 km sai como "1 km": o
     // formatador corta o zero à direita. Se este texto divergir, o lote mapeado passa a
     // parecer de outro sistema na mesma página.
@@ -349,7 +354,7 @@ describe("DestinoPage · lotes mapeados (E0.17-d)", () => {
     expect(link.className).toContain("after:absolute");
     expect(link.className).toContain("after:inset-0");
     expect(link).toHaveTextContent("Talentos Park");
-    expect(link).not.toHaveTextContent(/Sem reserva online|R\. Projetada/);
+    expect(link).not.toHaveTextContent(/Sem reserva|R\. Projetada/);
   });
 
   it("destino sem hero usa a imagem da marca, não a paisagem de destinos", async () => {
@@ -565,7 +570,7 @@ describe("DestinoPage · preço pesquisado do lote mapeado (E0.17-k)", () => {
 
     render();
 
-    const grupo = screen.getByText(/Sem reserva online, preço pesquisado por nós/i);
+    const grupo = screen.getByText(/Sem reserva online em parceria com a Movepark, preço pesquisado por nós/i);
     expect(grupo).toBeInTheDocument();
     expect(screen.getAllByText(/preço pesquisado em/i).length).toBeGreaterThan(0);
     expect(document.querySelector('time[datetime="2026-08-29"]')).toBeTruthy();
@@ -1097,7 +1102,7 @@ describe("DestinoPage · quanto custa e distância", () => {
           "GarageinnParceiro Movepark · Reserva onlineMenor diária da regiãoa partir de R$ 40,00/diaR$ 24,90/dia na estadia de 7 dias328 m do terminal",
         kind: "partner",
       },
-      { texto: "Talentos ParkSem reserva online1,2 km do terminal", kind: "mapped" },
+      { texto: "Talentos ParkSem reserva pela Movepark1,2 km do terminal", kind: "mapped" },
       {
         texto:
           "ViraparkParceiro Movepark · Reserva onlinea partir de R$ 40,00/diaR$ 24,90/dia na estadia de 7 dias1,3 km do terminal",

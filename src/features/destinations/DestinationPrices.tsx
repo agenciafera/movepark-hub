@@ -47,6 +47,12 @@ type Props = {
   pesquisados: PesquisadoRow[];
   /** Slug do destino, para o link da tabela completa. */
   destinationSlug: string;
+  /**
+   * Como a página chama o destino ("Viracopos (VCP)"). Com ele, e com lote pesquisado na
+   * tabela, o link da tabela completa passa a dizer para onde leva: o comparador de preços
+   * dos parceiros daquele aeroporto.
+   */
+  destinationLabel?: string;
   heading: string;
 };
 
@@ -58,6 +64,7 @@ export function DestinationPriceTable({
   generatedAt,
   pesquisados,
   destinationSlug,
+  destinationLabel,
   heading,
 }: Props) {
   const T = useTextos();
@@ -390,7 +397,10 @@ export function DestinationPriceTable({
                         ) : (
                           <span className="text-title-md text-ink">{row.label}</span>
                         )}
-                        <span className="rounded-full border border-hairline px-2 py-0.5 text-badge uppercase tracking-[0.4px] text-muted">
+                        <span
+                          title={T.semReservaOnlineCompleto}
+                          className="rounded-full border border-hairline px-2 py-0.5 text-badge uppercase tracking-[0.4px] text-muted"
+                        >
                           {T.semReservaOnline}
                         </span>
                       </span>
@@ -491,7 +501,9 @@ export function DestinationPriceTable({
               to={caminhoPrecos(destinationSlug)}
               className="text-body-sm font-medium text-mp-primary underline-offset-2 hover:underline"
             >
-              {T.tabelaCompleta}
+              {pesquisados.length > 0 && destinationLabel
+                ? T.compararParceiros(destinationLabel)
+                : T.tabelaCompleta}
             </Link>
           )}
           <Link
@@ -517,9 +529,11 @@ export function DestinationPriceTable({
  *
  * O que a fusão preserva do card antigo, e por quê:
  *
- * - **O selo.** "Reserva online" no parceiro e "Sem reserva online" no mapeado são
+ * - **O selo.** "Reserva online" no parceiro e "Sem reserva pela Movepark" no mapeado são
  *   TEXTO no HTML, não tooltip: é a frase que explica por que uma linha leva a uma
- *   página com preço e a outra não (E0.17-d).
+ *   página com preço e a outra não (E0.17-d). O rótulo é o curto porque a linha é
+ *   estreita no celular; a frase completa ("Sem reserva online em parceria com a
+ *   Movepark") vai no `title` e abre a ficha do lote (18/12/2026).
  * - **A nota do Google, quando fresca.** Avaliação de terceiro é fato do lugar, não
  *   promessa de transação, e cabe no ADR-009. Sai rotulada "no Google" para ninguém
  *   ler como nota de quem reservou pela Movepark. Nota Movepark é impossível no lote
@@ -586,6 +600,11 @@ export function DestinationProximity({
                   {row.name}
                 </Link>
                 <span
+                  title={
+                    row.kind === "partner"
+                      ? undefined
+                      : "Sem reserva online em parceria com a Movepark"
+                  }
                   className={cn(
                     "shrink-0 rounded-full border px-2.5 py-1 text-badge",
                     row.kind === "partner"
@@ -593,7 +612,9 @@ export function DestinationProximity({
                       : "border-hairline text-muted",
                   )}
                 >
-                  {row.kind === "partner" ? "Parceiro Movepark · Reserva online" : "Sem reserva online"}
+                  {row.kind === "partner"
+                    ? "Parceiro Movepark · Reserva online"
+                    : "Sem reserva pela Movepark"}
                 </span>
                 {isCheapest && (
                   <span className="shrink-0 rounded-full border border-mp-primary/30 px-2.5 py-1 text-badge text-mp-primary">

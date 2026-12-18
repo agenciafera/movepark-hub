@@ -90,7 +90,7 @@ describe("Página do lote mapeado (E0.17-e · ADR-010)", () => {
     ).toBeInTheDocument();
     // O que ninguém conferiu é declarado, não omitido nem inventado.
     expect(screen.getByText(/Não informados\. A Movepark ainda não conferiu/)).toBeInTheDocument();
-    expect(screen.getByText("Sem reserva online")).toBeInTheDocument();
+    expect(screen.getByText("Sem reserva online em parceria com a Movepark")).toBeInTheDocument();
     // No resumo e na resposta de "Onde fica?": o endereço é fato do lote nos dois lugares.
     expect(screen.getAllByText(/R\. Projetada, 169/).length).toBeGreaterThan(0);
     expect(screen.getByText(/1 km do Recife \(REC\)/)).toBeInTheDocument();
@@ -627,6 +627,35 @@ describe("blueprint da ficha: parceiros no topo, comparativo e origem dos dados"
     expect(screen.queryByRole("link", { name: /Ver preço e reservar/ })).toBeNull();
   });
 
+  it("o selo vem com o link do comparador de preços daquele aeroporto, e nunca do site do lote", () => {
+    loaderData.mockReturnValue(comParceiros());
+    render();
+
+    expect(screen.getByText("Sem reserva online em parceria com a Movepark")).toBeInTheDocument();
+    const cta = screen.getByRole("link", {
+      name: "Comparar estacionamentos parceiros em Viracopos (VCP)",
+    });
+    expect(cta).toHaveAttribute("href", "/estacionamentos/aeroporto-viracopos/precos");
+    // Nenhum botão com o nome do lote como se desse para reservar nele, e nenhum link para
+    // fora que não seja mapa ou rota.
+    expect(screen.queryByRole("link", { name: /reservar n[oa] Bandeira/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /reservar n[oa] Bandeira/i })).toBeNull();
+    const externos = Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href^="http"]'))
+      .map((a) => new URL(a.href).hostname)
+      .filter((h) => !/(^|\.)google\.com$|(^|\.)waze\.com$/.test(h));
+    expect(externos).toEqual([]);
+  });
+
+  it("sem parceiro no destino, o link não promete parceiros e leva à página do aeroporto", () => {
+    loaderData.mockReturnValue({ destination: vcp(), prospect: bandeira() });
+    render();
+
+    expect(screen.queryByRole("link", { name: /Comparar estacionamentos parceiros/ })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Comparar estacionamentos em Viracopos (VCP)" }),
+    ).toHaveAttribute("href", "/estacionamentos/aeroporto-viracopos");
+  });
+
   it("compara o lote com o parceiro e o oficial, com a data em quem é preço pesquisado", () => {
     loaderData.mockReturnValue(comParceiros());
     render();
@@ -636,7 +665,7 @@ describe("blueprint da ficha: parceiros no topo, comparativo e origem dos dados"
         name: "Bandeira Park ou um estacionamento com reserva online?",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/sem reserva online, pesquisado em 10\/12\/2026/)).toBeInTheDocument();
+    expect(screen.getByText(/sem reserva pela Movepark, pesquisado em 10\/12\/2026/)).toBeInTheDocument();
     // A economia contra o oficial, em número.
     expect(document.body).toHaveTextContent(/R\$\s274,07 a menos, pelos preços pesquisados/);
     // Posição de preço no destino e os pontos derivados dela.

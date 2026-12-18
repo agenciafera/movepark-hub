@@ -202,7 +202,7 @@ describe("gêmeo Markdown do lote mapeado diz o mesmo que a página", () => {
       "oficial",
     ]);
     expect(md).toContain(
-      "| Diárias | Bandeira Park (sem reserva online, pesquisado em 27/11/2026) | [Virapark]",
+      "| Diárias | Bandeira Park (sem reserva pela Movepark, pesquisado em 27/11/2026) | [Virapark]",
     );
     expect(md).toContain("| 15 diárias | R$ 233,87 | R$ 373,50 | R$ 688,50 | não informado |");
   });

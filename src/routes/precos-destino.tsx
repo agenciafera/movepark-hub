@@ -405,7 +405,9 @@ export default function PrecosDestinoPage() {
             Sem botão de reserva e fora do JSON-LD de oferta (ADR-009 e ADR-010). */}
         {pesquisados.length > 0 && (
           <section className="mt-10">
-            <h2 className="text-display-sm text-ink">Sem reserva online pela Movepark</h2>
+            <h2 className="text-balance text-display-sm text-ink">
+              Sem reserva online em parceria com a Movepark
+            </h2>
             <p className="mt-2 text-pretty text-body-md text-body">
               Preços que a Movepark pesquisou para cada estacionamento, com a data da pesquisa. A
               reserva é com o próprio estacionamento, e o valor pode ter mudado desde então.

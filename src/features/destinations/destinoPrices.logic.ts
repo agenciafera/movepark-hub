@@ -530,7 +530,7 @@ export function proximityRanking(args: {
     return {
       key: `m:${p.slug}`,
       name: p.name,
-      detail: "sem reserva online",
+      detail: "sem reserva pela Movepark",
       address: p.address ?? null,
       rating: p.rating ?? null,
       meters,

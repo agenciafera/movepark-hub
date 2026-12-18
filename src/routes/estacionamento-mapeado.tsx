@@ -365,11 +365,26 @@ export default function EstacionamentoMapeadoPage() {
           <header className="flex flex-col gap-3">
             <h1 className="text-balance text-display-xl text-ink">{h1}</h1>
             {/* Selo em texto, não tooltip: é a frase que explica ao leitor (e ao crawler)
-              por que esta página não tem preço nem botão. */}
-            <p>
+              por que esta página não tem preço nem botão. Diz "em parceria com a Movepark"
+              porque o lote pode ter reserva online no canal dele: o que não existe é a reserva
+              por aqui (18/12/2026). */}
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <span className="inline-flex rounded-full border border-hairline px-2.5 py-1 text-badge text-muted">
-                Sem reserva online
+                Sem reserva online em parceria com a Movepark
               </span>
+              {/* O caminho transparente para quem quer reservar: o comparador de preços DESTE
+                aeroporto, nunca o site do lote nem um botão "reservar" com o nome dele. A
+                página de preços só existe onde o motor tem parceiro; sem parceiro, o texto
+                não promete "parceiros" e o link vai para a página do destino. */}
+              <Link
+                to={temParceiros ? caminhoPrecos(destinoSlug) : caminhoDestino(destinoSlug)}
+                data-cta="comparar-no-destino"
+                className="text-body-sm font-medium text-mp-primary underline underline-offset-2"
+              >
+                {temParceiros
+                  ? `Comparar estacionamentos parceiros em ${destinationLabel}`
+                  : `Comparar estacionamentos em ${destinationLabel}`}
+              </Link>
             </p>
             {/* Answer-first: onde fica, a que distância e de quem é a reserva, antes de qualquer
               bloco. É a frase que buscador e IA citam. */}

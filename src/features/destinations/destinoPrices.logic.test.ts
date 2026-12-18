@@ -360,7 +360,7 @@ describe("proximityRanking", () => {
       destinationSlug: "d",
     });
     expect(linhas.find((l) => l.kind === "partner")?.detail).toBeNull();
-    expect(linhas.find((l) => l.kind === "mapped")?.detail).toBe("sem reserva online");
+    expect(linhas.find((l) => l.kind === "mapped")?.detail).toBe("sem reserva pela Movepark");
   });
 
   it("dailyFrom do parceiro vem da diária de 1 dia do motor; do mapeado, da pesquisa", () => {

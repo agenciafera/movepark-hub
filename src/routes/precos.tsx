@@ -721,7 +721,7 @@ export default function PrecosPage() {
           <section className="flex flex-col gap-4 border-t border-hairline pt-10 desktop:pt-12">
             <div>
               <h2 className="text-balance text-display-2xl text-ink">
-                Mapeados, sem reserva online
+                Mapeados, sem reserva online em parceria com a Movepark
               </h2>
               <p className="mt-2 max-w-[56ch] text-pretty text-body-md text-body">
                 {mapeadosNoGrupo}{" "}

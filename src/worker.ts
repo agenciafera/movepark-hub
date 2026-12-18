@@ -185,6 +185,12 @@ export const BLOG_RETIRED_TO_DESTINATION: Record<string, string> = {
   // está lá hoje, o mesmo destino da ficha antiga (LOTE_MAPEADO_QUE_MUDOU). As traduções do post
   // estão em POST_TRADUZIDO_RETIRADO. Migration 20261211110000.
   "km64-viracopos": "aeroporto-viracopos/ouro-park",
+  // Bandeira Park, 18/12/2026: post retirado do ar por conflito editorial, com aprovação do
+  // dono. A intenção de quem busca a marca em Viracopos vai para a ficha da unidade, que traz
+  // endereço, distância e preço pesquisado com data. O post não tinha tradução (conferido em
+  // `blog_post_i18n` no dia), então não há entrada em POST_TRADUZIDO_RETIRADO. O rascunho não
+  // volta ao ar: ver "Imparcialidade e terceiros" na skill blogpost-seo-geo.
+  "bandeira-park-viracopos": "aeroporto-viracopos/bandeira-park",
 };
 
 /**

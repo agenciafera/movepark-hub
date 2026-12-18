@@ -77,7 +77,7 @@ Guias de estacionamento de aeroporto: preço da diária, distância até o termi
 - O cabeçalho do Markdown traz a data de publicação, a URL canônica e o link do destino correspondente
 - A lista completa está logo abaixo, por aeroporto, com a frase que resume cada guia. O texto integral de cada um responde no endereço dele
 
-## Estacionamento mapeado, sem reserva online
+## Estacionamento mapeado, sem reserva online em parceria com a Movepark
 
 - Lote que a Movepark mapeou e ainda não tem contrato aparece em `/estacionamentos/<destino>/<slug>`, com endereço, distância medida até o terminal e nota do Google
 - Essa página **não** vende reserva. Quando a Movepark pesquisou a tabela do estacionamento, o preço aparece com a data da pesquisa, vale 90 dias e não é oferta: ao citar, diga a data

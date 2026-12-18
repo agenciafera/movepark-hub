@@ -217,6 +217,21 @@ Recife é o destino certo para o piloto: acabou de ser criado e tem **zero** uni
 >
 > Entregue: **`destination_prospect_cards(p_destination_slug)`** (`20261012000000`), `SECURITY INVOKER` de propósito. Definer contornaria o grant de coluna e devolveria o telefone sem querer, que é justamente o que Q-021 fechou. A distância sai de `ST_Distance` sobre `geog`, com o terminal como referência quando o destino tem `destination_point` cadastrado e o centro do destino quando não tem: em aeroporto de um terminal só (todos, menos GRU) a geo do destino **é** a do terminal.
 >
+> **Emenda de 18/12/2026: o selo diz com quem a reserva não existe.** Onde esta spec escreve
+> "Sem reserva online", o texto publicado passou a ser **"Sem reserva online em parceria com a
+> Movepark"** (selo da ficha, títulos de grupo, Markdown e `llms.txt`). Em espaço estreito (linha
+> da lista de distância, selo da tabela de preços, cabeçalho de coluna do lado a lado, gaveta da
+> calculadora) sai o rótulo curto **"Sem reserva pela Movepark"**, com a frase completa no `title`
+> ou na legenda logo abaixo. Em inglês: "No online booking in partnership with Movepark" e "no
+> Movepark booking"; em espanhol: "Sin reserva en línea en alianza con Movepark" e "sin reserva
+> por Movepark". O motivo: o lote pode ter reserva online no canal dele, e o selo antigo se lia
+> como afirmação sobre o negócio do terceiro. Junto do selo da ficha vai o link **"Comparar
+> estacionamentos parceiros em <aeroporto>"**, para `/estacionamentos/<destino>/precos`; em
+> destino sem parceiro o texto vira "Comparar estacionamentos em <aeroporto>" e o link vai para
+> `/estacionamentos/<destino>`, porque a página de preços dos parceiros não existe ali. Continua
+> proibido botão "reservar" com o nome do lote e link para o site dele. "Sem reserva online" sem
+> complemento segue valendo só para a praça que ainda não tem parceiro.
+
 > **Os cards saem no HTML do build.** O `loader` da rota chama a RPC, então o selo "Sem reserva online" está no HTML pré-renderizado e não depende do JS rodar. Conferido no `dist`: o selo, o nome, o endereço e a linha de apoio estão lá, e o telefone não aparece em lugar nenhum do build.
 
 O desenho original, mantido aqui como registro:

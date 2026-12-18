@@ -168,7 +168,12 @@ export type Textos = {
 
   /** Distância. */
   distanciaIntro: string;
+  /** Selo curto do lote não parceiro na tabela (o CSS deixa em caixa alta). */
   semReservaOnline: string;
+  /** A frase completa do selo: vai no `title` dele e abre o aviso embaixo da tabela. */
+  semReservaOnlineCompleto: string;
+  /** Link para o comparador de preços do destino, quando a tabela mistura parceiro e lote pesquisado. */
+  compararParceiros: (destino: string) => string;
   doTerminal: string;
 
   /** CTAs e casca compartilhada (topbar, rodapé). */
@@ -378,7 +383,7 @@ const PT: Textos = {
   menorPorDia: (a) => `${a.valor}, no ${a.onde} (${a.vaga}), em ${a.dias} diárias por ${a.total}.`,
   mostrarPrecoDe: "Mostrar preço de",
   totalDoPeriodo: (p) => (p ? "Total do período, preço pesquisado" : "Total do período, com reserva online"),
-  semReservaPesquisado: "Sem reserva online, preço pesquisado por nós",
+  semReservaPesquisado: "Sem reserva online em parceria com a Movepark, preço pesquisado por nós",
   naoPesquisado: "não pesquisado",
   porDiariaColuna: "Por diária",
   totalDuracao: (n) => `Total ${n === 1 ? "1 diária" : `${n} diárias`}`,
@@ -388,7 +393,9 @@ const PT: Textos = {
     `No ${a.onde}, a diária cai de ${a.de} para ${a.para} (${a.pct}% menos) quando a estadia vai de ${a.deDias} para ${a.paraDias} diárias.`,
   distanciaIntro:
     "Medimos a distância a partir das coordenadas de cada endereço. Nenhum número desta lista é declarado pelo estacionamento.",
-  semReservaOnline: "sem reserva online",
+  semReservaOnline: "sem reserva pela Movepark",
+  semReservaOnlineCompleto: "Sem reserva online em parceria com a Movepark",
+  compararParceiros: (d) => `Comparar estacionamentos parceiros em ${d}`,
   doTerminal: "do terminal",
   verTodosEDatas: "Ver todos e escolher datas →",
   verListaDaRegiao: "Ver a lista da região →",
@@ -416,9 +423,9 @@ const PT: Textos = {
       ? "Preço por duração nos estacionamentos da região, pesquisado por nós, total do período"
       : "Preço por duração nos estacionamentos com reserva online e, abaixo, nos lotes sem reserva, com preço pesquisado por nós",
   avisoPesquisado:
-    'Onde diz "sem reserva online", o preço foi PESQUISADO por nós na data da linha, direto com o estacionamento. Não é oferta da Movepark e pode ter mudado.',
+    'Onde diz "sem reserva pela Movepark", o estacionamento não tem reserva online em parceria com a Movepark, e o preço foi PESQUISADO por nós na data da linha, direto com o estacionamento. Não é oferta da Movepark e pode ter mudado.',
   distanciaIntroLonga:
-    "Medimos a distância a partir das coordenadas de cada endereço. Nenhum número desta lista é declarado pelo estacionamento, e nos lotes sem reserva online a reserva é feita direto com eles.",
+    "Medimos a distância a partir das coordenadas de cada endereço. Nenhum número desta lista é declarado pelo estacionamento, e nos lotes sem reserva online em parceria com a Movepark a reserva é feita direto com eles.",
   comReservaOnline: (n) => `${n} estacionamento${n === 1 ? "" : "s"} com reserva online`,
   mapeadosNaRegiao: (n) => `${n} estacionamento${n === 1 ? "" : "s"} mapeado${n === 1 ? "" : "s"} na região`,
   maisPerto: (d) => `o parceiro mais perto fica a ${d}`,
@@ -602,7 +609,7 @@ const EN: Textos = {
   menorPorDia: (a) => `${a.valor} at ${a.onde} (${a.vaga}), for ${a.dias} days at ${a.total}.`,
   mostrarPrecoDe: "Show price for",
   totalDoPeriodo: (p) => (p ? "Total for the period, researched price" : "Total for the period, with online booking"),
-  semReservaPesquisado: "No online booking, price researched by us",
+  semReservaPesquisado: "No online booking in partnership with Movepark, price researched by us",
   naoPesquisado: "not researched",
   porDiariaColuna: "Per day",
   totalDuracao: (n) => `Total ${n === 1 ? "1 day" : `${n} days`}`,
@@ -612,7 +619,9 @@ const EN: Textos = {
     `At ${a.onde}, the daily rate drops from ${a.de} to ${a.para} (${a.pct}% less) when the stay goes from ${a.deDias} to ${a.paraDias} days.`,
   distanciaIntro:
     "We measure distance from each address's coordinates. No number on this list is self-reported by the parking lot.",
-  semReservaOnline: "no online booking",
+  semReservaOnline: "no Movepark booking",
+  semReservaOnlineCompleto: "No online booking in partnership with Movepark",
+  compararParceiros: (d) => `Compare partner parking lots at ${d}`,
   doTerminal: "from the terminal",
   verTodosEDatas: "See all and pick your dates →",
   verListaDaRegiao: "See the lots in the area →",
@@ -640,9 +649,9 @@ const EN: Textos = {
       ? "Price by length of stay across the lots in the area, researched by us, total for the period"
       : "Price by length of stay for the lots with online booking and, below, for the ones without, with the price we researched",
   avisoPesquisado:
-    'Where it says "no online booking", the price was RESEARCHED by us on the date shown, straight from the lot. It is not a Movepark offer and may have changed.',
+    'Where it says "no Movepark booking", the lot has no online booking in partnership with Movepark, and the price was RESEARCHED by us on the date shown, straight from the lot. It is not a Movepark offer and may have changed.',
   distanciaIntroLonga:
-    "We measure distance from each address's coordinates. No number on this list is self-reported by the lot, and for the ones without online booking you book directly with them.",
+    "We measure distance from each address's coordinates. No number on this list is self-reported by the lot, and for the ones with no online booking in partnership with Movepark you book directly with them.",
   comReservaOnline: (n) => `${n} lot${n === 1 ? "" : "s"} with online booking`,
   mapeadosNaRegiao: (n) => `${n} lot${n === 1 ? "" : "s"} mapped in the area`,
   maisPerto: (d) => `the closest partner is ${d}`,
@@ -829,7 +838,7 @@ const ES: Textos = {
   menorPorDia: (a) => `${a.valor} en ${a.onde} (${a.vaga}), por ${a.dias} días a ${a.total}.`,
   mostrarPrecoDe: "Mostrar precio de",
   totalDoPeriodo: (p) => (p ? "Total del período, precio investigado" : "Total del período, con reserva en línea"),
-  semReservaPesquisado: "Sin reserva en línea, precio investigado por nosotros",
+  semReservaPesquisado: "Sin reserva en línea en alianza con Movepark, precio investigado por nosotros",
   naoPesquisado: "no investigado",
   porDiariaColuna: "Por día",
   totalDuracao: (n) => `Total ${n === 1 ? "1 día" : `${n} días`}`,
@@ -839,7 +848,9 @@ const ES: Textos = {
     `En ${a.onde}, la tarifa diaria baja de ${a.de} a ${a.para} (${a.pct}% menos) cuando la estadía pasa de ${a.deDias} a ${a.paraDias} días.`,
   distanciaIntro:
     "Medimos la distancia a partir de las coordenadas de cada dirección. Ningún número de esta lista lo declara el estacionamiento.",
-  semReservaOnline: "sin reserva en línea",
+  semReservaOnline: "sin reserva por Movepark",
+  semReservaOnlineCompleto: "Sin reserva en línea en alianza con Movepark",
+  compararParceiros: (d) => `Comparar estacionamientos socios en ${d}`,
   doTerminal: "de la terminal",
   verTodosEDatas: "Ver todos y elegir fechas →",
   verListaDaRegiao: "Ver la lista de la zona →",
@@ -867,9 +878,9 @@ const ES: Textos = {
       ? "Precio por duración en los estacionamientos de la zona, investigado por nosotros, total del período"
       : "Precio por duración en los estacionamientos con reserva en línea y, abajo, en los que no la tienen, con el precio que investigamos",
   avisoPesquisado:
-    'Donde dice "sin reserva en línea", el precio lo INVESTIGAMOS nosotros en la fecha de la fila, directo con el estacionamiento. No es una oferta de Movepark y puede haber cambiado.',
+    'Donde dice "sin reserva por Movepark", el estacionamiento no tiene reserva en línea en alianza con Movepark, y el precio lo INVESTIGAMOS nosotros en la fecha de la fila, directo con el estacionamiento. No es una oferta de Movepark y puede haber cambiado.',
   distanciaIntroLonga:
-    "Medimos la distancia a partir de las coordenadas de cada dirección. Ningún número de esta lista lo declara el estacionamiento, y en los predios sin reserva en línea la reserva se hace directo con ellos.",
+    "Medimos la distancia a partir de las coordenadas de cada dirección. Ningún número de esta lista lo declara el estacionamiento, y en los predios sin reserva en línea en alianza con Movepark la reserva se hace directo con ellos.",
   comReservaOnline: (n) => `${n} estacionamiento${n === 1 ? "" : "s"} con reserva en línea`,
   mapeadosNaRegiao: (n) => `${n} estacionamiento${n === 1 ? "" : "s"} mapeado${n === 1 ? "" : "s"} en la zona`,
   maisPerto: (d) => `el socio más cercano está a ${d}`,

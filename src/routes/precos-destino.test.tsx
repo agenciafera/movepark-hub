@@ -400,7 +400,7 @@ describe("PrecosDestinoPage com parceiro e lote mapeado na mesma praça", () => 
     });
     const h2 = await screen.findByRole("heading", {
       level: 2,
-      name: "Sem reserva online pela Movepark",
+      name: "Sem reserva online em parceria com a Movepark",
     });
     const secao = h2.closest("section") as HTMLElement;
     expect(secao.textContent).toContain("Estacionamento Oficial");

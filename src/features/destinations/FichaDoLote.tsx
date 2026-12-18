@@ -87,10 +87,12 @@ export function ParceirosComReserva({
   );
 }
 
+// Rótulo curto porque o cabeçalho da coluna é estreito no celular; a frase completa sai na
+// legenda embaixo da tabela. Igual à `LEGENDA_DA_COLUNA` de ficha-lote-mapeado.mjs.
 const SUBTITULO: Record<LadoALado["colunas"][number]["tipo"], string> = {
-  lote: "sem reserva online",
+  lote: "sem reserva pela Movepark",
   parceiro: "reserva online",
-  oficial: "sem reserva online",
+  oficial: "sem reserva pela Movepark",
 };
 
 /**
@@ -183,8 +185,9 @@ export function LadoALadoBlock({
       )}
       <p className="mt-3 max-w-[68ch] text-pretty text-caption-sm text-muted">
         Total da estadia, na vaga de carro mais barata de cada um. Onde há reserva online, o preço é
-        o de hoje e fecha na hora. Preço pesquisado é o da tabela do estacionamento na data indicada
-        e pode ter mudado.
+        o de hoje e fecha na hora. Onde diz "sem reserva pela Movepark", o estacionamento não tem
+        reserva online em parceria com a Movepark. Preço pesquisado é o da tabela do estacionamento
+        na data indicada e pode ter mudado.
       </p>
     </section>
   );

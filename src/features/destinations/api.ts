@@ -33,7 +33,7 @@ export const destinationsKeys = {
  * rascunho/ficha convertida continuam invisíveis.
  *
  * Exportada solta (e não só como hook) porque o `loader` da rota a chama no BUILD: o selo
- * "Sem reserva online" precisa estar no HTML pré-renderizado, não só depois do JS, senão
+ * "Sem reserva pela Movepark" precisa estar no HTML pré-renderizado, não só depois do JS, senão
  * o crawler não lê justamente a frase que diz o que aquele card é.
  *
  * `numeric` do Postgres chega como string no PostgREST: o `Number()` é o que faz o

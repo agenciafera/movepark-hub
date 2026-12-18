@@ -41,7 +41,7 @@ describe("VizinhosDoLoteBlock", () => {
     desenhar(vizinhos);
     expect(screen.getByRole("heading", { name: "Com reserva online" })).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Sem reserva online, preço pesquisado por nós" }),
+      screen.getByRole("heading", { name: "Sem reserva online em parceria com a Movepark, preço pesquisado por nós" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Aeropark" })).toHaveAttribute(
       "href",

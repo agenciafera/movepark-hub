@@ -166,10 +166,12 @@ describe("CalculadoraPage", () => {
     expect(tabela.textContent).not.toContain("Talentos Park");
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /1 sem reserva online/ }));
+    await user.click(screen.getByRole("button", { name: /1 sem reserva pela Movepark/ }));
     expect(screen.getByText("Talentos Park")).toBeInTheDocument();
     expect(
-      screen.getByText("Mapeados pela nossa equipe. O preço é a tabela do local."),
+      screen.getByText(
+        "Mapeados pela nossa equipe, sem reserva online em parceria com a Movepark. O preço é a tabela do local.",
+      ),
     ).toBeInTheDocument();
     const fichas = screen.getAllByRole("link", { name: "Ver ficha" });
     // O `public_path` da RPC manda. A asserção antiga esperava a URL montada com o slug

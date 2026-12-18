@@ -175,6 +175,18 @@ não passam por esse mapa, então ganharam o `POST_TRADUZIDO_RETIRADO`, que leva
 caminho inteiro. E despublicar só o `blog_post` não basta: a rota SSG das traduções lê
 `blog_post_i18n.is_published` sem olhar o post pai, então a tradução sai na mesma migration.
 
+**Post retirado por conflito editorial (18/12/2026).** O `bandeira-park-viracopos` saiu do ar com
+aprovação do dono e entrou no `BLOG_RETIRED_TO_DESTINATION`, apontando a ficha
+`/estacionamentos/aeroporto-viracopos/bandeira-park` (e o gêmeo `.md` da ficha). Ele não tinha
+tradução em `blog_post_i18n`, então nada entrou no `POST_TRADUZIDO_RETIRADO`. O slug saiu do
+`public/blog-slugs.json` no mesmo commit, porque o contrato reprova slug retirado que ainda consta
+como publicado. **Pendente no banco:** o 301 foi ao ar antes da migration que despublica o post
+(`is_published = false`). Enquanto ela não rodar, o build regrava o slug no manifesto, o sitemap e
+o `llms.txt` seguem listando a URL, e a ficha do lote e o post
+`estacionamento-gratuito-no-aeroporto-de-viracopos` seguem com link para ela (o link funciona, mas
+passa pelo 301). O rascunho não volta ao ar: a regra está na seção "Imparcialidade e terceiros"
+da skill `blogpost-seo-geo`.
+
 ## Os redirects que a planilha não capturou
 
 O plugin `eps-301-redirects` mantém **40 redirects ativos numa tabela do banco**

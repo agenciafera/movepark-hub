@@ -674,7 +674,7 @@ async function fetchPostsDoDestino(destinationId: string) {
  * Tudo carrega aqui, e não em hook do cliente, porque a página é pré-renderizada e
  * crawler de IA não executa JS. Cada item tem um motivo próprio:
  *
- * - **mapeados:** o selo "Sem reserva online" é a frase que explica por que aquele card
+ * - **mapeados:** o selo "Sem reserva online em parceria com a Movepark" é a frase que explica por que aquele card
  *   não tem preço nem botão, e precisa estar no HTML do build.
  * - **FAQ:** as respostas e o `FAQPage` saem no build por ADR-002.
  * - **preços:** a tabela de 1/7/15/30 diárias é a resposta de "quanto custa", a consulta

@@ -11,6 +11,7 @@ import worker, {
   wpLegacyRedirect,
   ptLegacyRedirect,
   blogRedirect,
+  POST_TRADUZIDO_RETIRADO,
 } from "./worker";
 import { SITEMAP_PRIVATE_PREFIXES } from "./lib/sitemapRoutes";
 
@@ -988,6 +989,31 @@ describe("post do KM64, retirado em 02/12/2026", () => {
     expect(blogRedirect(new URL("https://movepark.co/blog/km64-viracopos.md"))?.headers.get("Location")).toBe(
       "/estacionamentos/aeroporto-viracopos/ouro-park.md",
     );
+  });
+});
+
+describe("post do Bandeira Park em Viracopos, retirado em 18/12/2026", () => {
+  const FICHA = "/estacionamentos/aeroporto-viracopos/bandeira-park";
+
+  it.each(["/blog/bandeira-park-viracopos", "/blog/bandeira-park-viracopos/"])(
+    "%s vai para a ficha da unidade num salto só",
+    (path) => {
+      const r = blogRedirect(new URL(`https://movepark.co${path}`));
+      expect(r?.status).toBe(301);
+      expect(r?.headers.get("Location")).toBe(FICHA);
+    },
+  );
+
+  it("o gêmeo .md vai para o Markdown da mesma ficha", () => {
+    const r = blogRedirect(new URL("https://movepark.co/blog/bandeira-park-viracopos.md"));
+    expect(r?.status).toBe(301);
+    expect(r?.headers.get("Location")).toBe(`${FICHA}.md`);
+  });
+
+  it("o post não tinha tradução, então nenhum caminho de idioma entra no mapa", () => {
+    expect(
+      Object.keys(POST_TRADUZIDO_RETIRADO).filter((caminho) => caminho.includes("bandeira")),
+    ).toEqual([]);
   });
 });
 

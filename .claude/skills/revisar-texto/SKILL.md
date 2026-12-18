@@ -198,6 +198,11 @@ Antes de gravar qualquer texto, confirme:
 7. **CAIXA ALTA / Title Case:** sem eyebrow repetido, capitalização pt-BR?
 8. **Voz Movepark:** direto, humano, "Movepark" grafado certo, pt-BR?
 9. **Copy de venda:** passou pela copy-lp-queiroz (skill completa ou princípios)?
+10. **Terceiros:** zero relato, depoimento ou "caso real" sem fonte pública
+    identificável e datada? Zero acusação (golpe, dano, má-fé, propaganda
+    enganosa, recusa de indenização) e zero adjetivo depreciativo sobre
+    concorrente, não parceiro ou qualquer outra empresa ou pessoa? Se aparecer,
+    o texto está barrado: troque por fato objetivo com data e fonte, ou corte.
 
 Se algum item falha, o texto **não** está pronto para gravar — volte ao passo 3.
 

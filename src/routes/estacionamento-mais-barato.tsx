@@ -195,7 +195,7 @@ export default function EstacionamentoMaisBaratoPage() {
           <p className="mt-3 text-caption-sm text-muted">
             Preços de {mesAno}. {unitCount} com reserva pela Movepark, direto do motor de reservas
             {pesquisados.length > 0
-              ? `, e ${pesquisados.length} sem reserva online, com preço pesquisado`
+              ? `, e ${pesquisados.length} sem reserva online em parceria com a Movepark, com preço pesquisado`
               : ""}
             .
           </p>
@@ -259,7 +259,9 @@ export default function EstacionamentoMaisBaratoPage() {
             Sem botão de reserva e fora do JSON-LD de oferta (ADR-009 e ADR-010). */}
         {pesquisados.length > 0 && (
           <section className="mt-8">
-            <h2 className="text-display-sm text-ink">Sem reserva online pela Movepark</h2>
+            <h2 className="text-balance text-display-sm text-ink">
+              Sem reserva online em parceria com a Movepark
+            </h2>
             <p className="mt-2 text-pretty text-body-md text-body">
               Preços que a Movepark pesquisou para cada estacionamento, com a data da pesquisa. A
               reserva é com o próprio estacionamento, e o valor pode ter mudado desde então.

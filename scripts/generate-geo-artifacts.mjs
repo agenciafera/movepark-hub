@@ -1231,7 +1231,7 @@ function tabelaTopMarkdown(dest, limit = 5) {
       })),
       ...mapeadosDoDestino.map((p) => ({
         metros: Math.round(p.distance_km * 1000),
-        texto: `- ${p.name}: ${fmtDistancia(Math.round(p.distance_km * 1000))}${ancora}, sem reserva online (${SITE_URL}/estacionamentos/${d.slug}/${p.slug})`,
+        texto: `- ${p.name}: ${fmtDistancia(Math.round(p.distance_km * 1000))}${ancora}, sem reserva online em parceria com a Movepark (${SITE_URL}/estacionamentos/${d.slug}/${p.slug})`,
       })),
     ].sort((a, b) => a.metros - b.metros);
     if (linhasDistancia.length > 0) {
@@ -1400,7 +1400,7 @@ function tabelaTopMarkdown(dest, limit = 5) {
 
     if (pesquisados.length > 0) {
       linhas.push(
-        "## Sem reserva online pela Movepark",
+        "## Sem reserva online em parceria com a Movepark",
         "",
         "Preços que a Movepark pesquisou para cada estacionamento, com a data da pesquisa. A reserva é com o próprio estacionamento, e o valor pode ter mudado desde então.",
         "",
@@ -1773,6 +1773,12 @@ for (const d of destinations) {
       "",
       aberturaDoLoteMapeado({ nome, distanciaTexto, referencia, preco }),
       "",
+      // O selo e o link da página (estacionamento-mapeado.tsx): o comparador de preços DESTE
+      // aeroporto onde há parceiro, a página do destino onde ainda não há.
+      destinosComReserva.has(d.slug)
+        ? `Sem reserva online em parceria com a Movepark. Comparar estacionamentos parceiros em ${d.short_name ?? d.name}: ${SITE_URL}${cPrecos(d)}`
+        : `Sem reserva online em parceria com a Movepark. Comparar estacionamentos em ${d.short_name ?? d.name}: ${SITE_URL}${cDestino(d)}`,
+      "",
       `## ${nome} em resumo`,
       "",
       ...resumo,
@@ -2002,7 +2008,7 @@ for (const d of destinations) {
         (p) => p.distance_km != null,
       );
       if (mapeados.length > 0) {
-        bloco.push("", "Mapeados, sem reserva online pela Movepark:");
+        bloco.push("", "Mapeados, sem reserva online em parceria com a Movepark:");
         for (const p of mapeados.slice(0, 10)) {
           bloco.push(
             `  - ${p.name}, a ${fmtDistancia(Math.round(p.distance_km * 1000))} do terminal: ${base}/${p.slug}`,

@@ -165,7 +165,7 @@ describe("EstacionamentoMaisBaratoPage", () => {
     );
     // Sem preço pesquisado, a tabela do mercado não aparece.
     expect(
-      screen.queryByRole("heading", { name: "Sem reserva online pela Movepark" }),
+      screen.queryByRole("heading", { name: "Sem reserva online em parceria com a Movepark" }),
     ).not.toBeInTheDocument();
   });
 
@@ -273,7 +273,7 @@ describe("EstacionamentoMaisBaratoPage", () => {
       expect(pagina).toContain("Com reserva pela Movepark, a menor diária é R$ 45,00, no BePark");
       expect(pagina).not.toMatch(/mais barata perto do Aeroporto de Confins custa R\$ 45,00/);
       expect(pagina).toContain("1 com reserva pela Movepark");
-      expect(pagina).toContain("2 sem reserva online, com preço pesquisado");
+      expect(pagina).toContain("2 sem reserva online em parceria com a Movepark, com preço pesquisado");
       // A description cita o menor do mercado, mas sem prometer reserva por ele (ADR-009).
       await waitFor(() => {
         const meta = norm(
@@ -304,7 +304,7 @@ describe("EstacionamentoMaisBaratoPage", () => {
     it("lote pesquisado aparece com data, sem virar oferta nem botão de reserva", async () => {
       setup(CONFINS);
       expect(
-        await screen.findByRole("heading", { name: "Sem reserva online pela Movepark" }),
+        await screen.findByRole("heading", { name: "Sem reserva online em parceria com a Movepark" }),
       ).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "AeroPark Confins" })).toHaveAttribute(
         "href",

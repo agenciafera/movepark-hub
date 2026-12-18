@@ -383,7 +383,7 @@ export function ProspectLocationForm({ open, prospect, onOpenChange }: Props) {
               Preço pesquisado (não é oferta)
             </legend>
             <p className="text-caption text-muted">
-              Vai para a tabela da página do destino, no grupo "sem reserva online", com a data
+              Vai para a tabela da página do destino, no grupo "sem reserva online em parceria com a Movepark", com a data
               ao lado. Preencha o que conferiu e deixe o resto vazio. Total do período, em reais.
             </p>
             <div className="grid grid-cols-2 gap-3 tablet:grid-cols-4">

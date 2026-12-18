@@ -515,10 +515,12 @@ function linksDeRota({ latitude, longitude, placeId }) {
   };
 }
 
+// Rótulo curto no cabeçalho da coluna; a frase completa ("sem reserva online em parceria com
+// a Movepark") sai na legenda embaixo da tabela. Igual ao `SUBTITULO` de FichaDoLote.tsx.
 const LEGENDA_DA_COLUNA = {
-  lote: "sem reserva online",
+  lote: "sem reserva pela Movepark",
   parceiro: "reserva online",
-  oficial: "sem reserva online",
+  oficial: "sem reserva pela Movepark",
 };
 
 /**
@@ -567,7 +569,7 @@ export function blocosDoLoteEmMarkdown({
     const frase = fraseContraOOficial(tabela);
     if (frase) md.push(frase, "");
     md.push(
-      "Total da estadia, na vaga de carro mais barata de cada um. Onde há reserva online, o preço é o de hoje e fecha na hora. Preço pesquisado é o da tabela do estacionamento na data indicada e pode ter mudado.",
+      'Total da estadia, na vaga de carro mais barata de cada um. Onde há reserva online, o preço é o de hoje e fecha na hora. Onde diz "sem reserva pela Movepark", o estacionamento não tem reserva online em parceria com a Movepark. Preço pesquisado é o da tabela do estacionamento na data indicada e pode ter mudado.',
       "",
     );
   }

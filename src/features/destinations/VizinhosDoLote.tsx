@@ -72,7 +72,7 @@ export function VizinhosDoLoteBlock({
               {heading}
             </h2>
             <h3 className="text-balance text-body-md font-semibold text-ink">
-              Sem reserva online, preço pesquisado por nós
+              Sem reserva online em parceria com a Movepark, preço pesquisado por nós
             </h3>
             <ul className="mt-2 divide-y divide-hairline border-y border-hairline">
               {semReserva.map((v) => (
@@ -102,7 +102,7 @@ export function VizinhosDoLoteBlock({
       {semReserva.length > 0 && (
         <div className={comReserva.length > 0 ? "mt-6" : undefined}>
           <h3 className="text-balance text-body-md font-semibold text-ink">
-            Sem reserva online, preço pesquisado por nós
+            Sem reserva online em parceria com a Movepark, preço pesquisado por nós
           </h3>
           <ul className="mt-2 divide-y divide-hairline border-y border-hairline">
             {semReserva.map((v) => (

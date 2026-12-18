@@ -855,6 +855,7 @@ export default function DestinoPage() {
                 generatedAt={generatedAt}
                 pesquisados={pesquisados}
                 destinationSlug={destinoSlug}
+                destinationLabel={traducao?.seo_label?.trim() || nomeCurto}
                 heading={H.preco}
               />
             </div>

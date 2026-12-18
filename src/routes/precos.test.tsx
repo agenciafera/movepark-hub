@@ -199,7 +199,7 @@ describe("PrecosPage", () => {
   it("aeroporto sem parceiro entra no grupo dos mapeados, sem preço e sem Reservar", async () => {
     setup();
     const grupo = (
-      await screen.findByRole("heading", { level: 2, name: "Mapeados, sem reserva online" })
+      await screen.findByRole("heading", { level: 2, name: "Mapeados, sem reserva online em parceria com a Movepark" })
     ).closest("section")!;
 
     expect(within(grupo).getByRole("heading", { level: 3, name: "Confins (CNF)" })).toBeInTheDocument();
@@ -248,7 +248,7 @@ describe("PrecosPage", () => {
 
     expect(screen.getByRole("heading", { level: 3, name: /Guarulhos \(GRU\)/ })).toBeInTheDocument();
     expect(
-      screen.queryByRole("heading", { level: 2, name: "Mapeados, sem reserva online" }),
+      screen.queryByRole("heading", { level: 2, name: "Mapeados, sem reserva online em parceria com a Movepark" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 2, name: "Ainda mapeando" })).not.toBeInTheDocument();
   });

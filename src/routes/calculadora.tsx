@@ -1273,10 +1273,11 @@ export default function CalculadoraPage() {
               {gavetaFixa ? (
                 <div className="flex flex-col gap-0.5 p-5">
                   <span className="text-title-md text-ink">
-                    {mapeados.length} sem reserva online
+                    {mapeados.length} sem reserva pela Movepark
                   </span>
                   <span className="text-pretty text-caption-sm text-muted">
-                    Mapeados pela nossa equipe. O preço é a tabela do local.
+                    Mapeados pela nossa equipe, sem reserva online em parceria com a Movepark. O
+                    preço é a tabela do local.
                   </span>
                 </div>
               ) : (
@@ -1288,10 +1289,11 @@ export default function CalculadoraPage() {
                 >
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="text-title-md text-ink">
-                      {mapeados.length} sem reserva online
+                      {mapeados.length} sem reserva pela Movepark
                     </span>
                     <span className="text-pretty text-caption-sm text-muted">
-                      Mapeados pela nossa equipe. O preço é a tabela do local.
+                      Mapeados pela nossa equipe, sem reserva online em parceria com a Movepark. O
+                      preço é a tabela do local.
                     </span>
                   </span>
                   <CaretDown
