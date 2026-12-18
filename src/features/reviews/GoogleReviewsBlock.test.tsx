@@ -22,7 +22,9 @@ const snapshot: GooglePlaceSnapshot = {
       reviewUri: "https://maps.google.com/review/1",
     },
     {
-      rating: 4,
+      // Nota 5 nas duas: a trilha só mostra 5 estrelas, e os testes de atribuição e de
+      // carrossel abaixo precisam de dois cards. O corte tem bloco próprio no fim do arquivo.
+      rating: 5,
       text: "Bom preco, mas o shuttle demorou.",
       publishTime: "2026-06-10T10:00:00Z",
       relativePublishTimeDescription: "há dois meses",
@@ -215,5 +217,101 @@ describe("GoogleReviewsBlock: setas da trilha", () => {
     medir(trilha, { scrollLeft: 900 });
     expect(anterior).toBeEnabled();
     expect(proxima).toBeDisabled();
+  });
+});
+
+describe("GoogleReviewsBlock: só 5 estrelas na trilha (18/12/2026)", () => {
+  const base = snapshot.reviews[0];
+  const avaliacao = (authorName: string, rating: number) => ({
+    ...base,
+    authorName,
+    rating,
+    text: `Texto de ${authorName}.`,
+  });
+
+  /** O caso da Virapark: nota 4,0 em 4.116 avaliações, e o destaque do Google misturado. */
+  const misto: GooglePlaceSnapshot = {
+    ...snapshot,
+    rating: 4.0,
+    user_rating_count: 4116,
+    reviews: [
+      avaliacao("Um", 1),
+      avaliacao("Cinco A", 5),
+      avaliacao("Quatro", 4),
+      avaliacao("Cinco B", 5),
+      avaliacao("Tres", 3),
+    ],
+  };
+
+  it("mostra só as avaliações de nota 5, na ordem do Google, e nenhuma de nota menor", () => {
+    render(<GoogleReviewsBlock snapshot={misto} placeName="Virapark" />);
+
+    const cards = screen.getAllByRole("listitem");
+    expect(cards).toHaveLength(2);
+    expect(within(cards[0]).getByText("Cinco A")).toBeInTheDocument();
+    expect(within(cards[1]).getByText("Cinco B")).toBeInTheDocument();
+    for (const fora of ["Um", "Quatro", "Tres"]) {
+      expect(screen.queryByText(fora)).not.toBeInTheDocument();
+      expect(screen.queryByText(`Texto de ${fora}.`)).not.toBeInTheDocument();
+    }
+  });
+
+  it("mantém a nota média e o total reais do Google, sem recalcular pela lista filtrada", () => {
+    render(<GoogleReviewsBlock snapshot={misto} placeName="Virapark" />);
+
+    // A média dos cards exibidos seria 5,0 e a contagem, 2. O resumo segue o snapshot.
+    expect(screen.getByText("4,0")).toBeInTheDocument();
+    expect(screen.queryByText("5,0")).not.toBeInTheDocument();
+    const contexto = screen.getByTestId("google-reviews-context");
+    expect(contexto).toHaveTextContent("todas as 4.116 avaliações");
+    expect(contexto).toHaveTextContent("só as 2 de 5 estrelas");
+    expect(screen.getByRole("link", { name: /ver todas as avaliações no google/i })).toBeVisible();
+  });
+
+  it("com menos de cinco de 5 estrelas mostra as que existem, sem completar a lista", () => {
+    const uma = { ...misto, reviews: [avaliacao("Um", 1), avaliacao("Cinco A", 5)] };
+    render(<GoogleReviewsBlock snapshot={uma} placeName="Virapark" />);
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("Cinco A")).toBeInTheDocument();
+    expect(screen.queryByText("Um")).not.toBeInTheDocument();
+    // Um card só é trilha sem para onde andar: as setas contam os exibidos, não os recebidos.
+    expect(screen.queryByRole("button", { name: /próxima avaliação/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId("google-reviews-context")).toHaveTextContent(
+      "Abaixo está só a de 5 estrelas",
+    );
+  });
+
+  it("sem nenhuma de 5 estrelas some a trilha e ficam a nota, o total e o link", () => {
+    const nenhuma = {
+      ...misto,
+      reviews: [avaliacao("Um", 1), avaliacao("Quatro", 4), avaliacao("Tres", 3)],
+    };
+    const { container } = render(<GoogleReviewsBlock snapshot={nenhuma} placeName="Virapark" />);
+
+    expect(container.querySelector("ul")).toBeNull();
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: /próxima avaliação/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("google-reviews-context")).not.toBeInTheDocument();
+    for (const fora of ["Um", "Quatro", "Tres"]) {
+      expect(screen.queryByText(fora)).not.toBeInTheDocument();
+    }
+    // O bloco continua de pé com o resumo real.
+    expect(screen.getByRole("heading", { name: /avaliações no google/i })).toBeInTheDocument();
+    expect(screen.getByText("4,0")).toBeInTheDocument();
+    expect(screen.getByText("no Google")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /ver todas as avaliações no google/i }),
+    ).toHaveAttribute("href", "https://maps.google.com/?cid=1");
+  });
+
+  it("não trata 4,9 nem nota em texto como 5: a comparação é por igualdade exata", () => {
+    const quase = {
+      ...misto,
+      reviews: [avaliacao("Quase", 4.9), avaliacao("Cinco A", 5)],
+    };
+    render(<GoogleReviewsBlock snapshot={quase} placeName="Virapark" />);
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.queryByText("Quase")).not.toBeInTheDocument();
   });
 });

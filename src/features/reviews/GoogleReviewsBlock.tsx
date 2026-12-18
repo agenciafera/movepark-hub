@@ -2,7 +2,12 @@ import * as React from "react";
 import { CaretLeft, CaretRight, GoogleLogo } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import type { GooglePlaceSnapshot, GoogleReviewItem } from "@/types/domain";
-import { contextoDasAvaliacoes, isLongReviewText, isSnapshotFresh } from "./google.logic";
+import {
+  avaliacoesEmDestaque,
+  contextoDasAvaliacoes,
+  isLongReviewText,
+  isSnapshotFresh,
+} from "./google.logic";
 import { RatingStars, RatingSummary } from "./RatingStars";
 
 /** Respiro entre os cards da trilha, em px. Tem que casar com o `gap-4` da lista. */
@@ -91,14 +96,17 @@ function GoogleReviewCard({ review }: { review: GoogleReviewItem }) {
  * perfil no Maps, e cada avaliação com nome do autor, foto e link para a avaliação original.
  * O texto sai como veio, sem editar, sem cortar e sem traduzir.
  *
- * Não existe moderação por avaliação individual. O liga e desliga é por unidade e é do
- * hub_admin. Esconder a nota 1 e manter as cinco estrelas não seria exibir o Google, seria
- * fabricar prova social com o nome dele.
+ * A trilha mostra só as avaliações de 5 estrelas (`avaliacoesEmDestaque`), por decisão de
+ * produto de 18/12/2026. A nota média e o total são os do Google, sobre todas as avaliações,
+ * e não mudam com o corte. Com menos de cinco de 5 estrelas aparecem as que existem; sem
+ * nenhuma, a trilha e as setas somem e ficam a nota, o total e o link para o Google. A frase
+ * de contexto diz que a trilha é um recorte, para ela não passar por amostra do conjunto.
+ * Fora isso não há moderação por avaliação: o liga e desliga é por unidade e é do hub_admin.
  *
- * As cinco avaliações andam numa trilha horizontal, e não numa grade: empilhadas, elas
- * respondiam por metade do scroll da ficha, e a página tem FAQ e reserva depois delas. A
- * trilha é `overflow-x-auto` com `snap`, igual ao resto do consumidor, porque é o arrasto e a
- * inércia do sistema sem uma linha de JS, e porque todas as cinco continuam no HTML do SSG.
+ * As avaliações andam numa trilha horizontal, e não numa grade: empilhadas, elas respondiam
+ * por metade do scroll da ficha, e a página tem FAQ e reserva depois delas. A trilha é
+ * `overflow-x-auto` com `snap`, igual ao resto do consumidor, porque é o arrasto e a inércia
+ * do sistema sem uma linha de JS, e porque todas as exibidas continuam no HTML do SSG.
  */
 export function GoogleReviewsBlock({
   snapshot,
@@ -115,7 +123,7 @@ export function GoogleReviewsBlock({
   const [canScrollPrev, setCanScrollPrev] = React.useState(false);
   const [canScrollNext, setCanScrollNext] = React.useState(true);
 
-  const reviews = snapshot?.reviews ?? [];
+  const reviews = avaliacoesEmDestaque(snapshot?.reviews ?? []);
 
   function updateArrows() {
     const el = trackRef.current;
@@ -141,11 +149,7 @@ export function GoogleReviewsBlock({
   if (!isSnapshotFresh(snapshot.fetched_at)) return null;
   if (snapshot.rating == null || snapshot.user_rating_count === 0) return null;
 
-  const contexto = contextoDasAvaliacoes(
-    snapshot.rating,
-    snapshot.user_rating_count,
-    reviews.map((r) => r.rating),
-  );
+  const contexto = contextoDasAvaliacoes(snapshot.user_rating_count, reviews.length);
 
   return (
     <section
@@ -166,10 +170,8 @@ export function GoogleReviewsBlock({
             <RatingSummary avg={snapshot.rating} count={snapshot.user_rating_count} />
             <span className="text-body-sm text-muted">no Google</span>
           </div>
-          {/* A nota é a média de todas as avaliações; a trilha abaixo são só as que o Google
-              entrega como destaque (cinco, quase sempre as mais recentes). Sem esta linha, uma
-              sequência de notas 1 ao lado de um 4,0 lia como contradição (18/12/2026). Não se
-              escolhe avaliação: ver o comentário do componente. */}
+          {/* A nota é a média de todas as avaliações; a trilha abaixo são só as de 5 estrelas
+              entre as que o Google entrega como destaque. Esta linha diz que é um recorte. */}
           {contexto && (
             <p
               className="max-w-[68ch] text-pretty text-body-sm text-muted"
@@ -212,15 +214,19 @@ export function GoogleReviewsBlock({
         )}
       </div>
 
-      <ul
-        ref={trackRef}
-        onScroll={updateArrows}
-        className="flex touch-pan-x snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {reviews.map((r, i) => (
-          <GoogleReviewCard key={`${r.authorName}-${i}`} review={r} />
-        ))}
-      </ul>
+      {/* Sem avaliação de 5 estrelas não existe trilha: `ul` vazia é lista sem item para o
+          leitor de tela e um vão no layout. Ficam a nota, o total e o link para o Google. */}
+      {reviews.length > 0 && (
+        <ul
+          ref={trackRef}
+          onScroll={updateArrows}
+          className="flex touch-pan-x snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {reviews.map((r, i) => (
+            <GoogleReviewCard key={`${r.authorName}-${i}`} review={r} />
+          ))}
+        </ul>
+      )}
 
       {snapshot.maps_uri && (
         <a
