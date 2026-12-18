@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/utils";
+import { mockViewportGeometry } from "@/test/viewportGeometry";
 
 vi.mock("./api", () => ({
   useDestinations: () => ({ data: [] }),
@@ -56,5 +57,35 @@ describe("SearchBarPill — respiro dos campos", () => {
     const barra = container.querySelector("form")!;
     expect(barra.innerHTML).not.toContain("tablet:border-r");
     expect(barra.querySelectorAll("[class*='tablet:after:h-1/2']").length).toBe(4);
+  });
+});
+
+/**
+ * Dez/2026: o card da ficha passou a abrir o calendário ao lado do campo. A barra de
+ * busca não: de lado o painel cobriria o campo "Onde" ou o botão de buscar. Aqui ele
+ * segue abrindo embaixo, mesmo numa janela larga com lado livre.
+ */
+describe("SearchBarPill: o calendário segue abrindo embaixo da barra", () => {
+  it.each([
+    ["1366x768", { width: 1366, height: 768 }],
+    ["1280x720", { width: 1280, height: 720 }],
+    ["1920x1080", { width: 1920, height: 1080 }],
+  ])("%s, barra no topo da página: painel embaixo do campo", (_nome, viewport) => {
+    const restore = mockViewportGeometry(viewport, {
+      top: 13,
+      left: viewport.width / 2 - 170,
+      width: 380,
+      height: 54,
+    });
+    try {
+      renderWithProviders(<SearchBarPill variant="compact" />);
+      fireEvent.click(screen.getByText("Check-in"));
+
+      const painel = document.querySelector("[data-panel-placement]") as HTMLElement;
+      expect(painel).toBeTruthy();
+      expect(painel.dataset.panelPlacement).toBe("bottom");
+    } finally {
+      restore();
+    }
   });
 });
