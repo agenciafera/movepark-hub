@@ -54,3 +54,34 @@ export function aberturaDoLoteMapeado(args: {
   referencia: string;
   preco: PrecoDoLote | null;
 }): string;
+
+/** Um lote mapeado do destino, no formato que os blocos em Markdown leem. */
+export interface LoteParaMarkdown {
+  id: string;
+  /** Nome de exibição, sem a razão social. */
+  nome: string;
+  /** Nome como está no banco: é nele que se reconhece o estacionamento oficial. */
+  nomeBruto: string;
+  /** `/estacionamentos/<destino>/<lote>`. */
+  caminho: string;
+  distanciaKm: number | null;
+  preco: PrecoDoLote | null;
+}
+
+export function blocosDoLoteEmMarkdown(args: {
+  nome: string;
+  referencia: string;
+  siteUrl: string;
+  /** Caminho da tabela de preços do destino, ou nulo. */
+  caminhoDaTabela: string | null;
+  lote: LoteParaMarkdown & {
+    latitude: number | null;
+    longitude: number | null;
+    placeId?: string | null;
+    google: { rating: number | null; count: number; lidoEm: string | null } | null;
+  };
+  /** Todos os lotes mapeados do destino, o próprio incluído. */
+  lotes: LoteParaMarkdown[];
+  /** Unidades do índice de preço do destino, como vêm do índice. */
+  unidades: unknown[];
+}): string[];

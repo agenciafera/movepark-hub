@@ -447,6 +447,22 @@ avaliações). Preço pesquisado em ..."), porque as buscas por avaliação não
 snippet. Se não couber, valem as variações antigas, só de preço. O gêmeo Markdown monta a mesma
 frase.
 
+**Gêmeo Markdown.** A versão que a IA lê (`Accept: text/markdown`) leva os mesmos blocos, na
+mesma ordem: lado a lado, posição no destino, rota, pontos fortes e de atenção e a origem dos
+dados. No primeiro dia ela saiu só com o resumo, o preço e as perguntas, e o comparativo existia
+só no HTML. O script de pós-build não importa TS, então a conta é refeita em
+`blocosDoLoteEmMarkdown` ([`ficha-lote-mapeado.mjs`](../../src/lib/ficha-lote-mapeado.mjs)), e
+[`ficha-lote-mapeado.paridade.test.ts`](../../src/lib/ficha-lote-mapeado.paridade.test.ts) monta
+os dois lados com o mesmo dado e exige que cada frase da página esteja no Markdown. Mudou a
+regra em `fichaDoLote.logic.ts` ou em `comparativoDoDestino`, o teste cobra a mudança no
+`.mjs`. Duas diferenças são de propósito: o Markdown leva a nota do Google sem o texto das
+avaliações, e não tem os cartões de parceiro (as alternativas saem na tabela e na pergunta).
+
+A seção "Estacionamento mapeado, sem reserva online" do `public/llms.txt` dizia que a ficha
+"não tem preço nem reserva", o que deixou de ser verdade quando o preço pesquisado entrou. Ela
+agora descreve o que a página traz: preço pesquisado com data e validade de 90 dias, o
+comparativo e o que não foi conferido.
+
 **Medição.** Quatro eventos novos no dataLayer (`src/lib/analytics.ts`), todos com
 `prospect_slug` e `destination_slug`: `prospect_partner_click` (com `partner_path` e `position`;
 a barra fixa manda `position: 0`), `prospect_reviews_click` (uma vez por visita),

@@ -35,6 +35,7 @@ import {
   sujeitoDoLote,
   tituloDoLoteMapeado,
   h1DoLoteMapeado,
+  blocosDoLoteEmMarkdown,
 } from "../src/lib/ficha-lote-mapeado.mjs";
 import {
   fraseMenorPorDia,
@@ -281,6 +282,11 @@ for (let i = 0; i < destinations.length; i += 6) {
           address: p.address ?? null,
           google_rating: p.google_rating == null ? null : Number(p.google_rating),
           google_rating_count: Number(p.google_rating_count ?? 0),
+          // Para os blocos de comparação do gêmeo (`blocosDoLoteEmMarkdown`).
+          google_fetched_at: p.google_fetched_at ?? null,
+          google_place_id: p.google_place_id ?? null,
+          latitude: p.latitude == null ? null : Number(p.latitude),
+          longitude: p.longitude == null ? null : Number(p.longitude),
         })),
       );
     }),
@@ -1632,10 +1638,30 @@ const alternativasPorDestino = new Map(
   destinosComPreco.map((x) => [x.slug, alternativasDoDestino(x)]),
 );
 
+/** O preço pesquisado do lote no formato de `ficha-lote-mapeado.mjs`, ou nulo. */
+const precoDoLote = (m) => {
+  const linhas = DURACOES_PESQUISADAS.map(([days, label], i) => {
+    const total = m.researched[i];
+    return total != null && total > 0 ? { days, label, total, perDay: total / days } : null;
+  }).filter(Boolean);
+  // A RPC já devolve nulo quando a pesquisa passou da validade (90 dias).
+  return m.researched_at && linhas.length > 0 ? { linhas, researchedAt: m.researched_at } : null;
+};
+const unidadesPorDestino = new Map(destinosComPreco.map((x) => [x.slug, x.units ?? []]));
+
 let lotesMd = 0;
 for (const d of destinations) {
   const cards = prospectsPorDestino.get(d.slug) ?? [];
   if (cards.length === 0) continue;
+  // Todos os lotes do destino, para a posição de preço e a coluna do estacionamento oficial.
+  const lotesDoDestino = cards.map((c) => ({
+    id: c.id,
+    nome: nomeDoLote(c.shortName),
+    nomeBruto: c.shortName,
+    caminho: `${cDestino(d)}/${c.slug}`,
+    distanciaKm: c.distance_km,
+    preco: precoDoLote(c),
+  }));
   const referencia = d.short_name ?? d.name;
   const lugar = lugarDoDestino(d);
   for (const m of cards) {
@@ -1646,15 +1672,7 @@ for (const d of destinations) {
     const nome = nomeDoLote(m.shortName);
     const distanciaTexto =
       m.distance_km != null ? fmtDistancia(Math.round(m.distance_km * 1000)) : null;
-    const linhasPreco = DURACOES_PESQUISADAS.map(([days, label], i) => {
-      const total = m.researched[i];
-      return total != null && total > 0 ? { days, label, total, perDay: total / days } : null;
-    }).filter(Boolean);
-    // A RPC já devolve nulo quando a pesquisa passou da validade (90 dias).
-    const preco =
-      m.researched_at && linhasPreco.length > 0
-        ? { linhas: linhasPreco, researchedAt: m.researched_at }
-        : null;
+    const preco = precoDoLote(m);
     const temAvaliacoes = m.google_rating != null && m.google_rating_count > 0;
     const perguntas = perguntasDoLoteMapeado({
       nome,
@@ -1732,6 +1750,26 @@ for (const d of destinations) {
       "",
       ...tabela,
       "",
+      // Os mesmos blocos de comparação da página, na mesma ordem (18/12/2026).
+      ...blocosDoLoteEmMarkdown({
+        nome,
+        referencia,
+        siteUrl: SITE_URL,
+        caminhoDaTabela: cPrecos(d),
+        lote: {
+          ...lotesDoDestino.find((l) => l.id === m.id),
+          latitude: m.latitude,
+          longitude: m.longitude,
+          placeId: m.google_place_id,
+          google: {
+            rating: m.google_rating,
+            count: m.google_rating_count,
+            lidoEm: m.google_fetched_at,
+          },
+        },
+        lotes: lotesDoDestino,
+        unidades: unidadesPorDestino.get(d.slug) ?? [],
+      }),
       `## Perguntas sobre ${sujeitoDoLote(nome)}`,
       "",
       ...perguntas.flatMap((p) => [`### ${p.question}`, "", p.answer, ""]),

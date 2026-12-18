@@ -79,8 +79,11 @@ Guias de estacionamento de aeroporto: preço da diária, distância até o termi
 
 ## Estacionamento mapeado, sem reserva online
 
-- Lote que a Movepark mapeou e ainda não tem contrato aparece em `/estacionamentos/<destino>/<slug>`, com endereço e distância medida até o terminal
-- Essa página **não** tem preço nem reserva: ela existe para comparar a região, e diz isso na própria frase. Veja as opções e como chegar
+- Lote que a Movepark mapeou e ainda não tem contrato aparece em `/estacionamentos/<destino>/<slug>`, com endereço, distância medida até o terminal e nota do Google
+- Essa página **não** vende reserva. Quando a Movepark pesquisou a tabela do estacionamento, o preço aparece com a data da pesquisa, vale 90 dias e não é oferta: ao citar, diga a data
+- Ela compara o lote com quem reserva online no mesmo destino e com o estacionamento oficial, em 1, 7, 15 e 30 diárias, e traz a posição de preço na região
+- Traslado, horário e vaga coberta do lote não foram conferidos, e a página diz isso em vez de afirmar ou negar
+- Cada ficha responde em Markdown no mesmo endereço, com `Accept: text/markdown`
 
 ## API pública
 
