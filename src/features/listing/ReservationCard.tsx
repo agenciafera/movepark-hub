@@ -501,6 +501,10 @@ export function ReservationCard({
             from={from}
             to={to}
             triggerClassName="py-3.5"
+            // Ao lado do card: grudado no topo, o campo não deixa altura embaixo
+            // nem em cima para o calendário inteiro. De lado ele cabe, e o total
+            // do card segue à vista enquanto a pessoa escolhe a data.
+            placement="beside"
             onChange={(f, t) => {
               setFrom(f);
               setTo(t);

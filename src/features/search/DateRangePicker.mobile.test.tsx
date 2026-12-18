@@ -75,4 +75,19 @@ describe("DateRangePicker no celular", () => {
     expect(rolagem).toBeTruthy();
     expect(rolagem!.contains(aplicar)).toBe(false);
   });
+
+  it("no celular a folha nunca rola a página, nem na barra que liga scrollToFit", () => {
+    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    try {
+      renderWithProviders(
+        <DateRangePicker from={null} to={null} onChange={() => {}} scrollToFit />,
+      );
+      fireEvent.click(screen.getAllByText("Check-in")[0]);
+
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      expect(scrollBy).not.toHaveBeenCalled();
+    } finally {
+      scrollBy.mockRestore();
+    }
+  });
 });

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
 import { getBookingIntent } from "@/lib/bookingIntent";
 import { renderWithProviders, mockAuth, mockSession } from "@/test/utils";
+import { mockViewportGeometry } from "@/test/viewportGeometry";
 import { ReservationCard } from "./ReservationCard";
 
 // mutateAsync do useValidateCoupon — hoisted pra poder ser referenciado no vi.mock.
@@ -183,5 +184,42 @@ describe("ReservationCard: contato da Movepark dentro do card", () => {
       route: "/p/aeropark/unidade-1/coberto",
     });
     expect(screen.queryByRole("link", { name: /Fale com a Movepark no WhatsApp/ })).toBeNull();
+  });
+});
+
+/* Dez/2026: no card lateral o calendário abria sempre para baixo e ficava cortado
+   (28 de 35 dias em 1366x768, 21 em 1280x720). O card pede o painel ao lado do campo,
+   onde ele cabe inteiro esteja o card no topo da página ou grudado no topo da janela. */
+describe("ReservationCard: o calendário abre ao lado do card no desktop", () => {
+  it.each([
+    ["1366x768", { width: 1366, height: 768 }, 270],
+    ["1280x720, card grudado no topo", { width: 1280, height: 720 }, 152],
+    ["1440x900, campo perto da base da janela", { width: 1440, height: 900 }, 818],
+  ])("%s: painel à esquerda do campo, sem teto de altura", async (_nome, viewport, top) => {
+    const restore = mockViewportGeometry(viewport, {
+      top,
+      left: viewport.width / 2 + 216,
+      width: 348,
+      height: 66,
+    });
+    try {
+      renderWithProviders(<ReservationCard listing={listing} initialFrom={from} initialTo={to} />, {
+        auth: mockAuth({ session: null }),
+        route: "/p/aeropark/unidade-1/coberto",
+      });
+      await userEvent.click(screen.getByText("Check-in"));
+
+      const painel = document.querySelector("[data-panel-placement]") as HTMLElement;
+      expect(painel).toBeTruthy();
+      expect(painel.dataset.panelPlacement).toBe("left");
+      expect(painel.className).not.toContain("--radix-popper-available-height");
+      // Dias, horários e rodapé estão todos no painel.
+      expect(painel.querySelectorAll("tbody tr").length).toBeGreaterThanOrEqual(5);
+      expect(painel.querySelectorAll('[role="combobox"]')).toHaveLength(2);
+      expect(screen.getByRole("button", { name: "Limpar datas" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Aplicar" })).toBeInTheDocument();
+    } finally {
+      restore();
+    }
   });
 });
