@@ -39,6 +39,32 @@ import {
 import type { PriceUnit } from "@/features/price-index/priceIndex.logic";
 import { FatosDaUnidadeBlock } from "@/features/listing/FatosDaUnidade";
 import { fatosDaUnidade, tabelaDePrecoDaUnidade } from "@/features/listing/fatosDaUnidade.logic";
+import {
+  ComparativoBlock,
+  LinksDoDestinoBlock,
+  PontosBlock,
+  PrecoPorDiaBlock,
+  SobreOsDadosBlock,
+  type PostDoDestino,
+} from "@/features/listing/FichaConteudo";
+import {
+  aberturaDaFicha,
+  distanciaDaUnidade,
+  faixasDePreco,
+  fonteDoPreco,
+  fraseDaDistanciaComparada,
+  frasePorDia,
+  pontosDaFicha,
+  porDiaDaUnidade,
+  respostaDaVolta,
+  sobreOsDados,
+  type ComparativoDoDestino,
+} from "@/features/listing/fichaConteudo.logic";
+import { VizinhosDoLoteBlock } from "@/features/destinations/VizinhosDoLote";
+import type { VizinhosDoLote } from "@/features/destinations/vizinhosDoLote.logic";
+import { Breadcrumb } from "@/components/shared/Breadcrumb";
+import { isSnapshotFresh } from "@/features/reviews/google.logic";
+import { formatDistance, formatRating } from "@/lib/format";
 import { useSavedListings } from "@/features/search/useSavedListings";
 import { useFaqCombined, type FaqCombinedItem } from "@/features/faqs/api";
 import { FaqList } from "@/features/faqs/FaqList";
@@ -46,7 +72,16 @@ import { groupFaqsByScope } from "@/features/faqs/FaqList.logic";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { optimizedImageUrl } from "@/lib/storage";
 import { parkingTitle } from "@/lib/parkingName";
-import { listingDescription, listingHeading, listingTitle, marcaDaFicha } from "@/lib/seo";
+import {
+  listingDescription,
+  listingHeading,
+  listingTitle,
+  marcaDaFicha,
+  priceHeading,
+  proximityAnchorLabel,
+  seoLabelPrimary,
+  vizinhosHeading,
+} from "@/lib/seo";
 import { cn } from "@/lib/utils";
 import { temAvaliacao } from "@/lib/reviews-volume.mjs";
 import { CANCELLATION_POLICY_LINES_GENERIC } from "@/features/bookings/cancellation.logic";
@@ -70,6 +105,7 @@ import {
 import { serializarJsonLd } from "@/lib/jsonld-seguro";
 import { SITE_URL } from "@/lib/site";
 import { caminhoDestino, caminhoFicha } from "@/lib/urls";
+import { GoogleLogo } from "@phosphor-icons/react";
 
 /**
  * O que o loader da ficha entrega. A rota `/estacionamentos/:destino/:lote` serve as duas
@@ -83,6 +119,9 @@ type ListingLoaderData =
       showcase: PriceShowcase | null;
       terminais?: TerminalDistance[] | null;
       precos?: PriceUnit[] | null;
+      comparativo?: ComparativoDoDestino | null;
+      vizinhos?: VizinhosDoLote | null;
+      posts?: PostDoDestino[] | null;
     }
   | { kind: "mapeado" }
   | null;
@@ -92,6 +131,22 @@ function paramsComVaga(atual: URLSearchParams, vaga: string): string {
   const p = new URLSearchParams(atual);
   p.set("vaga", vaga);
   return p.toString();
+}
+
+/**
+ * Distância e tempo até o terminal para a meta description: "a 3,7 km do terminal, 10 min de
+ * transfer", e a versão só com a distância. Vazio sem distância: a meta segue com a cidade.
+ */
+function proximidadeDaMeta(
+  distancia: { km: number; ancora: "terminal" | "destino" } | null,
+  minutos: number | null,
+  destino: { type: string | null } | null,
+): string[] {
+  if (!distancia) return [];
+  const alvo = destino?.type === "airport" ? "do aeroporto" : "do destino";
+  const onde = `a ${formatDistance(distancia.km)} ${distancia.ancora === "terminal" ? "do terminal" : alvo}`;
+  // Com o tempo de van primeiro; se não couber nos 155 caracteres, só a distância.
+  return minutos != null ? [`${onde}, ${minutos} min de transfer`, onde] : [onde];
 }
 
 export default function ListingPage() {
@@ -268,6 +323,11 @@ export default function ListingPage() {
       ? listingDescription({
           ...seoArgs,
           city: listing.location.destination?.city ?? null,
+          proximity: proximidadeDaMeta(
+            distanciaDaUnidade(terminals ?? [], loaderData?.precos),
+            listing.location.shuttle_to_terminal_minutes,
+            listing.location.destination,
+          ),
           fromPrice: aPartirDe(showcase)?.total ?? null,
           fromDays: aPartirDe(showcase)?.days,
           hubCheckout: getLocationCapabilities(listing.location).hubCheckout,
@@ -378,10 +438,45 @@ export default function ListingPage() {
     publicName: listing.location.public_name,
     companyName: listing.company.name,
   });
-  const fatos = fatosDaUnidade(listing, { marca, terminais: terminals ?? [] });
+  // A distância que a ficha publica: terminal mais perto, ou o destino quando ele não tem
+  // terminal cadastrado. A mesma em todos os blocos (resumo, abertura, comparativo, meta).
+  const distancia = distanciaDaUnidade(terminals ?? [], loaderData?.precos);
+  const fatos = fatosDaUnidade(listing, {
+    marca,
+    terminais: terminals ?? [],
+    distanciaAoDestinoKm: distancia?.ancora === "destino" ? distancia.km : null,
+  });
   const tabelaDePreco = loaderData?.precos
     ? tabelaDePrecoDaUnidade(loaderData.precos, listing.tipos)
     : null;
+  // Conteúdo próprio da ficha (18/12/2026): abertura, preço por dia, comparativo com o destino,
+  // pontos fortes e de atenção, origem dos dados. Lógica em fichaConteudo.logic.ts; o modelo
+  // vale para toda ficha de unidade. Ver docs/specs/ficha-unidade-modelo.md.
+  const destinoDaFicha = listing.location.destination;
+  const abertura = aberturaDaFicha(listing, { marca, distancia, from: aPartirDe(showcase) });
+  const seriePorDia = porDiaDaUnidade(tabelaDePreco);
+  const comparativo = loaderData?.comparativo ?? null;
+  // A régua do bloco de avaliações do Google: snapshot vencido ou sem nota não entra.
+  const g = listing.google;
+  const notaGoogle =
+    g && g.rating != null && g.user_rating_count > 0 && isSnapshotFresh(g.fetched_at)
+      ? { rating: g.rating, count: g.user_rating_count }
+      : null;
+  const pontos = pontosDaFicha(listing, { marca, serie: seriePorDia, comparativo, google: notaGoogle });
+  const dadosDaPagina = sobreOsDados(listing, {
+    marca,
+    precoConferidoEm: tabelaDePreco?.conferidoEm ?? null,
+    distancia,
+    googleFetchedAt: notaGoogle ? (g?.fetched_at ?? null) : null,
+    comparativo,
+  });
+  const volta = respostaDaVolta(faqItems);
+  // Links para o resto do destino só para quem não chegou pela origem do parceiro (a mesma
+  // regra do "voltar pra busca"). No build não há visitante, então o HTML sai com eles.
+  const caminhoDoDestino =
+    !semNavegacao && destinoDaFicha?.public_slug ? caminhoDestino(destinoDaFicha.public_slug) : null;
+  const caminhoDaTabela = caminhoDoDestino ? `${caminhoDoDestino}/precos` : null;
+  const rotuloDoDestino = destinoDaFicha ? seoLabelPrimary(destinoDaFicha) : "";
   const hasDescription = (listing.capacity ?? 0) > 0 || !!listing.parking_type.description;
   // A página é por tipo de vaga: descritores de tipo (Coberto, Valet…) saem da lista de amenidades,
   // senão contradizem o próprio tipo do card (86ajmwawc).
@@ -463,6 +558,19 @@ export default function ListingPage() {
             Voltar pra busca
           </Link>
         </Button>
+      )}
+
+      {/* Trilha visível, a mesma do JSON-LD. Era só schema: a ficha não tinha um link no HTML
+          para a página do aeroporto. Some para quem chegou pela origem do parceiro. */}
+      {caminhoDoDestino && destinoDaFicha && (
+        <Breadcrumb
+          className="mb-4"
+          items={[
+            { label: "Início", to: "/" },
+            { label: destinoDaFicha.short_name ?? destinoDaFicha.name, to: caminhoDoDestino },
+            { label: marca },
+          ]}
+        />
       )}
 
       {/* Header */}
@@ -558,7 +666,30 @@ export default function ListingPage() {
                 mora em "Como chegar"; aqui é só o sinal, ao lado do tempo de transfer. */}
             {listing.location.go2park_enabled && <Go2ParkLiveChip />}
 
+            {/* Nota do Google perto do topo: fato da unidade (ADR-009), então vale também na
+                externa, que não tem nota Movepark. O bloco completo fica mais abaixo. */}
+            {notaGoogle && (
+              <a
+                href="#avaliacoes-google"
+                data-testid="google-rating-chip"
+                className="flex items-center gap-1.5 text-body-sm text-muted underline-offset-2 hover:text-ink hover:underline"
+              >
+                <GoogleLogo className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                <span>
+                  {formatRating(notaGoogle.rating)} no Google (
+                  {notaGoogle.count.toLocaleString("pt-BR")})
+                </span>
+              </a>
+            )}
           </div>
+
+          {/* Abertura em texto corrido: onde fica, quanto custa, como chega e onde reserva. */}
+          <p
+            className="max-w-[68ch] text-pretty pt-1 text-body-md text-body"
+            data-testid="abertura-da-ficha"
+          >
+            {abertura}
+          </p>
         </div>
 
         {contasDoConsumidorLigadas() && (
@@ -606,7 +737,38 @@ export default function ListingPage() {
           {/* O que é só desta unidade, antes de tudo o que se repete entre as fichas do mesmo
               aeroporto (a FAQ do destino). Ver fatosDaUnidade.logic.ts. */}
           <FatosDaUnidadeBlock marca={marca} fatos={fatos} tabela={tabelaDePreco} />
+          {tabelaDePreco && (
+            <PrecoPorDiaBlock
+              frase={frasePorDia(seriePorDia)}
+              faixas={faixasDePreco(seriePorDia)}
+              fonte={fonteDoPreco(listing, tabelaDePreco.conferidoEm)}
+            />
+          )}
           <Separator />
+
+          {destinoDaFicha && comparativo && (comparativo.preco.length > 0 || comparativo.distancia) && (
+            <>
+              <ComparativoBlock
+                titulo={`Como ${marca} fica no comparativo d${destinoDaFicha.type === "bus_terminal" ? "a" : "o"} ${rotuloDoDestino}?`}
+                comparativo={comparativo}
+                fraseDaDistancia={
+                  comparativo.distancia
+                    ? fraseDaDistanciaComparada(marca, comparativo.distancia, destinoDaFicha)
+                    : null
+                }
+                caminhoDaTabela={caminhoDaTabela}
+                rotuloDaTabela={`Ver a tabela de preços: ${priceHeading(destinoDaFicha).replace(/\?$/, "")}`}
+              />
+              <Separator />
+            </>
+          )}
+
+          {(pontos.fortes.length > 0 || pontos.atencao.length > 0) && (
+            <>
+              <PontosBlock pontos={pontos} />
+              <Separator />
+            </>
+          )}
 
           {/* Descrição e tipo de vaga */}
           {hasDescription && (
@@ -641,7 +803,7 @@ export default function ListingPage() {
 
           {/* Como chegar */}
           <section className="space-y-4" id="como-chegar">
-            <h2 className="text-display-sm text-ink">Como chegar?</h2>
+            <h2 className="text-balance text-display-sm text-ink">Chegada, transfer e volta</h2>
             <HowToArrive
               address={listing.location.address}
               latitude={listing.location.latitude}
@@ -660,6 +822,16 @@ export default function ListingPage() {
               companyName={listing.company.name}
               locationName={listing.location.name}
             />
+            {/* A volta de viagem, aberta: a resposta é a da FAQ da própria unidade, que ficava
+                fechada no acordeão (onde esperar a van, como chamar). */}
+            {volta && (
+              <div className="space-y-2" data-testid="volta-de-viagem">
+                <h3 className="text-balance text-title-sm text-ink">Na volta de viagem</h3>
+                <p className="max-w-[68ch] whitespace-pre-line text-pretty text-body-md text-body">
+                  {volta.answer}
+                </p>
+              </div>
+            )}
             <TerminalDistances
               locationId={listing.location.id}
               unidade={{
@@ -739,6 +911,30 @@ export default function ListingPage() {
 
           {/* O que você deve saber, em 3 colunas: cancelamento + garantia + estacionamento */}
           <ListingKnowSection listing={listing} />
+
+          {/* O resto do destino: as outras unidades, a página do aeroporto, a tabela de preços
+              e os guias do blog. Só para quem não chegou pela origem do parceiro. */}
+          {caminhoDoDestino && destinoDaFicha && (
+            <>
+              <Separator />
+              <VizinhosDoLoteBlock
+                vizinhos={loaderData?.vizinhos}
+                heading={vizinhosHeading(destinoDaFicha)}
+                sufixoDistancia={proximityAnchorLabel(destinoDaFicha)}
+              />
+              <LinksDoDestinoBlock
+                titulo={`Guias e preços d${destinoDaFicha.type === "bus_terminal" ? "a" : "o"} ${rotuloDoDestino}`}
+                caminhoDoDestino={caminhoDoDestino}
+                rotuloDoDestino={`Todos os estacionamentos d${destinoDaFicha.type === "bus_terminal" ? "a" : "o"} ${rotuloDoDestino}`}
+                caminhoDaTabela={caminhoDaTabela}
+                rotuloDaTabela={priceHeading(destinoDaFicha)}
+                posts={(loaderData?.posts ?? []).slice(0, 4)}
+              />
+            </>
+          )}
+
+          <Separator />
+          <SobreOsDadosBlock itens={dadosDaPagina} />
         </div>
 
         {/* Card lateral sticky */}

@@ -48,6 +48,7 @@ import { DEFAULT_CATALOG, UI_TIER_OF, farePresentation, sortCatalog } from "./fa
 import { PriceTableDialog } from "./PriceTableDialog";
 import { getLocationCapabilities } from "./capabilities";
 import { withSearchDates } from "./externalCheckout";
+import { hostDoCheckoutExterno } from "./fichaConteudo.logic";
 import { recordExitClick } from "./exitClick";
 import { FareComparisonDialog } from "./FareComparisonDialog";
 import { couponDiscountLabel, couponErrorMessage, type CouponPreview } from "./coupon.logic";
@@ -125,6 +126,7 @@ export function ReservationCard({
   // faz a pessoa decidir. O que some é o que a Movepark não cumpre: tarifa, cupom, extras e o
   // próprio checkout.
   const caps = getLocationCapabilities(listing.location);
+  const hostExterno = hostDoCheckoutExterno(listing.external_checkout_url);
   // Extraído para a dep do efeito do resumo ficar explícita: `caps` é objeto novo a cada
   // render, e listar ele inteiro reexecutaria o efeito à toa.
   const promisesCancellation = caps.cancellation;
@@ -747,10 +749,17 @@ export function ReservationCard({
                 Reservar no site do estacionamento
               </a>
             </Button>
-            <p className="mt-3 text-caption text-muted">
-              Cancelamento, alteração e atendimento seguem as condições do estacionamento.
-            </p>
           </>
+        )}
+        {/* Para onde o botão leva, dito antes do clique e também sem datas escolhidas: a
+            reserva desta unidade fecha no site do parceiro, não aqui. */}
+        {!caps.hubCheckout && (
+          <p className="mt-3 text-pretty text-caption text-muted" data-testid="external-checkout-note">
+            {hostExterno
+              ? `Você conclui a reserva em ${hostExterno}, o site de ${listing.company.name}. `
+              : `Você conclui a reserva no site de ${listing.company.name}. `}
+            Cancelamento, alteração e atendimento seguem as condições do estacionamento.
+          </p>
         )}
 
         {/* Trust badge */}

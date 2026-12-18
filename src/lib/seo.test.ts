@@ -350,3 +350,29 @@ describe("buildMetaDescription com resposta de FAQ (fill)", () => {
     expect(texto.endsWith(META_CTA.comparar)).toBe(true);
   });
 });
+
+describe("listingDescription com distância (ficha de unidade, 18/12/2026)", () => {
+  const base = {
+    companyName: "Virapark",
+    parkingTypeName: "Vaga Coberta",
+    destination: { seo_label: "Aeroporto Viracopos, Campinas (VCP)", name: "Aeroporto de Viracopos", type: "airport" },
+    locationName: "Virapark",
+    city: "Campinas",
+    fromPrice: 40,
+    hubCheckout: false,
+  };
+
+  it("usa a variação mais completa que couber e mantém o preço", () => {
+    const texto = listingDescription({
+      ...base,
+      proximity: ["a 3,7 km do aeroporto, 10 min de transfer", "a 3,7 km do aeroporto"],
+    });
+    expect(texto).toContain("a 3,7 km do aeroporto");
+    expect(texto).toMatch(/R\$\s40,00/);
+    expect(texto.length).toBeLessThanOrEqual(160);
+  });
+
+  it("sem distância, segue com a cidade", () => {
+    expect(listingDescription({ ...base, proximity: [] })).toBe(listingDescription(base));
+  });
+});

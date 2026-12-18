@@ -108,6 +108,11 @@ function artigo(d: SeoDestination): "o" | "a" {
   return d.type === "bus_terminal" ? "a" : "o";
 }
 
+/** O mesmo artigo, para quem monta frase com o destino fora deste arquivo (a ficha de unidade). */
+export function artigoDoDestino(d: SeoDestination): "o" | "a" {
+  return artigo(d);
+}
+
 /** H2 do bloco de traslado: "Traslado até o Aeroporto Curitiba", "até a Rodoviária Tietê". */
 export function shuttleHeading(d: SeoDestination): string {
   return `Traslado até ${artigo(d)} ${seoLabelPrimary(d)}`;
@@ -267,6 +272,13 @@ export function listingDescription(args: {
   locationName: string;
   city?: string | null;
   /**
+   * Distância e tempo até o terminal, já escritos ("a 3,7 km do terminal, 10 min de transfer"),
+   * ou uma lista da variação mais completa para a mais curta.
+   * Entra no lugar da cidade quando existe: a cidade já está no nome do aeroporto, e a
+   * distância é o que a consulta de quem compara estacionamento quer saber.
+   */
+  proximity?: string | string[] | null;
+  /**
    * Total da estadia mais curta que a unidade vende (`aPartirDe`), já filtrado (zero de
    * catálogo não é preço). Com `fromDays` 1, que é o caso comum, é a diária avulsa.
    */
@@ -275,12 +287,23 @@ export function listingDescription(args: {
   hubCheckout?: boolean;
 }): string {
   const lugar = args.destination ? seoLabelPrimary(args.destination) : args.locationName;
-  return buildMetaDescription({
-    keyword: `Estacionamento ${lugar}: ${args.parkingTypeName} no ${args.companyName}`,
-    extra: args.city,
-    price: priceHook(args.fromPrice, args.fromDays ?? 1),
-    cta: args.hubCheckout ? "reservar" : "comparar",
-  });
+  const montar = (extra: string | null | undefined) =>
+    buildMetaDescription({
+      keyword: `Estacionamento ${lugar}: ${args.parkingTypeName} no ${args.companyName}`,
+      extra,
+      price: priceHook(args.fromPrice, args.fromDays ?? 1),
+      cta: args.hubCheckout ? "reservar" : "comparar",
+    });
+  // Variações da mais completa para a mais curta: vale a primeira que couber inteira. A
+  // montagem descarta o complemento quando a frase estoura, então "coube" é "está no texto".
+  const variacoes = (Array.isArray(args.proximity) ? args.proximity : [args.proximity])
+    .map((p) => p?.trim())
+    .filter((p): p is string => Boolean(p));
+  for (const p of variacoes) {
+    const texto = montar(p);
+    if (texto.includes(p)) return texto;
+  }
+  return montar(args.city);
 }
 
 // ---------------------------------------------------------------------------

@@ -14,13 +14,14 @@
 
 import { formatBRL, formatDistance, formatRating } from "@/lib/format";
 import { isSnapshotFresh } from "@/features/reviews/google.logic";
+import { artigoDoDestino, seoLabelPrimary } from "@/lib/seo";
 import { INDEX_DURATIONS, type PriceUnit } from "@/features/price-index/priceIndex.logic";
 import { basicCancelLabel } from "./fareMatrix.logic";
 import { getLocationCapabilities } from "./capabilities";
 import type { ListingDetail, TerminalDistance } from "./api";
 
 export type FatoDaUnidade = {
-  chave: "terminais" | "transfer" | "vagas" | "google" | "reserva";
+  chave: "terminais" | "transfer" | "horario" | "vagas" | "estacionar" | "google" | "reserva";
   rotulo: string;
   valor: string;
 };
@@ -42,7 +43,17 @@ export function textoDoTransfer(min: number | null, freq: number | null): string
 
 export function fatosDaUnidade(
   listing: ListingDetail,
-  opts: { marca: string; terminais: TerminalDistance[]; now?: Date },
+  opts: {
+    marca: string;
+    terminais: TerminalDistance[];
+    /**
+     * Distância até o destino, em km, para a unidade de destino sem terminal cadastrado
+     * (Viracopos não tem `destination_point`, e a ficha da Virapark saía sem distância).
+     * Vem do índice de preço, o mesmo PostGIS (ADR-001). Ver `distanciaDaUnidade`.
+     */
+    distanciaAoDestinoKm?: number | null;
+    now?: Date;
+  },
 ): FatoDaUnidade[] {
   const caps = getLocationCapabilities(listing.location);
   const fatos: FatoDaUnidade[] = [];
@@ -60,17 +71,44 @@ export function fatosDaUnidade(
     });
   }
 
+  if (terminais.length === 0 && opts.distanciaAoDestinoKm != null) {
+    const d = listing.location.destination;
+    fatos.push({
+      chave: "terminais",
+      rotulo: "Distância",
+      valor: d
+        ? `${formatDistance(opts.distanciaAoDestinoKm)} d${artigoDoDestino(d)} ${seoLabelPrimary(d)}, em linha reta`
+        : `${formatDistance(opts.distanciaAoDestinoKm)}, em linha reta`,
+    });
+  }
+
   const transfer = textoDoTransfer(
     listing.location.shuttle_to_terminal_minutes,
     listing.location.shuttle_frequency_minutes,
   );
   if (transfer) fatos.push({ chave: "transfer", rotulo: "Transfer", valor: transfer });
 
+  // Só o 24 horas: horário por dia da semana (`business_hours`) ainda não tem dado curado, e
+  // a FAQ automática da unidade já afirma o mesmo a partir de `is_24h`.
+  if (listing.location.is_24h) {
+    fatos.push({ chave: "horario", rotulo: "Horário", valor: "24 horas, todos os dias" });
+  }
+
   if (listing.tipos.length > 0) {
     fatos.push({
       chave: "vagas",
       rotulo: listing.tipos.length > 1 ? "Tipos de vaga" : "Tipo de vaga",
       valor: juntar(listing.tipos.map((t) => t.name)),
+    });
+  }
+
+  // Self-park é amenidade do cadastro que a lista de comodidades esconde (descritor de tipo),
+  // então sem esta linha a ficha não dizia em lugar nenhum fora da FAQ.
+  if ((listing.amenities ?? []).some((a) => a.code === "self_park")) {
+    fatos.push({
+      chave: "estacionar",
+      rotulo: "Como estaciona",
+      valor: "Self-park: você mesmo estaciona e leva a chave",
     });
   }
 

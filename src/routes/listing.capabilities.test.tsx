@@ -453,3 +453,48 @@ describe("saída para outro estacionamento conforme a chegada", () => {
     expect(perguntas).toEqual([]);
   });
 });
+
+/**
+ * Conteúdo próprio da ficha (18/12/2026, docs/specs/ficha-unidade-modelo.md): o que a página
+ * passou a dizer em texto corrido, e o que disso é promessa (ADR-009).
+ */
+describe("conteúdo próprio da ficha", () => {
+  it("abre com a trilha visível e o texto de abertura, com link para a página do aeroporto", async () => {
+    montaPagina("external");
+    const abertura = await screen.findByTestId("abertura-da-ficha");
+    expect(abertura.textContent).toMatch(/Virapark fica em Campinas, perto do Aeroporto Viracopos/);
+    expect(abertura.textContent).toMatch(/A reserva é concluída no site do próprio estacionamento/);
+
+    const trilha = screen.getByRole("navigation", { name: "Trilha de navegação" });
+    const hrefs = [...trilha.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(["/", "/estacionamentos/aeroporto-viracopos"]);
+  });
+
+  it("na externa o card diz, antes do clique, em que site a reserva fecha", async () => {
+    montaPagina("external");
+    const notas = await screen.findAllByTestId("external-checkout-note");
+    expect(notas[0].textContent).toMatch(
+      /Você conclui a reserva em virapark\.movepark\.co, o site de Virapark\./,
+    );
+  });
+
+  it("na unidade do Hub ninguém manda o cliente para outro site", async () => {
+    montaPagina("hub");
+    await screen.findByTestId("abertura-da-ficha");
+    expect(screen.queryByTestId("external-checkout-note")).not.toBeInTheDocument();
+    expect(screen.getByTestId("abertura-da-ficha").textContent).toMatch(/pela Movepark/);
+  });
+
+  it("oferece a rota no Google Maps e no Waze, e explica de onde vêm os dados", async () => {
+    montaPagina("external");
+    expect(await screen.findByTestId("rota-waze")).toHaveAttribute(
+      "href",
+      "https://waze.com/ul?ll=-23%2C-47&navigate=yes",
+    );
+    expect(screen.getByTestId("rota-google").getAttribute("href")).toMatch(
+      /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=-23%2C-47/,
+    );
+    expect(screen.getByRole("heading", { name: "Sobre os dados desta página" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Chegada, transfer e volta" })).toBeInTheDocument();
+  });
+});

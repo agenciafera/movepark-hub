@@ -143,7 +143,8 @@ export function GoogleReviewsBlock({
 
   return (
     <section
-      className={cn("space-y-6", className)}
+      id="avaliacoes-google"
+      className={cn("scroll-mt-24 space-y-6", className)}
       aria-label={`Avaliações do Google para ${placeName}`}
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -159,6 +160,17 @@ export function GoogleReviewsBlock({
             <RatingSummary avg={snapshot.rating} count={snapshot.user_rating_count} />
             <span className="text-body-sm text-muted">no Google</span>
           </div>
+          {/* A nota é a média de todas as avaliações; a trilha abaixo são só as que o Google
+              entrega como destaque (cinco, quase sempre as mais recentes). Sem esta linha, uma
+              sequência de notas 1 ao lado de um 4,0 lia como contradição (18/12/2026). Não se
+              escolhe avaliação: ver o comentário do componente. */}
+          {reviews.length > 0 && snapshot.user_rating_count > reviews.length && (
+            <p className="max-w-[68ch] text-pretty text-body-sm text-muted" data-testid="google-reviews-context">
+              A nota é a média de todas as {snapshot.user_rating_count.toLocaleString("pt-BR")}{" "}
+              avaliações. Abaixo estão as {reviews.length} que o Google destaca agora, em geral as
+              mais recentes, sem seleção nossa.
+            </p>
+          )}
         </div>
 
         {/* Setas: no desktop nenhum gesto anuncia que a lista continua, e quem só olha não

@@ -156,6 +156,9 @@ export type ListingDetail = {
       code: string | null;
       /** Slug do destino na URL pública, a primeira metade do caminho da ficha. */
       public_slug: string | null;
+      /** Id e slug interno: o loader da ficha busca por eles os posts e os lotes mapeados do destino. */
+      id?: string;
+      slug?: string;
     } | null;
   };
   /** Todos os tipos de vaga ativos da unidade, na ordem em que a página os oferece. */
@@ -186,7 +189,7 @@ const baseSelect = `
     reservation_policy, partner_notice_md, checkout_mode, go2park_enabled, go2park_whatsapp, timezone, latitude, longitude, google_place_id,
     review_avg, review_count, photos, is_draft, ga4_measurement_id, logo_url, logo_dark_url,
     company:company!inner(id, slug, name, legal_name, tax_id, created_at, logo_url, logo_dark_url),
-    destination:destination!inner(seo_label, short_name, name, type, city, code, public_slug),
+    destination:destination!inner(id, slug, seo_label, short_name, name, type, city, code, public_slug),
     amenities:location_amenity(
       amenity:amenity(code, name, icon, category, sort_order)
     )

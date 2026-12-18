@@ -20,6 +20,11 @@ import type { FaqPrecoContexto } from "@/features/faqs/faqPagina.logic";
 import { fetchDestinosComPrecoPesquisado, fetchPriceIndex } from "@/features/price-index/api";
 import { vizinhosDoLote, type VizinhosDoLote } from "@/features/destinations/vizinhosDoLote.logic";
 import {
+  comparativoDoDestino,
+  distanciaDaUnidade,
+  type ComparativoDoDestino,
+} from "@/features/listing/fichaConteudo.logic";
+import {
   INDEX_DURATIONS,
   destinationSummary,
   overallStats,
@@ -252,6 +257,11 @@ export type FichaLoaderData =
       showcase: Awaited<ReturnType<typeof fetchPriceShowcase>> | null;
       terminais: TerminalDistance[] | null;
       precos: PriceUnit[] | null;
+      /** Posição de preço e distância contra o resto do destino (fichaConteudo.logic.ts). */
+      comparativo: ComparativoDoDestino | null;
+      /** As outras unidades do destino, como na ficha do lote mapeado. */
+      vizinhos: VizinhosDoLote | null;
+      posts: Awaited<ReturnType<typeof fetchPostsDoDestino>>;
     }
   | {
       kind: "mapeado";
@@ -295,18 +305,53 @@ async function fichaLoader({ params, request }: LoaderFunctionArgs): Promise<Fic
       // no HTML do build. A tabela vem do índice de preço, single-flight com cache: as fichas
       // dividem uma chamada da RPC no build inteiro. Falhou, o pedaço só não aparece.
       const terminais = await fetchLocationTerminals(listing.location.id).catch(() => null);
-      const precos = await fetchPriceIndex()
-        .then((indice) =>
-          (indice?.destinations ?? [])
+      const indice = await fetchPriceIndex().catch(() => null);
+      const precos = indice
+        ? indice.destinations
             .flatMap((d) => d.units)
             .filter(
               (u) =>
                 u.company_slug === listing.company.slug &&
                 u.location_slug === listing.location.slug,
-            ),
-        )
-        .catch(() => null);
-      return { kind: "unidade", listing, faqs, showcase, terminais, precos };
+            )
+        : null;
+
+      // O resto do destino, para a ficha se comparar e ligar as vizinhas (18/12/2026, ver
+      // docs/specs/ficha-unidade-modelo.md). Tudo no build: comparativo, vizinhos e posts
+      // precisam sair no HTML. Cada pedaço falha sozinho e só o bloco dele some.
+      const destinoDaUnidade = listing.location.destination;
+      const unidadesDoDestino =
+        indice?.destinations.find((d) => d.public_slug === destino)?.units ?? [];
+      const prospects = destinoDaUnidade?.slug
+        ? await fetchDestinationProspects(destinoDaUnidade.slug).catch(() => [])
+        : [];
+      const loteAtual = caminhoFicha(destino, lote);
+      const distancia = distanciaDaUnidade(terminais ?? [], precos);
+      const comparativo = indice
+        ? comparativoDoDestino({
+            loteAtual,
+            unidades: unidadesDoDestino,
+            prospects,
+            distanciaKm: distancia?.km ?? null,
+          })
+        : null;
+      const vizinhos = indice
+        ? vizinhosDoLote({ destinoSlug: destino, loteAtual, prospects, unidades: unidadesDoDestino })
+        : null;
+      const posts = destinoDaUnidade?.id
+        ? await fetchPostsDoDestino(destinoDaUnidade.id).catch(() => [])
+        : [];
+      return {
+        kind: "unidade",
+        listing,
+        faqs,
+        showcase,
+        terminais,
+        precos,
+        comparativo,
+        vizinhos,
+        posts,
+      };
     }
   } catch {
     // Cai no lote mapeado: erro de rede na primeira leitura não pode decidir que a ficha
