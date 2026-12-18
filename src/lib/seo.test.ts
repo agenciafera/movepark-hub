@@ -48,14 +48,16 @@ describe("seoLabel", () => {
   });
 
   it("cai para short_name e depois name quando o destino ainda não tem rótulo", () => {
-    expect(seoLabel({ seo_label: null, short_name: "Galeão (GIG)", name: "Aeroporto do Galeão" })).toBe(
-      "Galeão (GIG)",
-    );
+    expect(
+      seoLabel({ seo_label: null, short_name: "Galeão (GIG)", name: "Aeroporto do Galeão" }),
+    ).toBe("Galeão (GIG)");
     expect(seoLabel({ seo_label: null, short_name: null, name: "Aeroporto do Galeão" })).toBe(
       "Aeroporto do Galeão",
     );
     // Rótulo em branco é o mesmo que não ter: o `||` cobre a string vazia, que o `??` deixaria passar.
-    expect(seoLabel({ seo_label: "   ", short_name: "Galeão (GIG)", name: "x" })).toBe("Galeão (GIG)");
+    expect(seoLabel({ seo_label: "   ", short_name: "Galeão (GIG)", name: "x" })).toBe(
+      "Galeão (GIG)",
+    );
   });
 });
 
@@ -141,13 +143,18 @@ describe("título e H1 da unidade", () => {
   // A forma da consulta de marca: "abbapark curitiba preço". O H1 segue com o nome da ficha.
   it("abre pela marca e pelo lugar, no formato da consulta", () => {
     expect(listingTitle({ ...abba, hasShuttle: true })).toBe(
-      "Abbapark Curitiba: preço, endereço e traslado | Movepark",
+      "Abbapark Curitiba: preço, traslado e reserva | Movepark",
     );
+  });
+
+  // Regressão de 18/12/2026: o título era idêntico ao do comparador que aparece ao lado.
+  it("não repete o título do comparador", () => {
+    expect(listingTitle({ ...abba, hasShuttle: true })).not.toContain("preço, endereço e traslado");
   });
 
   // "traslado" no título é promessa lida antes do clique (ADR-009).
   it("sem van declarada, o título não fala em traslado", () => {
-    expect(listingTitle(abba)).toBe("Abbapark Curitiba: preço e endereço | Movepark");
+    expect(listingTitle(abba)).toBe("Abbapark Curitiba: preço, endereço e reserva | Movepark");
   });
 
   it("a marca sai do nome público, antes do hífen", () => {
@@ -159,12 +166,13 @@ describe("título e H1 da unidade", () => {
         destination: { seo_label: "Aeroporto Guarulhos (GRU)", name: "Aeroporto de Guarulhos" },
         hasShuttle: true,
       }),
-    ).toBe("Aeropark Guarulhos: preço, endereço e traslado | Movepark");
+    ).toBe("Aeropark Guarulhos: preço, traslado e reserva | Movepark");
   });
 
   it("destino que não é aeroporto mantém o nome inteiro", () => {
     expect(listingTitle({ ...abba, companyName: "Aerovalet", destination: tiete })).toBe(
-      "Aerovalet Rodoviária Tietê: preço e endereço | Movepark",
+      // 64 caracteres com a marca: passa do teto, então fica a forma completa sem ela.
+      "Aerovalet Rodoviária Tietê: preço, endereço e reserva",
     );
   });
 
@@ -195,13 +203,15 @@ describe("título e H1 da unidade", () => {
     const comNome = { ...abba, publicName: "Abbapark - Estacionamento Aeroporto Curitiba" };
     expect(listingHeading(comNome)).toBe("Abbapark - Estacionamento Aeroporto Curitiba");
     expect(listingTitle({ ...abba, publicName: "  " })).toBe(
-      "Abbapark Curitiba: preço e endereço | Movepark",
+      "Abbapark Curitiba: preço, endereço e reserva | Movepark",
     );
   });
 
   it("sem destino vinculado, cai para o nome da unidade em vez de quebrar", () => {
     const semDestino = { ...abba, destination: null };
-    expect(listingTitle(semDestino)).toBe("Abbapark Afonso Pena: preço e endereço | Movepark");
+    expect(listingTitle(semDestino)).toBe(
+      "Abbapark Afonso Pena: preço, endereço e reserva | Movepark",
+    );
     expect(listingHeading(semDestino)).toBe("Abbapark - Estacionamento Aeroporto Afonso Pena");
   });
 
@@ -290,7 +300,11 @@ describe("destinationKeyword", () => {
 
   it("prefixa 'Aeroporto' quando só existe o short_name, que é o caso da matriz de preço", () => {
     expect(
-      destinationKeyword({ name: "Aeroporto Internacional de São Paulo/Guarulhos", short_name: "Guarulhos (GRU)", type: "airport" }),
+      destinationKeyword({
+        name: "Aeroporto Internacional de São Paulo/Guarulhos",
+        short_name: "Guarulhos (GRU)",
+        type: "airport",
+      }),
     ).toBe("Estacionamento Aeroporto Guarulhos (GRU)");
   });
 
@@ -355,7 +369,11 @@ describe("listingDescription com distância (ficha de unidade, 18/12/2026)", () 
   const base = {
     companyName: "Virapark",
     parkingTypeName: "Vaga Coberta",
-    destination: { seo_label: "Aeroporto Viracopos, Campinas (VCP)", name: "Aeroporto de Viracopos", type: "airport" },
+    destination: {
+      seo_label: "Aeroporto Viracopos, Campinas (VCP)",
+      name: "Aeroporto de Viracopos",
+      type: "airport",
+    },
     locationName: "Virapark",
     city: "Campinas",
     fromPrice: 40,

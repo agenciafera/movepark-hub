@@ -31,10 +31,22 @@ const LISTING = {
     photos: [],
     destination: { city: "Campinas", code: "VCP", public_slug: "aeroporto-viracopos" },
   },
+  company_parking_type: { base_price: 0 },
   tipos: [{ code: "covered", name: "Vaga Coberta" }],
   amenities: [{ code: "self_park", name: "Self-park", icon: null, category: "service" }],
   google: null,
 } as unknown as ListingDetail;
+
+const SHOWCASE = {
+  lowDaily: 24.9,
+  highDaily: 40,
+  entry: { days: 1, total: 40 },
+  offerCount: 2,
+  porDuracao: [
+    { days: 1, total: 40 },
+    { days: 15, total: 373.5 },
+  ],
+};
 
 const PRECOS = [
   {
@@ -69,6 +81,7 @@ function setup(dados: FichaIdiomaLoaderData | "padrao" = "padrao") {
           destinoIdioma: { slug: "viracopos-airport", rotulo: "Viracopos Airport" },
           caminhoPt: PT,
           precos: PRECOS,
+          showcase: SHOWCASE,
           terminais: null,
           comparativo: null,
           vizinhos: [{ nome: "Garageinn", lote: "garageinn", texto: "979 m away" }],
@@ -131,7 +144,7 @@ describe("ficha de unidade em inglês", () => {
   it("emite o FAQPage com as mesmas respostas que estão na tela", async () => {
     setup();
     await waitFor(() =>
-      expect(document.head.querySelectorAll('script[type="application/ld+json"]').length).toBe(3),
+      expect(document.head.querySelectorAll('script[type="application/ld+json"]').length).toBe(5),
     );
     const nos = [...document.head.querySelectorAll('script[type="application/ld+json"]')].map((s) =>
       JSON.parse(s.textContent ?? "{}"),
@@ -145,6 +158,36 @@ describe("ficha de unidade em inglês", () => {
     const pagina = nos.find((n) => n["@type"] === "WebPage");
     expect(pagina.inLanguage).toBe("en");
     expect(pagina.mainEntity["@id"]).toMatch(new RegExp(`${PT}#business$`));
+  });
+
+  // O concorrente declara lugar e oferta na página em inglês; a nossa só declarava WebPage.
+  it("declara o lugar e a oferta, com o @id da ficha portuguesa e texto em inglês", async () => {
+    setup();
+    await waitFor(() =>
+      expect(document.head.querySelectorAll('script[type="application/ld+json"]').length).toBe(5),
+    );
+    const nos = [...document.head.querySelectorAll('script[type="application/ld+json"]')].map((s) =>
+      JSON.parse(s.textContent ?? "{}"),
+    );
+    const lugar = nos.find(
+      (n) => Array.isArray(n["@type"]) && n["@type"].includes("ParkingFacility"),
+    );
+    expect(lugar["@id"]).toMatch(new RegExp(`${PT}#business$`));
+    expect(lugar.url).toMatch(new RegExp(`${EN}$`));
+    expect(lugar.priceRange).toBe("R$ 24.90 - R$ 40.00 per day");
+    expect(lugar.amenityFeature.length).toBeGreaterThan(0);
+    // Unidade de checkout externo: meio de pagamento é promessa de quem fecha a reserva.
+    expect(lugar.paymentAccepted).toBeUndefined();
+
+    const oferta = nos.find((n) => n["@type"] === "Product");
+    expect(oferta["@id"]).toMatch(new RegExp(`${PT}#product$`));
+    expect(oferta.offers.url).toMatch(new RegExp(`${EN}$`));
+    expect(oferta.offers.lowPrice).toBe("24.90");
+    expect(oferta.offers.priceSpecification[0].unitText).toBe("day");
+    // Externo não afirma estoque, e a página em inglês não mostra avaliação interna.
+    expect(oferta.offers.availability).toBeUndefined();
+    expect(oferta.aggregateRating).toBeUndefined();
+    expect(JSON.stringify([lugar, oferta])).not.toMatch(/diária|"dias?"/);
   });
 
   // ADR-009: checkout externo sai para o site do parceiro, sem promessa da Movepark.
