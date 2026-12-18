@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { formatBRL, formatDate, formatDistance } from "@/lib/format";
 import { textoDoPreco, type Vizinho } from "./vizinhosDoLote.logic";
-import type { LadoALado } from "./fichaDoLote.logic";
+import { caminhoComDatas, type LadoALado } from "./fichaDoLote.logic";
 
 /**
  * Os blocos próprios da ficha do lote mapeado (ADR-010). Só desenham: cada número chega pronto
@@ -27,8 +27,11 @@ export function ParceirosComReserva({
   temPreco,
   sufixoDistancia,
   onClique,
+  queryDeDatas,
   className,
 }: {
+  /** Datas que a pessoa trouxe na URL: seguem para a ficha do parceiro. */
+  queryDeDatas?: string | null;
   parceiros: Vizinho[];
   /** Como a frase chama o destino: "Viracopos (VCP)". */
   referencia: string;
@@ -72,7 +75,7 @@ export function ParceirosComReserva({
               </div>
               <Button asChild size="sm">
                 <Link
-                  to={v.caminho}
+                  to={caminhoComDatas(v.caminho, queryDeDatas)}
                   aria-label={`Ver preço e reservar: ${v.nome}`}
                   onClick={() => onClique?.(v, i + 1)}
                 >

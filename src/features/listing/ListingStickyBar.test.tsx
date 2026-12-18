@@ -90,4 +90,49 @@ describe("ListingStickyBar", () => {
     unmount();
     expect(document.documentElement.style.getPropertyValue("--sticky-bar-space")).toBe("0px");
   });
+
+  /* Esgotado, "Reservar" só rolava até um botão apagado. A barra passa a dizer o estado e a
+     oferecer a ação que resolve: trocar as datas. */
+  it("período esgotado: troca 'Reservar' por 'Ver outras datas' e abre o calendário", async () => {
+    const onReserve = vi.fn();
+    const onChangeDates = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <ListingStickyBar
+        summary={summary({ canReserve: false, soldOut: true, total: 30 })}
+        basePrice={30}
+        onReserve={onReserve}
+        onChangeDates={onChangeDates}
+      />,
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent("Esgotado pro seu período");
+    expect(screen.queryByRole("button", { name: "Reservar" })).not.toBeInTheDocument();
+    expect(screen.queryByText("A partir de")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Ver outras datas" }));
+    expect(onChangeDates).toHaveBeenCalledOnce();
+    expect(onReserve).not.toHaveBeenCalled();
+  });
+
+  it("esgotado sem onChangeDates cai no onReserve (compatibilidade)", async () => {
+    const onReserve = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <ListingStickyBar
+        summary={summary({ canReserve: false, soldOut: true })}
+        basePrice={30}
+        onReserve={onReserve}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Ver outras datas" }));
+    expect(onReserve).toHaveBeenCalledOnce();
+  });
+
+  it("resumo sem soldOut (publicador antigo) segue com 'Reservar'", () => {
+    render(
+      <ListingStickyBar summary={summary({ canReserve: false })} basePrice={30} onReserve={() => {}} />,
+    );
+    expect(screen.getByRole("button", { name: "Reservar" })).toBeInTheDocument();
+  });
 });

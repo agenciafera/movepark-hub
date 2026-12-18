@@ -10,6 +10,8 @@ type Props = {
   basePrice: number;
   /** Leva o usuário ao card de reserva (escolher datas / conferir). */
   onReserve: () => void;
+  /** Período esgotado: abre o calendário do card. Sem ela, cai no `onReserve`. */
+  onChangeDates?: () => void;
 };
 
 /**
@@ -23,8 +25,10 @@ type Props = {
  * aqui: o elemento vira `display: none`, o ResizeObserver mede zero, e quem lê
  * a variável desce sozinho.
  */
-export function ListingStickyBar({ summary, basePrice, onReserve }: Props) {
+export function ListingStickyBar({ summary, basePrice, onReserve, onChangeDates }: Props) {
   const canReserve = summary?.canReserve ?? false;
+  // Esgotado, "Reservar" seria promessa que o card não cumpre: a ação útil é trocar as datas.
+  const soldOut = !canReserve && (summary?.soldOut ?? false);
   const barraRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -72,6 +76,11 @@ export function ListingStickyBar({ summary, basePrice, onReserve }: Props) {
               </p>
             )}
           </>
+        ) : soldOut ? (
+          <div role="status">
+            <p className="text-body-sm font-semibold text-ink">Esgotado pro seu período</p>
+            <p className="text-caption text-muted">Tente outro período</p>
+          </div>
         ) : basePrice > 0 ? (
           <>
             <p className="text-caption text-ink">A partir de</p>
@@ -83,9 +92,15 @@ export function ListingStickyBar({ summary, basePrice, onReserve }: Props) {
           <p className="text-body-sm font-semibold text-ink">Escolha as datas</p>
         )}
       </div>
-      <Button className="shrink-0" onClick={onReserve}>
-        Reservar
-      </Button>
+      {soldOut ? (
+        <Button className="shrink-0" onClick={onChangeDates ?? onReserve}>
+          Ver outras datas
+        </Button>
+      ) : (
+        <Button className="shrink-0" onClick={onReserve}>
+          Reservar
+        </Button>
+      )}
     </div>
   );
 }

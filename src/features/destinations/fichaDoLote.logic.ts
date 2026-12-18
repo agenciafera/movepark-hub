@@ -322,3 +322,41 @@ export function cepDoEndereco(endereco: string | null | undefined): string | nul
   const m = /\b(\d{5})-?(\d{3})\b/.exec(endereco ?? "");
   return m ? `${m[1]}-${m[2]}` : null;
 }
+
+/**
+ * As datas que a pessoa trouxe na URL (`from`/`to`, ISO), prontas para seguir no link de quem
+ * reserva online. Null quando falta uma delas, quando não dá para ler ou quando a saída não
+ * vem depois da entrada: link com meia data abriria a busca num período que ninguém escolheu.
+ */
+export function queryDeDatas(search: string): string | null {
+  const params = new URLSearchParams(search);
+  const from = params.get("from");
+  const to = params.get("to");
+  if (!from || !to) return null;
+  const f = new Date(from).getTime();
+  const t = new Date(to).getTime();
+  if (Number.isNaN(f) || Number.isNaN(t) || t <= f) return null;
+  return new URLSearchParams({ from, to }).toString();
+}
+
+/** O caminho com as datas da URL penduradas, ou intacto quando não há datas. */
+export function caminhoComDatas(caminho: string, query: string | null | undefined): string {
+  if (!query) return caminho;
+  return `${caminho}${caminho.includes("?") ? "&" : "?"}${query}`;
+}
+
+/**
+ * Para onde vai o "Comparar estacionamentos" da ficha do lote mapeado.
+ *
+ * Sem datas na URL, a página de preços (ou a do destino, sem parceiro): é o link que sai no
+ * HTML do build. Com datas e parceiro, a busca do destino já no período da pessoa.
+ */
+export function caminhoDoComparador(args: {
+  caminhoPadrao: string;
+  destCode: string | null | undefined;
+  temParceiros: boolean;
+  query: string | null | undefined;
+}): string {
+  if (!args.query || !args.temParceiros || !args.destCode) return args.caminhoPadrao;
+  return `/search?dest=${encodeURIComponent(args.destCode)}&${args.query}`;
+}

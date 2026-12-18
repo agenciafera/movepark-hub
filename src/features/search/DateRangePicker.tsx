@@ -47,6 +47,12 @@ type Props = {
   onChange: (from: Date | null, to: Date | null) => void;
   triggerClassName?: string;
   /**
+   * Abre o painel por fora: cada vez que o número muda, o calendário abre (popover no desktop,
+   * folha no celular). É o "Ver outras datas" do aviso de esgotado da ficha. Sem a prop, ou com
+   * ela parada, nada muda: quem abre é o toque nos campos, como sempre.
+   */
+  openSignal?: number;
+  /**
    * Onde o painel prefere abrir no tablet e no desktop. `below` (padrão) é a barra de
    * busca; `beside` é o card lateral da ficha, que abre ao lado do campo para o painel
    * caber inteiro com o card grudado no topo. Ver `DateRangePicker.placement.ts`.
@@ -121,10 +127,18 @@ export function DateRangePicker({
   to,
   onChange,
   triggerClassName,
+  openSignal,
   placement = "below",
   scrollToFit = false,
 }: Props) {
   const [open, setOpen] = React.useState(false);
+  // O valor da montagem não abre nada: só a mudança conta.
+  const sinalVisto = React.useRef(openSignal);
+  React.useEffect(() => {
+    if (openSignal === undefined || openSignal === sinalVisto.current) return;
+    sinalVisto.current = openSignal;
+    setOpen(true);
+  }, [openSignal]);
   const [hovered, setHovered] = React.useState<Date | null>(null);
   const [dica, setDica] = React.useState<string | null>(null);
   const isMobile = useIsMobile();

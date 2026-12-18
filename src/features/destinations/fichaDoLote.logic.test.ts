@@ -4,6 +4,9 @@ import type { PriceUnit } from "@/features/price-index/priceIndex.logic";
 import { comparativoDoDestino } from "@/features/listing/fichaConteudo.logic";
 import { precoPesquisado } from "@/features/destinations/loteMapeadoPreco.logic";
 import {
+  caminhoComDatas,
+  caminhoDoComparador,
+  queryDeDatas,
   cepDoEndereco,
   fraseContraOOficial,
   ladoALado,
@@ -329,5 +332,35 @@ describe("cepDoEndereco", () => {
     expect(cepDoEndereco("Av. X, 10, 13030150, Brasil")).toBe("13030-150");
     expect(cepDoEndereco("R. Projetada, 1100 - Boa Viagem")).toBeNull();
     expect(cepDoEndereco(null)).toBeNull();
+  });
+});
+
+describe("datas da URL seguem para quem reserva online", () => {
+  const q = "from=2027-05-10T22%3A00%3A00.000Z&to=2027-05-15T08%3A00%3A00.000Z";
+
+  it("queryDeDatas só devolve período completo, legível e na ordem", () => {
+    expect(queryDeDatas(`?${q}&utm_source=x`)).toBe(q);
+    expect(queryDeDatas("?from=2027-05-10T22:00:00.000Z")).toBeNull();
+    expect(queryDeDatas("?from=ontem&to=amanha")).toBeNull();
+    expect(queryDeDatas("?from=2027-05-15T08:00:00.000Z&to=2027-05-10T22:00:00.000Z")).toBeNull();
+    expect(queryDeDatas("")).toBeNull();
+  });
+
+  it("caminhoComDatas pendura as datas e não mexe no caminho sem elas", () => {
+    expect(caminhoComDatas("/estacionamentos/a/b", q)).toBe(`/estacionamentos/a/b?${q}`);
+    expect(caminhoComDatas("/estacionamentos/a/b?vaga=x", q)).toBe(`/estacionamentos/a/b?vaga=x&${q}`);
+    expect(caminhoComDatas("/estacionamentos/a/b", null)).toBe("/estacionamentos/a/b");
+  });
+
+  it("o comparador vai para a busca só com datas, parceiro e código do destino", () => {
+    const base = { caminhoPadrao: "/estacionamentos/a/precos", destCode: "VCP", temParceiros: true };
+    expect(caminhoDoComparador({ ...base, query: q })).toBe(`/search?dest=VCP&${q}`);
+    expect(caminhoDoComparador({ ...base, query: null })).toBe("/estacionamentos/a/precos");
+    expect(caminhoDoComparador({ ...base, temParceiros: false, query: q })).toBe(
+      "/estacionamentos/a/precos",
+    );
+    expect(caminhoDoComparador({ ...base, destCode: null, query: q })).toBe(
+      "/estacionamentos/a/precos",
+    );
   });
 });

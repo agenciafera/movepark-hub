@@ -63,14 +63,13 @@ function prospect(overrides: Partial<ProspectCardData> = {}): ProspectCardData {
   };
 }
 
-function render() {
+function render(query = "") {
   return renderWithProviders(
     <HelmetProvider>
       <EstacionamentoMapeadoPage />
     </HelmetProvider>,
     {
-      route:
-        "/estacionamentos/aeroporto-internacional-do-recife-guararapes/talentos-park-aeroporto-recife",
+      route: `/estacionamentos/aeroporto-internacional-do-recife-guararapes/talentos-park-aeroporto-recife${query}`,
     },
   );
 }
@@ -644,6 +643,43 @@ describe("blueprint da ficha: parceiros no topo, comparativo e origem dos dados"
       .map((a) => new URL(a.href).hostname)
       .filter((h) => !/(^|\.)google\.com$|(^|\.)waze\.com$/.test(h));
     expect(externos).toEqual([]);
+  });
+
+  /* Clarity, dez/2026: o selo tinha borda de pílula, parecia botão e juntava cliques mortos.
+     Ele segue como texto (é conteúdo de SEO), sem cara de botão, e a ação fica no link. */
+  it("o selo é informação, não botão: sem pílula, sem papel clicável, com o link ao lado", () => {
+    loaderData.mockReturnValue(comParceiros());
+    render();
+
+    const selo = screen.getByTestId("selo-sem-reserva");
+    expect(selo).toHaveTextContent("Sem reserva online em parceria com a Movepark");
+    expect(selo.tagName).toBe("SPAN");
+    expect(selo.closest("a, button, [role='button']")).toBeNull();
+    expect(selo.className).not.toMatch(/rounded-full|border/);
+    expect(selo.className).toContain("cursor-default");
+
+    const cta = screen.getByRole("link", {
+      name: "Comparar estacionamentos parceiros em Viracopos (VCP)",
+    });
+    // Área de toque de 44px e cara de link.
+    expect(cta.className).toContain("min-h-11");
+    expect(cta.className).toContain("text-mp-primary");
+  });
+
+  it("com datas na URL, o comparador abre a busca do destino no período e o parceiro leva as datas", async () => {
+    loaderData.mockReturnValue(comParceiros());
+    render("?from=2027-05-10T22:00:00.000Z&to=2027-05-15T08:00:00.000Z");
+
+    const cta = screen.getByRole("link", {
+      name: "Comparar estacionamentos parceiros em Viracopos (VCP)",
+    });
+    await waitFor(() => expect(cta.getAttribute("href")).toMatch(/^\/search\?dest=VCP&from=/));
+    const url = new URL(cta.getAttribute("href")!, "https://x.test");
+    expect(url.searchParams.get("from")).toBe("2027-05-10T22:00:00.000Z");
+    expect(url.searchParams.get("to")).toBe("2027-05-15T08:00:00.000Z");
+
+    const parceiro = screen.getByRole("link", { name: "Ver preço e reservar: Virapark" });
+    expect(parceiro.getAttribute("href")).toMatch(new RegExp(`^${VIRAPARK}\\?from=`));
   });
 
   it("sem parceiro no destino, o link não promete parceiros e leva à página do aeroporto", () => {
