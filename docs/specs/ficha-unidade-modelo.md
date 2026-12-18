@@ -181,11 +181,14 @@ coisas diferentes: a regra mora só em `fichaConteudo.logic.ts`.
   transfer e volta". Na Virapark: acesso pela Rodovia Santos Dumont (SP-075), gravado por
   `20261218170000_virapark_como_chegar_sp075.sql`, que só escreve em campo vazio.
 - **Avaliações coerentes com a nota.** A API do Google entrega até cinco avaliações, escolhidas
-  por ela, e a gente não escolhe nenhuma. Quando a média das cinco se afasta 1 ponto ou mais da
-  nota, a frase de contexto passa a dizer as duas médias (`contextoDasAvaliacoes`, em
-  `google.logic.ts`). "Resumo de temas" foi descartado: sobre cinco avaliações ele resumiria só
-  o destaque, e guardar histórico para ampliar a amostra passa do limite de 30 dias de cache do
-  conteúdo do Places.
+  por ela. A primeira saída do dia foi dizer as duas médias na frase de contexto; ela foi
+  substituída, ainda em 18/12/2026, pela decisão de produto de mostrar **só as avaliações de 5
+  estrelas** na trilha (`avaliacoesEmDestaque`, em `google.logic.ts`), mantendo a nota média e o
+  total reais do Google. A frase de contexto (`contextoDasAvaliacoes`) passou a dizer que a
+  trilha é um recorte. Regra completa em [`avaliacoes-google.md`](avaliacoes-google.md) §6.
+  "Resumo de temas" foi descartado: sobre cinco avaliações ele resumiria só o destaque, e
+  guardar histórico para ampliar a amostra passa do limite de 30 dias de cache do conteúdo do
+  Places.
 - **Versão em inglês: entrou depois, no mesmo dia.** Ver a seção seguinte.
 
 ## A ficha em inglês (18/12/2026, Q-024)

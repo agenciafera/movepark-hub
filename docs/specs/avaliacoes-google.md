@@ -310,10 +310,40 @@ sem avaliação Movepark chegava ao crawler sem selo nenhum, que é o vazio que 
 para fechar. O loader lê o espelho junto das unidades, numa consulta só para a página inteira, e
 descarta snapshot vencido na hora de montar o HTML.
 
-**Moderação é tudo ou nada, por unidade.** O único liga e desliga é do `hub_admin`, e vale para
-o bloco inteiro daquele lote. Não existe esconder avaliação individual do Google. Se der para
-tirar a nota 1 e manter as cinco estrelas, não é exibir o Google, é fabricar prova social com o
-nome dele.
+**Moderação é por unidade.** O único liga e desliga é do `hub_admin`, e vale para o bloco
+inteiro daquele lote. Não existe esconder avaliação individual do Google à mão, nem no banco
+nem no Manager.
+
+**A trilha mostra só as avaliações de 5 estrelas (18/12/2026, decisão de produto, item 6 da
+atividade ClickUp `17tn9eadwdz`, prova social).** Substitui a regra anterior, que exibia as
+cinco como vinham e tratava qualquer corte como fabricar prova social. O que vale agora:
+
+- O corte é por regra fixa e igual para toda unidade: `rating === 5`, em
+  `avaliacoesEmDestaque` (`src/features/reviews/google.logic.ts`), aplicado dentro do
+  `GoogleReviewsBlock`. Como a ficha da unidade (`listing.tsx`) e a do lote mapeado
+  (`estacionamento-mapeado.tsx`) usam o mesmo componente, a regra vale para as duas sem cópia.
+- **A nota média e o total são os do Google, sobre todas as avaliações, e nunca são
+  recalculados pela lista filtrada.** Selo do card, resumo do bloco, ficha em inglês, gêmeo
+  Markdown e bloco "em números" seguem lendo `rating` e `user_rating_count` do snapshot.
+- **Menos de cinco de 5 estrelas:** aparecem as que existem. A lista nunca é completada com
+  nota menor.
+- **Nenhuma de 5 estrelas:** a trilha, as setas e a frase de contexto somem. Ficam o título, a
+  nota, o total e o link "Ver todas as avaliações no Google".
+- O espelho (`google_place_snapshot.reviews`) continua guardando o conjunto como o Google
+  entregou. O corte é só de exibição, sem migration e sem mexer na Edge `google-place-refresh`.
+- **A página diz que é um recorte.** A frase de contexto ao lado da nota
+  (`contextoDasAvaliacoes`) e a linha de origem dos dados dizem que a ficha exibe só as de 5
+  estrelas. O texto antigo ("sem seleção nossa") saiu, porque deixou de ser verdade.
+- O texto de cada avaliação segue sem edição, sem corte e sem tradução, com autor, foto e link.
+- **JSON-LD:** nada muda. Avaliação do Google nunca virou `Review` nem `aggregateRating`
+  (§8); os nós `Review` da ficha parceira vêm da tabela `review` (avaliação Movepark).
+- A ficha em inglês e o gêmeo Markdown não listam comentário do Google (só a nota e o total),
+  então não têm o que filtrar.
+
+**Risco registrado:** a regra anterior existia porque escolher conteúdo de terceiro encosta nos
+termos de exibição do Places e na leitura de publicidade enganosa (CDC art. 37). A decisão foi
+tomada sabendo disso; a mitigação é a frase que declara o recorte e o link para todas as
+avaliações no Google, que não podem sair da página.
 
 O controle é a coluna `google_place_snapshot.is_hidden`, que entra na policy de leitura junto do
 TTL. Ela mora no snapshot e não na `location` porque a chave da tabela é o lugar, então esconder
@@ -323,7 +353,7 @@ Na primeira entrega o `hub_admin` liga e desliga por `update` direto (a policy d
 permite). Tela no Manager fica para depois, e está em [§11](#11-fora-de-escopo): construir UI
 antes de existir um caso real de uso é adivinhar o fluxo.
 
-**A ficha mostra as cinco numa trilha, e não numa grade.** Empilhadas, as cinco avaliações
+**A ficha mostra as avaliações numa trilha, e não numa grade.** Empilhadas, as cinco avaliações
 mediam 1.714px na ficha do Virapark no desktop e 2.492px em 375px (medido em set/2026), com a
 FAQ e a reserva logo depois. Na trilha horizontal a mesma prova social cabe em 420px e 480px,
 75% e 81% menos, sem esconder nenhuma das cinco. O padrão é o do resto do consumidor
@@ -381,7 +411,7 @@ de IA leem sem precisar de marcação.
 |---|---|
 | pgTAP `google_place_snapshot.test.sql` | policy esconde snapshot com mais de 30 dias do `anon`; `hub_admin` escreve e `anon` não; purge apaga a linha vencida visível **e preserva a escondida sem o conteúdo do Google**, sendo idempotente na segunda passada; upsert por `place_id` substitui o conjunto inteiro |
 | Deno `google-place-refresh/index.test.ts` | refresh sem header secreto é recusado; seleção pega só o que está sem snapshot ou com mais de 7 dias; erro da Places API grava `fetch_error` e preserva o snapshot bom; **o mapper guarda o `originalText` e nunca a tradução de máquina** |
-| Vitest | merge das duas fontes no hook; atribuição renderiza autor, foto e link; card de busca escolhe um selo só, com prioridade Movepark; **as leituras de `googleApi.ts` filtram `is_hidden` e os 30 dias na query**; **o card do lote mapeado esconde a nota quando `google_fetched_at` passou de 30 dias**; **regressão que falha se o `productOfferSchema` ganhar `aggregateRating` vindo do Google**; **a trilha da ficha não volta a ser grade, anda um card por vez e desliga a seta nas pontas**; **a avaliação longa entra recolhida com o `Ler mais`, e o texto inteiro continua no HTML** |
+| Vitest | merge das duas fontes no hook; atribuição renderiza autor, foto e link; card de busca escolhe um selo só, com prioridade Movepark; **as leituras de `googleApi.ts` filtram `is_hidden` e os 30 dias na query**; **o card do lote mapeado esconde a nota quando `google_fetched_at` passou de 30 dias**; **regressão que falha se o `productOfferSchema` ganhar `aggregateRating` vindo do Google**; **a trilha da ficha não volta a ser grade, anda um card por vez e desliga a seta nas pontas**; **a avaliação longa entra recolhida com o `Ler mais`, e o texto inteiro continua no HTML**; **a trilha mostra só nota 5, a nota média e o total não mudam com o corte, menos de cinco mostra as que existem e nenhuma tira a trilha sem derrubar o resumo** |
 
 ## 10. Custo e operação
 

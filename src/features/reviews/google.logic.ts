@@ -55,27 +55,36 @@ export function isLongReviewText(text: string): boolean {
   return text.trim().length > REVIEW_CLAMP_CHARS;
 }
 
+/** A nota que entra na trilha da ficha. Só a nota máxima, comparada por igualdade exata. */
+export const NOTA_EM_DESTAQUE = 5;
+
 /**
- * A frase que explica as avaliações em destaque ao lado da nota.
+ * As avaliações que a trilha da ficha mostra: só as de 5 estrelas, na ordem em que o Google
+ * entregou.
  *
- * O Google entrega no máximo cinco avaliações, escolhidas por ele, e a gente não escolhe
- * nenhuma (ver GoogleReviewsBlock). Quando as cinco puxam para um lado, a trilha contradiz a
- * nota: na Virapark eram quatro notas 1 ao lado de um 4,0 em 4.116 avaliações (18/12/2026).
- * A saída honesta é dizer as duas médias, a de todas e a das que aparecem, em vez de esconder
- * avaliação ou resumir "temas". A segunda parte só entra quando a diferença passa de 1 ponto:
- * abaixo disso a amostra não contradiz nada e a frase seria ruído.
+ * Decisão de produto de 18/12/2026 (prova social, item 6 da atividade 17tn9eadwdz), que
+ * substitui a regra anterior de exibir as cinco como vieram. O corte vale só para os cards: a
+ * nota média e o total continuam os do Google, sobre todas as avaliações, e nunca são
+ * recalculados a partir desta lista. Quando sobram menos de cinco, aparecem as que existem;
+ * a lista nunca é completada com nota menor.
  */
-export function contextoDasAvaliacoes(
-  nota: number | null,
-  total: number,
-  notasEmDestaque: number[],
-): string | null {
-  const n = notasEmDestaque.length;
-  if (n === 0 || total <= n) return null;
-  const base = `A nota é a média de todas as ${total.toLocaleString("pt-BR")} avaliações. Abaixo estão as ${n} que o Google destaca agora, em geral as mais recentes, sem seleção nossa.`;
-  if (nota == null) return base;
-  const mediaDoDestaque = notasEmDestaque.reduce((a, b) => a + b, 0) / n;
-  if (Math.abs(mediaDoDestaque - nota) < 1) return base;
-  const br = (v: number) => v.toFixed(1).replace(".", ",");
-  return `${base} Elas não representam o conjunto: a média destas ${n} é ${br(mediaDoDestaque)}, e a de todas é ${br(nota)}.`;
+export function avaliacoesEmDestaque<T extends { rating: number }>(reviews: T[]): T[] {
+  return reviews.filter((r) => r.rating === NOTA_EM_DESTAQUE);
+}
+
+/**
+ * A frase que explica, ao lado da nota, o que a trilha mostra.
+ *
+ * A nota é a média de todas as avaliações; a trilha são só as de 5 estrelas entre as (até
+ * cinco) que o Google entrega como destaque. Como agora existe seleção nossa, a frase diz isso
+ * com todas as letras: sem ela, uma trilha só de notas 5 ao lado de um 4,0 passaria por amostra
+ * do conjunto, e não é. Sem card na trilha não há o que explicar, e a frase não existe.
+ */
+export function contextoDasAvaliacoes(total: number, exibidas: number): string | null {
+  if (exibidas === 0 || total <= exibidas) return null;
+  const quais =
+    exibidas === 1
+      ? "Abaixo está só a de 5 estrelas entre as que o Google destaca agora."
+      : `Abaixo estão só as ${exibidas} de 5 estrelas entre as que o Google destaca agora.`;
+  return `A nota é a média de todas as ${total.toLocaleString("pt-BR")} avaliações. ${quais}`;
 }
