@@ -11,7 +11,28 @@ import { useProfile, useUpdateProfile } from "@/features/profile/api";
 import { useAcceptTerms } from "@/features/legal/api";
 import { LegalDocumentModal } from "@/features/legal/LegalDocumentModal";
 import { useAttachPhone, useRegistrarOptIn, useSetEmailHint, useUpdateBookingCustomer } from "./api";
-import { validateStep1Identity } from "./checkout.logic";
+import {
+  STEP1_FIELDS,
+  STEP1_FIELD_MESSAGES,
+  step1IdentityFieldErrors,
+  validateStep1Identity,
+  type Step1Field,
+  type Step1FieldErrors,
+} from "./checkout.logic";
+import { FieldError } from "./FieldError";
+import { focusField } from "./fieldFocus";
+
+/** Id do input de cada campo: é para onde o foco vai e de onde sai o id da mensagem de erro. */
+const FIELD_IDS: Record<Step1Field, string> = {
+  firstName: "id-first-name",
+  lastName: "id-last-name",
+  email: "id-email",
+  phone: "id-phone",
+  otherFirstName: "other-first-name",
+  otherLastName: "other-last-name",
+  otherPhone: "other-phone",
+};
+const errorId = (field: Step1Field) => `${FIELD_IDS[field]}-error`;
 
 type Props = {
   bookingId: string;
@@ -58,6 +79,17 @@ export function Step1Identity({
   const [phone, setPhone] = React.useState<string | undefined>(undefined);
   const [email, setEmail] = React.useState(customerEmail ?? "");
   const [termsOpen, setTermsOpen] = React.useState(false);
+  // Erro por campo, mostrado embaixo dele. Só aparece depois de um clique em Continuar e some
+  // quando o cliente mexe no campo: nada é validado enquanto ele digita.
+  const [errors, setErrors] = React.useState<Step1FieldErrors>({});
+  function clearError(field: Step1Field) {
+    setErrors((atual) => {
+      if (!atual[field]) return atual;
+      const resto = { ...atual };
+      delete resto[field];
+      return resto;
+    });
+  }
 
   // Bloco passageiro (reserva pra outra pessoa) → só nome e telefone; ele não paga.
   const [forOther, setForOther] = React.useState(!!(passengerFirstName || passengerLastName));
@@ -96,7 +128,7 @@ export function Step1Identity({
     e.preventDefault();
     if (!session) return;
 
-    const validationError = validateStep1Identity({
+    const input = {
       firstName,
       lastName,
       phone,
@@ -106,11 +138,29 @@ export function Step1Identity({
       otherFirstName,
       otherLastName,
       otherPhone,
-    });
-    if (validationError) {
-      toast.error(validationError);
+    };
+    // Quem decide é a mesma `validateStep1Identity` de sempre; os erros por campo saem das mesmas
+    // condições e só dizem ONDE está o problema.
+    const validationError = validateStep1Identity(input);
+    const fieldErrors = step1IdentityFieldErrors(input);
+    // O formulário é `noValidate` para o clique chegar aqui em vez de parar no balão do
+    // navegador. O veredito do navegador continua valendo (`required` e `type="email"`): o que
+    // ele barrava antes segue barrado, só que com a mensagem embaixo do campo. Sem isto, um
+    // e-mail que o navegador recusa e a regra daqui aceita ("a@b..com") passaria a entrar.
+    for (const field of STEP1_FIELDS) {
+      if (fieldErrors[field]) continue;
+      const el = document.getElementById(FIELD_IDS[field]) as HTMLInputElement | null;
+      if (el && el.willValidate !== false && el.validity && !el.validity.valid) {
+        fieldErrors[field] = STEP1_FIELD_MESSAGES[field];
+      }
+    }
+    const primeiro = STEP1_FIELDS.find((field) => fieldErrors[field]);
+    if (validationError || primeiro) {
+      setErrors(fieldErrors);
+      if (primeiro) focusField(document.getElementById(FIELD_IDS[primeiro]));
       return;
     }
+    setErrors({});
 
     try {
       const tasks: Promise<unknown>[] = [];
@@ -191,7 +241,7 @@ export function Step1Identity({
   const busy = updateProfile.isPending || updateCustomer.isPending || acceptTerms.isPending;
 
   return (
-    <form id="checkout-step-form" onSubmit={handleNext} className="space-y-6">
+    <form id="checkout-step-form" onSubmit={handleNext} noValidate className="space-y-6">
       <div className="space-y-2">
         <h2 className="text-display-sm text-ink">Identificação</h2>
         <p className="text-body-md text-muted">Confirme seus dados antes de prosseguir.</p>
@@ -205,20 +255,32 @@ export function Step1Identity({
             <Input
               id="id-first-name"
               value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
+              onChange={(e) => {
+                setFirstName(e.target.value);
+                clearError("firstName");
+              }}
               placeholder="Nome"
               required
+              aria-invalid={errors.firstName ? true : undefined}
+              aria-describedby={errors.firstName ? errorId("firstName") : undefined}
             />
+            <FieldError id={errorId("firstName")} message={errors.firstName} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="id-last-name">Sobrenome</Label>
             <Input
               id="id-last-name"
               value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
+              onChange={(e) => {
+                setLastName(e.target.value);
+                clearError("lastName");
+              }}
               placeholder="Sobrenome"
               required
+              aria-invalid={errors.lastName ? true : undefined}
+              aria-describedby={errors.lastName ? errorId("lastName") : undefined}
             />
+            <FieldError id={errorId("lastName")} message={errors.lastName} />
           </div>
         </div>
 
@@ -231,12 +293,18 @@ export function Step1Identity({
               id="id-email"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                clearError("email");
+              }}
               placeholder="seu@email.com"
               autoComplete="email"
               required
+              aria-invalid={errors.email ? true : undefined}
+              aria-describedby={errors.email ? errorId("email") : undefined}
             />
           )}
+          <FieldError id={errorId("email")} message={errors.email} />
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -244,10 +312,15 @@ export function Step1Identity({
           <PhoneField
             id="id-phone"
             value={phone}
-            onChange={setPhone}
+            onChange={(v) => {
+              setPhone(v);
+              clearError("phone");
+            }}
             required
-            aria-describedby="id-phone-help"
+            aria-invalid={errors.phone ? true : undefined}
+            aria-describedby={errors.phone ? `${errorId("phone")} id-phone-help` : "id-phone-help"}
           />
+          <FieldError id={errorId("phone")} message={errors.phone} />
           <span id="id-phone-help" className="text-caption-sm text-muted">
             Pra avisar sobre a sua reserva, também pelo WhatsApp.
           </span>
@@ -275,7 +348,15 @@ export function Step1Identity({
           <input
             type="checkbox"
             checked={forOther}
-            onChange={(e) => setForOther(e.target.checked)}
+            onChange={(e) => {
+              setForOther(e.target.checked);
+              // Desmarcou: os campos do passageiro somem, e os erros deles vão junto.
+              if (!e.target.checked) {
+                clearError("otherFirstName");
+                clearError("otherLastName");
+                clearError("otherPhone");
+              }
+            }}
             className="h-4 w-4 rounded border-hairline accent-mp-indigo"
           />
           <span className="text-body-md text-ink">A reserva é para outra pessoa</span>
@@ -298,25 +379,47 @@ export function Step1Identity({
               <Input
                 id="other-first-name"
                 value={otherFirstName}
-                onChange={(e) => setOtherFirstName(e.target.value)}
+                onChange={(e) => {
+                  setOtherFirstName(e.target.value);
+                  clearError("otherFirstName");
+                }}
                 placeholder="Nome"
                 required
+                aria-invalid={errors.otherFirstName ? true : undefined}
+                aria-describedby={errors.otherFirstName ? errorId("otherFirstName") : undefined}
               />
+              <FieldError id={errorId("otherFirstName")} message={errors.otherFirstName} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="other-last-name">Sobrenome do passageiro</Label>
               <Input
                 id="other-last-name"
                 value={otherLastName}
-                onChange={(e) => setOtherLastName(e.target.value)}
+                onChange={(e) => {
+                  setOtherLastName(e.target.value);
+                  clearError("otherLastName");
+                }}
                 placeholder="Sobrenome"
                 required
+                aria-invalid={errors.otherLastName ? true : undefined}
+                aria-describedby={errors.otherLastName ? errorId("otherLastName") : undefined}
               />
+              <FieldError id={errorId("otherLastName")} message={errors.otherLastName} />
             </div>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="other-phone">Telefone do passageiro</Label>
-            <PhoneField id="other-phone" value={otherPhone} onChange={setOtherPhone} />
+            <PhoneField
+              id="other-phone"
+              value={otherPhone}
+              onChange={(v) => {
+                setOtherPhone(v);
+                clearError("otherPhone");
+              }}
+              aria-invalid={errors.otherPhone ? true : undefined}
+              aria-describedby={errors.otherPhone ? errorId("otherPhone") : undefined}
+            />
+            <FieldError id={errorId("otherPhone")} message={errors.otherPhone} />
           </div>
         </div>
       )}

@@ -682,3 +682,65 @@ export function useSetBookingAddons() {
     },
   });
 }
+
+/**
+ * Leituras do "Refazer esta reserva" (tela de reserva expirada). Só `select`: nada aqui escreve
+ * na reserva expirada. A reserva guarda a unidade e o tipo de vaga (`booking_item.parking_type_id`),
+ * mas não o `location_parking_type`, que é o que o `create-booking` pede; ele é resolvido pela
+ * unidade + tipo. Tem que sobrar exatamente uma vaga ativa, senão volta nulo e a tela manda o
+ * cliente para a ficha.
+ */
+export async function fetchRebookTarget(bookingId: string): Promise<{
+  locationParkingTypeId: string | null;
+  destinoSlug: string | null;
+  loteSlug: string | null;
+  origin: string | null;
+}> {
+  const { data, error } = await supabase
+    .from("booking")
+    .select(
+      `origin, location_id,
+       location:location!inner(public_slug, destination:destination(public_slug)),
+       items:booking_item(item_type, parking_type_id)`,
+    )
+    .eq("id", bookingId)
+    .maybeSingle();
+  if (error) throw error;
+  // deno-lint-ignore no-explicit-any
+  const row = data as any;
+  const alvo = {
+    locationParkingTypeId: null as string | null,
+    destinoSlug: (row?.location?.destination?.public_slug ?? null) as string | null,
+    loteSlug: (row?.location?.public_slug ?? null) as string | null,
+    origin: (row?.origin ?? null) as string | null,
+  };
+  const parkingTypeId = ((row?.items ?? []) as { item_type: string; parking_type_id: string | null }[]).find(
+    (i) => i.item_type === "parking",
+  )?.parking_type_id;
+  if (!row?.location_id || !parkingTypeId) return alvo;
+
+  const { data: vagas, error: vagasError } = await supabase
+    .from("location_parking_type")
+    .select("id, company_parking_type:company_parking_type!inner(parking_type_id)")
+    .eq("location_id", row.location_id)
+    .eq("is_active", true)
+    .eq("company_parking_type.parking_type_id", parkingTypeId)
+    .limit(2);
+  if (vagasError) throw vagasError;
+  if (vagas?.length === 1) alvo.locationParkingTypeId = vagas[0].id as string;
+  return alvo;
+}
+
+/** Total e tarifa da reserva recém-criada, para comparar com a expirada antes de seguir. */
+export async function fetchCreatedBookingOffer(
+  code: string,
+): Promise<{ total_amount: number; fare_tier: string | null } | null> {
+  const { data, error } = await supabase
+    .from("booking")
+    .select("total_amount, fare_tier")
+    .eq("code", code)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  return { total_amount: Number(data.total_amount), fare_tier: data.fare_tier ?? null };
+}

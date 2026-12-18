@@ -12,6 +12,8 @@ import { PlateLookupField, type ConfirmedVehicle } from "@/features/vehicles/Pla
 import { plateMask } from "@/lib/masks";
 import { useUpdateBookingVehicle, useUpdateBookingTrip } from "./api";
 import { cn } from "@/lib/utils";
+import { FieldError } from "./FieldError";
+import { focusField } from "./fieldFocus";
 
 type Props = {
   bookingId: string;
@@ -47,6 +49,11 @@ export function Step2Vehicle({
     passengerCount != null ? String(passengerCount) : "",
   );
   const [pcd, setPcd] = React.useState(hasPcd);
+  // Erros mostrados na tela, embaixo de onde o cliente resolve. No mobile a barra fixa deixa
+  // clicar em Continuar sem veículo (no desktop o botão nasce travado), e o aviso solto sumia.
+  const [vehicleError, setVehicleError] = React.useState<string | null>(null);
+  const [plateError, setPlateError] = React.useState<string | null>(null);
+  const vehicleGroupRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     if (!selected && vehiclesQ.data?.length) {
@@ -54,18 +61,25 @@ export function Step2Vehicle({
     }
   }, [vehiclesQ.data, selected]);
 
+  // Escolheu (ou cadastrou) um veículo: o erro some.
+  React.useEffect(() => {
+    if (selected) setVehicleError(null);
+  }, [selected]);
+
   function resetAddForm() {
     setAdding(false);
     setAddMode("lookup");
     setPlate("");
     setModel("");
     setColor("");
+    setPlateError(null);
   }
 
   async function handleAdd() {
     if (!session) return;
     if (!plate.trim()) {
-      toast.error("Informe a placa do veículo");
+      setPlateError("Informe a placa do veículo");
+      focusField(document.getElementById("plate"));
       return;
     }
     try {
@@ -102,7 +116,14 @@ export function Step2Vehicle({
 
   async function handleNext() {
     if (!selected) {
-      toast.error("Escolha um veículo");
+      setVehicleError("Escolha um veículo");
+      // O foco vai para o primeiro controle do bloco: um veículo da lista, a consulta de placa
+      // aberta ou o botão de adicionar.
+      focusField(
+        vehicleGroupRef.current?.querySelector<HTMLElement>(
+          "button:not([disabled]), input:not([disabled])",
+        ),
+      );
       return;
     }
     try {
@@ -140,6 +161,14 @@ export function Step2Vehicle({
         <p className="text-body-md text-muted">Selecione o veículo que vai usar essa vaga.</p>
       </div>
 
+      <div
+        ref={vehicleGroupRef}
+        role="group"
+        aria-label="Veículo da reserva"
+        aria-invalid={vehicleError ? true : undefined}
+        aria-describedby={vehicleError ? "vehicle-error" : undefined}
+        className="space-y-6"
+      >
       {vehiclesQ.isLoading ? (
         <div className="space-y-2">
           <Skeleton className="h-16 w-full" />
@@ -200,9 +229,15 @@ export function Step2Vehicle({
                   <Input
                     id="plate"
                     value={plate}
-                    onChange={(e) => setPlate(plateMask(e.target.value))}
+                    onChange={(e) => {
+                      setPlate(plateMask(e.target.value));
+                      setPlateError(null);
+                    }}
                     placeholder="ABC-1D23"
+                    aria-invalid={plateError ? true : undefined}
+                    aria-describedby={plateError ? "plate-error" : undefined}
                   />
+                  <FieldError id="plate-error" message={plateError} />
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="model">Modelo</Label>
@@ -245,7 +280,9 @@ export function Step2Vehicle({
         </div>
       ) : (
         <Button
+          type="button"
           variant="secondary"
+          aria-describedby={vehicleError ? "vehicle-error" : undefined}
           onClick={() => {
             setAddMode("lookup");
             setAdding(true);
@@ -255,6 +292,8 @@ export function Step2Vehicle({
           Adicionar veículo
         </Button>
       )}
+      <FieldError id="vehicle-error" message={vehicleError} />
+      </div>
 
       <div className="space-y-4 rounded-md border border-hairline bg-canvas p-5">
         <h3 className="text-title-md text-ink">Dados da viagem</h3>

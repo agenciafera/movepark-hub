@@ -6,6 +6,8 @@ import {
   resolveCheckoutGate,
   resolveInitialStep,
   shouldPollCheckout,
+  STEP1_FIELDS,
+  step1IdentityFieldErrors,
   stepAfter,
   stepBefore,
   validateStep1Identity,
@@ -257,5 +259,101 @@ describe("resolveBookingCoupon", () => {
 
   it("desconto zero não vira linha de cupom", () => {
     expect(resolveBookingCoupon({ code: "X", discount: 0 }, null)).toBeNull();
+  });
+});
+
+// Erro por campo (inline no passo 1): não pode decidir diferente de `validateStep1Identity`.
+describe("step1IdentityFieldErrors", () => {
+  const nomes = ["Ana", "", "   "];
+  const telefones = [undefined, "+5511987727182", "+551198772", "11987727182", "+351912345678", "abc"];
+  const emails = ["ana@ex.com", " ana@ex.com ", "ana@ex", "ana", "", "a b@ex.com", "joão@exemplo.com.br", "a@b..com"];
+
+  it("o resultado válido ou inválido é idêntico ao de validateStep1Identity em todas as combinações", () => {
+    let casos = 0;
+    for (const firstName of nomes)
+      for (const lastName of nomes)
+        for (const phone of telefones)
+          for (const email of emails)
+            for (const loggedInWithEmail of [true, false])
+              for (const forOther of [true, false])
+                for (const otherFirstName of nomes)
+                  for (const otherLastName of nomes)
+                    for (const otherPhone of telefones) {
+                      const input: Step1IdentityInput = {
+                        firstName,
+                        lastName,
+                        phone,
+                        email,
+                        loggedInWithEmail,
+                        forOther,
+                        otherFirstName,
+                        otherLastName,
+                        otherPhone,
+                      };
+                      const valido = validateStep1Identity(input) === null;
+                      const semErro = Object.keys(step1IdentityFieldErrors(input)).length === 0;
+                      if (valido !== semErro) {
+                        throw new Error(`divergiu em ${JSON.stringify(input)}`);
+                      }
+                      casos++;
+                    }
+    expect(casos).toBeGreaterThan(10000);
+  });
+
+  const ok: Step1IdentityInput = {
+    firstName: "Ana",
+    lastName: "Souza",
+    phone: "+5511987727182",
+    email: "",
+    loggedInWithEmail: true,
+    forOther: false,
+    otherFirstName: "",
+    otherLastName: "",
+    otherPhone: undefined,
+  };
+
+  it("caso válido não devolve erro nenhum", () => {
+    expect(step1IdentityFieldErrors(ok)).toEqual({});
+    // Telefone de fora do Brasil e e-mail com espaço nas pontas seguem aceitos.
+    expect(
+      step1IdentityFieldErrors({ ...ok, phone: "+351912345678", loggedInWithEmail: false, email: " ana@ex.com " }),
+    ).toEqual({});
+  });
+
+  it("aponta cada campo com problema, e só ele", () => {
+    expect(step1IdentityFieldErrors({ ...ok, firstName: " " })).toEqual({ firstName: "Conta seu nome." });
+    expect(step1IdentityFieldErrors({ ...ok, lastName: "" })).toEqual({ lastName: "Conta seu sobrenome." });
+    expect(step1IdentityFieldErrors({ ...ok, phone: undefined })).toEqual({
+      phone: "Informe um telefone de contato válido.",
+    });
+    expect(step1IdentityFieldErrors({ ...ok, loggedInWithEmail: false, email: "ana@ex" })).toEqual({
+      email: "Informe um e-mail de contato válido.",
+    });
+  });
+
+  it("e-mail só é cobrado de quem não entrou por e-mail", () => {
+    expect(step1IdentityFieldErrors({ ...ok, loggedInWithEmail: true, email: "" })).toEqual({});
+  });
+
+  it("passageiro só é cobrado quando a reserva é para outra pessoa", () => {
+    expect(step1IdentityFieldErrors({ ...ok, forOther: false })).toEqual({});
+    expect(Object.keys(step1IdentityFieldErrors({ ...ok, forOther: true }))).toEqual([
+      "otherFirstName",
+      "otherLastName",
+      "otherPhone",
+    ]);
+  });
+
+  it("todos os campos com erro saem juntos, na ordem da tela", () => {
+    const erros = step1IdentityFieldErrors({
+      ...ok,
+      firstName: "",
+      lastName: "",
+      phone: undefined,
+      loggedInWithEmail: false,
+      email: "",
+      forOther: true,
+    });
+    expect(STEP1_FIELDS.filter((f) => erros[f])).toEqual([...STEP1_FIELDS]);
   });
 });

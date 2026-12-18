@@ -13,6 +13,7 @@ import {
 import { wantsPayStep } from "@/features/checkout/handoff";
 import { useCheckoutTracking } from "@/features/checkout/useCheckoutTracking";
 import { Countdown } from "@/features/checkout/Countdown";
+import { ExpiredBooking } from "@/features/checkout/ExpiredBooking";
 import { KeepAliveModal } from "@/features/checkout/KeepAliveModal";
 import { Stepper } from "@/features/checkout/Stepper";
 import { Step1Identity } from "@/features/checkout/Step1Identity";
@@ -36,7 +37,18 @@ import {
   type CheckoutStep,
 } from "@/features/checkout/checkout.logic";
 
+/**
+ * Uma montagem por reserva. "Refazer esta reserva" navega de `/checkout/<expirada>` para
+ * `/checkout/<nova>` sem sair da rota, e o passo atual é estado da página: sem a `key`, a
+ * reserva nova abriria no passo em que a antiga expirou (o pagamento, por exemplo), pulando a
+ * identificação e o veículo.
+ */
 export default function CheckoutPage() {
+  const { code } = useParams<{ code: string }>();
+  return <CheckoutSteps key={code ?? "none"} />;
+}
+
+function CheckoutSteps() {
   const { code } = useParams<{ code: string }>();
   const navigate = useNavigate();
   const { session, isLoading: authLoading } = useAuth();
@@ -182,15 +194,7 @@ export default function CheckoutPage() {
             {/* Conteúdo do step */}
             <div>
               {expired ? (
-                <EmptyState
-                  title="Sua reserva expirou"
-                  description="Comece uma nova busca pra reservar essa vaga ou outra próxima."
-                  action={
-                    <Button asChild>
-                      <Link to="/">Buscar de novo</Link>
-                    </Button>
-                  }
-                />
+                <ExpiredBooking booking={booking} />
               ) : step === 1 ? (
                 <Step1Identity
                   bookingId={booking.id}

@@ -288,4 +288,126 @@ describe("Step1Identity", () => {
     await waitFor(() => expect(registrarOptIn).toHaveBeenCalledWith({ bookingCode: "MP-TEST1" }));
     await waitFor(() => expect(defaultProps.onNext).toHaveBeenCalled());
   });
+
+  // Erro embaixo do campo no clique em Continuar (antes era só um aviso solto, e no mobile o
+  // balão nativo do navegador).
+  describe("erro inline no Continuar", () => {
+    function renderPorTelefone(session: Record<string, unknown> = {}) {
+      const updateCustomer = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(useUpdateBookingCustomer).mockReturnValue({ mutateAsync: updateCustomer, isPending: false } as never);
+      renderWithProviders(<Step1Identity {...defaultProps} />, {
+        auth: mockAuth({ session: mockSession("customer", { email: null, phone: null, ...session }) }),
+      });
+      return updateCustomer;
+    }
+
+    it("tudo vazio: mensagem embaixo de cada campo, aria-invalid, aria-describedby e foco no primeiro", async () => {
+      setProfile({ first_name: "", last_name: "" });
+      const updateCustomer = renderPorTelefone();
+      await userEvent.click(screen.getByRole("button", { name: /Continuar/i }));
+
+      const nome = screen.getByLabelText("Nome");
+      const sobrenome = screen.getByLabelText("Sobrenome");
+      const email = screen.getByLabelText("E-mail");
+      const telefone = screen.getByLabelText("Telefone");
+      for (const [campo, mensagem] of [
+        [nome, "Conta seu nome."],
+        [sobrenome, "Conta seu sobrenome."],
+        [email, "Informe um e-mail de contato válido."],
+      ] as const) {
+        expect(campo).toHaveAttribute("aria-invalid", "true");
+        const descricao = document.getElementById(campo.getAttribute("aria-describedby")!);
+        expect(descricao).toHaveTextContent(mensagem);
+        // A mensagem fica dentro do bloco do campo, logo depois dele.
+        expect(campo.parentElement).toContainElement(descricao);
+      }
+      expect(screen.getByText("Informe um telefone de contato válido.")).toBeInTheDocument();
+      expect(telefone.parentElement).toContainElement(document.getElementById("id-phone-error"));
+      expect(nome).toHaveFocus();
+      expect(updateCustomer).not.toHaveBeenCalled();
+      expect(aceitarTermos).not.toHaveBeenCalled();
+      expect(defaultProps.onNext).not.toHaveBeenCalled();
+    });
+
+    it("o foco vai para o primeiro campo com erro, não para o primeiro da tela", async () => {
+      setProfile({ first_name: "Pedro", last_name: "Araujo" });
+      renderPorTelefone({ phone: "+5511987727182" });
+      await userEvent.click(screen.getByRole("button", { name: /Continuar/i }));
+      expect(screen.getByLabelText("Nome")).not.toHaveAttribute("aria-invalid");
+      expect(screen.getByLabelText("E-mail")).toHaveFocus();
+    });
+
+    it("corrigir o campo limpa o erro dele, sem validar de novo enquanto digita", async () => {
+      setProfile({ first_name: "", last_name: "Araujo" });
+      renderPorTelefone({ email: "pedro@ex.com", phone: "+5511987727182" });
+      await userEvent.click(screen.getByRole("button", { name: /Continuar/i }));
+      const nome = screen.getByLabelText("Nome");
+      expect(nome).toHaveAttribute("aria-invalid", "true");
+
+      await userEvent.type(nome, "P");
+      expect(nome).not.toHaveAttribute("aria-invalid");
+      expect(screen.queryByText("Conta seu nome.")).not.toBeInTheDocument();
+      // Apagar de novo não traz o erro de volta: ele só volta no próximo Continuar.
+      await userEvent.clear(nome);
+      expect(screen.queryByText("Conta seu nome.")).not.toBeInTheDocument();
+    });
+
+    it("reserva para outra pessoa: erro nos campos do passageiro e foco no primeiro deles", async () => {
+      setProfile({ first_name: "Pedro", last_name: "Araujo" });
+      const updateCustomer = renderPorTelefone({ email: "pedro@ex.com", phone: "+5511987727182" });
+      await userEvent.click(screen.getByRole("checkbox", { name: /outra pessoa/i }));
+      await userEvent.click(screen.getByRole("button", { name: /Continuar/i }));
+
+      const nomePassageiro = screen.getByLabelText("Nome do passageiro");
+      expect(nomePassageiro).toHaveAttribute("aria-invalid", "true");
+      expect(nomePassageiro).toHaveFocus();
+      expect(screen.getByText("Conta o sobrenome de quem vai usar a vaga.")).toBeInTheDocument();
+      expect(screen.getByText("Informe um telefone válido de quem vai usar a vaga.")).toBeInTheDocument();
+      expect(updateCustomer).not.toHaveBeenCalled();
+
+      // Desmarcar leva os erros do passageiro embora e o passo segue.
+      await userEvent.click(screen.getByRole("checkbox", { name: /outra pessoa/i }));
+      await userEvent.click(screen.getByRole("button", { name: /Continuar/i }));
+      await waitFor(() => expect(defaultProps.onNext).toHaveBeenCalled());
+    });
+
+    it("o que passava continua passando: telefone de fora do Brasil e e-mail com espaço nas pontas", async () => {
+      setProfile({ first_name: "Pedro", last_name: "Araujo" });
+      const updateCustomer = renderPorTelefone({ phone: "+351912345678" });
+      await userEvent.type(screen.getByLabelText("E-mail"), "diego@ex.com");
+      await userEvent.click(screen.getByRole("button", { name: /Continuar/i }));
+      await waitFor(() => expect(defaultProps.onNext).toHaveBeenCalled());
+      expect(updateCustomer).toHaveBeenCalledWith(
+        expect.objectContaining({ customer_email: "diego@ex.com", customer_phone: "+351912345678" }),
+      );
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    // O form virou `noValidate` para o clique chegar ao handler. O que o navegador barrava
+    // (`required`, `type="email"`) tem que seguir barrado, agora com a mensagem embaixo do campo.
+    it("o veredito do navegador continua valendo: e-mail que ele recusa não passa", async () => {
+      setProfile({ first_name: "Pedro", last_name: "Araujo" });
+      const updateCustomer = renderPorTelefone({ phone: "+5511987727182" });
+      const email = screen.getByLabelText("E-mail") as HTMLInputElement;
+      // Passa na regra de e-mail daqui, mas o navegador recusa (dois pontos seguidos no domínio).
+      await userEvent.type(email, "a@b..com");
+      Object.defineProperty(email, "validity", { configurable: true, value: { valid: false, typeMismatch: true } });
+      await userEvent.click(screen.getByRole("button", { name: /Continuar/i }));
+
+      expect(email).toHaveAttribute("aria-invalid", "true");
+      expect(screen.getByText("Informe um e-mail de contato válido.")).toBeInTheDocument();
+      expect(email).toHaveFocus();
+      expect(updateCustomer).not.toHaveBeenCalled();
+      expect(defaultProps.onNext).not.toHaveBeenCalled();
+    });
+
+    it("o formulário não usa o balão nativo e os campos seguem obrigatórios", () => {
+      setProfile({ first_name: "", last_name: "" });
+      renderPorTelefone();
+      expect((document.getElementById("checkout-step-form") as HTMLFormElement).noValidate).toBe(true);
+      expect(screen.getByLabelText("Nome")).toBeRequired();
+      expect(screen.getByLabelText("E-mail")).toBeRequired();
+      expect(screen.getByLabelText("E-mail")).toHaveAttribute("type", "email");
+    });
+  });
 });

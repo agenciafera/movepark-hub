@@ -185,6 +185,17 @@ export function Step4Payment({
   const [tab, setTab] = React.useState("pix");
   // Recusa do antifraude: a tela passa a oferecer o PIX (retentar o mesmo cartão só piora).
   const [antifraude, setAntifraude] = React.useState<"reproved" | "limit" | null>(null);
+  // Recusas de cartão nesta reserva, contadas nesta tela: só o que a tokenização ou a cobrança
+  // devolveram como falha. Não entra erro de formulário (documento, validade, CVV, endereço), nem
+  // falha ao gravar documento ou aceite, nem a resposta "unconfirmed" (cartão talvez cobrado).
+  const [cardDeclines, setCardDeclines] = React.useState(0);
+  // O gateway ficou sem responder e o cartão pode ter sido cobrado: daqui em diante a tela não
+  // oferece outro meio de pagamento, mesmo antes de a reserva recarregar como "confirmando".
+  const [cardUnconfirmed, setCardUnconfirmed] = React.useState(false);
+  /** Conta a recusa quando a tentativa morreu na tokenização ou na cobrança. */
+  function contaRecusa(stage: CardFailureStage) {
+    if (stage === "tokenize" || stage === "charge") setCardDeclines((n) => n + 1);
+  }
   function comecaEnvio(): boolean {
     if (enviando.current) return false;
     enviando.current = true;
@@ -261,6 +272,7 @@ export function Step4Payment({
         // O gateway não respondeu e o cartão pode ter sido cobrado (MP-F00991): nada de "tente de
         // novo". A reserva fica esperando o aviso, e o checkout mostra o "confirmando". O rastro
         // (`charge_unconfirmed`) já foi gravado pela Edge.
+        setCardUnconfirmed(true);
         toast.warning(res.message ?? CARD_CONFIRMING_NOTE, { duration: 15000 });
         await qc.invalidateQueries({ queryKey: ["checkout-booking", bookingCode] });
         return;
@@ -272,6 +284,7 @@ export function Step4Payment({
       logCheckoutEvent(bookingCode, ev.kind, ev.httpStatus, ev.detail);
       const af = antifraudOutcome(err);
       if (af) setAntifraude(af);
+      contaRecusa(stage);
       toast.error(err instanceof Error ? err.message : "Pagamento recusado");
     } finally {
       terminaEnvio();
@@ -318,6 +331,7 @@ export function Step4Payment({
         ...(dados.last4 ? { last4: dados.last4 } : {}),
       });
       if (res.status === "unconfirmed") {
+        setCardUnconfirmed(true);
         toast.warning(res.message ?? CARD_CONFIRMING_NOTE, { duration: 15000 });
         await qc.invalidateQueries({ queryKey: ["checkout-booking", bookingCode] });
         return;
@@ -329,6 +343,7 @@ export function Step4Payment({
       logCheckoutEvent(bookingCode, ev.kind, ev.httpStatus, ev.detail);
       const af = antifraudOutcome(err);
       if (af) setAntifraude(af);
+      contaRecusa(stage);
       toast.error(err instanceof Error ? err.message : "Pagamento recusado");
     } finally {
       terminaEnvio();
@@ -344,6 +359,13 @@ export function Step4Payment({
   const waitingForConfirmation = paymentStatus === "pending";
   const cardEnabled = policy?.enabled ?? false;
   const busy = paying || card.isPending || waitingForConfirmation;
+  // PIX em destaque: a partir da 2ª recusa do cartão, ou quando o antifraude travou o cartão desta
+  // reserva. O PIX não tem chave por unidade nem por reserva no checkout do Hub: a aba existe
+  // sempre, e quem pode recusar é a Edge na hora de gerar (recebedor inativo, por exemplo). Então
+  // a única condição para NÃO oferecer é haver pagamento esperando confirmação, quando pagar de
+  // novo viraria cobrança em dobro. Reserva expirada ou confirmada nem chega a esta tela.
+  const destacaPix =
+    (cardDeclines >= 2 || antifraude === "limit") && !waitingForConfirmation && !cardUnconfirmed;
 
   return (
     <div className="space-y-6">
@@ -499,7 +521,28 @@ export function Step4Payment({
                 )}
               </div>
 
-              {antifraude && (
+              {destacaPix && (
+                <div
+                  role="alert"
+                  data-testid="pix-em-destaque"
+                  className="space-y-3 rounded-md border border-hairline bg-surface-soft p-4 text-body-md text-body"
+                >
+                  <p className="text-pretty">
+                    {antifraude === "limit"
+                      ? "A análise de segurança não liberou o cartão nesta reserva. Você pode pagar com PIX, com o mesmo valor, e a reserva confirma na hora."
+                      : "O cartão foi recusado de novo. Você pode pagar com PIX, com o mesmo valor, e a reserva confirma na hora."}
+                  </p>
+                  {/* Só troca de aba, na mesma reserva. O código nasce no "Gerar PIX" de lá. */}
+                  <Button type="button" onClick={() => setTab("pix")} disabled={busy}>
+                    <DeviceMobile className="h-4 w-4" />
+                    Pagar com PIX
+                  </Button>
+                </div>
+              )}
+
+              {/* Primeira reprovação do antifraude: o aviso de 04/11/2026, como estava. Quando o
+                  destaque acima aparece, este sai, para não haver dois botões de PIX. */}
+              {antifraude && !destacaPix && !cardUnconfirmed && (
                 <div
                   role="alert"
                   className="space-y-3 rounded-md border border-hairline bg-surface-soft p-4 text-body-md text-body"
