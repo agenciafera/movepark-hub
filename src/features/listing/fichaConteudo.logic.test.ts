@@ -362,6 +362,9 @@ describe("rota, volta e origem dos dados", () => {
       "Avaliações",
     ]);
     expect(tudo[0].texto).toContain("atualizada em 03/12/2026");
+    // A linha declara o recorte da trilha, que é de 4 estrelas ou mais (18/12/2026).
+    expect(tudo[4].texto).toContain("A ficha exibe só as avaliações de 4 estrelas ou mais");
+    expect(tudo[4].texto).not.toContain("5 estrelas");
     const minimo = sobreOsDados(virapark({ checkout_mode: "hub" }), {
       marca: "Virapark",
       precoConferidoEm: null,

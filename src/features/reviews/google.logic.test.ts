@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  NOTA_MINIMA_EM_DESTAQUE,
   REVIEW_CLAMP_CHARS,
   avaliacoesEmDestaque,
   contextoDasAvaliacoes,
@@ -79,43 +80,63 @@ describe("isLongReviewText", () => {
   });
 });
 
-describe("avaliacoesEmDestaque (só 5 estrelas na trilha, 18/12/2026)", () => {
+describe("avaliacoesEmDestaque (4 estrelas ou mais na trilha, 18/12/2026)", () => {
   const r = (rating: number, id: string) => ({ rating, id });
 
-  it("fica só com as de nota 5, na ordem em que o Google entregou", () => {
+  it("o mínimo é 4: o corte de só 5 estrelas foi revisto por ficar artificial", () => {
+    expect(NOTA_MINIMA_EM_DESTAQUE).toBe(4);
+  });
+
+  it("fica com as de nota 4 e 5, na ordem em que o Google entregou", () => {
     const todas = [r(1, "a"), r(5, "b"), r(4, "c"), r(5, "d"), r(3, "e")];
-    expect(avaliacoesEmDestaque(todas).map((x) => x.id)).toEqual(["b", "d"]);
+    expect(avaliacoesEmDestaque(todas).map((x) => x.id)).toEqual(["b", "c", "d"]);
+  });
+
+  it("deixa de fora as de nota 3, 2 e 1", () => {
+    expect(avaliacoesEmDestaque([r(3, "a"), r(2, "b"), r(1, "c"), r(4, "d")])).toEqual([r(4, "d")]);
   });
 
   it("devolve as que existem quando são menos de cinco, sem completar com nota menor", () => {
-    expect(avaliacoesEmDestaque([r(5, "a"), r(4, "b"), r(2, "c")])).toEqual([r(5, "a")]);
+    expect(avaliacoesEmDestaque([r(5, "a"), r(4, "b"), r(2, "c")])).toEqual([r(5, "a"), r(4, "b")]);
   });
 
-  it("devolve lista vazia quando não há nenhuma de 5 estrelas, ou quando não há avaliação", () => {
-    expect(avaliacoesEmDestaque([r(4, "a"), r(1, "b")])).toEqual([]);
+  it("devolve lista vazia quando não há nenhuma de 4 ou mais, ou quando não há avaliação", () => {
+    expect(avaliacoesEmDestaque([r(3, "a"), r(1, "b")])).toEqual([]);
     expect(avaliacoesEmDestaque([])).toEqual([]);
   });
 
-  it("compara por igualdade exata: 4,9 e 0 (nota ausente no espelho) ficam de fora", () => {
-    expect(avaliacoesEmDestaque([r(4.9, "a"), r(0, "b"), r(5, "c")])).toEqual([r(5, "c")]);
+  it("compara com >=: 4,9 entra, 3,9 e 0 (nota ausente no espelho) ficam de fora", () => {
+    expect(avaliacoesEmDestaque([r(4.9, "a"), r(0, "b"), r(3.9, "c"), r(5, "d")])).toEqual([
+      r(4.9, "a"),
+      r(5, "d"),
+    ]);
   });
 
   it("não mexe na lista recebida, que é o snapshot do loader", () => {
-    const todas = [r(1, "a"), r(5, "b")];
-    avaliacoesEmDestaque(todas);
-    expect(todas).toHaveLength(2);
+    const todas = [r(1, "a"), r(5, "b"), r(4, "c")];
+    const copia = [...todas];
+    const saida = avaliacoesEmDestaque(todas);
+    expect(todas).toEqual(copia);
+    expect(saida).not.toBe(todas);
   });
 });
 
 describe("contextoDasAvaliacoes (a frase diz que a trilha é um recorte)", () => {
-  it("cita o total real e quantas de 5 estrelas aparecem, como na Virapark", () => {
-    expect(contextoDasAvaliacoes(4116, 2)).toBe(
-      "A nota é a média de todas as 4.116 avaliações. Abaixo estão só as 2 de 5 estrelas entre as que o Google destaca agora.",
+  it("cita o total real e quantas de 4 estrelas ou mais aparecem, como na Virapark", () => {
+    expect(contextoDasAvaliacoes(4116, 3)).toBe(
+      "A nota é a média de todas as 4.116 avaliações. Abaixo estão só as 3 de 4 estrelas ou mais entre as que o Google destaca agora.",
     );
   });
 
   it("concorda no singular quando sobra uma avaliação só", () => {
-    expect(contextoDasAvaliacoes(900, 1)).toContain("Abaixo está só a de 5 estrelas");
+    expect(contextoDasAvaliacoes(900, 1)).toBe(
+      "A nota é a média de todas as 900 avaliações. Abaixo está só a de 4 estrelas ou mais entre as que o Google destaca agora.",
+    );
+  });
+
+  it("não fala mais em 5 estrelas, que deixou de ser o recorte", () => {
+    expect(contextoDasAvaliacoes(4116, 3)).not.toContain("5 estrelas");
+    expect(contextoDasAvaliacoes(900, 1)).not.toContain("5 estrelas");
   });
 
   it("não promete mais que não há seleção nossa, porque agora há", () => {

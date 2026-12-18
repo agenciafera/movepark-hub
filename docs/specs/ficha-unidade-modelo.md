@@ -182,9 +182,11 @@ coisas diferentes: a regra mora só em `fichaConteudo.logic.ts`.
   `20261218170000_virapark_como_chegar_sp075.sql`, que só escreve em campo vazio.
 - **Avaliações coerentes com a nota.** A API do Google entrega até cinco avaliações, escolhidas
   por ela. A primeira saída do dia foi dizer as duas médias na frase de contexto; ela foi
-  substituída, ainda em 18/12/2026, pela decisão de produto de mostrar **só as avaliações de 5
-  estrelas** na trilha (`avaliacoesEmDestaque`, em `google.logic.ts`), mantendo a nota média e o
-  total reais do Google. A frase de contexto (`contextoDasAvaliacoes`) passou a dizer que a
+  substituída, ainda em 18/12/2026, pela decisão de produto de mostrar só as avaliações de 5
+  estrelas na trilha. No mesmo dia o Developer Fera revisou esse corte, achou que uma trilha só
+  de nota máxima ficava artificial e pediu **4 estrelas ou mais** (`rating >= 4`, em
+  `avaliacoesEmDestaque`, `google.logic.ts`), mantendo a nota média e o total reais do Google.
+  A frase de contexto (`contextoDasAvaliacoes`) passou a dizer que a
   trilha é um recorte. Regra completa em [`avaliacoes-google.md`](avaliacoes-google.md) §6.
   "Resumo de temas" foi descartado: sobre cinco avaliações ele resumiria só o destaque, e
   guardar histórico para ampliar a amostra passa do limite de 30 dias de cache do conteúdo do

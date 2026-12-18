@@ -293,6 +293,9 @@ describe("sobreOsDadosDoLote", () => {
       /em 10\/12\/2026\. Não são oferta nem reserva pela Movepark\. Sem nova conferência em 90 dias/,
     );
     expect(itens[4].texto).toMatch(/lidas em 17\/12\/2026/);
+    // A linha declara o recorte da trilha, que é de 4 estrelas ou mais (18/12/2026).
+    expect(itens[4].texto).toContain("A ficha exibe só as avaliações de 4 estrelas ou mais");
+    expect(itens[4].texto).not.toContain("5 estrelas");
   });
 
   it("sem preço, sem distância e sem nota, fica só o que é verdade para qualquer lote", () => {
