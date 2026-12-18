@@ -162,11 +162,13 @@ export type EntradaDaFichaEn = {
   now?: Date;
 };
 
-/** "Viracopos Airport (VCP)": o código entra uma vez só. */
+/** "Viracopos Airport (VCP)": o código entra uma vez só, e só quando é IATA. */
 export function destinoComCodigo(nome: string, codigo: string | null | undefined): string {
   const limpo = nome.trim();
+  // Só código IATA de verdade merece parênteses: a rodoviária guarda um slug no campo
+  // (`tiete`), e a ficha dela saiu com "(tiete)" no H1 em 18/12/2026.
   const iata = codigo?.trim();
-  return iata && !limpo.includes(iata) ? `${limpo} (${iata})` : limpo;
+  return iata && /^[A-Z]{3}$/.test(iata) && !limpo.includes(iata) ? `${limpo} (${iata})` : limpo;
 }
 
 function frasePorDiaEn(serie: PorDia[]): string | null {

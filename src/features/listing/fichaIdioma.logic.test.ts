@@ -154,6 +154,10 @@ describe("formato em inglês", () => {
     expect(destinoComCodigo("Viracopos Airport", "VCP")).toBe("Viracopos Airport (VCP)");
     expect(destinoComCodigo("Viracopos Airport (VCP)", "VCP")).toBe("Viracopos Airport (VCP)");
     expect(destinoComCodigo("Tiete Bus Terminal", null)).toBe("Tiete Bus Terminal");
+    // Regressão: o destino da rodoviária guarda um slug no campo do código.
+    expect(destinoComCodigo("Tietê Bus Terminal, São Paulo", "tiete")).toBe(
+      "Tietê Bus Terminal, São Paulo",
+    );
   });
 });
 
