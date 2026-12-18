@@ -333,3 +333,118 @@ describe("Step4Payment: PIX em destaque depois de recusa do cartão", () => {
     );
   });
 });
+
+describe("Step4Payment: o destaque do PIX rola para fora da gaveta do rodapé", () => {
+  // Janela de 390×844. Cabeçalho + contagem presos até 108; gaveta de resumo a partir de 772.
+  const ALTURA = 844;
+  const scrollBy = vi.fn();
+  let retangulos: { bloco: [number, number]; gaveta: [number, number] | null };
+  let fixos: HTMLElement[] = [];
+  const alturaOriginal = window.innerHeight;
+  const scrollByOriginal = window.scrollBy;
+  const matchMediaOriginal = window.matchMedia;
+
+  const rect = (top: number, bottom: number) =>
+    ({ top, bottom, left: 0, right: 390, width: 390, height: bottom - top, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+
+  function fixo(lado: "topo" | "rodape") {
+    const el = document.createElement("div");
+    el.setAttribute("data-checkout-fixo", lado);
+    document.body.appendChild(el);
+    fixos.push(el);
+  }
+
+  beforeEach(() => {
+    retangulos = { bloco: [660, 841], gaveta: [772, ALTURA] };
+    fixo("topo");
+    fixo("rodape");
+    scrollBy.mockReset();
+    window.scrollBy = scrollBy as unknown as typeof window.scrollBy;
+    window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as unknown as typeof window.matchMedia;
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: ALTURA });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      if (this.getAttribute("data-testid") === "pix-em-destaque") return rect(...retangulos.bloco);
+      const lado = this.getAttribute("data-checkout-fixo");
+      if (lado === "topo") return rect(0, 108);
+      // No desktop a gaveta é `display: none` e mede zero.
+      if (lado === "rodape") return retangulos.gaveta ? rect(...retangulos.gaveta) : rect(0, 0);
+      return rect(0, 0);
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fixos.forEach((el) => el.remove());
+    fixos = [];
+    window.scrollBy = scrollByOriginal;
+    window.matchMedia = matchMediaOriginal;
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: alturaOriginal });
+  });
+
+  it("bloco coberto pela gaveta: rola o mínimo para a base ficar 16px acima dela", async () => {
+    cardMutate.mockRejectedValue(recusa());
+    await abreCartao();
+    await tentaCartao(2);
+    await screen.findByTestId("pix-em-destaque");
+    // 841 (base do bloco) - (772 da gaveta - 16 de folga) = 85. O topo vai a 575, abaixo do cabeçalho.
+    await waitFor(() => expect(scrollBy).toHaveBeenCalledTimes(1));
+    expect(scrollBy).toHaveBeenCalledWith({ top: 85, behavior: "smooth" });
+    // O foco não vai para o botão.
+    expect(screen.getByRole("button", { name: /Pagar com PIX/i })).not.toHaveFocus();
+  });
+
+  it("quem pediu menos movimento recebe o salto sem animação", async () => {
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
+    cardMutate.mockRejectedValue(recusa());
+    await abreCartao();
+    await tentaCartao(2);
+    await waitFor(() => expect(scrollBy).toHaveBeenCalledWith({ top: 85, behavior: "auto" }));
+  });
+
+  it("bloco já visível com folga: não rola", async () => {
+    retangulos.bloco = [400, 581];
+    cardMutate.mockRejectedValue(recusa());
+    await abreCartao();
+    await tentaCartao(2);
+    await screen.findByTestId("pix-em-destaque");
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it("desktop, sem gaveta: o bloco à vista não provoca rolagem", async () => {
+    retangulos = { bloco: [620, 801], gaveta: null };
+    cardMutate.mockRejectedValue(recusa());
+    await abreCartao();
+    await tentaCartao(2);
+    await screen.findByTestId("pix-em-destaque");
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it("a 1ª recusa não rola", async () => {
+    cardMutate.mockRejectedValue(recusa());
+    await abreCartao();
+    await tentaCartao();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it("antifraude no limite também rola, já na 1ª recusa", async () => {
+    cardMutate.mockRejectedValue(recusa("antifraud_limit"));
+    await abreCartao();
+    fireEvent.click(screen.getByRole("button", { name: /Pagar com cartão/i }));
+    await screen.findByTestId("pix-em-destaque");
+    await waitFor(() => expect(scrollBy).toHaveBeenCalledWith({ top: 85, behavior: "smooth" }));
+  });
+
+  it("rola de novo a cada vez que o destaque volta, e não nas recusas seguintes", async () => {
+    cardMutate.mockRejectedValue(recusa());
+    const user = await abreCartao();
+    await tentaCartao(3);
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+
+    // Sai da aba e volta: o bloco é remontado, mas o destaque não foi reativado.
+    await user.click(screen.getByRole("tab", { name: /PIX/i }));
+    await user.click(screen.getByRole("tab", { name: /Cartão/i }));
+    await screen.findByTestId("pix-em-destaque");
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+  });
+});

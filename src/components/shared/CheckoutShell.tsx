@@ -34,7 +34,10 @@ function CheckoutTopbar() {
     .toUpperCase();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-hairline bg-canvas">
+    <header
+      data-checkout-fixo="topo"
+      className="sticky top-0 z-40 border-b border-hairline bg-canvas"
+    >
       <div className="mx-auto flex h-16 w-full max-w-[1080px] items-center justify-between px-4 desktop:px-8">
         <Link to="/" aria-label="Voltar para a home">
           <Wordmark height={20} />

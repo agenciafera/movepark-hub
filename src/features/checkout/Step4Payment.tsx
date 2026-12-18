@@ -44,6 +44,7 @@ import { useProfile, useUpdateProfile } from "@/features/profile/api";
 import { CardEntryFields } from "./CardEntry";
 import { GooglePayButton } from "./GooglePayButton";
 import { buildBillingAddress } from "./billingAddress.logic";
+import { revealBlock } from "./revealBlock";
 import type { readPaymentData } from "@/lib/google-pay";
 import { useCardEntry } from "./useCardEntry";
 import { useQueryClient } from "@tanstack/react-query";
@@ -366,6 +367,13 @@ export function Step4Payment({
   // novo viraria cobrança em dobro. Reserva expirada ou confirmada nem chega a esta tela.
   const destacaPix =
     (cardDeclines >= 2 || antifraude === "limit") && !waitingForConfirmation && !cardUnconfirmed;
+  // No mobile o destaque nascia atrás da gaveta de resumo do rodapé, e o botão só aparecia para
+  // quem rolasse a página. A cada vez que ele entra na tela, a página rola o mínimo para o bloco
+  // inteiro ficar à vista. Sem foco: o aviso já é `role="alert"`.
+  const destaquePixRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (destacaPix) revealBlock(destaquePixRef.current);
+  }, [destacaPix]);
 
   return (
     <div className="space-y-6">
@@ -523,6 +531,7 @@ export function Step4Payment({
 
               {destacaPix && (
                 <div
+                  ref={destaquePixRef}
                   role="alert"
                   data-testid="pix-em-destaque"
                   className="space-y-3 rounded-md border border-hairline bg-surface-soft p-4 text-body-md text-body"
