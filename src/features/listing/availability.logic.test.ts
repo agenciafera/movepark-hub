@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availabilityUi, type AvailabilityCheck } from "./availability.logic";
+import { availabilityUi, isSoldOut, type AvailabilityCheck } from "./availability.logic";
 
 function base(overrides: Partial<AvailabilityCheck> = {}): AvailabilityCheck {
   return {
@@ -100,5 +100,13 @@ describe("availabilityUi", () => {
   it("esgotado tem prioridade sobre quase-lotação", () => {
     const r = availabilityUi(base({ ok: false, sold_out: true, near_capacity: true }));
     expect(r.message).toMatch(/Esgotado/);
+  });
+
+  it("isSoldOut segue o corte do aviso: sem dado, com erro ou data passada não é esgotado", () => {
+    expect(isSoldOut(base({ ok: false, sold_out: true }))).toBe(true);
+    expect(isSoldOut(base())).toBe(false);
+    expect(isSoldOut(null)).toBe(false);
+    expect(isSoldOut(base({ sold_out: true, error: "x" }))).toBe(false);
+    expect(isSoldOut(base({ sold_out: true, past_ok: false }))).toBe(false);
   });
 });

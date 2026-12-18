@@ -1,3 +1,4 @@
+import * as React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, fireEvent } from "@testing-library/react";
 import { renderWithProviders } from "@/test/utils";
@@ -74,5 +75,50 @@ describe("DateRangePicker no celular", () => {
     const rolagem = document.querySelector(".overflow-y-auto");
     expect(rolagem).toBeTruthy();
     expect(rolagem!.contains(aplicar)).toBe(false);
+  });
+
+  /* "Ver outras datas" do aviso de esgotado da ficha: abre o painel por fora, sem toque no campo. */
+  it("openSignal: o valor da montagem não abre; a mudança abre a folha", () => {
+    function Caso() {
+      const [sinal, setSinal] = React.useState(3);
+      return (
+        <>
+          <button type="button" onClick={() => setSinal((n) => n + 1)}>
+            abrir por fora
+          </button>
+          <DateRangePicker from={null} to={null} onChange={() => {}} openSignal={sinal} />
+        </>
+      );
+    }
+    renderWithProviders(<Caso />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "abrir por fora" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    // Fechou, e um novo sinal abre de novo.
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "abrir por fora", hidden: true }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("openSignal no desktop abre o popover ancorado, e não a folha", () => {
+    vi.mocked(useIsMobile).mockReturnValue(false);
+    function Caso() {
+      const [sinal, setSinal] = React.useState(0);
+      return (
+        <>
+          <button type="button" onClick={() => setSinal((n) => n + 1)}>
+            abrir por fora
+          </button>
+          <DateRangePicker from={null} to={null} onChange={() => {}} openSignal={sinal} />
+        </>
+      );
+    }
+    renderWithProviders(<Caso />);
+    expect(document.querySelector("[data-radix-popper-content-wrapper]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "abrir por fora" }));
+    expect(document.querySelector("[data-radix-popper-content-wrapper]")).not.toBeNull();
   });
 });

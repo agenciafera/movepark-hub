@@ -31,6 +31,14 @@ export type AvailabilityUi = {
   tone: "error" | "warning" | null;
 };
 
+/**
+ * O período escolhido está esgotado? É o mesmo corte de `availabilityUi`: data no passado vem
+ * antes, porque ali a mensagem é outra e a saída também.
+ */
+export function isSoldOut(a: AvailabilityCheck | null | undefined): boolean {
+  return !!a && !a.error && a.past_ok && a.sold_out;
+}
+
 function minStayLabel(value: number, unit: MinStayUnit): string {
   const plural = value !== 1;
   switch (unit) {

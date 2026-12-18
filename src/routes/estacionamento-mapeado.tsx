@@ -1,7 +1,7 @@
 import * as React from "react";
-import { Link, useLoaderData } from "react-router-dom";
+import { Link, useLoaderData, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { MapPin } from "@phosphor-icons/react";
+import { ArrowRight, Info, MapPin } from "@phosphor-icons/react";
 import type {
   Destination,
   GooglePlaceSnapshot,
@@ -48,9 +48,11 @@ import {
   ParceirosComReserva,
 } from "@/features/destinations/FichaDoLote";
 import {
+  caminhoDoComparador,
   cepDoEndereco,
   fraseContraOOficial,
   pontosDoLote,
+  queryDeDatas,
   sobreOsDadosDoLote,
   type LadoALado,
 } from "@/features/destinations/fichaDoLote.logic";
@@ -124,6 +126,13 @@ export type EstacionamentoMapeadoLoaderData = {
 export default function EstacionamentoMapeadoPage() {
   const data = useLoaderData() as EstacionamentoMapeadoLoaderData;
   const [demandSent, setDemandSent] = React.useState(false);
+  // Datas que a pessoa trouxe na URL seguem para quem reserva online. Só depois de montar: o
+  // HTML do build não tem query, e atributo divergente na hidratação o React não conserta.
+  const [searchParams] = useSearchParams();
+  const [datasDaUrl, setDatasDaUrl] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    setDatasDaUrl(queryDeDatas(searchParams.toString()));
+  }, [searchParams]);
   const ladoALadoRef = React.useRef<HTMLElement>(null);
   const avaliacoesClicadas = React.useRef(false);
   const slugDoEvento = data?.prospect.slug;
@@ -368,8 +377,15 @@ export default function EstacionamentoMapeadoPage() {
               por que esta página não tem preço nem botão. Diz "em parceria com a Movepark"
               porque o lote pode ter reserva online no canal dele: o que não existe é a reserva
               por aqui (18/12/2026). */}
-            <p className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <span className="inline-flex rounded-full border border-hairline px-2.5 py-1 text-badge text-muted">
+            {/* Sem borda de pílula: com ela o selo parecia botão e juntava cliques mortos
+              (Clarity, dez/2026). É informação, então sai como texto com ícone, e a ação fica
+              só no link ao lado, que tem cara e área de toque de link. */}
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span
+                data-testid="selo-sem-reserva"
+                className="inline-flex cursor-default items-center gap-1.5 text-body-sm text-muted"
+              >
+                <Info className="h-4 w-4 shrink-0" aria-hidden />
                 Sem reserva online em parceria com a Movepark
               </span>
               {/* O caminho transparente para quem quer reservar: o comparador de preços DESTE
@@ -377,13 +393,21 @@ export default function EstacionamentoMapeadoPage() {
                 página de preços só existe onde o motor tem parceiro; sem parceiro, o texto
                 não promete "parceiros" e o link vai para a página do destino. */}
               <Link
-                to={temParceiros ? caminhoPrecos(destinoSlug) : caminhoDestino(destinoSlug)}
+                to={caminhoDoComparador({
+                  caminhoPadrao: temParceiros
+                    ? caminhoPrecos(destinoSlug)
+                    : caminhoDestino(destinoSlug),
+                  destCode: destination.code,
+                  temParceiros,
+                  query: datasDaUrl,
+                })}
                 data-cta="comparar-no-destino"
-                className="text-body-sm font-medium text-mp-primary underline underline-offset-2"
+                className="inline-flex min-h-11 items-center gap-1.5 text-body-sm font-medium text-mp-primary underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
               >
                 {temParceiros
                   ? `Comparar estacionamentos parceiros em ${destinationLabel}`
                   : `Comparar estacionamentos em ${destinationLabel}`}
+                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
               </Link>
             </p>
             {/* Answer-first: onde fica, a que distância e de quem é a reserva, antes de qualquer
@@ -416,6 +440,7 @@ export default function EstacionamentoMapeadoPage() {
           temPreco={preco != null}
           sufixoDistancia={sufixoDistancia}
           onClique={cliqueNoParceiro}
+          queryDeDatas={datasDaUrl}
           className="mt-6 desktop:sticky desktop:top-24 desktop:col-start-2 desktop:row-span-2 desktop:row-start-1 desktop:mt-0 desktop:self-start"
         />
 
@@ -804,7 +829,7 @@ export default function EstacionamentoMapeadoPage() {
           <div className="mt-10">
             <Link
               to={caminhoDestino(destinoSlug)}
-              className="text-body-sm font-medium text-mp-primary underline"
+              className="inline-flex min-h-11 items-center text-body-sm font-medium text-mp-primary underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
             >
               Ver estacionamentos com reserva no {destinationLabel} →
             </Link>

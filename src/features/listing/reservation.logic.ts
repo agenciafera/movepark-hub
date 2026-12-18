@@ -15,6 +15,11 @@ export type ReservationSummary = {
   /** Selo curto de cancelamento da tarifa escolhida (ex.: "Cancelamento grátis até 24h"). */
   /** Null na unidade externa: a Movepark não cumpre cancelamento ali (ADR-009). */
   cancellationLine: string | null;
+  /**
+   * O período escolhido está esgotado. A barra fixa troca o "Reservar" por "Ver outras datas".
+   * Opcional para quem publica o resumo sem saber da disponibilidade.
+   */
+  soldOut?: boolean;
 };
 
 export type AddOnOption = {

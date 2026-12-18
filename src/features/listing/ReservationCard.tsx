@@ -41,7 +41,8 @@ import {
   useValidateCoupon,
   type ListingDetail,
 } from "./api";
-import { availabilityUi } from "./availability.logic";
+import { availabilityUi, isSoldOut } from "./availability.logic";
+import { SaidaDoEsgotado } from "./SaidaDoEsgotado";
 import { useUnitFares } from "@/features/fares/api";
 import { fareReais, type FareOption as CatalogFare } from "@/lib/fares";
 import { DEFAULT_CATALOG, UI_TIER_OF, farePresentation, sortCatalog } from "./fareMatrix.logic";
@@ -74,6 +75,16 @@ type Props = {
   showcase?: import("./reservation.logic").PriceShowcase | null;
   /** Publica o resumo vivo (total/datas/cancelamento) pro CTA fixo do mobile. */
   onSummaryChange?: (summary: ReservationSummary) => void;
+  /**
+   * Abre o calendário deste card por fora: cada mudança do número abre. É como a barra fixa do
+   * celular aciona o "Ver outras datas" no card do mobile.
+   */
+  openDatesSignal?: number;
+  /**
+   * Quem chegou pela origem do parceiro não ganha saída para outro estacionamento
+   * (`useFichaSemNavegacao`): o aviso de esgotado fica só com "Ver outras datas".
+   */
+  semNavegacao?: boolean;
 };
 
 type FareTier = "basic" | "flex" | "superflex";
@@ -120,6 +131,8 @@ export function ReservationCard({
   initialTo,
   showcase,
   onSummaryChange,
+  openDatesSignal,
+  semNavegacao = false,
 }: Props) {
   // ADR-009. O que NÃO some na unidade externa: datas, preço e a tabela por duração. O preço
   // continua sendo informação da unidade (espelhado da tabela do parceiro, E0.13), e é o que
@@ -187,6 +200,18 @@ export function ReservationCard({
     to: debouncedTo,
   });
   const availUi = availabilityUi(avail.data);
+  // Esgotado só vale com período escolhido: é ele que as alternativas e a barra fixa usam.
+  const soldOut = !!from && !!to && days > 0 && isSoldOut(avail.data);
+
+  // "Ver outras datas": abre o calendário (popover no desktop, folha no celular). O sinal soma
+  // o clique daqui com o que vem de fora (barra fixa do celular).
+  const datasRef = React.useRef<HTMLDivElement>(null);
+  const [sinalDeDatas, setSinalDeDatas] = React.useState(0);
+  function verOutrasDatas() {
+    // O popover ancora nos campos: se eles estão fora da tela, o calendário abriria fora também.
+    datasRef.current?.scrollIntoView?.({ block: "nearest" });
+    setSinalDeDatas((n) => n + 1);
+  }
 
   const pricingStale = sim.isFetching && (from !== debouncedFrom || to !== debouncedTo);
 
@@ -359,9 +384,11 @@ export function ReservationCard({
       from,
       to,
       cancellationLine: promisesCancellation ? fareOption.badgeText : null,
+      soldOut,
     });
   }, [
     canReserve,
+    soldOut,
     displayTotal,
     days,
     from,
@@ -496,11 +523,15 @@ export function ReservationCard({
         <div className="my-5 h-px bg-hairline" />
 
         {/* Datas: mesmo seletor de intervalo (range) da busca */}
-        <div className="overflow-hidden rounded-md border border-hairline bg-canvas">
+        <div
+          ref={datasRef}
+          className="scroll-mt-24 overflow-hidden rounded-md border border-hairline bg-canvas"
+        >
           <DateRangePicker
             from={from}
             to={to}
             triggerClassName="py-3.5"
+            openSignal={sinalDeDatas + (openDatesSignal ?? 0)}
             onChange={(f, t) => {
               setFrom(f);
               setTo(t);
@@ -614,8 +645,20 @@ export function ReservationCard({
           </div>
         )}
 
-        {/* Disponibilidade */}
-        {availUi.message && (
+        {/* Disponibilidade. Esgotado tem saída própria: outras datas e outros estacionamentos
+            do destino com vaga no mesmo período, em vez da frase sozinha. */}
+        {soldOut && availUi.message ? (
+          <SaidaDoEsgotado
+            message={availUi.message}
+            selfLocationId={listing.location.id}
+            destination={listing.location.destination ?? null}
+            from={debouncedFrom}
+            to={debouncedTo}
+            search={location.search}
+            onVerOutrasDatas={verOutrasDatas}
+            semNavegacao={semNavegacao}
+          />
+        ) : availUi.message && (
           <div
             className={
               availUi.tone === "error"

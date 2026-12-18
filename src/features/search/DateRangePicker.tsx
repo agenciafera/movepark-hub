@@ -35,6 +35,12 @@ type Props = {
   to: Date | null;
   onChange: (from: Date | null, to: Date | null) => void;
   triggerClassName?: string;
+  /**
+   * Abre o painel por fora: cada vez que o número muda, o calendário abre (popover no desktop,
+   * folha no celular). É o "Ver outras datas" do aviso de esgotado da ficha. Sem a prop, ou com
+   * ela parada, nada muda: quem abre é o toque nos campos, como sempre.
+   */
+  openSignal?: number;
 };
 
 const startOfToday = () => new Date(new Date().toDateString());
@@ -84,8 +90,15 @@ const DICA_FALTA_SAIDA = "Agora escolha a data de saída";
  * (Clarity, nov/2026): a pessoa escolhia a entrada, tocava em Aplicar e nada acontecia. Agora,
  * com a escolha pela metade, o toque responde com a dica do que falta e o painel fica aberto.
  */
-export function DateRangePicker({ from, to, onChange, triggerClassName }: Props) {
+export function DateRangePicker({ from, to, onChange, triggerClassName, openSignal }: Props) {
   const [open, setOpen] = React.useState(false);
+  // O valor da montagem não abre nada: só a mudança conta.
+  const sinalVisto = React.useRef(openSignal);
+  React.useEffect(() => {
+    if (openSignal === undefined || openSignal === sinalVisto.current) return;
+    sinalVisto.current = openSignal;
+    setOpen(true);
+  }, [openSignal]);
   const [hovered, setHovered] = React.useState<Date | null>(null);
   const [dica, setDica] = React.useState<string | null>(null);
   const isMobile = useIsMobile();

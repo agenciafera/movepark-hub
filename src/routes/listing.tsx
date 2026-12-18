@@ -269,6 +269,8 @@ export default function ListingPage() {
   const [showStickyBar, setShowStickyBar] = React.useState(true);
   // Resumo vivo do card de reserva do mobile pra alimentar o CTA fixo com o total real.
   const [summary, setSummary] = React.useState<ReservationSummary | null>(null);
+  // "Ver outras datas" da barra fixa: cada toque abre o calendário do card do mobile.
+  const [sinalDeDatasMobile, setSinalDeDatasMobile] = React.useState(0);
 
   // Upsell de upgrade de vaga (E2.1.4): preços de todos os tipos da unidade pra mesma duração.
   // Sem datas escolhidas o card reporta days = 0, e 0 passaria pelo `??` e desligaria as queries de
@@ -734,6 +736,8 @@ export default function ListingPage() {
           initialTo={initialTo}
           showcase={showcase}
           onSummaryChange={setSummary}
+          openDatesSignal={sinalDeDatasMobile}
+          semNavegacao={semNavegacao}
         />
       </div>
 
@@ -959,6 +963,7 @@ export default function ListingPage() {
               initialFrom={initialFrom}
               initialTo={initialTo}
               showcase={showcase}
+              semNavegacao={semNavegacao}
             />
           </div>
         </aside>
@@ -972,6 +977,13 @@ export default function ListingPage() {
           onReserve={() =>
             mobileCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
           }
+          // Esgotado: leva ao card (sem animação, porque a folha do calendário trava a rolagem
+          // ao abrir) e abre o calendário. Fechando a folha, a pessoa já está no aviso com as
+          // alternativas.
+          onChangeDates={() => {
+            mobileCardRef.current?.scrollIntoView({ block: "start" });
+            setSinalDeDatasMobile((n) => n + 1);
+          }}
         />
       )}
       </div>
