@@ -14,40 +14,37 @@ begin;
 select plan(24);
 
 do $$
-declare v_ext uuid; v_hub uuid; v_cid uuid; r record;
+declare v_ext uuid; v_hub uuid; v_cid uuid; v_hub_cid uuid; v_pt uuid; v_cpt uuid; v_loc uuid; r record;
 begin
-  -- Unidade externa, listada e ativa.
-  select lpt.id, c.id into v_ext, v_cid
-    from public.location_parking_type lpt
-    join public.location l on l.id = lpt.location_id
-    join public.company c on c.id = l.company_id
-   where l.checkout_mode = 'external' and l.is_listed and lpt.is_active and l.deleted_at is null
-     and l.status = 'active' and c.deleted_at is null and c.status = 'active' and c.onboarding_status = 'active'
-   order by c.name, lpt.id limit 1;
-  update public.company
-     set wl_domain = coalesce(nullif(btrim(wl_domain), ''), 'wlext-app.movepark.co'),
-         wl_tenant_key = coalesce(nullif(btrim(wl_tenant_key), ''), 'wlext'),
-         wl_sync_enabled = false
-   where id = v_cid;
-  update public.location_parking_type
-     set wl_category_slug = coalesce(wl_category_slug, 'wlext-cat'),
-         wl_product_slug = coalesce(wl_product_slug, 'wlext-prod'),
-         capacity = 50
-   where id = v_ext;
+  -- Fixtures próprias: o seed do CI não tem unidade de checkout externo, e o teste não pode
+  -- depender dele. Tudo nasce e morre dentro desta transação.
+  insert into public.parking_type(code, name) values ('wlext_coberta', 'WLExt Coberta') returning id into v_pt;
 
-  -- Unidade hub, listada e ativa, de OUTRA empresa (a de cima ficou com o sync desligado).
-  select lpt.id into v_hub
-    from public.location_parking_type lpt
-    join public.location l on l.id = lpt.location_id
-    join public.company c on c.id = l.company_id
-   where l.checkout_mode = 'hub' and l.is_listed and lpt.is_active and l.deleted_at is null
-     and l.status = 'active' and c.deleted_at is null and c.status = 'active' and c.onboarding_status = 'active'
-     and c.id <> v_cid
-   order by c.name, lpt.id limit 1;
-  update public.location_parking_type set capacity = 50 where id = v_hub;
+  -- Unidade externa, listada e ativa, mapeada e com o sync desligado. Os três campos de
+  -- white-label da empresa são cobrados pelo pré-voo do checkout externo.
+  insert into public.company(name, slug, wl_public_domain, wl_domain, wl_tenant_key, wl_sync_enabled,
+                             status, onboarding_status)
+    values ('WLExt Parceiro', 'wlext-parceiro', 'https://wlext.movepark.co/', 'wlext-app.movepark.co',
+            'wlext', false, 'active', 'active')
+    returning id into v_cid;
+  insert into public.company_parking_type(company_id, parking_type_id, base_price, default_capacity)
+    values (v_cid, v_pt, 40, 50) returning id into v_cpt;
+  insert into public.location(company_id, name, slug, checkout_mode, is_listed)
+    values (v_cid, 'WLExt Externa', 'wlext-externa', 'external', true) returning id into v_loc;
+  insert into public.location_parking_type(location_id, company_parking_type_id, capacity, is_active,
+                                           wl_category_slug, wl_product_slug)
+    values (v_loc, v_cpt, 50, true, 'wlext-cat', 'wlext-prod') returning id into v_ext;
 
-  delete from public.location_parking_availability
-   where location_parking_type_id in (v_ext, v_hub) and date between current_date + 500 and current_date + 520;
+  -- Unidade hub, listada e ativa, de OUTRA empresa (a de cima fica com o sync desligado).
+  insert into public.company(name, slug, status, onboarding_status)
+    values ('WLExt Hub', 'wlext-hub', 'active', 'active')
+    returning id into v_hub_cid;
+  insert into public.company_parking_type(company_id, parking_type_id, base_price, default_capacity)
+    values (v_hub_cid, v_pt, 40, 50) returning id into v_cpt;
+  insert into public.location(company_id, name, slug, checkout_mode, is_listed)
+    values (v_hub_cid, 'WLExt Unidade Hub', 'wlext-unidade-hub', 'hub', true) returning id into v_loc;
+  insert into public.location_parking_type(location_id, company_parking_type_id, capacity, is_active)
+    values (v_loc, v_cpt, 50, true) returning id into v_hub;
 
   perform set_config('test.ext', v_ext::text, false);
   perform set_config('test.hub', v_hub::text, false);
