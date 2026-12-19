@@ -424,6 +424,20 @@ sustenta.
 > faixa cobrindo as duas tabelas, e o `guaranteedSpot` só sobrevive se valer para todas. A
 > oferta passou a carregar `validFrom` e `priceValidUntil` (90 dias), como as páginas de preço.
 > Ver [indice-precos.md](./indice-precos.md).
+>
+> **Em 19/12/2026 a faixa do `AggregateOffer` da página de aeroporto passou a ser a diária.**
+> `lowPrice` e `highPrice` saíam como totais de janelas diferentes (7 e 30 diárias no mesmo
+> par), e quem lia só o JSON-LD tomava os dois como a mesma unidade. Com `porDuracao`, a
+> faixa é a menor e a maior diária, e `priceSpecification` (`UnitPriceSpecification` +
+> `eligibleQuantity`) diz em quantos dias cada uma vale. Sem `porDuracao`, a faixa continua
+> sendo o menor e o maior total. A página `/precos` não mudou: lá a faixa segue o total, com
+> a escada ao lado.
+>
+> **No mesmo dia o `dateModified` do aeroporto passou a ser a data do retrato.** É a mais
+> recente entre a conferência do build, a tabela do parceiro, a pesquisa de lote mapeado e
+> a edição do destino. A página mostra a mesma data em "Atualizado em". Sem nenhum desses
+> fatos, o campo sai: carimbar o dia do relógio sem dado seria frescor inventado. Os outros
+> tipos de destino seguem com a data da tabela de parceiro.
 
 Implementação: `fetchDestinationUnits` em [`src/features/destinations/api.ts`](../../src/features/destinations/api.ts)
 (duas leituras: `location_parking_type` com a tabela de preço aninhada, e a RPC

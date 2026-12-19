@@ -131,6 +131,11 @@ export const ROTAS_PRIVADAS = [
   // busca. Não custa descoberta por agente: quem consome isso chega pelos cards em
   // `/.well-known/` e pelo `llms.txt`, que são buscados direto, sem passar pelo índice.
   "/docs",
+  // Resultado de busca. Cada combinação de dest/from/to vira uma URL, e o Helmet
+  // com noindex só existe depois do JS. O cabeçalho vale na resposta, com ou sem
+  // query. Não entra Disallow no robots.txt: /search?dest=GRU já foi indexada, e
+  // bloquear o crawl prenderia a URL como "indexada, porém bloqueada".
+  "/search",
 ] as const;
 
 /**

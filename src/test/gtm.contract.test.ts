@@ -97,6 +97,13 @@ describe("opt-out de medição no template", () => {
   });
 });
 
+describe("comentários do head", () => {
+  it("não cita caminho interno no HTML que vai para o ar", () => {
+    const head = indexHtml.slice(0, indexHtml.indexOf("</head>"));
+    expect(head).not.toMatch(/src\//);
+  });
+});
+
 describe("CSP libera o GTM", () => {
   it("permite o gtm.js em script-src", () => {
     expect(directive("script-src")).toContain("https://www.googletagmanager.com");

@@ -17,6 +17,8 @@
  * spam, não de relevância.
  */
 
+import { tituloDestinoComPreco } from "@/lib/titulo-destino.mjs";
+
 /** O mínimo que estas funções precisam saber de um destino. */
 export type SeoDestination = {
   seo_label?: string | null;
@@ -76,6 +78,34 @@ export function destinationKeyword(d: SeoDestination): string {
 /** `<title>` do destino: "Estacionamento Aeroporto Curitiba, Afonso Pena (CWB) | Movepark". */
 export function destinationTitle(d: SeoDestination): string {
   return `Estacionamento ${seoLabel(d)} | Movepark`;
+}
+
+const brlTitulo = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+/**
+ * `<title>` do aeroporto que tem preço: o rótulo de busca mais "a partir de R$ X/dia".
+ *
+ * O título antigo (`destinationTitle`) não levava número. Na SERP de Guarulhos o
+ * concorrente abria com o preço e esta página não. A diária é a menor por dia da
+ * tabela, a mesma da meta description. Se ela vale numa estadia longa, a duração
+ * entra na frase: sem isso o título publicaria o preço de 30 dias como se fosse a
+ * diária avulsa.
+ *
+ * Título editorial com "R$" continua valendo (quem escreveu um número sabia qual).
+ * Título editorial sem número cede a este, porque "preços de hoje" não diz o preço.
+ */
+export function destinationPricedTitle(
+  d: SeoDestination,
+  preco: { perDay: number; days: number },
+): string {
+  if (!Number.isFinite(preco.perDay) || preco.perDay <= 0 || !Number.isFinite(preco.days)) {
+    return destinationTitle(d);
+  }
+  return tituloDestinoComPreco(d, {
+    perDayText: brlTitulo.format(preco.perDay),
+    days: preco.days,
+    semPreco: destinationTitle(d),
+  });
 }
 
 /**

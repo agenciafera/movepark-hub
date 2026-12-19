@@ -14,6 +14,39 @@
  * Sem preço de 1 diária (todo parceiro do destino exige estadia mínima) devolve null: "diária a
  * partir de" com o preço de uma semana seria afirmar o que ninguém vende.
  */
+/**
+ * Data do retrato da página de aeroporto, para o `dateModified` e o "Atualizado em".
+ *
+ * É a mais recente entre a conferência do build (`generatedAt`, a mesma do `updated`
+ * do Markdown), a tabela do parceiro, a pesquisa de lote mapeado e a edição do
+ * destino. Confins publicava só `prices.lastUpdated` (06/10/2026) com a página
+ * reconferida depois, e aeroporto sem parceiro saía sem data nenhuma.
+ *
+ * Data que não parseia é ignorada. Sem candidato, devolve null: carimbar "hoje" sem
+ * nenhum desses fatos seria frescor inventado.
+ */
+export function dataDoRetrato(args: {
+  generatedAt?: string | null;
+  priceUpdatedAt?: string | null;
+  contentUpdatedAt?: string | null;
+  researchedAt?: Array<string | null | undefined>;
+}): string | null {
+  const candidatos = [
+    args.generatedAt,
+    args.priceUpdatedAt,
+    args.contentUpdatedAt,
+    ...(args.researchedAt ?? []),
+  ];
+  let melhor: { iso: string; t: number } | null = null;
+  for (const iso of candidatos) {
+    if (!iso) continue;
+    const t = Date.parse(iso);
+    if (Number.isNaN(t)) continue;
+    if (!melhor || t > melhor.t) melhor = { iso, t };
+  }
+  return melhor?.iso ?? null;
+}
+
 export function diariaAvulsa(
   summary: { byDuration: { days: number; from: number }[] } | null | undefined,
 ): number | null {

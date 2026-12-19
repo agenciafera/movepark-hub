@@ -417,6 +417,8 @@ describe("noindex por rota nas áreas privadas", () => {
       "/account/reservas/MP-TESTE123",
       "/checkout/MP-TESTE123?src=email",
       "/voucher/validate",
+      "/search?dest=GRU&from=2026-12-01&to=2026-12-08",
+      "/Search/",
     ]) {
       const res = await worker.fetch(req(rota, undefined, CANONICO), env);
       expect(res.headers.get("X-Robots-Tag")).toBe("noindex, follow");
@@ -427,7 +429,14 @@ describe("noindex por rota nas áreas privadas", () => {
   // mesmas letras continua indexável.
   it("não pega rota pública de nome parecido", async () => {
     const env = makeEnv({});
-    for (const rota of ["/", "/destinos", "/accounting", "/operadores", "/bookings-guia"]) {
+    for (const rota of [
+      "/",
+      "/destinos",
+      "/accounting",
+      "/operadores",
+      "/bookings-guia",
+      "/searching",
+    ]) {
       const res = await worker.fetch(req(rota, undefined, CANONICO), env);
       expect(res.headers.get("X-Robots-Tag")).toBeNull();
     }
@@ -449,6 +458,8 @@ describe("noindex por rota nas áreas privadas", () => {
     expect(ehRotaPrivada("/")).toBe(false);
     expect(ehRotaPrivada("/p/empresa/unidade/COD")).toBe(false);
     expect(ehRotaPrivada("/accountability")).toBe(false);
+    expect(ehRotaPrivada("/search")).toBe(true);
+    expect(ehRotaPrivada("/searching")).toBe(false);
   });
 
   // Travado por NOME, e não derivado de outra lista, porque derivar foi justamente o erro:
@@ -476,6 +487,8 @@ describe("noindex por rota nas áreas privadas", () => {
     "/design-system",
     // Doc da API e do MCP: interna por decisão, e estava indexada até 01/09/2026.
     "/docs",
+    // Busca parametrizada. noindex no cabeçalho, sem Disallow no robots.txt.
+    "/search",
   ])("%s nunca pode sair da lista de rotas privadas", (area) => {
     expect(ROTAS_PRIVADAS).toContain(area);
     expect(ehRotaPrivada(`${area}/qualquer/coisa`)).toBe(true);

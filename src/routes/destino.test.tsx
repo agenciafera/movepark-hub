@@ -779,9 +779,20 @@ describe("lista de unidades no HTML do build", () => {
     expect(itens[0].offers).toMatchObject({
       "@type": "AggregateOffer",
       priceCurrency: "BRL",
-      lowPrice: "30.00",
-      highPrice: "175.00",
+      // Diária, não o total: 175 em 7 dias é R$ 25,00/dia. A escada diz a janela.
+      lowPrice: "25.00",
+      highPrice: "30.00",
       offerCount: 2,
+      priceSpecification: [
+        expect.objectContaining({
+          price: "30.00",
+          eligibleQuantity: expect.objectContaining({ minValue: 1, maxValue: 6 }),
+        }),
+        expect.objectContaining({
+          price: "25.00",
+          eligibleQuantity: expect.objectContaining({ minValue: 7 }),
+        }),
+      ],
       // A mesma data de conferência que a nota de procedência mostra, mais os 90 dias de
       // validade: quem lê só o JSON-LD precisa saber a idade do número.
       validFrom: "2026-08-17",
@@ -1160,7 +1171,34 @@ describe("DestinoPage · quanto custa e distância", () => {
       expect(meta).toMatch(/A partir de R\$\s?24,90 por dia em 7 diárias\./);
       expect(meta.endsWith("Compare e reserve pela Movepark.")).toBe(true);
       expect(meta.length).toBeLessThanOrEqual(160);
+      // O título também leva o número, com a duração. A meta já dizia; o <title> não.
+      const titulo = document.title;
+      expect(titulo).toContain("24,90");
+      expect(titulo).toContain("7 diárias");
+      expect(titulo.length).toBeLessThanOrEqual(62);
     });
+  });
+
+  it("aeroporto sem reserva não promete reservar e mostra a data do retrato", async () => {
+    loaderData.mockReturnValue({
+      destination: dest({
+        meta_description: "Estacionamento no Galeão. Compare os preços e reserve pela Movepark.",
+      }),
+      prospects: [prospect()],
+      units: [],
+      generatedAt: "2026-12-14T03:00:00.000Z",
+    });
+
+    render();
+
+    await waitFor(() => {
+      const meta = document.querySelector('meta[name="description"]')?.getAttribute("content") ?? "";
+      expect(meta).toContain("1 estacionamento mapeado, sem reserva online ainda");
+      expect(meta).not.toMatch(/reserve/i);
+    });
+    expect(screen.getByText(/Atualizado em/)).toBeInTheDocument();
+    const pagina = ldJson().find((b) => b["@type"] === "WebPage") as { dateModified?: string };
+    expect(pagina.dateModified).toBe("2026-12-14T03:00:00.000Z");
   });
 });
 

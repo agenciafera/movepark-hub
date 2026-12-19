@@ -328,12 +328,38 @@ export function destinationMetaDescription(args: {
   fallback: string;
   summary?: DestinationSummary | null;
   prospectCount?: number;
+  /**
+   * Existe vaga com reserva online (vitrine ou matriz). Sem isso o CTA não pode
+   * prometer reserva: a página diz "ainda sem reserva online por aqui".
+   */
+  bookable?: boolean;
   /** A reserva fecha no Hub em ao menos uma unidade do destino (ADR-009). */
   hubCheckout?: boolean;
 }): string {
   const s = args.summary;
   const menor = s?.byDuration.find((d) => d.days === 1) ?? s?.byDuration[0] ?? null;
   const autoral = args.authored?.trim().replace(/\s*[.!?]+\s*$/, "") || null;
+  // `bookable` explícito vence o resumo: a vitrine pode ter parceiro com a matriz vazia,
+  // e o contrário também. Sem o argumento, só a matriz decide.
+  const temOferta = args.bookable ?? (s?.unitCount ?? 0) > 0;
+
+  // Aeroporto sem reserva online. A variante `consultar` existe desde a estrutura única
+  // da description e não era usada aqui: o CTA caía em "Compare e reserve pela Movepark"
+  // na mesma página que diz "ainda sem reserva online por aqui". Texto autoral também
+  // não entra: vários trazem esse fecho escrito à mão.
+  if (!temOferta) {
+    const m = args.prospectCount ?? 0;
+    if (m === 0 && !autoral) return args.fallback;
+    const prova =
+      m > 0
+        ? `${m} ${m === 1 ? "estacionamento mapeado" : "estacionamentos mapeados"}, sem reserva online ainda`
+        : null;
+    return buildMetaDescription({
+      keyword: `Estacionamento ${args.label}`,
+      extra: [args.city, prova].filter(Boolean).join(", ") || null,
+      cta: "consultar",
+    });
+  }
 
   // Preço escrito à mão no banco: quem escreveu um valor ali sabia o que queria dizer, e a
   // frase sai inteira, sem o número do motor discordando dela na mesma linha.

@@ -46,6 +46,8 @@ const PRIVADOS = [
   "/api-keys",
   "/parking-types",
   "/complete-profile",
+  // Busca parametrizada. O noindex mora no worker (ROTAS_PRIVADAS), sem Disallow.
+  "/search",
 ];
 
 if (!fs.existsSync(SITEMAP)) {
@@ -100,7 +102,8 @@ const SO_PT_SEM_BARRA = /<loc>https?:\/\/[^/<\s]+\/blog\/[^<]*[^/]<\/loc>/g;
 const total = [...corrigido.matchAll(SO_PT)].length;
 const semBarra = [...corrigido.matchAll(SO_PT_SEM_BARRA)].length;
 const traduzidas = [...corrigido.matchAll(/<loc>[^<]*\/(?:en|es)\/blog[^<]*<\/loc>/g)].length;
-const traduzidasComBarra = [...corrigido.matchAll(/<loc>[^<]*\/(?:en|es)\/blog[^<]*\/<\/loc>/g)].length;
+const traduzidasComBarra = [...corrigido.matchAll(/<loc>[^<]*\/(?:en|es)\/blog[^<]*\/<\/loc>/g)]
+  .length;
 
 console.log(
   `sitemap: ${total} URLs do blog em português com barra final, ${semBarra} sem;` +
@@ -122,7 +125,8 @@ if (traduzidasComBarra > 0) {
   aqui é o que impede a volta por outro caminho (rota dinâmica nova, plugin que passe a
   descobrir o `dist/` sozinho).
 */
-const ARQUIVO_DO_BLOG = /<loc>https?:\/\/[^/<\s]+\/blog\/(?:page|categoria|tag|autor|aeroporto)\/[^<]*<\/loc>/g;
+const ARQUIVO_DO_BLOG =
+  /<loc>https?:\/\/[^/<\s]+\/blog\/(?:page|categoria|tag|autor|aeroporto)\/[^<]*<\/loc>/g;
 const arquivos = [...corrigido.matchAll(ARQUIVO_DO_BLOG)].length;
 if (arquivos > 0) {
   console.error(`${arquivos} URL(s) de arquivo do blog no sitemap; elas respondem noindex`);

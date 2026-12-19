@@ -198,7 +198,7 @@ describe("destinationMetaDescription", () => {
     );
   });
 
-  it("sem preço, mantém a abertura humana, a prova de quantidade e o CTA", () => {
+  it("sem preço e sem reserva, não promete reservar e diz que o lote é mapeado", () => {
     const vazio = destinationSummary(viracopos({ units: [] }), DESTINO_DURATIONS);
     for (const summary of [null, vazio]) {
       const texto = destinationMetaDescription({
@@ -207,8 +207,11 @@ describe("destinationMetaDescription", () => {
         summary,
         prospectCount: 9,
       });
-      expect(texto).toBe(`${VCP}, 9 estacionamentos mapeados. Compare e reserve pela Movepark.`);
-      // O espaço da SERP é usado: sem a prova de quantidade a frase parava em 124.
+      // A abertura autoral sai: ela (e o CTA antigo) diziam "reserve" na página que
+      // não tem reserva online. A variante `consultar` é a que cabe aqui.
+      expect(texto).toContain("9 estacionamentos mapeados, sem reserva online ainda");
+      expect(texto.endsWith("Veja as opções e como chegar.")).toBe(true);
+      expect(texto).not.toMatch(/reserve|Reserve|compare e reserve/i);
       expect(texto.length).toBeGreaterThanOrEqual(120);
       expect(texto.length).toBeLessThanOrEqual(160);
     }

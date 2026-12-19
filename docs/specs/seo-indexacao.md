@@ -104,6 +104,14 @@ vez de Hub contra WordPress. O `<Helmet>` de [`search.tsx`](../../src/routes/sea
 `<meta name="robots" content="noindex, follow" />` incondicional; o `follow` preserva o rastreio
 dos links de card para listing e destino.
 
+**Em 19/12/2026 o `noindex` de `/search` passou a sair também no cabeçalho.** A auditoria
+de 14/12 viu a URL sem `X-Robots-Tag`: o `<meta name="robots">` do Helmet só existe depois
+do JavaScript, e o crawler que lê o HTML cru não o encontra. `/search` entrou em
+`ROTAS_PRIVADAS`, então a resposta já nasce com `X-Robots-Tag: noindex, follow`, com ou
+sem query (`/search?dest=GRU` incluso). O `robots.txt` continua sem `Disallow`: a mesma
+URL já estava indexada, e bloquear o crawl prenderia o endereço como "indexada, porém
+bloqueada". O Helmet permanece, para quem renderiza a página.
+
 ## Operação
 
 O `movepark.co` já é uma **propriedade de domínio** (`sc-domain:movepark.co`) no Search Console, então cobre todos os subdomínios. Não existe propriedade separada do `hub.` nem é preciso criar uma.
