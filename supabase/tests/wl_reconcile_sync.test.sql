@@ -43,7 +43,10 @@ end $$;
 select is(
   (public.check_availability(
      current_setting('test.lpt_co', true), current_setting('test.lpt_lo', true), current_setting('test.lpt_pt', true),
-     (current_date + 400)::timestamptz, (current_date + 401)::timestamptz
+     -- Meio-dia a 13:00 UTC: cai só no dia hoje+400 em qualquer fuso de unidade (a leitura usa o dia
+     -- local desde a 20261219120000, e meia-noite UTC puxaria também o dia anterior em Brasília).
+     ((current_date + 400)::timestamp at time zone 'UTC') + interval '12 hours',
+     ((current_date + 400)::timestamp at time zone 'UTC') + interval '13 hours'
    ) ->> 'sold_out')::boolean,
   true,
   'external_booked_count = capacity → check_availability sold_out'

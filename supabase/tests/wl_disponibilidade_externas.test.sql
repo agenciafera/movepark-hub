@@ -78,16 +78,21 @@ begin
 end $$;
 
 -- Esgotado de uma vaga no período [hoje+500, hoje+502): dois dias (hoje+500 e hoje+501).
+-- Os limites são a meia-noite LOCAL da unidade (as fixtures usam o fuso padrão, America/Sao_Paulo).
+-- `(current_date + N)::timestamptz` seria meia-noite em UTC, 21:00 do dia anterior em Brasília, e
+-- desde a 20261219120000 o período viraria [hoje+499, hoje+501], com um dia sem linha lida.
 create function pg_temp.esgotado(p_k text) returns boolean language sql as $$
   select (public.check_availability(
     current_setting('test.' || p_k || '_co'), current_setting('test.' || p_k || '_lo'),
     current_setting('test.' || p_k || '_pt'),
-    (current_date + 500)::timestamptz, (current_date + 502)::timestamptz) ->> 'sold_out')::boolean
+    ((current_date + 500)::timestamp at time zone 'America/Sao_Paulo'),
+    ((current_date + 502)::timestamp at time zone 'America/Sao_Paulo')) ->> 'sold_out')::boolean
 $$;
 create function pg_temp.esgotado_lote(p_k text) returns boolean language sql as $$
   select sold_out from public.availability_batch(
     array[current_setting('test.' || p_k)::uuid],
-    (current_date + 500)::timestamptz, (current_date + 502)::timestamptz)
+    ((current_date + 500)::timestamp at time zone 'America/Sao_Paulo'),
+    ((current_date + 502)::timestamp at time zone 'America/Sao_Paulo'))
 $$;
 create function pg_temp.dia(p_n int) returns text language sql as $$ select (current_date + p_n)::text $$;
 
