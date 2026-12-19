@@ -11,7 +11,7 @@
 --   4. unidade `hub` ignora o sinal, e o esgotado de sempre nunca é desfeito;
 --   5. com sync, `external_booked_count` e o log seguem como eram.
 begin;
-select plan(24);
+select plan(25);
 
 do $$
 declare v_ext uuid; v_hub uuid; v_cid uuid; v_hub_cid uuid; v_pt uuid; v_cpt uuid; v_loc uuid; r record;
@@ -29,8 +29,11 @@ begin
     returning id into v_cid;
   insert into public.company_parking_type(company_id, parking_type_id, base_price, default_capacity)
     values (v_cid, v_pt, 40, 50) returning id into v_cpt;
-  insert into public.location(company_id, name, slug, checkout_mode, is_listed)
-    values (v_cid, 'WLExt Externa', 'wlext-externa', 'external', true) returning id into v_loc;
+  -- A foto é obrigatória: sem ela o gatilho trg_photo_gate_location grava is_listed = false já
+  -- no INSERT, e a leitura de disponibilidade deixa de enxergar a unidade.
+  insert into public.location(company_id, name, slug, checkout_mode, is_listed, photos)
+    values (v_cid, 'WLExt Externa', 'wlext-externa', 'external', true,
+            '["/Estacionamentos/seed/foto-de-teste.webp"]'::jsonb) returning id into v_loc;
   insert into public.location_parking_type(location_id, company_parking_type_id, capacity, is_active,
                                            wl_category_slug, wl_product_slug)
     values (v_loc, v_cpt, 50, true, 'wlext-cat', 'wlext-prod') returning id into v_ext;
@@ -41,8 +44,9 @@ begin
     returning id into v_hub_cid;
   insert into public.company_parking_type(company_id, parking_type_id, base_price, default_capacity)
     values (v_hub_cid, v_pt, 40, 50) returning id into v_cpt;
-  insert into public.location(company_id, name, slug, checkout_mode, is_listed)
-    values (v_hub_cid, 'WLExt Unidade Hub', 'wlext-unidade-hub', 'hub', true) returning id into v_loc;
+  insert into public.location(company_id, name, slug, checkout_mode, is_listed, photos)
+    values (v_hub_cid, 'WLExt Unidade Hub', 'wlext-unidade-hub', 'hub', true,
+            '["/Estacionamentos/seed/foto-de-teste.webp"]'::jsonb) returning id into v_loc;
   insert into public.location_parking_type(location_id, company_parking_type_id, capacity, is_active)
     values (v_loc, v_cpt, 50, true) returning id into v_hub;
 
@@ -86,6 +90,16 @@ create function pg_temp.esgotado_lote(p_k text) returns boolean language sql as 
     (current_date + 500)::timestamptz, (current_date + 502)::timestamptz)
 $$;
 create function pg_temp.dia(p_n int) returns text language sql as $$ select (current_date + p_n)::text $$;
+
+-- ── sanidade: as fixtures estão listadas ─────────────────────────────────────
+-- Unidade não listada some de check_availability e availability_batch, e os blocos 3 e 4
+-- falhariam com "have: NULL" sem dizer por quê.
+select is(
+  (select count(*)::int from public.location l
+     join public.location_parking_type lpt on lpt.location_id = l.id
+    where lpt.id in (current_setting('test.ext')::uuid, current_setting('test.hub')::uuid)
+      and l.is_listed and l.status = 'active' and l.deleted_at is null),
+  2, 'sanidade: as duas unidades fixture estão ativas e listadas (is_listed)');
 
 -- ── 1. colunas e alvo ────────────────────────────────────────────────────────
 select has_column('public', 'location_parking_availability', 'wl_available', 'wl_available existe');

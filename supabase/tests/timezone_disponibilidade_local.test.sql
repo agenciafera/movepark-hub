@@ -11,7 +11,7 @@
 --   5. fuso vazio ou inválido vira America/Sao_Paulo, sem derrubar a leitura;
 --   6. o fail-open segue contando os dias do período, agora os locais.
 begin;
-select plan(29);
+select plan(30);
 
 do $$
 declare
@@ -40,8 +40,11 @@ begin
       ('hub',    'hub',      'America/Sao_Paulo', 5)
     ) as t(k, modo, tz, cap)
   loop
-    insert into public.location(company_id, name, slug, checkout_mode, timezone, is_listed)
-      values (v_co, 'Fuso ' || r.k, 'tzdisp-' || r.k, r.modo, r.tz, true) returning id into v_loc;
+    -- A foto é obrigatória: sem ela o gatilho trg_photo_gate_location grava is_listed = false já
+    -- no INSERT, e a leitura de disponibilidade deixa de enxergar a unidade.
+    insert into public.location(company_id, name, slug, checkout_mode, timezone, is_listed, photos)
+      values (v_co, 'Fuso ' || r.k, 'tzdisp-' || r.k, r.modo, r.tz, true,
+              '["/Estacionamentos/seed/foto-de-teste.webp"]'::jsonb) returning id into v_loc;
     insert into public.location_parking_type(location_id, company_parking_type_id, capacity, is_active,
                                              wl_category_slug, wl_product_slug)
       values (v_loc, v_cpt, r.cap, true, 'tzdisp-' || r.k, 'vaga-coberta') returning id into v_lpt;
@@ -88,6 +91,15 @@ create function pg_temp.esgotado_lote(p_k text, p_in timestamptz, p_out timestam
     from public.availability_batch(string_to_array(current_setting('test.todas'), ',')::uuid[], p_in, p_out) b
    where b.location_parking_type_id = current_setting('test.' || p_k)::uuid
 $$;
+
+-- ── sanidade: as fixtures estão listadas ─────────────────────────────────────
+-- Unidade não listada some de check_availability e availability_batch, e todo o resto do arquivo
+-- falharia com "have: NULL" sem dizer por quê.
+select is(
+  (select count(*)::int from public.location l
+     join public.company c on c.id = l.company_id
+    where c.slug = current_setting('test.co') and l.is_listed and l.status = 'active' and l.deleted_at is null),
+  5, 'sanidade: as cinco unidades fixture estão ativas e listadas (is_listed)');
 
 -- ── 0. o fuso da unidade ─────────────────────────────────────────────────────
 select is(
