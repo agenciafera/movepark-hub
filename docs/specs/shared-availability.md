@@ -82,8 +82,9 @@ não responder, cai no texto livre.
   drena a outbox via `wlPostSync`, pegando as linhas por **`wl_delivery_claim`** (ver § Saúde).
 - **Datas no fuso de São Paulo:** `start_date`/`end_date` saem de `wl_local_date(ts)` (dia em
   `America/Sao_Paulo`). Até 08/10/2026 saíam em UTC, e entrada às 22h ia ao WL com o dia
-  seguinte (5 de 31 reservas entregues). O motor de capacidade do próprio Hub segue contando dia em
-  UTC (`::date`), consistente consigo mesmo; trocar essa convenção é decisão à parte. Substitui o antigo push inline best-effort (`_shared/wl/push.ts`,
+  seguinte (5 de 31 reservas entregues). A **gravação** de capacidade do próprio Hub (`booked_count`) segue contando
+  dia em UTC (`::date`); a **leitura** passou ao dia local da unidade em 19/12/2026 (ver a seção do
+  fuso local abaixo). Substitui o antigo push inline best-effort (`_shared/wl/push.ts`,
   removido) — `create-booking`/`cancel-booking` não empurram mais direto.
 - **Reconciliação WL→Hub (pull):** Edge **`wl-reconcile`** (cron 15 min) percorre cada lpt mapeada de
   empresa com sync ligado (e, desde 19/12/2026, de unidade externa mapeada: ver a seção do
@@ -139,6 +140,42 @@ sido lidas.
 - **Ordem de publicação.** A migration vai antes da Edge: a Edge nova lê colunas da view que só
   existem depois dela. A Edge antiga segue funcionando com a migration nova (manda só `external`,
   e `wl_available` fica `NULL`).
+
+## Fuso local na leitura de disponibilidade (19/12/2026)
+
+Migration `20261219120000_timezone_disponibilidade_local.sql`. Teste:
+`supabase/tests/timezone_disponibilidade_local.test.sql`.
+
+**O problema.** O banco roda em UTC e o front manda o período em `toISOString()`.
+`check_availability` e `availability_batch` transformavam o período em dias com `::date`, ou seja,
+pelo dia em UTC. Entrada em 19/12 às 21:00 de Brasília é 20/12 00:00 em UTC, e o dia 19/12 ficava
+de fora: a Plenty Park, esgotada no WL em 19/12, aparecia com vaga porque a leitura só olhou 20 a
+22/12. Toda entrada entre 21:00 e 23:59 caía nisso, e a saída nesse intervalo incluía um dia a mais.
+
+- **Regra.** Os dias do período saem no fuso da unidade (`location.timezone`):
+  primeiro dia = `(check_in AT TIME ZONE fuso)::date`, último dia =
+  `((check_out - 1 microssegundo) AT TIME ZONE fuso)::date`. Saída exatamente à meia-noite local
+  não inclui o dia da saída. A data mínima (`minimum_date`) é comparada com o dia local da entrada.
+- **Fuso da unidade.** `availability_tz(location.timezone)` devolve o fuso gravado, ou
+  `America/Sao_Paulo` quando ele está vazio ou o Postgres não o reconhece. Fuso inválido nunca
+  derruba a leitura.
+- **Por vaga no lote.** `availability_batch` recebe vagas de unidades diferentes. Os dias são
+  gerados por vaga, no fuso da unidade de cada uma, e a conta do fail-open (todos os dias do
+  período lidos há no máximo 60 minutos) é feita sobre os dias daquela vaga.
+- **O que não mudou.** Fail-open de 60 minutos, sinal do WL só em unidade externa, assinaturas,
+  colunas, JSON e GRANTs.
+- **Pendência conhecida: a gravação segue em UTC.** `_create_booking_core`, troca de datas,
+  reprice, cancelamento e expiração continuam somando e devolvendo `booked_count` por dia em UTC.
+  Mudar isso exige migrar o histórico de `booked_count` na mesma entrega, senão a devolução de uma
+  reserva antiga sairia de dias diferentes dos que a compra somou.
+  - **Externa:** sem divergência. O sinal é `wl_available`, gravado com a data local do WL (o
+    mesmo vale para `external_booked_count`).
+  - **Hub:** leitura e gravação só divergem com entrada ou saída entre 21:00 e 23:59 de Brasília.
+    Entrada nesse intervalo: a leitura inclui o dia local da entrada, que a gravação não confere,
+    e fica mais rígida (pode dar esgotado onde a reserva passaria). Saída nesse intervalo: a
+    leitura não olha o dia UTC seguinte, que a gravação confere, e a ficha pode mostrar vaga que
+    a criação da reserva recusa com "Sem disponibilidade". Não há overbooking, porque quem decide
+    é a gravação, com lock.
 
 ## Saúde da integração (08/10/2026)
 

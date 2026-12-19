@@ -43,7 +43,10 @@ end $$;
 select is(
   (public.check_availability(
      current_setting('test.lpt_co', true), current_setting('test.lpt_lo', true), current_setting('test.lpt_pt', true),
-     (current_date + 400)::timestamptz, (current_date + 401)::timestamptz
+     -- Meio-dia a 13:00 UTC: cai só no dia hoje+400 em qualquer fuso de unidade (a leitura usa o dia
+     -- local desde a 20261219120000, e meia-noite UTC puxaria também o dia anterior em Brasília).
+     ((current_date + 400)::timestamp at time zone 'UTC') + interval '12 hours',
+     ((current_date + 400)::timestamp at time zone 'UTC') + interval '13 hours'
    ) ->> 'sold_out')::boolean,
   true,
   'external_booked_count = capacity → check_availability sold_out'
@@ -56,7 +59,12 @@ begin
   select location_parking_type_id into v_lpt from public.location_parking_availability limit 1;
   -- Desde 19/12/2026 o external só é gravado para empresa com sync ligado (ver
   -- wl_disponibilidade_externas.test.sql). Liga só dentro desta transação.
-  update public.company set wl_sync_enabled = true
+  -- A constraint company_wl_sync_requires_config exige domínio e tenant para ligar o sync, e a
+  -- empresa do seed pode não ter nenhum dos dois: valores de teste entram só nesta transação.
+  update public.company
+     set wl_domain = coalesce(nullif(btrim(wl_domain), ''), 'wlsync-app.movepark.co'),
+         wl_tenant_key = coalesce(nullif(btrim(wl_tenant_key), ''), 'wlsync'),
+         wl_sync_enabled = true
    where id = (select l.company_id from public.location_parking_type lpt
                  join public.location l on l.id = lpt.location_id where lpt.id = v_lpt);
   select public.wl_reconcile_apply(v_lpt, jsonb_build_array(jsonb_build_object('date', (current_date + 401)::text, 'external', 7))) into n;
