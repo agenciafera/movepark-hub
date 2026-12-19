@@ -86,7 +86,8 @@ não responder, cai no texto livre.
   UTC (`::date`), consistente consigo mesmo; trocar essa convenção é decisão à parte. Substitui o antigo push inline best-effort (`_shared/wl/push.ts`,
   removido) — `create-booking`/`cancel-booking` não empurram mais direto.
 - **Reconciliação WL→Hub (pull):** Edge **`wl-reconcile`** (cron 15 min) percorre cada lpt mapeada de
-  empresa com sync ligado, puxa `GET /availability` numa janela (hoje..+90d) e chama a RPC
+  empresa com sync ligado (e, desde 19/12/2026, de unidade externa mapeada: ver a seção do
+  esgotado do white-label abaixo), puxa `GET /availability` numa janela (hoje..+90d) e chama a RPC
   **`wl_reconcile_apply(lpt_id, rows)`** (SECURITY DEFINER), que grava `external_booked_count = sold_wl`
   (preserva `booked_count`) e loga divergência em **`wl_reconcile_log`**. É o que torna o
   anti-overbooking real e fecha a janela de divergência.
@@ -96,6 +97,48 @@ não responder, cai no texto livre.
 
 Migrations: **`20260711000000_wl_reconcile_sync.sql`** (coluna + core + outbox + trigger + log + RPC) e
 **`20260711010000_wl_cron.sql`** (agendamento).
+
+## Esgotado do white-label nas unidades externas (19/12/2026)
+
+Migration `20261219100000_wl_disponibilidade_externas.sql`. Teste:
+`supabase/tests/wl_disponibilidade_externas.test.sql`.
+
+**O problema.** A ficha de unidade de checkout externo (ex.: Plenty Park) mostrava preço e botão de
+reserva num período em que o site do parceiro dizia "não há mais vagas". A reconciliação só lia o
+WL de empresa com `wl_sync_enabled = true`; Plenty, Aeropark, Aerovalet e Garageinn nunca tinham
+sido lidas.
+
+- **Quem é lido.** A view `wl_reconcile_target` passou a trazer, além das vagas de empresa com
+  sync, as vagas ativas de unidade `checkout_mode = 'external'` com `wl_category_slug`,
+  `wl_product_slug`, `wl_domain` e `wl_tenant_key` preenchidos, com ou sem sync. A Edge
+  `wl-reconcile` lê os alvos **da view** (fonte única) e, para ler, pede só domínio permitido e
+  tenant (`wlReadableForReconcile`). Nada disso liga sync nem envia reserva ao WL: `wlReady`,
+  `wl-deliver` e `wl-sync` não mudaram.
+- **O que é gravado por dia.** `location_parking_availability` ganhou `wl_capacity`,
+  `wl_available` e `reconciled_at` (por dia; o de `wl_sync_state` é por vaga). O que o WL não
+  manda como número é gravado `NULL`, nunca 0.
+- **Regra de segurança.** `external_booked_count` só é gravado para empresa com sync ligado. Na
+  externa sem sync a capacidade do Hub pode não ser a do WL, e somar as vendas do WL no cálculo
+  `capacity - booked - external` poderia esgotar a unidade por engano. Para ela não há log em
+  `wl_reconcile_log`.
+- **Quando o WL esgota.** Em `check_availability` e `availability_batch`:
+  `sold_out = cálculo de sempre OR (checkout externo E sinal confiável do WL)`. O sinal só é
+  confiável se **todos** os dias do período tiverem linha lida há no máximo 60 minutos com
+  `wl_available` informado, e algum deles com `wl_available <= 0`. Dia sem linha, nunca lido,
+  lido há mais de 60 minutos ou sem `wl_available`: o WL não esgota nada (fail-open). Unidade
+  `hub` ignora o sinal, e a regra nunca desfaz um esgotado do cálculo de sempre. O JSON e as
+  colunas de retorno são os mesmos.
+- **Resposta vazia é falha.** Se o WL não devolve nenhum dia para uma vaga, a Edge registra a
+  falha (`wl_reconcile_fail`) e não carimba nada.
+- **Saúde.** Como `reconciliacao_parada` é contado sobre a view, a unidade externa que não for
+  lida passa a aparecer na saúde e em `/manager/white-label`.
+- **Na ficha.** Unidade externa esgotada no período troca o link "Reservar no site do
+  estacionamento" por um botão apagado "Esgotado pro seu período", sem link e sem registrar
+  clique de saída; o aviso com "Ver outras datas" segue acima. Quem chegou pela origem de um
+  parceiro (`useFichaSemNavegacao`) continua sem alternativas e sem link para a busca.
+- **Ordem de publicação.** A migration vai antes da Edge: a Edge nova lê colunas da view que só
+  existem depois dela. A Edge antiga segue funcionando com a migration nova (manda só `external`,
+  e `wl_available` fica `NULL`).
 
 ## Saúde da integração (08/10/2026)
 

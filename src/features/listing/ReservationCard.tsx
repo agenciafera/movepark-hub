@@ -775,6 +775,20 @@ export function ReservationCard({
           <Button className="mt-4 w-full" size="default" disabled>
             Escolher datas
           </Button>
+        ) : soldOut ? (
+          // Esgotado no período: o link de saída some. Mandar o cliente ao site do parceiro para
+          // ele ler "não há mais vagas" lá é prometer o que a unidade não entrega (ADR-009). Sem
+          // href e sem onClick, nada abre e nenhum clique de saída é registrado. A saída
+          // (outras datas) é o aviso logo acima.
+          <Button
+            type="button"
+            className="mt-4 w-full"
+            size="default"
+            disabled
+            data-testid="external-checkout-cta"
+          >
+            Esgotado pro seu período
+          </Button>
         ) : (
           <>
             <Button asChild className="mt-4 w-full" size="default">

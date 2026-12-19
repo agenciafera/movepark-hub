@@ -22,6 +22,18 @@ export interface WlAvailabilityDay {
   available: number;
 }
 
+/**
+ * Um dia da disponibilidade como a reconciliação precisa: `capacity` e `available` ficam `null`
+ * quando o WL não mandou um número. Em `WlAvailabilityDay` o campo ausente vira 0, e 0 em
+ * `available` quer dizer esgotado: isso não pode ser presumido.
+ */
+export interface WlReconcileDay {
+  date: string;
+  sold_wl: number;
+  capacity: number | null;
+  available: number | null;
+}
+
 export interface AvailabilityParams {
   category_slug: string;
   product_slug?: string | null;
@@ -96,6 +108,17 @@ export function wlReady(c: WlConfig | null | undefined): boolean {
 }
 
 /**
+ * A empresa pode ser LIDA pela reconciliação: domínio permitido + tenant, sem exigir o toggle
+ * de sync. Serve só ao GET /availability das unidades de checkout externo. Envio de reserva ao
+ * WL (wl-deliver, wl-sync) continua pedindo `wlReady`.
+ */
+export function wlReadableForReconcile(
+  c: Pick<WlConfig, "wl_domain" | "wl_tenant_key"> | null | undefined,
+): boolean {
+  return !!c && !!wlAllowedHost(c.wl_domain) && !!c.wl_tenant_key;
+}
+
+/**
  * Confere a chave interna (`x-wl-deliver-key`) das Edges chamadas pelo pg_cron, em tempo constante.
  * Antes era `!==`, que responde mais rápido quanto mais cedo o primeiro caractere difere.
  */
@@ -162,19 +185,53 @@ export function parseAvailabilityResponse(
   json: unknown,
   productSlug?: string | null,
 ): WlAvailabilityDay[] {
-  const out: WlAvailabilityDay[] = [];
+  return availabilityRows(json, productSlug).map((r) => ({
+    date: String(r.date),
+    capacity: Number(r.capacity ?? 0),
+    sold_wl: Number(r.sold_wl ?? 0),
+    sold_external: Number(r.sold_external ?? 0),
+    available: Number(r.available ?? 0),
+  }));
+}
+
+/** Número finito vindo do WL (número ou texto numérico), ou `null`. Nunca 0 por omissão. */
+export function wlNumberOrNull(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v === "string" && v.trim() !== "") {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+/**
+ * A mesma resposta, lida para a reconciliação: `capacity` e `available` só têm valor quando o WL
+ * mandou um número. `parseAvailabilityResponse` segue como estava para os outros consumidores.
+ */
+export function parseAvailabilityForReconcile(
+  json: unknown,
+  productSlug?: string | null,
+): WlReconcileDay[] {
+  return availabilityRows(json, productSlug).map((r) => ({
+    date: String(r.date),
+    sold_wl: Number(r.sold_wl ?? 0),
+    capacity: wlNumberOrNull(r.capacity),
+    available: wlNumberOrNull(r.available),
+  }));
+}
+
+/** As linhas de dia da resposta, cruas, em qualquer dos shapes aceitos. */
+function availabilityRows(
+  json: unknown,
+  productSlug?: string | null,
+): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
   const pushDays = (arr: unknown) => {
     if (!Array.isArray(arr)) return;
     for (const row of arr) {
       const r = (row ?? {}) as Record<string, unknown>;
       if (r.date == null) continue;
-      out.push({
-        date: String(r.date),
-        capacity: Number(r.capacity ?? 0),
-        sold_wl: Number(r.sold_wl ?? 0),
-        sold_external: Number(r.sold_external ?? 0),
-        available: Number(r.available ?? 0),
-      });
+      out.push(r);
     }
   };
 
@@ -219,6 +276,19 @@ export async function wlGetAvailability(
   });
   if (!res.ok) throw new WlHttpError(res.status, `WL availability ${res.status}`);
   return parseAvailabilityResponse(await res.json(), p.product_slug);
+}
+
+/** GET /availability lido para a reconciliação (ausente fica `null`, não 0). */
+export async function wlGetAvailabilityForReconcile(
+  c: Pick<WlConfig, "wl_domain" | "wl_tenant_key">,
+  token: string,
+  p: AvailabilityParams,
+): Promise<WlReconcileDay[]> {
+  const res = await wlFetch(buildAvailabilityUrl(c.wl_domain!, p), {
+    headers: wlHeaders(c.wl_tenant_key!, token),
+  });
+  if (!res.ok) throw new WlHttpError(res.status, `WL availability ${res.status}`);
+  return parseAvailabilityForReconcile(await res.json(), p.product_slug);
 }
 
 export async function wlPostSync(

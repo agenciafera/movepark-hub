@@ -54,6 +54,11 @@ do $$
 declare v_lpt uuid; n int;
 begin
   select location_parking_type_id into v_lpt from public.location_parking_availability limit 1;
+  -- Desde 19/12/2026 o external só é gravado para empresa com sync ligado (ver
+  -- wl_disponibilidade_externas.test.sql). Liga só dentro desta transação.
+  update public.company set wl_sync_enabled = true
+   where id = (select l.company_id from public.location_parking_type lpt
+                 join public.location l on l.id = lpt.location_id where lpt.id = v_lpt);
   select public.wl_reconcile_apply(v_lpt, jsonb_build_array(jsonb_build_object('date', (current_date + 401)::text, 'external', 7))) into n;
   perform set_config('test.reconcile_n', n::text, true);
 end $$;
