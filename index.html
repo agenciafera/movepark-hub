@@ -19,15 +19,10 @@
     <!-- viewport-fit=cover é o que faz `env(safe-area-inset-*)` valer no iOS. Sem ele
          o inset volta 0 e a barra inferior fica colada no indicador de home. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <!-- Google Tag Manager. Fica o mais alto possível no head, como o GTM pede. O
-         container é GTM-KHBBZT9; o ID é público (vai no HTML), então não é env var.
-         O script é async: não bloqueia o paint nem o script de tema abaixo.
-         A CSP em public/_headers precisa liberar googletagmanager.com.
-         Opt-out de medição: com `mp_no_measure` = "1" no localStorage (o link
-         "Não medir minha navegação" do rodapé grava; src/lib/measurement-optout.ts
-         é quem manda no nome da chave), o gtm.js não é injetado. O noscript abaixo
-         fica como está: sem JavaScript não há localStorage para ler, e é só nesse
-         caso que ele roda. -->
+    <!-- Google Tag Manager. O mais alto possível no head, como o GTM pede.
+         Container GTM-KHBBZT9 (público, vai no HTML). Async, não bloqueia o paint.
+         Com mp_no_measure = "1" no localStorage o gtm.js não é injetado. O
+         noscript abaixo fica como está: sem JavaScript não há localStorage. -->
     <script>
       (function (w, d, s, l, i) {
         try {
@@ -54,18 +49,9 @@
         } catch (e) {}
       })();
     </script>
-    <!-- Canal de parceiro sem WhatsApp da Movepark. Quem chega pelo site de um
-         parceiro (utm_source em `canais`, ou vindo de um site em `dominios`) é
-         cliente que ele trouxe, e a bolinha flutuante de WhatsApp puxaria a
-         conversa para a Movepark no meio da venda dele. Pedido da Pare Seguro
-         (12/11/2026); o site de origem entrou em 18/11/2026. O script marca o
-         <html> com `data-canal-parceiro` antes do paint, e a `WhatsappBubble` some
-         por CSS: decidir no React faria a bolinha aparecer no HTML pré-renderizado
-         e sumir só depois da hidratação. Segue a mesma atribuição de
-         src/lib/utm.ts: vale a chegada atual (UTM da URL ou site de onde veio) e,
-         sem ela, o clique guardado em `mp_utm` e as chegadas sem UTM em `mp_ref`,
-         por até 30 dias (último clique: quem volta por outra campanha vê a
-         bolinha de novo). Contrato em src/test/canal-parceiro.contract.test.ts. -->
+    <!-- Canal de parceiro: marca o html antes do paint para esconder o WhatsApp
+         da Movepark de quem o parceiro trouxe. Atribuição da chegada atual, ou a
+         guardada, por 30 dias. -->
     <script>
       (function () {
         try {

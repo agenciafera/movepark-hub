@@ -1,10 +1,32 @@
 import { describe, expect, it } from "vitest";
 import {
+  dataDoRetrato,
   diariaAvulsa,
   menorDiariaDoResumo,
   pickRelatedDestinations,
   pointsSummary,
 } from "./destino.logic";
+
+describe("dataDoRetrato", () => {
+  it("prefere a conferência do build quando ela é mais nova que a tabela", () => {
+    expect(
+      dataDoRetrato({
+        generatedAt: "2026-12-14T03:00:00.000Z",
+        priceUpdatedAt: "2026-10-06T00:00:00.000Z",
+      }),
+    ).toBe("2026-12-14T03:00:00.000Z");
+  });
+
+  it("aeroporto sem parceiro usa a pesquisa ou a edição, e não inventa data", () => {
+    expect(
+      dataDoRetrato({
+        researchedAt: ["2026-11-02T00:00:00.000Z", null, "não-é-data"],
+        contentUpdatedAt: "2026-08-01T00:00:00.000Z",
+      }),
+    ).toBe("2026-11-02T00:00:00.000Z");
+    expect(dataDoRetrato({})).toBeNull();
+  });
+});
 
 describe("pickRelatedDestinations", () => {
   const all = [

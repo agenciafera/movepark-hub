@@ -142,6 +142,8 @@ export type Textos = {
   menorOnline: (pct: number) => string;
   precoBalcao: string;
   conferidoEm: string;
+  /** Carimbo visível da página de aeroporto. A mesma data vai no dateModified. */
+  atualizadoEm: string;
   /** Rodapé da tabela da praça: a data da tabela de preço mais recente entre os parceiros. */
   tabelaParceiroDe: string;
   tabelaCompleta: string;
@@ -373,6 +375,7 @@ const PT: Textos = {
   menorOnline: (p) => `${p}% menor online`,
   precoBalcao: "Preço riscado: balcão do estacionamento, sem reserva.",
   conferidoEm: "Conferido no motor de reservas em",
+  atualizadoEm: "Atualizado em",
   tabelaParceiroDe: "Tabela de parceiro mais recente de",
   tabelaCompleta: "Ver a tabela completa de preços",
   comoApuramos: "Como a Movepark apura preço e distância",
@@ -599,6 +602,7 @@ const EN: Textos = {
   menorOnline: (p) => `${p}% cheaper online`,
   precoBalcao: "Struck-through price: the lot's walk-in rate, without a booking.",
   conferidoEm: "Checked against the booking engine on",
+  atualizadoEm: "Updated on",
   tabelaParceiroDe: "Most recent partner price list from",
   tabelaCompleta: "See the full price table",
   comoApuramos: "How Movepark sources price and distance",
@@ -828,6 +832,7 @@ const ES: Textos = {
   menorOnline: (p) => `${p}% más barato en línea`,
   precoBalcao: "Precio tachado: tarifa de mostrador del estacionamiento, sin reserva.",
   conferidoEm: "Verificado en el motor de reservas el",
+  atualizadoEm: "Actualizado el",
   tabelaParceiroDe: "Tarifa de socio más reciente del",
   tabelaCompleta: "Ver la tabla completa de precios",
   comoApuramos: "Cómo Movepark obtiene precio y distancia",

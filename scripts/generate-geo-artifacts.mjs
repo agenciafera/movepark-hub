@@ -44,6 +44,7 @@ import {
   ganchosMenorPorDia,
   menorPorDia,
 } from "../src/lib/menor-por-dia.mjs";
+import { tituloDestinoComPreco } from "../src/lib/titulo-destino.mjs";
 
 // Host canônico: mesma fonte do front e do sitemap. Este script escreve o corpus que as IAs
 // leem (llms-full.txt, faq/*.md, precos/*.md, destinos/*.md), então host errado aqui é o site
@@ -1149,30 +1150,43 @@ function tabelaTopMarkdown(dest, limit = 5) {
 
   for (const d of destinations) {
     const rotulo = d.seo_label ?? nomeCurto(d);
+    const precoDestino = precoPorSlugDest.get(d.slug);
+    const resumoTitulo = precoDestino ? resumoPorDuracao(precoDestino, diasIndice) : [];
+    const menorTitulo = menorPorDia(resumoTitulo.map((r) => ({ days: r.dias, total: r.total })));
+    const titulo =
+      d.type === "airport" && menorTitulo
+        ? tituloDestinoComPreco(d, {
+            perDayText: brl(menorTitulo.perDay),
+            days: menorTitulo.days,
+            semPreco: `Estacionamento ${rotulo} | Movepark`,
+          })
+        : `Estacionamento ${rotulo} | Movepark`;
+    const mapeadosDoCard = (prospectsPorDestino.get(d.slug) ?? []).length;
     const linhas = [
       "---",
-      `title: "Estacionamento ${rotulo} | Movepark"`,
+      `title: ${fm(titulo)}`,
       `description: ${fm(
         metaDescricao({
           keyword: `Estacionamento ${rotulo.replace(/\s*\([^)]*\)\s*$/, "")}`,
-          // A prova de quantidade entra sempre que sobra espaço, inclusive no destino sem
-          // preço: sem ela o gêmeo dos aeroportos só com lote mapeado fechava em 73
-          // caracteres e jogava fora metade do que a SERP mostra.
+          // Sem preço de reserva, a prova é a contagem de lotes mapeados e o fato de
+          // não haver reserva online. "Compare e reserve" nessa página contradiz o HTML.
           extra: (() => {
             const cidade = [d.city, d.state].filter(Boolean).join("/") || null;
-            const m = (prospectsPorDestino.get(d.slug) ?? []).length;
+            if (!precoDestino) {
+              const prova =
+                mapeadosDoCard > 0
+                  ? `${mapeadosDoCard} ${mapeadosDoCard === 1 ? "estacionamento mapeado" : "estacionamentos mapeados"}, sem reserva online ainda`
+                  : null;
+              return [cidade, prova].filter(Boolean).join(", ") || null;
+            }
             const mapeados =
-              m > 0
-                ? `${m} ${m === 1 ? "estacionamento mapeado" : "estacionamentos mapeados"}`
+              mapeadosDoCard > 0
+                ? `${mapeadosDoCard} ${mapeadosDoCard === 1 ? "estacionamento mapeado" : "estacionamentos mapeados"}`
                 : null;
             return [cidade, mapeados].filter(Boolean).join(", ") || null;
           })(),
-          price: (() => {
-            const dp = precoPorSlugDest.get(d.slug);
-            // Menor preço por dia, igual a `destinationMetaDescription` da página React.
-            return ganchoDoResumo(dp ? resumoPorDuracao(dp, diasIndice) : []);
-          })(),
-          cta: precoPorSlugDest.get(d.slug) ? "comparar" : "consultar",
+          price: ganchoDoResumo(resumoTitulo),
+          cta: precoDestino ? "comparar" : "consultar",
         }),
       )}`,
       `canonical: ${SITE_URL}${cDestino(d)}`,

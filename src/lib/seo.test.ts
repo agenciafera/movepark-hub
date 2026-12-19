@@ -7,6 +7,7 @@ import {
   destinationHeading,
   destinationKeyword,
   destinationListHeading,
+  destinationPricedTitle,
   destinationTitle,
   faqHeading,
   listingDescription,
@@ -290,6 +291,47 @@ describe("estrutura da meta description", () => {
       expect(cta).not.toMatch(/[—–]/);
       expect(cta.endsWith(".")).toBe(true);
     }
+  });
+});
+
+describe("destinationPricedTitle", () => {
+  const gru = {
+    seo_label: "Aeroporto Guarulhos (GRU)",
+    name: "Aeroporto Internacional de São Paulo / Guarulhos",
+    type: "airport",
+  };
+
+  it("põe a diária avulsa no título, dentro do teto", () => {
+    const titulo = destinationPricedTitle(gru, { perDay: 15.9, days: 1 });
+    expect(titulo).toBe("Estacionamento Aeroporto Guarulhos: a partir de R$\u00a015,90/dia");
+    expect(titulo.length).toBeLessThanOrEqual(62);
+    expect(titulo).toContain("Estacionamento Aeroporto Guarulhos");
+  });
+
+  it("escreve a duração quando a diária barata não é a de 1 dia", () => {
+    const titulo = destinationPricedTitle(gru, { perDay: 6.66, days: 30 });
+    expect(titulo).toContain("6,66");
+    expect(titulo).toContain("30 diárias");
+    expect(titulo).not.toMatch(/a partir de R\$\s?6,66\/dia$/);
+    expect(titulo.length).toBeLessThanOrEqual(62);
+  });
+
+  it("aeroporto de nome longo ainda cabe com a duração", () => {
+    const titulo = destinationPricedTitle(
+      {
+        seo_label: "Aeroporto Porto Alegre (POA)",
+        name: "Aeroporto de Porto Alegre",
+        type: "airport",
+      },
+      { perDay: 6.66, days: 30 },
+    );
+    expect(titulo.length).toBeLessThanOrEqual(62);
+    expect(titulo).toContain("30 diárias");
+    expect(titulo).toContain("Porto Alegre");
+  });
+
+  it("preço inválido volta ao título sem número", () => {
+    expect(destinationPricedTitle(gru, { perDay: 0, days: 1 })).toBe(destinationTitle(gru));
   });
 });
 

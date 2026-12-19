@@ -408,6 +408,47 @@ describe("destinationOffersSchema · parceiro sem preço", () => {
     expect((s[0] as { image?: string[] }).image).toBeUndefined();
   });
 
+  it("com porDuracao, low e high são a diária e a escada diz a janela", () => {
+    const s = destinationOffersSchema({
+      partners: [
+        {
+          ...comPreco,
+          price: {
+            lowPrice: 76.3,
+            highPrice: 420,
+            offerCount: 2,
+            guaranteedSpot: false,
+            porDuracao: [
+              { days: 7, total: 76.3 },
+              { days: 30, total: 199.9 },
+            ],
+          },
+        },
+      ],
+      mapped: [],
+    });
+    const item = s[0] as {
+      offers?: {
+        lowPrice: string;
+        highPrice: string;
+        priceSpecification?: { price: string; eligibleQuantity: { minValue: number } }[];
+      };
+    };
+    // 76,30 em 7 dias é R$ 10,90/dia. 199,90 em 30 é R$ 6,66/dia. Não é diária de 76 a 420.
+    expect(item.offers?.lowPrice).toBe("6.66");
+    expect(item.offers?.highPrice).toBe("10.90");
+    expect(item.offers?.priceSpecification).toEqual([
+      expect.objectContaining({
+        price: "10.90",
+        eligibleQuantity: expect.objectContaining({ minValue: 7, maxValue: 29 }),
+      }),
+      expect.objectContaining({
+        price: "6.66",
+        eligibleQuantity: expect.objectContaining({ minValue: 30 }),
+      }),
+    ]);
+  });
+
   it("quem tem preço segue como Product com AggregateOffer", () => {
     const s = destinationOffersSchema({ partners: [comPreco], mapped: [] });
     const item = s[0] as { "@type": string; offers?: { lowPrice: string } };

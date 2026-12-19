@@ -928,7 +928,23 @@ export function breadcrumbSchema(crumbs: { name: string; url: string }[]) {
  * para o Google, o item da lista é identificado pela URL. As vagas do mesmo lote viram um
  * item só, com a faixa cobrindo as duas tabelas, e o nome perde o tipo de vaga, que é o que
  * aquela URL descreve. `guaranteedSpot` só sobrevive à junção se valer para todas.
+ *
+ * Com `porDuracao`, `lowPrice` e `highPrice` passam a ser a diária (menor e maior),
+ * e `priceSpecification` diz a janela de dias. O total de 7 e o de 30 no mesmo par
+ * se leem como se fossem a mesma unidade. Sem `porDuracao`, a faixa continua sendo
+ * o menor e o maior total.
  */
+function linhasDeDiaria(porDuracao: { days: number; total: number }[]) {
+  return porDuracao
+    .filter((d) => d.days > 0 && Number.isFinite(d.total) && d.total > 0)
+    .map((d) => ({
+      days: d.days,
+      total: d.total,
+      diaria: Math.round((d.total / d.days) * 100) / 100,
+    }))
+    .sort((a, b) => a.days - b.days);
+}
+
 export function destinationOffersSchema(args: {
   partners: {
     /** Nome do estacionamento ("Aerovalet"), sem o tipo de vaga. */
@@ -939,12 +955,18 @@ export function destinationOffersSchema(args: {
     description?: string | null;
     /** Capa da unidade, a mesma do card visível. Vira `image`, que o Google pede no Product. */
     image?: string | null;
-    /** Faixa de preço da matriz do build. Null quando o motor não cobriu a vaga. */
+    /**
+     * Faixa de preço da matriz do build. Null quando o motor não cobriu a vaga.
+     * `porDuracao` torna `lowPrice`/`highPrice` a diária (menor e maior), com a
+     * escada em `priceSpecification`. Sem ela, os dois campos continuam sendo o
+     * menor e o maior total, como nas chamadas antigas.
+     */
     price: {
       lowPrice: number;
       highPrice: number;
       offerCount: number;
       guaranteedSpot: boolean;
+      porDuracao?: { days: number; total: number }[];
     } | null;
   }[];
   mapped: { name: string; url: string }[];
@@ -964,19 +986,40 @@ export function destinationOffersSchema(args: {
   const parceiros = [...porUrl.values()].map((grupo) => {
     const base = grupo[0];
     const precos = grupo.map((g) => g.price).filter((x): x is NonNullable<typeof x> => x != null);
+    const tabelas = grupo
+      .map((g) => linhasDeDiaria(g.price?.porDuracao ?? []))
+      .filter((t) => t.length > 0);
+    const diarias = tabelas.flat();
+    // Uma tabela só: a escada diz em que janela de dias cada diária vale. Duas
+    // tabelas (coberta e descoberta) dariam dois preços para a mesma janela, e a
+    // escada sai. low/high continuam sendo diária, não o total de 7 misturado com
+    // o de 30.
+    const porDuracao =
+      tabelas.length === 1 && tabelas[0].length >= 2
+        ? tabelas[0].map((d) => ({ days: d.days, total: d.total }))
+        : undefined;
     return {
       ...base,
       name: grupo.length === 1 && base.variant ? `${base.name} · ${base.variant}` : base.name,
       image: grupo.find((g) => g.image)?.image ?? null,
-      price: precos.length
-        ? {
-            lowPrice: Math.min(...precos.map((x) => x.lowPrice)),
-            highPrice: Math.max(...precos.map((x) => x.highPrice)),
-            offerCount: precos.reduce((n, x) => n + x.offerCount, 0),
-            // Promessa de estoque só sobrevive à junção se valer para todas as vagas.
-            guaranteedSpot: precos.every((x) => x.guaranteedSpot),
-          }
-        : null,
+      price:
+        diarias.length > 0
+          ? {
+              lowPrice: Math.min(...diarias.map((d) => d.diaria)),
+              highPrice: Math.max(...diarias.map((d) => d.diaria)),
+              offerCount: diarias.length,
+              guaranteedSpot: precos.every((x) => x.guaranteedSpot),
+              porDuracao,
+            }
+          : precos.length
+            ? {
+                lowPrice: Math.min(...precos.map((x) => x.lowPrice)),
+                highPrice: Math.max(...precos.map((x) => x.highPrice)),
+                offerCount: precos.reduce((n, x) => n + x.offerCount, 0),
+                // Promessa de estoque só sobrevive à junção se valer para todas as vagas.
+                guaranteedSpot: precos.every((x) => x.guaranteedSpot),
+              }
+            : null,
     };
   });
 
@@ -1002,6 +1045,12 @@ export function destinationOffersSchema(args: {
               lowPrice: p.price.lowPrice.toFixed(2),
               highPrice: p.price.highPrice.toFixed(2),
               offerCount: p.price.offerCount,
+              // Diária por janela de dias. Sem isto, low 76,30 e high 420 se leem como
+              // a mesma unidade (a diária), e são totais de 7 e de 30 diárias.
+              priceSpecification:
+                "porDuracao" in p.price && p.price.porDuracao
+                  ? escadaDePreco(p.price.porDuracao)
+                  : undefined,
               availability: p.price.guaranteedSpot ? "https://schema.org/InStock" : undefined,
               ...validade,
               url: absoluta(p.url),

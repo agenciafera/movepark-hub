@@ -50,6 +50,7 @@ import {
 } from "@/lib/jsonld";
 import { serializarJsonLd } from "@/lib/jsonld-seguro";
 import {
+  destinationPricedTitle,
   destinationTitle,
   proximityAnchorLabel,
   seoLabelPrimary,
@@ -68,14 +69,17 @@ import { DestinationHero } from "@/features/destinations/DestinationHero";
 import {
   buildDestinoPrices,
   destinationMetaDescription,
+  isPesquisaFresca,
   marketSuperlatives,
   pesquisadoRows,
   proximityRanking,
   type ProximityProspect,
 } from "@/features/destinations/destinoPrices.logic";
 import { optimizedImageUrl } from "@/lib/storage";
-import { formatBRL } from "@/lib/format";
+import { formatBRL, formatDate } from "@/lib/format";
+import { menorPorDia } from "@/lib/menor-por-dia.mjs";
 import {
+  dataDoRetrato,
   diariaAvulsa,
   menorDiariaDoResumo,
   pickRelatedDestinations,
@@ -294,7 +298,6 @@ export default function DestinoPage() {
   const T = textos(locale);
   const H = headings(locale, destination, traducao?.seo_label ?? undefined);
 
-  const title = traducao?.meta_title?.trim() || destination.meta_title || destinationTitle(destination);
   // O caminho público em português, nunca o slug interno: /destinos/<slug> responde 301
   // de volta pra cá, e canonical apontando pra URL que redireciona é loop que derruba a
   // indexação. Este é também o `x-default` e a âncora `pt-BR` do cluster.
@@ -446,9 +449,9 @@ export default function DestinoPage() {
   );
   const partnerOffers = results.map((r) => {
     const u = matrixByKey.get(`${r.operator.slug}/${r.location.slug}/${r.parking_type.code}`);
-    const totais = (u?.prices ?? [])
-      .map((p) => p.total)
-      .filter((t): t is number => t != null && t > 0);
+    const linhasPreco = (u?.prices ?? []).flatMap((p) =>
+      p.days > 0 && p.total != null && p.total > 0 ? [{ days: p.days, total: p.total }] : [],
+    );
     return {
       name: r.operator.name,
       variant: r.parking_type.name,
@@ -458,11 +461,12 @@ export default function DestinoPage() {
       // Search Console acusa aviso em cada item da lista.
       image: r.location.cover_image,
       price:
-        totais.length > 0
+        linhasPreco.length > 0
           ? {
-              lowPrice: Math.min(...totais),
-              highPrice: Math.max(...totais),
-              offerCount: totais.length,
+              lowPrice: Math.min(...linhasPreco.map((p) => p.total)),
+              highPrice: Math.max(...linhasPreco.map((p) => p.total)),
+              offerCount: linhasPreco.length,
+              porDuracao: linhasPreco.map((p) => ({ days: p.days, total: p.total })),
               // Vaga garantida depende de o Hub controlar o estoque (ADR-009). Em unidade
               // com checkout externo quem controla é o parceiro, então o schema cala sobre
               // disponibilidade em vez de afirmar InStock.
@@ -493,23 +497,60 @@ export default function DestinoPage() {
   const fromPrice = diariaAvulsa(prices?.summary);
   // Embaixo dele, a menor diária das estadias longas, sempre com a duração ao lado.
   const menorDiaria = menorDiariaDoResumo(prices?.summary);
+  const menorDia = menorPorDia(
+    (prices?.summary.byDuration ?? []).map((d) => ({
+      days: d.days,
+      total: d.from,
+      onde: "",
+      vaga: "",
+    })),
+  );
+  // Título editorial com número fica. Sem número, o aeroporto com preço ganha
+  // "a partir de R$ X/dia". "Preços de hoje" não diz o preço.
+  const editorial =
+    (locale === LOCALE_PADRAO ? destination.meta_title : traducao?.meta_title)?.trim() || "";
+  const title = /R\$\s?\d/.test(editorial)
+    ? editorial
+    : destination.type === "airport" && menorDia
+      ? destinationPricedTitle(destination, { perDay: menorDia.perDay, days: menorDia.days })
+      : editorial || destinationTitle(destination);
 
   // Meta description: a abertura escrita à mão no banco (a geografia que dado nenhum sabe)
   // MAIS o menor preço do motor MAIS o CTA. A estrutura mora em `destinationMetaDescription`;
   // aqui só entram os insumos. O CTA depende da capacidade: onde nenhuma unidade fecha a
   // reserva no Hub, ele convida a comparar em vez de prometer um checkout que roda fora.
+  // Sem vaga reservável, o CTA é o de consulta: a página diz "ainda sem reserva online".
+  const temOfertaOnline = results.length > 0 || (prices?.summary.unitCount ?? 0) > 0;
   const hubCheckout = (prices?.matrix.rows ?? []).some((r) => r.unit.checkout_mode === "hub");
   const description =
     traducao?.meta_description?.trim() ||
     destinationMetaDescription({
-    label: seoLabelPrimary(destination),
-    city: destination.city,
-    authored: destination.meta_description,
-    summary: prices?.summary ?? null,
-    prospectCount: prospectItems.length,
-    hubCheckout,
-    fallback: `Estacionamento ${seoLabelPrimary(destination)}, em ${destination.city}. Compare os preços das opções perto do terminal e reserve pela Movepark.`,
-  });
+      label: seoLabelPrimary(destination),
+      city: destination.city,
+      authored: destination.meta_description,
+      summary: prices?.summary ?? null,
+      prospectCount: prospectItems.length,
+      bookable: temOfertaOnline,
+      hubCheckout,
+      fallback: temOfertaOnline
+        ? `Estacionamento ${seoLabelPrimary(destination)}, em ${destination.city}. Compare os preços das opções perto do terminal e reserve pela Movepark.`
+        : `Estacionamento ${seoLabelPrimary(destination)}, em ${destination.city}. Veja as opções e como chegar.`,
+    });
+  // Aeroporto: a data do retrato (build, tabela, pesquisa ou edição). Os outros
+  // destinos seguem na data da tabela de parceiro, que é o que a seção de preço mostra.
+  const dataModificada =
+    destination.type === "airport"
+      ? dataDoRetrato({
+          generatedAt,
+          priceUpdatedAt: prices?.lastUpdated,
+          contentUpdatedAt: destination.updated_at,
+          // Só a pesquisa que a página ainda mostra. Preço vencido (90 dias) sai da
+          // tela, e a data dele não pode voltar no "Atualizado em".
+          researchedAt: prospectItems
+            .map((p) => p.researched_at)
+            .filter((d): d is string => typeof d === "string" && isPesquisaFresca(d)),
+        })
+      : (prices?.lastUpdated ?? null);
 
   // O cross-link entre destinos agora vem do loader: dependia de um hook de cliente e por
   // isso não existia no HTML do build, deixando 6 links internos por página invisíveis
@@ -676,7 +717,7 @@ export default function DestinoPage() {
             webPageSchema({
               url: canonical,
               name: title,
-              dateModified: prices?.lastUpdated ?? null,
+              dateModified: dataModificada,
               mainEntity: NO.destino(canonicalPt),
             }),
           )}
@@ -732,6 +773,11 @@ export default function DestinoPage() {
               ))
             ) : (
               <p className="max-w-[68ch] text-pretty text-body-md text-body">{description}</p>
+            )}
+            {dataModificada && destination.type === "airport" && (
+              <p className="text-body-sm text-muted">
+                {T.atualizadoEm} <time dateTime={dataModificada}>{formatDate(dataModificada)}</time>
+              </p>
             )}
           </div>
           <Ficha itens={ficha} />
