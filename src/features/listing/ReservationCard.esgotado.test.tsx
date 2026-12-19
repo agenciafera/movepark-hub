@@ -36,6 +36,15 @@ vi.mock("@/features/search/useSearchResults", () => ({
   },
 }));
 vi.mock("@/hooks/useMediaQuery", () => ({ useIsMobile: vi.fn() }));
+const saida = vi.hoisted(() => ({ recordExitClick: vi.fn(), trackEcommerce: vi.fn() }));
+vi.mock("./exitClick", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./exitClick")>()),
+  recordExitClick: saida.recordExitClick,
+}));
+vi.mock("@/lib/analytics", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/analytics")>()),
+  trackEcommerce: saida.trackEcommerce,
+}));
 
 const listing = {
   id: "lpt-1",
@@ -99,6 +108,8 @@ beforeEach(() => {
   vi.mocked(useIsMobile).mockReturnValue(false);
   avail.data = esgotado;
   busca.chamadas = [];
+  saida.recordExitClick.mockClear();
+  saida.trackEcommerce.mockClear();
   busca.retorno = {
     data: {
       results: [
@@ -241,5 +252,95 @@ describe("ReservationCard: período esgotado tem saída", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "barra" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+});
+
+/**
+ * Dez/2026: a ficha de unidade externa mostrava o link de saída num período em que o site do
+ * parceiro respondia "não há mais vagas". Com o esgotado do white-label chegando por
+ * `check_availability`, o link vira botão apagado e a saída é o aviso logo acima.
+ */
+describe("ReservationCard: unidade externa esgotada não manda ao site do parceiro", () => {
+  const externa = {
+    ...(listing as Record<string, unknown>),
+    location: {
+      ...(listing as { location: Record<string, unknown> }).location,
+      checkout_mode: "external",
+    },
+    external_checkout_url: "https://parceiro.example/reservar",
+  } as never;
+
+  function eventosDeSaida() {
+    return saida.trackEcommerce.mock.calls.filter(([nome]) => nome === "external_checkout_click");
+  }
+
+  it.each([
+    ["modo normal", false],
+    ["origem do parceiro (semNavegacao)", true],
+  ])("%s: CTA apagado com 'Esgotado pro seu período', sem link, e a saída visível", (_n, semNavegacao) => {
+    montar({ listing: externa, semNavegacao });
+
+    const cta = screen.getByTestId("external-checkout-cta");
+    expect(cta.tagName).toBe("BUTTON");
+    expect(cta).toBeDisabled();
+    expect(cta).toHaveTextContent("Esgotado pro seu período");
+    expect(cta).not.toHaveAttribute("href");
+    expect(screen.queryByRole("link", { name: /Reservar no site do estacionamento/ })).toBeNull();
+    // Nenhum link do card aponta para o site do parceiro.
+    expect(
+      screen.queryAllByRole("link").filter((l) => l.getAttribute("href")?.includes("parceiro.example")),
+    ).toEqual([]);
+
+    fireEvent.click(cta);
+    expect(saida.recordExitClick).not.toHaveBeenCalled();
+    expect(eventosDeSaida()).toEqual([]);
+
+    const aviso = within(screen.getByTestId("saida-do-esgotado"));
+    expect(aviso.getByRole("status")).toHaveTextContent("Esgotado pro seu período.");
+    expect(aviso.getByRole("button", { name: "Ver outras datas" })).toBeInTheDocument();
+  });
+
+  it("modo normal: as alternativas e o link para a busca seguem no aviso", () => {
+    montar({ listing: externa });
+    const aviso = within(screen.getByTestId("saida-do-esgotado"));
+    expect(aviso.getByText("Com vaga no seu período")).toBeInTheDocument();
+    const busca_ = aviso.getByRole("link", { name: /Ver estacionamentos disponíveis em Guarulhos/ });
+    expect(new URL(busca_.getAttribute("href")!, "https://x.test").pathname).toBe("/search");
+  });
+
+  it("origem do parceiro: sem alternativas, sem link para /search e sem chamar a busca", () => {
+    montar({ listing: externa, semNavegacao: true });
+    const aviso = within(screen.getByTestId("saida-do-esgotado"));
+    expect(aviso.queryAllByRole("link")).toEqual([]);
+    expect(screen.queryByText("Com vaga no seu período")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Ver estacionamentos disponíveis/ })).toBeNull();
+    expect(
+      screen.queryAllByRole("link").filter((l) => l.getAttribute("href")?.startsWith("/search")),
+    ).toEqual([]);
+    expect(busca.chamadas.filter(Boolean)).toEqual([]);
+  });
+
+  it("com vaga no período, o CTA externo segue link, com href e com o registro do clique", () => {
+    avail.data = undefined;
+    montar({ listing: externa });
+
+    const cta = screen.getByTestId("external-checkout-cta");
+    expect(cta.tagName).toBe("A");
+    expect(cta).toHaveTextContent("Reservar no site do estacionamento");
+    expect(cta.getAttribute("href")).toContain("https://parceiro.example/reservar");
+    expect(screen.queryByTestId("saida-do-esgotado")).toBeNull();
+
+    // O jsdom/happy-dom não navega: o clique só dispara o registro.
+    cta.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(cta);
+    expect(saida.recordExitClick).toHaveBeenCalledTimes(1);
+    expect(eventosDeSaida()).toHaveLength(1);
+  });
+
+  it("sem datas escolhidas nada muda: 'Escolher datas', sem link de saída", () => {
+    montar({ listing: externa, initialFrom: undefined, initialTo: undefined });
+    expect(screen.getByRole("button", { name: "Escolher datas" })).toBeDisabled();
+    expect(screen.queryByTestId("external-checkout-cta")).toBeNull();
+    expect(screen.queryByTestId("saida-do-esgotado")).toBeNull();
   });
 });

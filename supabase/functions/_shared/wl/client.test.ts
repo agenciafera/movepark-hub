@@ -12,6 +12,8 @@ import {
   wlPostSync,
   normalizeWlDomain,
   parseAvailabilityResponse,
+  parseAvailabilityForReconcile,
+  wlReadableForReconcile,
   parseCategories,
   parseCategoryProducts,
   parseMinimumStayDays,
@@ -358,4 +360,30 @@ Deno.test("wlMarkAttendance: 5xx do legado é exceção com status", async () =>
       assertEquals(wlErrorStatus(e), 502);
     },
   );
+});
+
+Deno.test("parseAvailabilityForReconcile preserva null quando o WL não manda o número", () => {
+  assertEquals(
+    parseAvailabilityForReconcile([
+      { date: "2026-06-22", capacity: 40, sold_wl: 40, available: 0 },
+      { date: "2026-06-23", sold_wl: 2 },
+      { date: "2026-06-24", capacity: null, available: "x" },
+    ]),
+    [
+      { date: "2026-06-22", sold_wl: 40, capacity: 40, available: 0 },
+      { date: "2026-06-23", sold_wl: 2, capacity: null, available: null },
+      { date: "2026-06-24", sold_wl: 0, capacity: null, available: null },
+    ],
+  );
+  assertEquals(parseAvailabilityForReconcile({ data: { units: [] } }), []);
+});
+
+Deno.test("wlReadableForReconcile exige domínio permitido + tenant, sem exigir o sync", () => {
+  const d = "parceiro-app.movepark.co";
+  assertEquals(wlReadableForReconcile({ wl_domain: d, wl_tenant_key: "t" }), true);
+  assertEquals(wlReadableForReconcile({ wl_domain: null, wl_tenant_key: "t" }), false);
+  assertEquals(wlReadableForReconcile({ wl_domain: d, wl_tenant_key: null }), false);
+  // O Bearer é global: domínio fora do canônico não é lido nem na reconciliação.
+  assertEquals(wlReadableForReconcile({ wl_domain: "evil.example.com", wl_tenant_key: "t" }), false);
+  assertEquals(wlReadableForReconcile(null), false);
 });
